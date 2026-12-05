@@ -48,6 +48,11 @@ bash godot/build-export-templates.sh <engine work dir>
 bash godot/build-export.sh <new folder> <engine work dir>/export-templates
 ```
 
+Both scripts first run the editor's `--import` and stop, listing the files, when `git status --porcelain --untracked-files=all` is not empty
+afterwards: a changed tree makes the build's version read `-dirty`, and the updater never offers an update to a dirty build (plan 2173). The editor writes a
+`.uid` beside every script and an `.import` beside every imported asset; these are committed, so a new script comes with its `.cs.uid`
+(`GodotScriptUidTests` checks it).
+
 The export builds the C# project in its release configuration, so the build carries plan 641's calendar version (`2026.10.25.3 (a1b2c3d)`; the script prints it, it is on every
 screen and in the log's first line). The script puts the template into the editor's per-user template folder under the version name (`4.7.2.stable.mono.double`, the name the double build asks for, so a stock template of the
 same version is never overwritten; the debug slot gets the release file, the export only checks it is there) and afterwards checks the output for install file types and for the user, machine and repository names.

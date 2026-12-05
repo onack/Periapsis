@@ -55,6 +55,17 @@ New-Item -ItemType Directory -Force -Path $installDir | Out-Null
 Copy-Item $template (Join-Path $installDir "windows_release_x86_64.exe") -Force
 Copy-Item $template (Join-Path $installDir "windows_debug_x86_64.exe") -Force
 
+# Plan 2173: the export's C# build takes the version from `git status`, and the editor's import writes .uid/.import files into the tree
+# (a "-dirty" build is never offered an update). Import first and refuse a tree that the import changed: the files it makes are committed.
+& $GodotBin --headless --path $godotProject --import
+if ($LASTEXITCODE -ne 0) { throw "import failed ($LASTEXITCODE)" }
+$inside = & git -C $repo rev-parse --is-inside-work-tree 2>$null
+if ($LASTEXITCODE -eq 0 -and $inside -eq "true") {
+    $changed = & git -C $repo status --porcelain --untracked-files=all
+    if ($changed) { throw "the working tree is not clean after the import, so the build would read -dirty (commit the generated .uid/.import files):`n$($changed -join "`n")" }
+    Write-Host "tree clean after import"
+}
+
 $exe = Join-Path $OutDir "Periapsis.exe"
 & $GodotBin --headless --path $godotProject --export-release $Preset $exe
 if ($LASTEXITCODE -ne 0) { throw "export failed ($LASTEXITCODE)" }

@@ -44,6 +44,19 @@ cp "$template_dir/$template_file" "$data_root/$template_version/$template_file"
 # The export checks for the debug template too, though only the release one is used: it gets the release file.
 [ "$preset" != "Linux" ] || cp "$template_dir/$template_file" "$data_root/$template_version/linux_debug.x86_64"
 
+# Plan 2173: the export's C# build takes the version from `git status`, and the editor's import writes .uid/.import files into the tree
+# (a "-dirty" build is never offered an update). Import first and refuse a tree that the import changed: the files it makes are committed.
+"$godot_bin" --headless --path "$godot_project" --import
+if [ "$(git -C "$repo" rev-parse --is-inside-work-tree 2>/dev/null || true)" = "true" ]; then
+    changed="$(git -C "$repo" status --porcelain --untracked-files=all)"
+    if [ -n "$changed" ]; then
+        echo "the working tree is not clean after the import, so the build would read -dirty (commit the generated .uid/.import files):" >&2
+        echo "$changed" >&2
+        exit 1
+    fi
+    echo "tree clean after import"
+fi
+
 "$godot_bin" --headless --path "$godot_project" --export-release "$preset" "$output"
 [ -e "$output" ] || { echo "export wrote no $output" >&2; exit 1; }
 # The macOS export is a zip holding Periapsis.app; unpack it so the checks below see the files (ditto keeps the bundle's attributes).
