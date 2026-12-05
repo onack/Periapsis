@@ -12,8 +12,6 @@ is in `known-bugs.md` and `backlog/modded-startup-log-clean.md`.
 
 ## Your machine and your feel
 
-- [ ] **FAR rockets fly as before** (feel): plan 2171 changed what FAR reads of every craft's spin. Planes confirmed (Aeris 4A,
-  2026-12-04). Plan 2152.
 - [ ] **Kerbal Changelog remembers its settings** after a quit and restart. The harness writes mod settings to its own overlay, so it
   cannot show this; a normal game can. Plan 2163.
 - [ ] **Clouds up close (EVE).** Fly low over a spot with cloud cover: the detail texture shows and fades with distance. The harness
