@@ -62,10 +62,28 @@ public partial class BootFlow
             return false;
         }
         ModSelection.Loaded = choice.Set;
-        ModSelection.LoadOrder = LoadOrderOf(choice.Set, settings);
+        // Plan 2174: the order needs every installed mod's DLL headers (a never-scanned file costs milliseconds of anti-virus latency), so it is resolved by ResolveLoadOrder: in a player's start
+        // behind the boot screen, in a scripted run right here in the boot, both before anything reads the order.
+        _loadOrderSet = choice.Set;
+        _loadOrderSettings = settings;
         ModSelectionSourceUsed = choice.Source;
         _openedByRestart = RestartOpenedSlug = ReadArg(ModRelaunch.OpenGameArgument);
         return true;
+    }
+
+    private ModSet? _loadOrderSet;
+    private Periapsis.Data.Settings.GameSettingsFile? _loadOrderSettings;
+
+    /// <summary>Plan 2174: resolves <see cref="ModSelection.LoadOrder"/> for the set <see cref="ApplyModsArgument"/> chose (reads the DLL headers; safe on a worker thread). Once.</summary>
+    private void ResolveLoadOrder()
+    {
+        if (_loadOrderSet is null || _loadOrderSettings is null)
+            return;
+        var set = _loadOrderSet;
+        var settings = _loadOrderSettings;
+        _loadOrderSet = null;
+        _loadOrderSettings = null;
+        ModSelection.LoadOrder = LoadOrderOf(set, settings);
     }
 
     /// <summary>
@@ -80,6 +98,9 @@ public partial class BootFlow
         var installed = installRoot is null ? loaded.Folders.ToList() : ModSet.InstalledFolders(Path.Combine(installRoot, "GameData"));
         var saved = ModLoadOrderSettings.Read(settings);
         ModSelection.SavedOrder = saved;
+        // Plan 2174: the headers are kept between starts (a player's start only; a scripted run keeps nothing outside its own folders).
+        if (ReadArg("-harness") is null || ReadArg("-cache") is not null)
+            Periapsis.ModHost.Native.ModDependencies.UseCacheFile(Path.Combine(new GodotCachePath(ReadArg("-cache")).GetCacheRootPath(), "mod-dll-headers.txt"));
         var (dependsOn, names) = DependenciesOf(installRoot is null ? "" : Path.Combine(installRoot, "GameData"), installed);
         return ModLoadOrder.Resolve(installed, saved, ModLoadOrderDefaults.Default, dependsOn, names)
             .Where(loaded.Includes).ToList();
@@ -103,13 +124,16 @@ public partial class BootFlow
     /// <summary>The mod folders installed (part counts), the bundled mods, and the loaded set, read once per install.</summary>
     public ModMenuInfo ModInfo()
     {
-        if (_modInfo is not null)
-            return _modInfo;
-        var gameData = Path.Combine(_installRoot, "GameData");
-        var installed = ModFolderReport.ScanMods(gameData);
-        // Plan 2029: the bundled mods on or off, as this process started with them (the page's ticks are the saved set, see StartMenu.SavedDisabledBundled).
-        return _modInfo = new ModMenuInfo(installed, ModSelection.LoadedOf(installed.Select(i => i.Folder)), Path.GetFullPath(gameData), ModSelection.LoadOrder,
-            ModPlugins.Bundled, ModPlugins.DisabledBundled.ToHashSet(StringComparer.OrdinalIgnoreCase));
+        lock (_modInfoLock) // plan 2174: the menu's worker and a main-thread caller (a game's mod guard) ask for it, one scan
+        {
+            if (_modInfo is not null)
+                return _modInfo;
+            var gameData = Path.Combine(_installRoot, "GameData");
+            var installed = ModFolderReport.ScanMods(gameData);
+            // Plan 2029: the bundled mods on or off, as this process started with them (the page's ticks are the saved set, see StartMenu.SavedDisabledBundled).
+            return _modInfo = new ModMenuInfo(installed, ModSelection.LoadedOf(installed.Select(i => i.Folder)), Path.GetFullPath(gameData), ModSelection.LoadOrder,
+                ModPlugins.Bundled, ModPlugins.DisabledBundled.ToHashSet(StringComparer.OrdinalIgnoreCase));
+        }
     }
 
     /// <summary>Plan 2008 (harness): the settings file this process holds (what the mods page saves into).</summary>

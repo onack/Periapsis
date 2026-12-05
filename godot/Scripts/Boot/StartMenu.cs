@@ -29,7 +29,11 @@ public sealed partial class StartMenu : Control
     private readonly VBoxContainer _loadPage = new();
     private readonly VBoxContainer _confirmPage = new();
     private readonly VBoxContainer _difficultyPage = new();
-    private readonly CareerTexts _texts;
+    private CareerTexts _texts;
+    private readonly bool _deferData;
+    private Button? _newGameButton;
+    private double _dataWaitSeconds;
+    private int _dataWaitShown = -1;
     private readonly Dictionary<string, Button> _modeButtons = new(StringComparer.Ordinal);
     private readonly Dictionary<string, Label> _modeDescriptions = new(StringComparer.Ordinal);
     private readonly Dictionary<string, DifficultyRow> _rows = new(StringComparer.Ordinal);
@@ -79,7 +83,7 @@ public sealed partial class StartMenu : Control
     private ModSet? _newGameMods;
 
     /// <summary>Plan 1449: the mods installed (with part counts) and the set this process loaded; null shows no mods page content.</summary>
-    public ModMenuInfo? ModInfo { get; init; }
+    public ModMenuInfo? ModInfo { get; set; }
 
     /// <summary>Plan 2029: the bundled mods saved as switched off (the page's ticks start from it); null means none. Updated when the player ticks one.</summary>
     public IReadOnlySet<string>? SavedDisabledBundled { get; set; }
@@ -362,10 +366,51 @@ public sealed partial class StartMenu : Control
 
     /// <param name="folder">The saves folder the games live in.</param>
     /// <param name="texts">The install's words for the mode cards and difficulty page (plan 402); without them the page shows the dictionary keys.</param>
-    public StartMenu(GameFolder folder, CareerTexts? texts = null)
+    /// <param name="deferData">
+    /// Plan 2174: the menu is built without the install's career words and the mod scan (both wait on the config database, which a cold start reads for tens of seconds): New Game and Mods stay
+    /// off, with a line saying why, until <see cref="SetData"/> brings them. Continue, Load, Settings and Exit work at once (a load waits for its data behind the loading screen).
+    /// </param>
+    public StartMenu(GameFolder folder, CareerTexts? texts = null, bool deferData = false)
     {
         _folder = folder;
         _texts = texts ?? new CareerTexts(null);
+        _deferData = deferData;
+    }
+
+    /// <summary>True from the menu's build until <see cref="SetData"/> when it was made with <c>deferData</c>.</summary>
+    public bool DataPending { get; private set; }
+
+    /// <summary>Plan 2174: the career words and the mod scan have been read: builds the New Game, difficulty and mods pages and turns the two buttons on.</summary>
+    public void SetData(CareerTexts texts, ModMenuInfo info)
+    {
+        _texts = texts;
+        ModInfo = info;
+        if (!DataPending)
+            return;
+        DataPending = false;
+        BuildNew();
+        BuildDifficulty();
+        if (_newGameButton is not null)
+            _newGameButton.Disabled = false;
+        if (_mainModsButton is not null)
+            _mainModsButton.Disabled = false;
+        if (_message.Text.Length > 0 && _dataWaitShown >= 0)
+            _message.Text = "";
+        _dataWaitShown = -1;
+        RefreshMainModsButton();
+        RefreshModsButton();
+    }
+
+    public override void _Process(double delta)
+    {
+        if (!DataPending)
+            return;
+        _dataWaitSeconds += delta;
+        var whole = (int)_dataWaitSeconds;
+        if (whole == _dataWaitShown)
+            return;
+        _dataWaitShown = whole;
+        ShowMessage(Txt.Get("#PERI_menu_reading_data_x", whole.ToString(System.Globalization.CultureInfo.InvariantCulture)), false);
     }
 
     /// <summary>Raised with the name the player typed when New Game is confirmed; the second argument is true when a game of that name exists and the player agreed to replace it.</summary>
@@ -491,11 +536,19 @@ public sealed partial class StartMenu : Control
         column.AddChild(UiKit.HorizontalDivider());
 
         BuildMain();
-        BuildNew();
+        DataPending = _deferData;
+        if (!DataPending)
+            BuildNew();
         BuildLoad();
         BuildMods();
         BuildConfirm();
-        BuildDifficulty();
+        if (!DataPending)
+            BuildDifficulty();
+        else
+        {
+            _newGameButton!.Disabled = true;
+            _mainModsButton!.Disabled = true;
+        }
         column.AddChild(_mainPage);
         column.AddChild(_newPage);
         column.AddChild(_loadPage);
@@ -744,7 +797,8 @@ public sealed partial class StartMenu : Control
         _mainPage.AddThemeConstantOverride("separation", UiTheme.PxI(UiTheme.Gap));
         _continue = MenuButton(Txt.Get("#PERI_menu_continue"), Continue);
         _mainPage.AddChild(_continue);
-        _mainPage.AddChild(MenuButton(Txt.Get("#PERI_menu_new_game"), OpenNewGame));
+        _newGameButton = MenuButton(Txt.Get("#PERI_menu_new_game"), OpenNewGame);
+        _mainPage.AddChild(_newGameButton);
         _mainPage.AddChild(MenuButton(Txt.Get("#PERI_menu_load_game"), OpenLoad));
         _mainModsButton = MenuButton(Txt.Get("#PERI_menu_mods"), () => OpenMods(false));
         _mainModsButton.Name = "MainMods";

@@ -210,19 +210,47 @@ public sealed class ConfigDatabase
         // Plan 1449: the mod set the process loaded (or the one asked for) is part of what was built (null: every folder).
         var mods = modsOverride ?? ModSelection.Loaded;
         var signature = Signature(gameData) + "|" + (mods is null ? "*" : mods.ToText());
+        var key = gameData + "|" + signature;
+        Lazy<ConfigDatabase> flight;
         lock (Gate)
         {
             if (Cache.TryGetValue(gameData, out var kept) && kept.Signature == signature)
                 return kept.Database;
+            // Single flight: a second caller asking while the first builds waits for that build instead of parsing every file again (cold, a second parse doubled the disk and CPU of the biggest start-up read).
+            if (!InFlight.TryGetValue(key, out flight!))
+                InFlight[key] = flight = new Lazy<ConfigDatabase>(() => BuildCounted(gameData, mods), System.Threading.LazyThreadSafetyMode.ExecutionAndPublication);
         }
-        var built = Build(gameData, mods: mods);
+        ConfigDatabase built;
+        try
+        {
+            built = flight.Value;
+        }
+        catch
+        {
+            lock (Gate)
+                InFlight.Remove(key); // a failed build is not kept
+            throw;
+        }
         lock (Gate)
         {
+            InFlight.Remove(key);
             if (Cache.TryGetValue(gameData, out var other) && other.Signature == signature)
                 return other.Database;
             Cache[gameData] = (signature, built);
         }
         return built;
+    }
+
+    private static readonly Dictionary<string, Lazy<ConfigDatabase>> InFlight = new(StringComparer.OrdinalIgnoreCase);
+    private static readonly ConcurrentDictionary<string, int> BuildCounts = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>How many databases <see cref="ForInstall"/> has built for this install's <c>GameData</c> in this process (a test counts builds by it).</summary>
+    public static int BuildsMadeFor(string installRoot) => BuildCounts.TryGetValue(Path.Combine(installRoot, "GameData"), out var n) ? n : 0;
+
+    private static ConfigDatabase BuildCounted(string gameData, ModSet? mods)
+    {
+        BuildCounts.AddOrUpdate(gameData, 1, (_, n) => n + 1);
+        return Build(gameData, mods: mods);
     }
 
     /// <summary>Forgets the shared databases (a test, or an install that changed on disk).</summary>

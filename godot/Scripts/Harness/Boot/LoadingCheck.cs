@@ -279,7 +279,8 @@ public sealed partial class LoadingCheck : Node, IBootFlowCheck
     {
         // A. A new game: menu to the space-centre hub.
         Do(() => { });
-        _steps.Add(() => _menu is not null && _frames >= 6);
+        // Plan 2174: a player's menu is on screen before its New Game and Mods pages have their data; New Game is pressed once they have (the button is off until then).
+        _steps.Add(() => _menu is not null && _frames >= 6 && !_menu.DataPending);
         _steps.Add(() => _stepSeconds >= _menuWait);
         DoThenWait(() =>
         {

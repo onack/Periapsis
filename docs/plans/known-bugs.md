@@ -17,6 +17,11 @@ Entries are marked with how much confidence to place in them:
 
 ## Open
 
+### `-harness loading` fails before the hub (found by plan 2174, same on origin/main 482f35d7)
+
+On the stock install the scenario throws `ObjectDisposedException` in `Hud._Ready` at the hub load; on the standard modded list it stops at the "This game's mods are not the mods in use"
+dialog when it presses Continue. Neither was diagnosed; the boot screen and menu part of the scenario (what plan 2174 changed) runs.
+
 ### The collector pauses 6 to 14 ms every 1 to 3 s in a flight, which is most of what a loaded frame at 5x physics warp has to spare (plan 2169) - [verified, not fixable from inside the process]
 
 Under an open chute at 5x (`-harness physics-rate -rate-script chute-descent -site orbit`, stock and the standard modded list) the steady frame is under 20 ms, and what takes a frame

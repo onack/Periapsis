@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 Onack and the Periapsis contributors
 using System;
+using System.Collections.Generic;
 using Txt = Periapsis.Data.Localization.OwnText;
 using System.IO;
 using Godot;
@@ -96,6 +97,7 @@ public partial class BootFlow : Node
     {
         // Plan 641: the log is kept in memory from the first moment ("Report bug" reads its tail); its first line is the build's version and the machine.
         LogRing.Start();
+        BootTimeline.Mark("start of the head's boot");
         WheelGuard.Install(GetTree());
         _args = OS.GetCmdlineUserArgs();
         // Plan 1541: -harness before the "--" separator is ignored by the engine; never show the menu for it: hide the window, say so, quit.
@@ -154,7 +156,7 @@ public partial class BootFlow : Node
         var harness = ReadArg("-harness");
         // Plan 273: the settings file, with the harness rule (a scripted run never reads or writes the player's own file), applied to the window now and on every change.
         _settings = SettingsService.Open(ReadArg("-game-settings"), harness is null ? null : ReadArg("-out") ?? OS.GetUserDataDir());
-        RecordLoadedMods(); // plan 1805: the set this start loaded is the one the next start loads
+        BootTimeline.Mark("settings read");
         // Plan 718: the self-updater (a scripted run checks nothing unless it names a fake server).
         _updates = new Updates.UpdateService(_settings, Updates.UpdateEnvironment.Create(_args, _settings, harness is not null));
         _updates.OfferFound += OnUpdateOffer;
@@ -200,6 +202,14 @@ public partial class BootFlow : Node
         // Plan 420: the loading screen is the player's; a scripted run loads in one go unless PERIAPSIS_LOADING=on.
         // (A flow scenario goes through the menu even with -install and -harness on the line; only the loading scenario shows the screen of the scenarios.)
         _loadingEnabled = LoadingScreen.EnabledFor(bootHarness ? !string.Equals(harness, LoadingCheck.Scenario, StringComparison.OrdinalIgnoreCase) : HasDirectArgument());
+        // Plan 2174: a player's start (and the loading scenario) reads the mod libraries and opens the menu behind the boot screen, a step a frame; every other start does the same work here, in one go.
+        var stagedBoot = _loadingEnabled && !LoadingMode.Legacy && (bootHarness || !HasDirectArgument());
+        if (!stagedBoot)
+        {
+            ResolveLoadOrder();
+            RecordLoadedMods(); // plan 1805: the set this start loaded is the one the next start loads
+        }
+        BootTimeline.Mark("display applied");
         // Plan 420: the methods of the sim, the data layer and this head are compiled on a background thread from the first moment (the start menu and the install picker are idle time for it); a load
         // used to start it, and the first frames of the scene then waited on the compiler.
         if (_loadingEnabled && !LoadingMode.Legacy)
@@ -256,7 +266,78 @@ public partial class BootFlow : Node
             _check = (IBootFlowCheck)check;
             AddChild(check);
         }
+        // Plan 2174: the first frame is drawn with the boot screen on it; the mod libraries, the install check and the menu follow as steps of it.
+        GetTree().ProcessFrame += MarkFirstFrame;
+        if (stagedBoot)
+            BeginBoot();
+        else
+            Route();
+    }
+
+    private void MarkFirstFrame()
+    {
+        GetTree().ProcessFrame -= MarkFirstFrame;
+        BootTimeline.Mark("first frame");
+    }
+
+    private int _bootLibrariesDone, _bootLibrariesTotal;
+    private void BeginBoot()
+    {
+        var screen = LoadingScreen.Begin(this, "Periapsis", LoadingScreen.DimOpaque);
+        screen.Drive(BootSteps(),
+            () =>
+            {
+                screen.Finish();
+                LoadTimeline.Complete();
+                BootTimeline.Mark("boot screen done");
+            },
+            ex =>
+            {
+                // A failed step must not leave a screen nobody can leave: say so, and take the plain route to the menu or the picker.
+                GD.PushError($"[Periapsis.Godot] the staged boot failed ({ex.GetType().Name}: {ex.Message}); continuing without it");
+                screen.Finish();
+                ResolveLoadOrder();
+                RecordLoadedMods();
+                Route();
+            });
+    }
+
+    /// <summary>Plan 2174: what the start does behind the boot screen, one named step at a time.</summary>
+    private IEnumerable<LoadStep> BootSteps()
+    {
+        yield return new LoadStep(0.05, Txt.Get("#PERI_boot_reading_settings"));
+        // The mod libraries: every installed mod's DLL headers, on all cores, with the count on the screen.
+        Periapsis.ModHost.Native.ModDependencies.Progress = (done, total) =>
+        {
+            System.Threading.Volatile.Write(ref _bootLibrariesTotal, total);
+            System.Threading.Volatile.Write(ref _bootLibrariesDone, done);
+        };
+        var libraries = System.Threading.Tasks.Task.Run(ResolveLoadOrder);
+        var lastTenth = -1;
+        while (!libraries.IsCompleted)
+        {
+            var done = System.Threading.Volatile.Read(ref _bootLibrariesDone);
+            var total = System.Threading.Volatile.Read(ref _bootLibrariesTotal);
+            var tenth = total > 0 ? done * 10 / total : 0;
+            if (total > 0 && tenth != lastTenth)
+            {
+                lastTenth = tenth;
+                yield return new LoadStep(0.10 + 0.70 * done / total, Txt.Get("#PERI_boot_mod_libraries_x", done.ToString(System.Globalization.CultureInfo.InvariantCulture), total.ToString(System.Globalization.CultureInfo.InvariantCulture)), 0.80);
+            }
+            else
+                yield return LoadStep.Wait;
+        }
+        Periapsis.ModHost.Native.ModDependencies.Progress = null;
+        libraries.GetAwaiter().GetResult(); // a failure of the read is the boot's failure
+        BootTimeline.Mark("mod libraries read");
+        yield return new LoadStep(0.85, Txt.Get("#PERI_boot_opening_menu"));
+        // Diagnostic: PERIAPSIS_BOOT_SHOT=<file.png> saves the picture on screen now (the screen has drawn the step "Opening the start menu"), for the owner to see the boot screen mid-way.
+        if (System.Environment.GetEnvironmentVariable("PERIAPSIS_BOOT_SHOT") is { Length: > 0 } shotPath)
+            GetViewport().GetTexture().GetImage().SavePng(shotPath);
+        RecordLoadedMods(); // plan 1805: the set this start loaded is the one the next start loads
         Route();
+        BootTimeline.Mark("menu built");
+        yield return new LoadStep(1.0, null);
     }
 
     /// <summary>
@@ -652,15 +733,48 @@ public partial class BootFlow : Node
     /// <summary>Plan 402: the install's words for the mode cards and difficulty page, read once per install folder.</summary>
     private CareerTexts CareerTextsForInstall()
     {
-        if (_careerTexts is null || !string.Equals(_careerTextsRoot, _installRoot, StringComparison.Ordinal))
+        lock (_menuDataLock)
         {
-            string? error = null;
-            _careerTexts = _installRoot is null ? new CareerTexts(null) : CareerTexts.Load(_installRoot, out error);
-            _careerTextsRoot = _installRoot;
-            if (error is not null)
-                GD.PushWarning("[Periapsis.Godot] the install's dictionary could not be read for the mode picker: " + error);
+            if (_careerTexts is null || !string.Equals(_careerTextsRoot, _installRoot, StringComparison.Ordinal))
+            {
+                string? error = null;
+                _careerTexts = _installRoot is null ? new CareerTexts(null) : CareerTexts.Load(_installRoot, out error);
+                _careerTextsRoot = _installRoot;
+                if (error is not null)
+                    GD.PushWarning("[Periapsis.Godot] the install's dictionary could not be read for the mode picker: " + error);
+            }
+            return _careerTexts;
         }
-        return _careerTexts;
+    }
+
+    private readonly object _menuDataLock = new();
+    private readonly object _modInfoLock = new();
+
+    /// <summary>
+    /// Plan 2174: reads the career words (they wait for the config database) and the mod scan on a worker and hands them to the menu on the main thread; the menu is on screen meanwhile.
+    /// </summary>
+    private void StartMenuData(StartMenu menu)
+    {
+        System.Threading.Tasks.Task.Run(() =>
+        {
+            var texts = CareerTextsForInstall();
+            BootTimeline.Mark("career texts read (menu data)");
+            var info = ModInfo();
+            BootTimeline.Mark("mod scan read (menu data)");
+            return (texts, info);
+        }).ContinueWith(task => Callable.From(() =>
+        {
+            if (!IsInstanceValid(menu))
+                return;
+            if (task.IsCompletedSuccessfully)
+                menu.SetData(task.Result.texts, task.Result.info);
+            else
+            {
+                GD.PushError($"[Periapsis.Godot] the menu's data could not be read in the background ({task.Exception?.GetBaseException().Message}); reading it here");
+                menu.SetData(CareerTextsForInstall(), ModInfo());
+            }
+            BootTimeline.Mark("menu data in the menu");
+        }).CallDeferred());
     }
 
     private MusicPlayer? _menuMusic;
@@ -709,8 +823,14 @@ public partial class BootFlow : Node
             AddBackdrop();
         // Plan 1802: the mods page shows the enabled set as saved now (what the next start loads), read from the settings this menu was made with.
         // Plan 2029: the bundled mods' ticks start from the saved switch (what the next start loads), and a tick is saved at once.
-        var menu = new StartMenu(folder, CareerTextsForInstall()) { TransparentBackdrop = scene, ModInfo = ModInfo(), SavedEnabledMods = EnabledModsSettings.Read(_settings.Current) ?? ModSet.NoneOf,
-            SavedDisabledBundled = BundledModsSettings.Read(_settings.Current) };
+        // Plan 2174: a player's menu is built at once and gets the career words and the mod scan when a worker has read them (a cold start waits tens of seconds for the config database);
+        // a scripted run builds it with both, as before.
+        var deferData = _loadingEnabled && !LoadingMode.Legacy;
+        var menu = deferData
+            ? new StartMenu(folder, null, deferData: true) { TransparentBackdrop = scene, SavedEnabledMods = EnabledModsSettings.Read(_settings.Current) ?? ModSet.NoneOf,
+                SavedDisabledBundled = BundledModsSettings.Read(_settings.Current) }
+            : new StartMenu(folder, CareerTextsForInstall()) { TransparentBackdrop = scene, ModInfo = ModInfo(), SavedEnabledMods = EnabledModsSettings.Read(_settings.Current) ?? ModSet.NoneOf,
+                SavedDisabledBundled = BundledModsSettings.Read(_settings.Current) };
         menu.RestartWithModsRequested += mods => RestartWith(mods, null, null);
         menu.EnabledModsChanged += SaveEnabledMods; // plan 1746
         menu.OrderPlan = () => ModOrderPlanOf(ModInfo()); // plan 2008: the page's order, from the saved order and the defaults now
@@ -778,6 +898,8 @@ public partial class BootFlow : Node
         menu.ExitRequested += () => GetTree().Quit();
         _layer.AddChild(menu);
         _screen = menu;
+        if (menu.DataPending || deferData)
+            StartMenuData(menu);
         if (_menuScene is not null && System.Environment.GetEnvironmentVariable("PERIAPSIS_MENU_SHOT") is { Length: > 0 } shotPath)
             AddChild(new MenuShot(this, menu, _menuScene, shotPath, System.Environment.GetEnvironmentVariable("PERIAPSIS_MENU_SHOT_PAGE")));
         if (message is not null)
