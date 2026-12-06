@@ -401,6 +401,85 @@ public sealed class UpdaterTests : IDisposable
         Assert.Single(launched);
     }
 
+    private static void HeldFolder(string from, string to) => throw new IOException("held by a scanner");
+
+    [Fact]
+    public void A_swap_whose_backup_cannot_be_filed_still_counts_as_done_and_the_old_build_is_findable()
+    {
+        var install = MakeBuild("install", "2026.10.01.1");
+        var staged = MakeBuild("staged", "2026.11.03.1");
+        var backupRoot = Path.Combine(_root, "backup");
+        var filed = UpdateInstaller.Swap(install, staged, backupRoot, "2026.10.01.1", 2, 1, HeldFolder);
+        Assert.False(filed);
+        Assert.Equal("lib 2026.11.03.1", File.ReadAllText(Path.Combine(install, "data", "lib.dll")));
+        var backup = UpdateInstaller.FindBackup(backupRoot, "install");
+        Assert.NotNull(backup);
+        Assert.Equal("lib 2026.10.01.1", File.ReadAllText(Path.Combine(backup!.Value.Unit, "data", "lib.dll")));
+    }
+
+    [Fact]
+    public void Apply_starts_the_game_and_writes_the_result_when_filing_the_backup_failed_or_the_swap_threw()
+    {
+        var install = MakeBuild("install", "2026.10.01.1");
+        var staged = MakeBuild("staged", "2026.11.03.1");
+        var updates = Path.Combine(_root, "Updates");
+        var request = new UpdateApplyRequest
+        {
+            InstallUnit = install, NewUnit = staged, BackupRoot = Path.Combine(updates, "backup"), FromVersion = "2026.10.01.1", ToVersion = "2026.11.03.1",
+            Platform = UpdatePlatform.Windows, UpdatesRoot = updates,
+        };
+        var launched = new List<string>();
+        var result = UpdateApplier.Apply(request, exe =>
+        {
+            launched.Add(exe);
+            return null;
+        }, null, (i, n, b, l) => UpdateInstaller.Swap(i, n, b, l, 2, 1, HeldFolder));
+        Assert.Equal(UpdateResult.Ok, result.Result);
+        Assert.Equal(UpdateResult.Ok, UpdateResult.Load(updates)!.Result);
+        Assert.Single(launched);
+
+        // An unexpected (not UpdateException) failure: Failed is recorded and the installed build is started.
+        launched.Clear();
+        var failed = UpdateApplier.Apply(request, exe =>
+        {
+            launched.Add(exe);
+            return null;
+        }, null, (i, n, b, l) => throw new InvalidOperationException("boom"));
+        Assert.Equal(UpdateResult.Failed, failed.Result);
+        Assert.Contains("boom", UpdateResult.Load(updates)!.Message);
+        Assert.Single(launched);
+
+        // A launch that throws never escapes either.
+        var thrown = UpdateApplier.Apply(request, _ => throw new InvalidOperationException("no start"), null, (i, n, b, l) => true);
+        Assert.Equal(UpdateResult.Ok, thrown.Result);
+    }
+
+    [Fact]
+    public void A_later_swap_with_a_leftover_swap_folder_keeps_one_previous_build_and_loses_nothing()
+    {
+        var install = MakeBuild("install", "2026.10.01.1");
+        var backupRoot = Path.Combine(_root, "backup");
+        Assert.False(UpdateInstaller.Swap(install, MakeBuild("new1", "2026.11.03.1"), backupRoot, "2026.10.01.1", 2, 1, HeldFolder));
+
+        // The next swap fails to file again: the leftover is set aside, the new old build is the one in _swap.
+        Assert.False(UpdateInstaller.Swap(install, MakeBuild("new2", "2026.11.10.1"), backupRoot, "2026.11.03.1", 2, 1, HeldFolder));
+        Assert.Equal("lib 2026.11.10.1", File.ReadAllText(Path.Combine(install, "data", "lib.dll")));
+        Assert.Single(Directory.GetDirectories(backupRoot));
+        Assert.Equal("lib 2026.11.03.1", File.ReadAllText(Path.Combine(UpdateInstaller.FindBackup(backupRoot, "install")!.Value.Unit, "data", "lib.dll")));
+
+        // A normal swap then files properly and exactly one labelled previous build remains.
+        Assert.True(UpdateInstaller.Swap(install, MakeBuild("new3", "2026.11.17.1"), backupRoot, "2026.11.10.1", 1, 1));
+        var kept = Directory.GetDirectories(backupRoot);
+        Assert.Single(kept);
+        Assert.Equal("2026.11.10.1", Path.GetFileName(kept[0]));
+
+        // A restore taken from a leftover _swap build works: the unit lives in the folder the swap sets aside.
+        Assert.False(UpdateInstaller.Swap(install, MakeBuild("new4", "2026.11.24.1"), backupRoot, "2026.11.17.1", 2, 1, HeldFolder));
+        var back = UpdateInstaller.FindBackup(backupRoot, "install")!.Value;
+        Assert.True(UpdateInstaller.Swap(install, back.Unit, backupRoot, "2026.11.24.1", 1, 1));
+        Assert.Equal("lib 2026.11.17.1", File.ReadAllText(Path.Combine(install, "data", "lib.dll")));
+    }
+
     [Fact]
     public void The_install_unit_is_the_folder_or_the_macos_bundle()
     {

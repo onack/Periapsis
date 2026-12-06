@@ -1,8 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 Onack and the Periapsis contributors
 using System.Diagnostics;
+using System.Runtime.CompilerServices;
 using Newtonsoft.Json;
 using Txt = Periapsis.Data.Localization.OwnText;
+
+[assembly: InternalsVisibleTo("Periapsis.Sim.Tests")]
 
 namespace Periapsis.Sim.Updates;
 
@@ -158,15 +161,43 @@ public static class UpdateInstaller
     /// build, any older backup is deleted once the swap worked) and the new one takes its place. A failure puts the installed build back and throws <see cref="UpdateException"/>. The
     /// new unit is moved, so it is gone from where it was. Retries a few seconds on Windows, where antivirus or an open window can hold a folder for a moment.
     /// </summary>
-    public static void Swap(string installUnit, string newUnit, string backupRoot, string fromLabel, int attempts = 20, int waitMilliseconds = 500)
+    /// <remarks>
+    /// Plan 2175: once the new build is in place the update is done. Filing the old build under its label can still fail (antivirus holding the just-moved files); that is retried and, if it still
+    /// fails, the old build stays in <c>_swap</c>, which <see cref="FindBackup"/> accepts, and the method returns false instead of throwing. A <c>_swap</c> left by an earlier run is set aside
+    /// (never deleted first) and removed only after this swap worked, so the only copy of a previous build is never lost.
+    /// </remarks>
+    /// <returns>True when the old build was filed under its label; false when it was left in <c>_swap</c>.</returns>
+    public static bool Swap(string installUnit, string newUnit, string backupRoot, string fromLabel, int attempts = 20, int waitMilliseconds = 500)
+        => Swap(installUnit, newUnit, backupRoot, fromLabel, attempts, waitMilliseconds, Directory.Move);
+
+    /// <summary>The swap with the final folder rename injectable (test seam for a held folder).</summary>
+    internal static bool Swap(string installUnit, string newUnit, string backupRoot, string fromLabel, int attempts, int waitMilliseconds, Action<string, string> fileAway)
     {
         installUnit = installUnit.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
         var unitName = Path.GetFileName(installUnit);
-        var holding = Path.Combine(backupRoot, "_swap");
+        var holding = Path.Combine(backupRoot, HoldingName);
         var heldCopy = Path.Combine(holding, unitName);
         Directory.CreateDirectory(backupRoot);
         if (Directory.Exists(holding))
-            Directory.Delete(holding, recursive: true);
+        {
+            // A leftover from a swap that could not file its backup: it may be the only previous build, and the new build may even be inside it (a restore).
+            // Set it aside; the "older backups" step below deletes it once this swap worked.
+            var stale = Path.Combine(backupRoot, StalePrefix + Guid.NewGuid().ToString("N"));
+            try
+            {
+                Directory.Move(holding, stale);
+                var holdingFull = Path.GetFullPath(holding) + Path.DirectorySeparatorChar;
+                if (Path.GetFullPath(newUnit).StartsWith(holdingFull, StringComparison.OrdinalIgnoreCase))
+                    newUnit = Path.Combine(stale, Path.GetFullPath(newUnit).Substring(holdingFull.Length));
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                var inside = Path.GetFullPath(newUnit).StartsWith(Path.GetFullPath(holding) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
+                if (inside)
+                    throw new UpdateException(Txt.Get("#PERI_upd_move_failed"), ex);
+                Directory.Delete(holding, recursive: true);
+            }
+        }
         Directory.CreateDirectory(holding);
 
         Retry(() => MoveDirectory(installUnit, heldCopy), attempts, waitMilliseconds, Txt.Get("#PERI_upd_move_failed"));
@@ -182,28 +213,58 @@ public static class UpdateInstaller
             TryDeleteDirectory(holding);
             throw new UpdateException(Txt.Get("#PERI_upd_put_failed"), ex);
         }
-        foreach (var old in Directory.EnumerateDirectories(backupRoot).Where(d => !string.Equals(Path.GetFileName(d), "_swap", StringComparison.Ordinal)))
-            TryDeleteDirectory(old);
+        // The new build is in place. Nothing below may fail the update.
+        try
+        {
+            foreach (var old in Directory.EnumerateDirectories(backupRoot).Where(d => !string.Equals(Path.GetFileName(d), HoldingName, StringComparison.Ordinal)))
+                TryDeleteDirectory(old);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+        }
         var label = string.IsNullOrWhiteSpace(fromLabel) ? "previous" : SafeName(fromLabel);
         var kept = Path.Combine(backupRoot, label);
-        if (Directory.Exists(kept))
-            TryDeleteDirectory(kept);
-        Directory.Move(holding, kept);
+        try
+        {
+            Retry(() =>
+            {
+                if (Directory.Exists(kept))
+                    TryDeleteDirectory(kept);
+                fileAway(holding, kept);
+            }, attempts, waitMilliseconds, Txt.Get("#PERI_upd_move_failed"));
+            return true;
+        }
+        catch (UpdateException)
+        {
+            // The old build stays in _swap, which FindBackup accepts.
+            return false;
+        }
     }
+
+    private const string HoldingName = "_swap";
+    private const string StalePrefix = "_stale-";
 
     /// <summary>The previous build kept by <see cref="Swap"/> (the unit inside its folder), its version label, or null when there is none.</summary>
     public static (string Unit, string Label)? FindBackup(string backupRoot, string unitName)
     {
         if (!Directory.Exists(backupRoot))
             return null;
-        foreach (var dir in Directory.EnumerateDirectories(backupRoot).OrderBy(d => d, StringComparer.Ordinal))
+        // Plan 2175: a build left in _swap (its labelled filing failed) is the newest previous build, so it comes first; then the labelled one; then a set-aside leftover.
+        var holdingUnit = Path.Combine(backupRoot, HoldingName, unitName);
+        if (Directory.Exists(holdingUnit))
+            return (holdingUnit, "previous");
+        var dirs = Directory.EnumerateDirectories(backupRoot).OrderBy(d => d, StringComparer.Ordinal).ToList();
+        foreach (var dir in dirs.Where(d => !Path.GetFileName(d).StartsWith("_", StringComparison.Ordinal)))
         {
-            var label = Path.GetFileName(dir);
-            if (string.Equals(label, "_swap", StringComparison.Ordinal))
-                continue;
             var unit = Path.Combine(dir, unitName);
             if (Directory.Exists(unit))
-                return (unit, label);
+                return (unit, Path.GetFileName(dir));
+        }
+        foreach (var dir in dirs.Where(d => Path.GetFileName(d).StartsWith(StalePrefix, StringComparison.Ordinal)))
+        {
+            var unit = Path.Combine(dir, unitName);
+            if (Directory.Exists(unit))
+                return (unit, "previous");
         }
         return null;
     }

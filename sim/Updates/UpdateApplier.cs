@@ -135,6 +135,13 @@ public static class UpdateApplier
     /// <param name="request">What to do.</param>
     /// <param name="launch">Starts the executable at the path and returns its process (null when it could not be started, or in a test).</param>
     public static UpdateResult Apply(UpdateApplyRequest request, Func<string, Process?> launch, Action<string>? log = null)
+        => Apply(request, launch, log, (install, staged, backups, label) => UpdateInstaller.Swap(install, staged, backups, label));
+
+    /// <summary>
+    /// Plan 2175: the game is started again whatever fails once the parent has exited. An unexpected exception in the swap becomes a Failed result (the installed build, old or new, is started);
+    /// one after the swap leaves the update counted as done with a note.
+    /// </summary>
+    internal static UpdateResult Apply(UpdateApplyRequest request, Func<string, Process?> launch, Action<string>? log, Func<string, string, string, string, bool> swap)
     {
         log ??= _ => { };
         var result = new UpdateResult { From = request.FromVersion, To = request.ToVersion, TimeUtc = DateTime.UtcNow.ToString("o", System.Globalization.CultureInfo.InvariantCulture) };
@@ -144,33 +151,55 @@ public static class UpdateApplier
         {
             File.Delete(markerPath);
         }
-        catch (IOException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
         }
 
+        var note = "";
         try
         {
-            UpdateInstaller.Swap(request.InstallUnit, request.NewUnit, request.BackupRoot, request.FromVersion);
+            if (!swap(request.InstallUnit, request.NewUnit, request.BackupRoot, request.FromVersion))
+            {
+                log("the old build could not be filed as the backup; it stays in the swap folder");
+                note = " (backup left in the swap folder)";
+            }
         }
-        catch (UpdateException ex)
+        catch (Exception ex) when (!IsFatal(ex))
         {
             log("swap failed: " + ex.Message);
             result.Result = UpdateResult.Failed;
-            result.Message = ex.Message;
-            result.Save(request.UpdatesRoot);
-            StartInstalled(request, launch);
+            result.Message = ex is UpdateException ? ex.Message : ex.GetType().Name + ": " + ex.Message;
+            TrySave(result, request, log);
+            StartInstalled(request, launch, log);
             return result;
         }
-        if (request.Platform == UpdatePlatform.MacOS)
-            UpdateInstaller.RunTool("xattr", new[] { "-dr", "com.apple.quarantine", request.InstallUnit }, ignoreFailure: true);
+        try
+        {
+            if (request.Platform == UpdatePlatform.MacOS)
+                UpdateInstaller.RunTool("xattr", new[] { "-dr", "com.apple.quarantine", request.InstallUnit }, ignoreFailure: true);
+        }
+        catch (Exception ex) when (!IsFatal(ex))
+        {
+            log("could not clear the quarantine flag: " + ex.Message);
+        }
         result.Result = UpdateResult.Ok;
-        result.Message = Txt.Get("#PERI_upd_updated_to", request.ToVersion);
-        result.Save(request.UpdatesRoot);
+        result.Message = Txt.Get("#PERI_upd_updated_to", request.ToVersion) + note;
+        TrySave(result, request, log);
 
-        var process = StartInstalled(request, launch);
+        var process = StartInstalled(request, launch, log);
         if (request.Restore || process is null)
             return result;
-        if (!WatchStart(process, markerPath, request.ToVersion, request.WatchSeconds))
+        bool started;
+        try
+        {
+            started = WatchStart(process, markerPath, request.ToVersion, request.WatchSeconds);
+        }
+        catch (Exception ex) when (!IsFatal(ex))
+        {
+            log("watching the new build failed: " + ex.Message);
+            return result;
+        }
+        if (!started)
         {
             log("the new build did not start; rolling back");
             try
@@ -181,25 +210,49 @@ public static class UpdateApplier
                     UpdateInstaller.Swap(request.InstallUnit, kept.Unit, request.BackupRoot, request.ToVersion);
                     result.Result = UpdateResult.Restored;
                     result.Message = Txt.Get("#PERI_upd_restored", request.ToVersion, request.FromVersion);
-                    result.Save(request.UpdatesRoot);
-                    StartInstalled(request, launch);
+                    TrySave(result, request, log);
+                    StartInstalled(request, launch, log);
                 }
             }
-            catch (UpdateException ex)
+            catch (Exception ex) when (!IsFatal(ex))
             {
                 log("rollback failed: " + ex.Message);
                 result.Result = UpdateResult.Failed;
                 result.Message = Txt.Get("#PERI_upd_restore_failed", request.ToVersion, ex.Message);
-                result.Save(request.UpdatesRoot);
+                TrySave(result, request, log);
+                StartInstalled(request, launch, log);
             }
         }
         return result;
     }
 
-    private static Process? StartInstalled(UpdateApplyRequest request, Func<string, Process?> launch)
+    private static bool IsFatal(Exception ex) => ex is OutOfMemoryException or StackOverflowException or AccessViolationException;
+
+    // Writing the result must never stop the game from being started.
+    private static void TrySave(UpdateResult result, UpdateApplyRequest request, Action<string> log)
     {
-        var exe = UpdateInstaller.FindExecutable(request.InstallUnit, request.Platform);
-        return exe is null ? null : launch(exe);
+        try
+        {
+            result.Save(request.UpdatesRoot);
+        }
+        catch (Exception ex) when (!IsFatal(ex))
+        {
+            log("could not write " + UpdateResult.FileName + ": " + ex.Message);
+        }
+    }
+
+    private static Process? StartInstalled(UpdateApplyRequest request, Func<string, Process?> launch, Action<string>? log = null)
+    {
+        try
+        {
+            var exe = UpdateInstaller.FindExecutable(request.InstallUnit, request.Platform);
+            return exe is null ? null : launch(exe);
+        }
+        catch (Exception ex) when (!IsFatal(ex))
+        {
+            log?.Invoke("could not start the installed build: " + ex.Message);
+            return null;
+        }
     }
 
     // True when the marker for this version appeared; false when the process ended first (or the time ran out with the process gone).

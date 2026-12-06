@@ -31,9 +31,21 @@ public static class UpdateApplyMode
             exitCode = 2;
             return true;
         }
-        var result = UpdateApplier.Apply(request, Launch, log: text => GD.Print("[Periapsis.Godot] apply-update: " + text));
-        GD.Print("[Periapsis.Godot] apply-update: " + result.Result + ": " + result.Message);
-        exitCode = result.Result == UpdateResult.Failed ? 1 : 0;
+        try
+        {
+            var result = UpdateApplier.Apply(request, Launch, log: text => GD.Print("[Periapsis.Godot] apply-update: " + text));
+            GD.Print("[Periapsis.Godot] apply-update: " + result.Result + ": " + result.Message);
+            exitCode = result.Result == UpdateResult.Failed ? 1 : 0;
+        }
+        catch (Exception ex)
+        {
+            // Plan 2175: whatever went wrong, the player's game is started again.
+            GD.PushError("[Periapsis.Godot] apply-update: unexpected " + ex);
+            exitCode = 1;
+            var exe = UpdateInstaller.FindExecutable(request.InstallUnit, request.Platform);
+            if (exe is not null)
+                Launch(exe);
+        }
         return true;
     }
 
