@@ -10,14 +10,6 @@ switches, the Community Category Kit icons and part lists, the backpack flag, th
 after a resume, FAR's CountPixels line, the Aeris 4A on the runway (stock), and Custom Barn Kit prices and part limits. What it found
 is in `known-bugs.md` and `backlog/modded-startup-log-clean.md`.
 
-## Your machine and your feel
-
-- [ ] **Kerbal Changelog remembers its settings** after a quit and restart. The harness writes mod settings to its own overlay, so it
-  cannot show this; a normal game can. Plan 2163.
-- [ ] **Clouds up close (EVE).** Fly low over a spot with cloud cover: the detail texture shows and fades with distance. The harness
-  could not get near a cloud (none over the pad). Plan 2156.
-- [ ] **Updater.** Settings, Updates, Check now finds and offers a newer build, and an update installs (needs a real release).
-
 ## Compared with the original
 
 - [ ] **Near Future blanket arm.** With the arm alone beside a probe on the pad, the craft tips over on the 10 m deck (about 62 degrees in
