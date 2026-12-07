@@ -18,6 +18,7 @@ is in `known-bugs.md` and `backlog/modded-startup-log-clean.md`.
 
 ## Your design calls
 
-- [ ] **Person's EVA menu** (plan 2167). Board and Grab ladder are now keys only (B and F, no on-screen ladder prompt yet), and Board is
-  also gone from a pod's own menu: say if you want it back there. Open calls listed in `docs/plans/2167-eva-context-menu.md`: keys-only
-  for Plant flag, Jetpack, Lamp and Open parachute; the greyed rows; the "board the craft to use this" rows on parts.
+- [ ] **Person's EVA menu** (plan 2167; Board and Grab ladder keys-only was the owner's own decision and is done). Still open, listed in
+  `docs/plans/2167-eva-context-menu.md`: keep or drop the menu rows for Plant flag, Jetpack, Lamp and Open parachute (each has a key;
+  the plan recommends keeping Plant flag); hide the greyed "Perform EVA Science" row while the person has no kit; the "board the craft
+  to use this" rows on parts.
