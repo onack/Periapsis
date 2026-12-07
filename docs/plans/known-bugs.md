@@ -70,10 +70,6 @@ the effect must come back without the addon (for example a host-side switch read
 
 `KKAOSS_drill`, `KKAOSS_CrossSection_g` and `KKAOSS_corridor_4` run the same `ModuleKPBSCorridorNodes` as `KKAOSS_corridor_6`, and the editor now reports their hidden objects (plan 1766, `-mods-kpbs-mesh`). Whether those sets match the original game is not checked: the drill's `Base_Front` and the cross-section's corner objects are hidden even with nothing attached, and the rule behind that (`replaceNodeNames`, `showAllWithNoAttachment`) is not verified.
 
-### The Near Future 'Halo' blanket array topples off the pad; in the original it stands - [verified]
-
-A probe core with `nfs-panel-deploying-blanket-arm-1` (OKEB-150R 'Halo', stowed mesh 12.9 x 14.4 x 13.7 m reaching 11.4 m under its origin, about 15 times the probe's mass) beside it, set on the pad: in Periapsis it tilts from the first seconds, is 62 degrees off the vertical after 7 s and lies on the apron 6 m lower (`DeployableArmPadFlightTests` prints the tilt). In the original the same craft stays standing (owner, 2026-12-07). With the array carrying almost all the mass, this is how the stowed array itself meets the deck: our hull is its drawn mesh points (`PartHullPoints`, clamped by `SupportPointCache`), and the original's colliders for the part evidently support it where ours do not (a mesh point under the deck edge, or the mount point's offset). Start by comparing the support points under the craft's centre of mass with the deck outline. Without the collision world (a session that never attached one) the same craft falls to the terrain and is destroyed ("Impact at 17 m/s"); a head always attaches it.
-
 ### Editor loose parts are lost on quit, reopen and save under a name (plan 1716 left this) - [verified]
 
 A part left loose in the VAB or SPH (not connected to the craft) survives a launch and a revert to the building (plan 1716
