@@ -15,10 +15,6 @@ is in `known-bugs.md` and `backlog/modded-startup-log-clean.md`.
 - [ ] **Runway size at level 1 with Custom Barn Kit.** The mod gives the runway 15 x 20 x 15 m, read here as width x height x length.
   Try a plane about 18 m long on the level-1 runway: if the original allows it and Periapsis refuses it ("length 18 m: the Runway
   (level 1) takes 15 m"), the axis order is wrong. Plan 2160.
-- [ ] **Leaving a passenger cabin on a stock plane.** A blocked hatch now refuses Go EVA ("Hatch is obstructed", plan 2170). The Mk1 crew
-  cabin's hatch is on its end face (the model's own airlock), so on Albatross 3, Slim Shuttle 2, Skywinder AE1 and Velociteze the part
-  stacked there blocks it and nobody can leave that cabin. Can a person leave it in the original? If yes, say so: our blocking boxes
-  are then too coarse there.
 
 ## Your design calls
 
