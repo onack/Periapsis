@@ -12,8 +12,6 @@ is in `known-bugs.md` and `backlog/modded-startup-log-clean.md`.
 
 ## Compared with the original
 
-- [ ] **Near Future blanket arm.** With the arm alone beside a probe on the pad, the craft tips over on the 10 m deck (about 62 degrees in
-  7 s) without breaking: does the original do the same? Plan 2153.
 - [ ] **Runway size at level 1 with Custom Barn Kit.** The mod gives the runway 15 x 20 x 15 m, read here as width x height x length.
   Try a plane about 18 m long on the level-1 runway: if the original allows it and Periapsis refuses it ("length 18 m: the Runway
   (level 1) takes 15 m"), the axis order is wrong. Plan 2160.
