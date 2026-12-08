@@ -4,6 +4,7 @@ using System;
 using System.Collections.Generic;
 using Txt = Periapsis.Data.Localization.OwnText;
 using System.IO;
+using System.Linq;
 using Godot;
 using Periapsis.Data.Content;
 using Periapsis.Data.Settings;
@@ -1030,7 +1031,7 @@ public partial class BootFlow : Node
             return preferred;
         if (!Directory.Exists(vab))
             return null;
-        var crafts = Directory.GetFiles(vab, "*.craft");
+        var crafts = Directory.GetFiles(vab, "*.craft").Where(f => !Periapsis.Sim.Craft.EditorLooseParts.IsSidecar(f)).ToArray(); // plan 2189: not a sidecar
         Array.Sort(crafts, StringComparer.OrdinalIgnoreCase);
         return crafts.Length > 0 ? crafts[0] : null;
     }

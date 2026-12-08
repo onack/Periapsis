@@ -57,7 +57,7 @@ public static class SubassemblyLibrary
         var result = new List<SubassemblyInfo>();
         if (!Directory.Exists(folder))
             return result;
-        foreach (var path in Directory.EnumerateFiles(folder, "*.craft", SearchOption.TopDirectoryOnly))
+        foreach (var path in Directory.EnumerateFiles(folder, "*.craft", SearchOption.TopDirectoryOnly).Where(p => !EditorLooseParts.IsSidecar(p)))
         {
             var fallbackName = System.IO.Path.GetFileNameWithoutExtension(path);
             var picture = PicturePathFor(path);

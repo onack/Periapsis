@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 Onack and the Periapsis contributors
 using System;
+using System.IO;
 using System.Linq;
 using Godot;
 using Periapsis.Data.Craft;
@@ -100,8 +101,37 @@ public sealed partial class EditorCheck
         });
         Add(() => Flight is { ActiveEditor.InteriorReady: true } && _stepSeconds > 1.0);
         Do(() => CheckLooseAfterRevert("revert to launch, then to VAB", "editor-loose-after-launch-revert.png"));
+
+        // Plan 2189: the loose tank is saved beside the craft under a name, and comes back when that craft is loaded.
+        Do(() =>
+        {
+            _looseSavedPath = Editor.Save("Loose harness");
+            var saved = _looseSavedPath is not null && File.Exists(_looseSavedPath);
+            Check(saved && File.Exists(EditorLooseParts.SidecarPathFor(_looseSavedPath!)), "the named save must write the loose tank's sidecar beside the craft");
+            Editor.PartWindows.CloseAll();
+            Editor.Placement.Cancel();
+            Editor.Draft.Clear();
+            Editor.Scene.Rebuild(Editor.Draft);
+            Check(saved && Editor.LoadFile(_looseSavedPath!), "the named craft must load back");
+        });
+        Do(() => CheckLooseAfterRevert("named save, then load", "editor-loose-named-load.png"));
+
+        // Plan 2189: the building's autosave carries the loose tank too, so entering the building again brings it back.
+        Do(() =>
+        {
+            var autosave = Editor.WriteAutosave();
+            Check(autosave is not null && File.Exists(EditorLooseParts.SidecarPathFor(autosave)), "the autosave must write the loose tank's sidecar");
+            Editor.Draft.Clear();
+            Editor.Scene.Rebuild(Editor.Draft);
+            Check(Editor.RestoreAutosave(), "entering the building must restore the autosave");
+            Editor.FrameDraft(); // the picture shows the loose part too: the camera centres on every entry, loose ones included
+            Editor.Scene.Camera.Distance *= 3.0; // and from far enough back that the loose tank is in the frame, not above it
+        });
+        Do(() => CheckLooseAfterRevert("autosave restored", "editor-loose-autosave.png"));
         Do(Finish);
     }
+
+    private string? _looseSavedPath;
 
     /// <summary>The loose tank is back after a revert to the building: one loose part of the kind at the place it was dropped, and the craft stands as it was (two parts).</summary>
     private void CheckLooseAfterRevert(string label, string shot)

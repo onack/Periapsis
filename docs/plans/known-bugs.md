@@ -39,14 +39,6 @@ laps are in `docs/plans/2095-load-bootstrap-cost.md`, "On the mod branch"): whol
 The first bullet is the candidate: start `LoadedLoader()` on a pool thread while the menu is up (its 4.3 s `InstallIfEnabled` is the longest frame of the whole load now). (The laptop reading of plan 1841, 60 s with height maps 12 to 16 s, overlays 9 to 14 s, bodies 6 s, patches 3.7 s,
 was not reproduced here: those are read-ahead or hub-frame costs on this machine.)
 
-### Editor loose parts are lost on quit, reopen and save under a name (plan 1716 left this) - [verified]
-
-A part left loose in the VAB or SPH (not connected to the craft) survives a launch and a revert to the building (plan 1716
-keeps it in the launch record). The building's autosave (`autosave-VAB.craft`, written on Return, on quit and on Launch) and
-the saved `.craft` file still drop it: `EditorAssemblyDraftCraftWriter.Write` writes only `CopyConnectedToRoot`. So quitting the
-editor and reopening the building, or saving the craft under a name, loses the loose parts. The fix needs a sidecar file in the
-editor folder or a format decision; the craft file itself must not gain parentless parts (the loader rejects them).
-
 ### Seas of the veiled world and the ocean moon drawn in the home sea's colours - [verified]
 
 Plan 1623 draws water on bodies 3 and 12 (`TerrainDisplayRule.OceanBodyIds`) with the one `WaterShader`, whose shallow and deep colours are the home sea's. The original's seas there are not blue. No colour source has been read from the install yet.

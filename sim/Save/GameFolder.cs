@@ -818,7 +818,9 @@ public sealed class GameFolder
         if (!Directory.Exists(dir))
             return Array.Empty<FileInfo>();
 
+        // Plan 2189: a <craft>.loose.craft sidecar holds a building's loose parts, not a craft of its own.
         return Directory.GetFiles(dir, "*.craft")
+            .Where(f => !Periapsis.Sim.Craft.EditorLooseParts.IsSidecar(f))
             .Select(f => new FileInfo(f))
             .OrderByDescending(f => f.LastWriteTimeUtc)
             .ToList();

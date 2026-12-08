@@ -97,6 +97,7 @@ public static class EditorCraftFiles
         var path = Path.Combine(directory, SanitiseFileName(shipName) + ".craft");
         var document = EditorAssemblyDraftCraftWriter.Write(draft, catalogue, shipName, "", TypeOf(draft.Facility));
         ConfigWriter.WriteFile(document.ToConfigFile(), path);
+        EditorLooseParts.WriteSidecar(draft, catalogue, path); // plan 2189: the loose parts go beside the craft
         return path;
     }
 
@@ -111,6 +112,7 @@ public static class EditorCraftFiles
             Directory.CreateDirectory(directory);
         var document = EditorAssemblyDraftCraftWriter.Write(draft, catalogue, shipName, "", TypeOf(draft.Facility));
         ConfigWriter.WriteFile(document.ToConfigFile(), path);
+        EditorLooseParts.WriteSidecar(draft, catalogue, path); // plan 2189: the loose parts go beside the craft
         return path;
     }
 
@@ -153,6 +155,7 @@ public static class EditorCraftFiles
         var path = AutosavePath(editorDirectory, draft.Facility);
         var document = EditorAssemblyDraftCraftWriter.Write(draft, catalogue, IsUntitled(shipName) ? LaunchShipName : shipName!.Trim(), description);
         ConfigWriter.WriteFile(document.ToConfigFile(), path);
+        EditorLooseParts.WriteSidecar(draft, catalogue, path); // plan 2189: the loose parts go beside the autosave too
         return path;
     }
 
@@ -240,7 +243,9 @@ public static class EditorCraftFiles
         switch (EditorAssemblyDraftCraftLoader.Load(CraftDocument.Parse(parsed.File), catalogue))
         {
             case EditorAssemblyDraftCraftLoader.LoadResult.Success success:
-                warnings = success.Warnings;
+                // Plan 2189: the loose parts saved beside the craft come back with it (their problems are warnings, the craft still loads).
+                EditorLooseParts.RestoreSidecar(success.Draft, catalogue, path, out var looseProblems);
+                warnings = looseProblems.Count == 0 ? success.Warnings : success.Warnings.Concat(looseProblems).ToList();
                 missing = success.Missing ?? MissingPartsReport.None;
                 return success.Draft;
             case EditorAssemblyDraftCraftLoader.LoadResult.Failure failure:

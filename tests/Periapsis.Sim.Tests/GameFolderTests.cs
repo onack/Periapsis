@@ -198,6 +198,22 @@ public class GameFolderTests : IDisposable
     }
 
     [Fact]
+    public void ListCraft_leaves_out_the_loose_parts_sidecar_of_a_craft()
+    {
+        // Plan 2189: <craft>.loose.craft holds a building's loose parts beside the craft; it is not a craft of its own.
+        var slug = _folder.CreateGame("Sidecar Test");
+        var vabDir = _folder.ShipsVabPath(slug);
+        Directory.CreateDirectory(vabDir);
+        File.WriteAllText(Path.Combine(vabDir, "Rocket.craft"), "craft");
+        File.WriteAllText(Path.Combine(vabDir, "Rocket.loose.craft"), "loose");
+
+        var listed = _folder.ListCraft(slug, "VAB");
+
+        Assert.Single(listed);
+        Assert.Equal("Rocket.craft", listed[0].Name);
+    }
+
+    [Fact]
     public void DeleteGame_RemovesOnlyThatGame()
     {
         var slug1 = _folder.CreateGame("Keep");

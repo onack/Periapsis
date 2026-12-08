@@ -1461,7 +1461,8 @@ public sealed partial class VesselEditor : Node
             var path = EditorCraftFiles.WriteLaunch(_draft, _catalogue, directory, TypedShipName);
             GD.Print($"[Periapsis.Godot] editor launch file {path}");
             // The launched craft is what the building shows next time (plan 309; the Unity editor copies launch.craft the same way).
-            EditorCraftFiles.CopyLaunchToAutosave(path, directory, _facility);
+            var autosave = EditorCraftFiles.CopyLaunchToAutosave(path, directory, _facility);
+            EditorLooseParts.WriteSidecar(_draft, _catalogue, autosave); // plan 2189: the building comes back with its loose parts, as the launch's record keeps them
             _savedState = _draft.CaptureState(); // plan 1736: a launched craft is written (the revert record), so it is not unsaved work
             WriteBuildingFile(directory);
             LaunchRequested?.Invoke(path);
