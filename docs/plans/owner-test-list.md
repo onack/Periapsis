@@ -15,8 +15,3 @@ is in `known-bugs.md` and `backlog/modded-startup-log-clean.md`.
 - [ ] **Runway size at level 1 with Custom Barn Kit.** The mod gives the runway 15 x 20 x 15 m, read here as width x height x length.
   Try a plane about 18 m long on the level-1 runway: if the original allows it and Periapsis refuses it ("length 18 m: the Runway
   (level 1) takes 15 m"), the axis order is wrong. Plan 2160.
-
-## Your design calls
-
-- [ ] **Person's EVA menu** (plan 2167; Board and Grab ladder keys-only was the owner's own decision and is done). Still open, listed in
-  `docs/plans/2167-eva-context-menu.md`: the "board the craft to use this" rows on parts. (The EVA Science row is done, plan 2177.)

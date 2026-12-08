@@ -57,6 +57,31 @@ public class EvaPartWindow581Tests
         Assert.Contains(gooActions, a => a.ActionId.StartsWith(DemoFreePlaySession.ActionScienceRunPrefix, StringComparison.Ordinal));
     }
 
+    /// <summary>
+    /// Plan 2178 (owner 2026-12-08): a person outside beside a crewed pod gets no row that needs the craft under control (greyed "not controlled"), and no Go EVA, Transfer crew or Transfer resources row. The reach-gated science rows stay.
+    /// </summary>
+    [InstallFact]
+    public void Install_PersonOutsideBesideCrewedPod_HasNoControlRowsAndNoGoEvaOrTransfer()
+    {
+        if (Fixture() is not { } f)
+            return;
+        var (s, craft, _, thermo) = f;
+        var pod = s.World.Vessels[craft].AssemblyParts!.First(p => p.PartName.StartsWith("mk1pod", StringComparison.Ordinal)).PartInstanceId;
+        Assert.Null(s.PlaceEvaNearPart(craft, pod, 0.4));
+
+        var podActions = s.GetAvailableActions(craft, pod);
+        Assert.DoesNotContain(podActions, a => a.DisabledReason == ActionText.NotControlled);
+        Assert.DoesNotContain(podActions, a => a.ActionId.StartsWith(DemoFreePlaySession.ActionTransferCrewPrefix, StringComparison.Ordinal));
+        Assert.DoesNotContain(podActions, a => a.ActionId == DemoFreePlaySession.ActionTransferResources);
+        Assert.DoesNotContain(podActions, a => a.ActionId.StartsWith(DemoFreePlaySession.ActionGoEvaPrefix, StringComparison.Ordinal));
+        Assert.DoesNotContain(podActions, a => a.ActionId == DemoFreePlaySession.ActionControlFromHere);
+
+        Assert.Null(s.PlaceEvaNearPart(craft, thermo, 0.4));
+        var thermoActions = s.GetAvailableActions(craft, thermo);
+        Assert.DoesNotContain(thermoActions, a => a.DisabledReason == ActionText.NotControlled);
+        Assert.Contains(thermoActions, a => a.ActionId.StartsWith(DemoFreePlaySession.ActionScienceRunPrefix, StringComparison.Ordinal));
+    }
+
     [InstallFact]
     public void Install_OutOfReach_GreysTheActionsWithTheReason()
     {

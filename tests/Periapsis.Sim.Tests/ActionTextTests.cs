@@ -12,7 +12,6 @@ public class ActionTextTests
     public void The_shared_reasons_are_the_table_texts()
     {
         Assert.Equal(OwnText.Get("#PERI_act_not_controlled"), ActionText.NotControlled);
-        Assert.Equal(OwnText.Get("#PERI_act_board_to_use"), ActionText.BoardToUse);
         Assert.DoesNotContain(OwnText.Prefix, ActionText.NotControlled);
     }
 

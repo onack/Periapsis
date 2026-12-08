@@ -143,6 +143,9 @@ public sealed partial class DemoFreePlaySession
         var part = asmPart.Value;
         var partName = part.PartName ?? string.Empty;
         var isControlled = vesselIndex == PrimaryVesselIndex;
+        // Plan 581: a person outside another craft's part: deployables are reach-gated instead of refused as not controlled.
+        // Plan 2178: and what needs the craft under control is not offered to that person at all.
+        var evaOutside = !isControlled && PrimaryKind == VesselKind.Eva && entry.Kind == VesselKind.Craft;
         var actions = new List<PartAction>();
 
         // Plan 358: the controlled person's own menu.
@@ -242,23 +245,26 @@ public sealed partial class DemoFreePlaySession
         // Grabbing unit (plan 606): Release, Decouple node, Free / Lock pivot.
         AddGrappleActions(actions, vesselIndex, entry, partInstanceId, isControlled);
 
-        // GoEva: one per crew member in the part
-        var crew = BuildPartCrew(entry.Crew, partInstanceId);
-        foreach (var name in crew)
+        // GoEva: one per crew member in the part. Plan 2178: a person outside gets none of these rows (Go EVA, Transfer crew, Transfer resources): hidden, not greyed.
+        if (!evaOutside)
         {
-            // Plan 535: the same rule as the crew window's button (EvaRefusal), reason as the tooltip.
-            var evaRefusal = isControlled ? EvaRefusal(name) : Txt.Get("#PERI_act_not_available");
-            actions.Add(new PartAction(
-                ActionGoEvaPrefix + name,
-                Txt.Get("#PERI_act_go_eva", name),
-                evaRefusal is null,
-                evaRefusal));
-            // Plan 758: and one to move the person to another part with a free seat.
-            AddTransferCrewAction(actions, vesselIndex, name, isControlled);
-        }
+            var crew = BuildPartCrew(entry.Crew, partInstanceId);
+            foreach (var name in crew)
+            {
+                // Plan 535: the same rule as the crew window's button (EvaRefusal), reason as the tooltip.
+                var evaRefusal = isControlled ? EvaRefusal(name) : Txt.Get("#PERI_act_not_available");
+                actions.Add(new PartAction(
+                    ActionGoEvaPrefix + name,
+                    Txt.Get("#PERI_act_go_eva", name),
+                    evaRefusal is null,
+                    evaRefusal));
+                // Plan 758: and one to move the person to another part with a free seat.
+                AddTransferCrewAction(actions, vesselIndex, name, isControlled);
+            }
 
-        // Plan 758: resources held in tanks that can be moved.
-        AddTransferResourcesAction(actions, vesselIndex, partInstanceId, isControlled);
+            // Plan 758: resources held in tanks that can be moved.
+            AddTransferResourcesAction(actions, vesselIndex, partInstanceId, isControlled);
+        }
 
         // Plan 2167 (owner): boarding is the board key and the on-screen prompt, not a menu entry (plan 323's Board row of a seat part is gone; BoardPart is still the prompt's path).
 
@@ -330,8 +336,6 @@ public sealed partial class DemoFreePlaySession
         // One toggle per deployable (plan 072c): Deploy while retracted or retracting, Retract
         // while extended or extending (reverses mid-move). A panel with no stow state gets no
         // button once it is deploying: it can only expand.
-        // Plan 581: a person outside another craft's part: deployables are reach-gated instead of refused as not controlled.
-        var evaOutside = !isControlled && PrimaryKind == VesselKind.Eva && entry.Kind == VesselKind.Craft;
         var evaReach = evaOutside ? ReachRefusal(vesselIndex, partInstanceId, DefaultScienceReachMetres) : null;
         if (isDeployablePanel)
             AddDeployToggle(actions, entry, partInstanceId, isControlled, "panel",
@@ -496,11 +500,10 @@ public sealed partial class DemoFreePlaySession
         // Plan 1612: the events of modules supplied from outside the sim (nothing without a provider).
         AddExternalActions(actions, vesselIndex, partInstanceId, isControlled);
 
-        // Plan 581: what needs the craft itself under control (staging, engines, lights, converters, ...) says so plainly to a person outside.
+        // Plan 581 and plan 2178 (owner 2026-12-08): what needs the craft itself under control (staging, engines, lights, converters, control from here,
+        // transfers, ...) is not offered to a person outside at all: the row is dropped, not greyed with a reason.
         if (evaOutside)
-            for (var i = 0; i < actions.Count; i++)
-                if (string.Equals(actions[i].DisabledReason, ActionText.NotControlled, StringComparison.Ordinal))
-                    actions[i] = actions[i] with { DisabledReason = ActionText.BoardToUse };
+            actions.RemoveAll(a => string.Equals(a.DisabledReason, ActionText.NotControlled, StringComparison.Ordinal));
 
         return actions;
     }

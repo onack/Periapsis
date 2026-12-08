@@ -6,16 +6,13 @@ namespace Periapsis.Sim.Presentation;
 
 /// <summary>
 /// Plan 1539: the words of the part window's action list that many places share (the reason a command is greyed on a craft the player does not
-/// control, the reason a person outside is told instead). Read per call so a language change shows at once; equality checks against them must use the
+/// control; a person outside gets no such row at all, plan 2178). Read per call so a language change shows at once; equality checks against them must use the
 /// property, never a literal.
 /// </summary>
 public static class ActionText
 {
     /// <summary>The greyed-out reason on a vessel that is not the controlled one.</summary>
     public static string NotControlled => OwnText.Get("#PERI_act_not_controlled");
-
-    /// <summary>What a person outside is told in place of <see cref="NotControlled"/>.</summary>
-    public static string BoardToUse => OwnText.Get("#PERI_act_board_to_use");
 
     /// <summary>Plan 1557: the reasons a science, repair or inventory action is refused that tests and other files compare with (properties, never literals).</summary>
     public static string TooFar => OwnText.Get("#PERI_ref_too_far");

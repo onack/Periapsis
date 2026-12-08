@@ -53,11 +53,11 @@ Stock Aeris 4A and Kerbal X; the standard mod list added **no** entries to any o
 | 18 | Crew Report (run) | cockpit | our own: `ScienceRun.cs:962` | `DeployExperimentExternal`, external [H] | keep |
 | 19 | Review Stored Data (0), greyed "empty" | cockpit | our own: `ScienceRun.cs:985` | hidden while empty [H] | owner's call (as row 13) |
 | 20 | Discard (`ScienceReset:k`) on an experiment holding a result | experiments | our own: `ScienceRun.cs:977` | `ResetExperimentExternal`, external [H] | **decided: removed while a result is held** (Review window) |
-| 21 | Control from here, greyed "board the craft to use this" | cockpit, pods, docking ports | our own: `PartActions.cs` (plan 1380); plan 581 rewrote "not controlled" to this text | `guiActive` only: not offered to a person outside [H] | owner's call: recommend hiding |
-| 22 | Go EVA: name (greyed "not available") and Transfer crew: name (greyed) | a crewed pod, one pair per crew member | our own: `PartActions.cs` (`ActionGoEvaPrefix`, plan 535, `AddTransferCrewAction`, plan 758) | `guiActive` only [H] | owner's call: recommend hiding both while a person is outside |
-| 23 | Transfer resources, greyed | tanks, pods, shields | our own: plan 758 | `guiActive` only [H] | owner's call: recommend hiding |
-| 24 | Lights on / off, greyed | pods, gear bays, ladder bay, docking port | our own: `ToggleLight` | `guiActive` only [H] | owner's call: recommend hiding |
-| 25 | Activate engine, Thrust limit, Stage decoupler, Decouple here, Crossfeed, Arm / Deploy / Cut parachute, Deploy mode, Retract / Deploy gear, Steering, Direction, Undock here (all greyed "board the craft to use this") | engines, decouplers, chutes, legs, gear bays, ports | our own: `PartActions.cs` (plan 581's rewrite of "not controlled") | `guiActive` only: not offered to a person outside [H] | owner's call: recommend hiding every row whose only reason is "board the craft to use this" (about 30 entries across the Kerbal X, none usable) |
+| 21 | Control from here, greyed "board the craft to use this" | cockpit, pods, docking ports | our own: `PartActions.cs` (plan 1380); plan 581 rewrote "not controlled" to this text | `guiActive` only: not offered to a person outside [H] | **decided: hidden** (owner 2026-12-08, plan 2178) |
+| 22 | Go EVA: name (greyed "not available") and Transfer crew: name (greyed) | a crewed pod, one pair per crew member | our own: `PartActions.cs` (`ActionGoEvaPrefix`, plan 535, `AddTransferCrewAction`, plan 758) | `guiActive` only [H] | **decided: hidden** while a person is outside (owner 2026-12-08, plan 2178) |
+| 23 | Transfer resources, greyed | tanks, pods, shields | our own: plan 758 | `guiActive` only [H] | **decided: hidden** while a person is outside (owner 2026-12-08, plan 2178) |
+| 24 | Lights on / off, greyed | pods, gear bays, ladder bay, docking port | our own: `ToggleLight` | `guiActive` only [H] | **decided: hidden** (owner 2026-12-08, plan 2178) |
+| 25 | Activate engine, Thrust limit, Stage decoupler, Decouple here, Crossfeed, Arm / Deploy / Cut parachute, Deploy mode, Retract / Deploy gear, Steering, Direction, Undock here (all greyed "board the craft to use this") | engines, decouplers, chutes, legs, gear bays, ports | our own: `PartActions.cs` (plan 581's rewrite of "not controlled") | `guiActive` only: not offered to a person outside [H] | **decided: hidden** (owner 2026-12-08, plan 2178) |
 | 26 | Extend ladder, Deploy antenna, Open (docking shield), panel / radiator / drill / bay toggles, enabled within reach, greyed "too far away" beyond | ladder bay, dish, ports, ... | our own: plan 581's `IsEvaReachableDeployAction` | the deployables the original lets an EVA reach (plan 581) | keep |
 
 ### C. The native host's flags (`NativePart.Events`, `NativeModuleProvider.cs:6631`)
@@ -69,7 +69,7 @@ The host filter is `e.active && (controlled ? e.guiActive : e.guiActiveUnfocused
 
 ### Summary of the audit
 
-26 rows (14 in A, 12 in B). **Decided by the owner, done:** rows 2, 6, 11, 12 (person's menu), 15, 20 (craft parts), and row 16 confirmed once. **Keep:** rows 4, 8, 10, 14, 17, 18, 26 (and 1 with the recommendation to keep). **Owner's call:** rows 1, 3, 5, 7 (have keys), 9, 13/19 (greyed empties), 21 to 25 (greyed "board the craft to use this" rows on the craft's parts, the largest clutter, with the Go EVA / Transfer rows). **Host bugs found: none.**
+26 rows (14 in A, 12 in B). **Decided by the owner, done:** rows 2, 6, 11, 12 (person's menu), 15, 20 (craft parts), and row 16 confirmed once. **Keep:** rows 4, 8, 10, 14, 17, 18, 26 (and 1 with the recommendation to keep). **Owner's call:** rows 1, 3, 5, 7 (have keys), 9, 13/19 (greyed empties). **Rows 21 to 25 decided by the owner 2026-12-08, hidden (plan 2178):** the greyed "board the craft to use this" rows on the craft's parts, with the Go EVA / Transfer rows, are not offered to a person outside. **Host bugs found: none.**
 
 ## Stage 2: changes (the decided items only)
 
