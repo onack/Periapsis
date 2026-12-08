@@ -1687,7 +1687,7 @@ public sealed class NativePartHost
     }
 
     /// <summary>Plan 1665: one stand-in mesh of a model object's meshes (positions in the object's frame as the file has them, every submesh's triangles).</summary>
-    private static Mesh MeshOf(IReadOnlyList<Periapsis.Data.Model.MeshData> meshes, string name)
+    internal static Mesh MeshOf(IReadOnlyList<Periapsis.Data.Model.MeshData> meshes, string name)
     {
         var vertices = new List<Vector3>();
         var triangles = new List<int>();

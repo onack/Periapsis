@@ -633,7 +633,8 @@ public sealed partial class DemoFreePlaySession
         var tank = entry.Inventory?.IndexOf(EvaPropellantName) ?? -1;
         var fuel = tank >= 0 ? entry.Inventory!.Tanks[tank].Amount : 0.0;
         var primary = index == PrimaryVesselIndex;
-        return new ExternalEvaState(name, trait, entry.EvaHold is not null, primary && RcsEnabled && fuel > 0, fuel, !primary || EvaHelmetOn);
+        var female = World.Roster.Find(name)?.Female == true;
+        return new ExternalEvaState(name, trait, entry.EvaHold is not null, primary && RcsEnabled && fuel > 0, fuel, !primary || EvaHelmetOn, female);
     }
 
     /// <summary>The roster node a person's external-module state (a mod's inventory on the person's part) is kept in between two trips outside.</summary>

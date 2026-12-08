@@ -1017,6 +1017,7 @@ public sealed partial class NativeModuleProvider
             vessel.vesselType = VesselType.EVA;
         }
         EnsureKerbalRig(part);
+        EnsureKerbalFigure(part, eva.Female);
         if (part.FindModuleImplementing<KerbalEVA>() is { } module)
         {
             module.OnALadder = eva.OnLadder;

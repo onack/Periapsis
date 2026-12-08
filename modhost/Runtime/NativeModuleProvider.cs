@@ -87,6 +87,8 @@ public sealed partial class NativeModuleProvider : IExternalModuleProvider, IExt
         // Plan 1884: a Kopernicus star's light shifter is attached under its own body before its Start (KopernicusStarLight.BeforeStart).
         Periapsis.ModHost.Native.Engine.EngineRuntime.BeforeStart = KopernicusStarLight.BeforeStart;
         _gameData = Path.Combine(installRoot, "GameData");
+        // Plan 2190: the install's data folder, where a stand-in kerbal's figure is read from (EnsureKerbalFigure).
+        KerbalFigureDataDirectory = Path.Combine(installRoot, "KSP_x64_Data");
         // Plan 1799: a part whose wheel is a mod's WheelCollider gets its wheel spec from this layer (the sim's wheel contact reads it).
         WheelPartData.ColliderWheelSource = ColliderWheelOf;
         // Plan 1642: with a plugin root the mods' working folder is that root too (a mod writing a relative path writes into the copy, not the install).

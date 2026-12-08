@@ -1463,7 +1463,8 @@ public sealed record ExternalResourceChange(string Name, double Delta, bool OwnP
 /// <param name="JetpackOn">True while the jetpack is on.</param>
 /// <param name="Fuel">The EVA propellant the person carries, units.</param>
 /// <param name="Helmet">True while the helmet is on.</param>
-public sealed record ExternalEvaState(string CrewName, string Trait, bool OnLadder, bool JetpackOn, double Fuel, bool Helmet = true);
+/// <param name="Female">True for a female person (the figure a head or a mod's portrait draws of them).</param>
+public sealed record ExternalEvaState(string CrewName, string Trait, bool OnLadder, bool JetpackOn, double Fuel, bool Helmet = true, bool Female = false);
 
 /// <summary>
 /// Plan 2119 (slice 2): the player's keyboard and mouse for one frame, as the head forwards them to the provider's stand-in input. Key names are the neutral
