@@ -88,17 +88,31 @@ public sealed partial class NativeModuleProvider : IExternalFacilityLevels
             case FacilityLimitKeys.MaxMassTonnes when Overrides(vars, nameof(GameVariables.GetCraftMassLimit)):
                 { var v = vars.GetCraftMassLimit(norm, isVab); value = v < 0 || v >= BigFloat ? null : v; return true; }
             case FacilityLimitKeys.MaxHeightMetres when Overrides(vars, nameof(GameVariables.GetCraftSizeLimit)):
-                { var v = vars.GetCraftSizeLimit(norm, isVab).y; value = v < 0 || v >= BigFloat ? null : v; return true; }
+                {
+                    // Two frames, one vector. The runway's box is width x, length y, height z (the mod's 15, 20, 15 at level 1 is span 15, length 20,
+                    // height 15 in the original's SPH dialog, plan 2179: the craft's long axis is its up axis there). The launch pad's vector is read as
+                    // before (height y), which matches its stock 20 m at level 1 (plan 2160).
+                    var s = vars.GetCraftSizeLimit(norm, isVab);
+                    var v = building == FacilityBuildings.LaunchPad ? s.y : s.z;
+                    value = v < 0 || v >= BigFloat ? null : v;
+                    return true;
+                }
             case FacilityLimitKeys.MaxWidthMetres when Overrides(vars, nameof(GameVariables.GetCraftSizeLimit)):
                 {
-                    // The pad's width is a diameter: the corner-to-corner span of its footprint (stock 15 x 15 reads 21.2); the runway's is the box's own width.
+                    // The pad's width is a diameter: the corner-to-corner span of its footprint (x and z, the pad's frame; stock 15 x 15 reads 21.2); the runway's is the box's own width x.
                     var s = vars.GetCraftSizeLimit(norm, isVab);
                     var unlimited = s.x < 0 || s.x >= BigFloat || s.z < 0 || s.z >= BigFloat;
                     value = unlimited ? null : building == FacilityBuildings.LaunchPad ? Math.Sqrt((double)s.x * s.x + (double)s.z * s.z) : s.x;
                     return true;
                 }
             case FacilityLimitKeys.MaxLengthMetres when Overrides(vars, nameof(GameVariables.GetCraftSizeLimit)):
-                { var v = vars.GetCraftSizeLimit(norm, isVab).z; value = v < 0 || v >= BigFloat ? null : v; return true; }
+                {
+                    // The runway's length is y (the SPH frame above); the pad keeps its z.
+                    var s = vars.GetCraftSizeLimit(norm, isVab);
+                    var v = building == FacilityBuildings.LaunchPad ? s.z : s.y;
+                    value = v < 0 || v >= BigFloat ? null : v;
+                    return true;
+                }
             case FacilityLimitKeys.MaxContracts when Overrides(vars, nameof(GameVariables.GetActiveContractsLimit)):
                 { var v = vars.GetActiveContractsLimit(norm); value = v < 0 || v >= BigInt ? null : v; return true; }
             case FacilityLimitKeys.FlightPlanning when Overrides(vars, nameof(GameVariables.UnlockedFlightPlanning)):

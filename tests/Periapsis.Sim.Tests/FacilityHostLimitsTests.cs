@@ -64,6 +64,21 @@ public sealed class FacilityHostLimitsTests
         Assert.Equal(18, low.LimitsOf(FacilityBuildings.LaunchPad).MaxMassTonnes);
     }
 
+    /// <summary>
+    /// Plan 2179: the original game's SPH launch dialog at level 1 reads the runway's Length 20, Span 15, Height 15 (the stock table agrees), and the
+    /// level-1 pad reads Height 20 with its diagonal footprint width 21.2.
+    /// </summary>
+    [Fact]
+    public void The_stock_runway_at_level_one_is_span_15_length_20_height_15()
+    {
+        var levels = Career(1);
+        var runway = levels.LimitsOf(FacilityBuildings.Runway);
+        Assert.Equal(15, runway.MaxWidthMetres);
+        Assert.Equal(20, runway.MaxLengthMetres);
+        Assert.Equal(15, runway.MaxHeightMetres);
+        Assert.Equal(20, levels.LimitsOf(FacilityBuildings.LaunchPad).MaxHeightMetres);
+    }
+
     [Fact]
     public void Putting_the_rows_back_restores_the_table()
     {

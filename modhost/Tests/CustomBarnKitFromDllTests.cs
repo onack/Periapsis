@@ -110,11 +110,11 @@ public sealed class CustomBarnKitFromDllTests : IDisposable
     }
 
     /// <summary>
-    /// Plan 2160, through the career's rules: the mod's runway box (width 15, height 20, length 15 at level 1) is not the stock table's (height 15, length 20), so a craft
-    /// 18 m long is allowed by the stock figures and refused once the mod's rows are in. The pad's mass limit (18 t, the same in both) is unchanged.
+    /// Plan 2160, through the career's rules, with the axis order of plan 2179: the mod's runway at level 1 is width 15, length 20, height 15 (its vector
+    /// 15, 20, 15 read as x, y, z), the same as the stock table. An 18 m craft is allowed by the mod's rows; a 21 m one is refused.
     /// </summary>
     [ModCorpusFact]
-    public void The_career_refuses_by_the_mods_runway_length_and_stock_allows_it()
+    public void The_career_allows_an_18m_runway_craft_and_refuses_a_21m_one_with_the_mods_rows()
     {
         var provider = CorpusCopy.Provider(new[] { "ModuleManager.4.2.3.dll", "CustomBarnKit" });
         ModBundleTests.SupplyBodies(provider);
@@ -130,15 +130,17 @@ public sealed class CustomBarnKitFromDllTests : IDisposable
         var levels = new Periapsis.Sim.Career.FacilityLevels("Career", state, 1, Periapsis.Sim.Career.FacilityPrices.None, funds, null, Periapsis.Sim.Career.FacilityLimitsTable.Default);
         foreach (var building in Periapsis.Sim.Career.FacilityBuildings.All)
             levels.SetLevel(building, 1);
-        var stats = new Periapsis.Sim.Career.CraftLimitStats(10, 5.0, (Width: 10.0, Height: 10.0, Length: 18.0));
-        string? Refusal() => Periapsis.Sim.Career.FacilityLimitRules.LaunchRefusal(levels, Periapsis.Sim.Career.FacilityBuildings.Sph, Periapsis.Sim.Career.FacilityBuildings.Runway, stats);
+        var craft18 = new Periapsis.Sim.Career.CraftLimitStats(10, 5.0, (Width: 10.0, Height: 10.0, Length: 18.0));
+        var craft21 = new Periapsis.Sim.Career.CraftLimitStats(10, 5.0, (Width: 10.0, Height: 10.0, Length: 21.0));
+        string? Refusal(Periapsis.Sim.Career.CraftLimitStats stats) => Periapsis.Sim.Career.FacilityLimitRules.LaunchRefusal(levels, Periapsis.Sim.Career.FacilityBuildings.Sph, Periapsis.Sim.Career.FacilityBuildings.Runway, stats);
 
-        Assert.Null(Refusal()); // the stock table: a 20 m runway
         levels.ReplaceLimitRows(((IExternalFacilityLevels)provider).FacilityLimitRows());
-        var refusal = Refusal();
-        _out.WriteLine(refusal ?? "allowed");
-        Assert.NotNull(refusal);
-        Assert.Contains("18", refusal);
-        Assert.Contains("15", refusal);
+        var refused18 = Refusal(craft18);
+        var refused21 = Refusal(craft21);
+        _out.WriteLine($"18 m: {refused18 ?? "allowed"}; 21 m: {refused21 ?? "allowed"}");
+        Assert.Null(refused18);
+        Assert.NotNull(refused21);
+        Assert.Contains("21", refused21);
+        Assert.Contains("20", refused21);
     }
 }

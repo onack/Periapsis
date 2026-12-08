@@ -23,7 +23,7 @@ career-variables subclass (`GameVariables.Instance`, replaced by its addon) also
 ## Acceptance
 
 - ModHost test reads the mod's rows: part count 30 / 255 / none, mass 18 / 140 / none, crew 5 / 12 / none, contracts 2 / 7 / none, pad height 20 / 36 / none.
-- Through the career's rules: the mod's runway length (15 m at level 1) refuses an 18 m craft that the stock table (20 m) allows.
+- Through the career's rules: the mod's runway length (20 m at level 1, plan 2179 corrected the axis order; was read as 15 m) allows an 18 m craft and refuses a 21 m one.
 - Sim tests: with and without host rows (stock unchanged without).
 - `-harness facilities` with the mods reports the host figures and the launch check at the part limit.
 - CBK row in `sim/Docs/ModCompatibilityNotes.cs` is Works; `docs/43-mod-compatibility.md` regenerated.

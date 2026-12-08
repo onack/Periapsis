@@ -12,6 +12,3 @@ is in `known-bugs.md` and `backlog/modded-startup-log-clean.md`.
 
 ## Compared with the original
 
-- [ ] **Runway size at level 1 with Custom Barn Kit.** The mod gives the runway 15 x 20 x 15 m, read here as width x height x length.
-  Try a plane about 18 m long on the level-1 runway: if the original allows it and Periapsis refuses it ("length 18 m: the Runway
-  (level 1) takes 15 m"), the axis order is wrong. Plan 2160.
