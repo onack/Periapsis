@@ -85,12 +85,13 @@ plan that fixes an entry deletes it here and names it on the plan's `**Fixes:**`
 are the record. Entries fixed before 2026-10-09 are in git history
 (`git log -S "<title>" -- docs/plans/known-bugs.md`).
 
-### A straight dark line on small bodies' ground at longitude 0 - [verified in pictures]
+### A straight dark line on small bodies' ground at longitude 0 - [not reproduced on af0760c]
 
-Plan 1664: `bodylook -look-heights 2,1000,40000 -look-lat 0 -look-lon 0 -look-sun 80` on the stock small moon (id 4) draws a thin black
-vertical line down the ground at 2 m (`look-4-2m.png`); plan 1662 saw the same on the pack's 6 km moon. A stock body shows it too, so it is
-a terrain chunk or map seam at the longitude wrap, not the pack's data [H]. Not looked into further: needs a crack probe at the seam
-(the `terrain` scenario's magenta probe) on a small body.
+Plan 1664's `look-4-2m.png` (`bodylook -look-heights 2,1000,40000 -look-lat 0 -look-lon 0 -look-sun 80`, stock small moon id 4) showed a thin
+black vertical line at 2 m; plan 1662 saw one on the pack's 6 km moon. Plan 2187 on `af0760c` does not reproduce it: the same command at 2 m,
+headings default, 0 and 90, HUD off, has no ground column darker than its neighbours by 0.02, and home body (id 5) at lon 0 is clean. The
+longitude-0 seam is the UV wrap (`EquirectMap.UOffset` = 0), the first suspect, but nothing shows it. Open: which build made the old picture;
+a run of the same command on that build, or the old picture with its build hash, settles it.
 
 ### Parachute deploy puffs - [reported, not reproduced]
 
