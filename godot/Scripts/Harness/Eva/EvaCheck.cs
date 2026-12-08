@@ -839,6 +839,10 @@ public sealed partial class EvaCheck
             case "toBoard":
                 BeginBoard();
                 break;
+            case "boardSettle":
+                if (InStage >= 3.0)
+                    Go("board");
+                break;
             case "board":
                 if (InStage >= 0.3)
                     AfterBoard();
@@ -1098,7 +1102,9 @@ public sealed partial class EvaCheck
     private void BeginBoard()
     {
         // A person is put beside the pod again by the same rule going outside used, so the board key has a seat within reach.
-        Go("board");
+        // Plan 2183: after letting go of the ladder the person still moves relative to the pod, and the board key is refused ("moving too fast relative to the
+        // vessel") until they settle, so the ladder script waits for them to stand still before the press.
+        Go(_site == "ladder" ? "boardSettle" : "board");
     }
 
     private void AfterBoard()

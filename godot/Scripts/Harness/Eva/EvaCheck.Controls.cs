@@ -30,7 +30,7 @@ public sealed partial class EvaCheck
 
     private bool RcsButtonFaded() => _hud.Readouts is { } r && r.RcsButton.Modulate.IsEqualApprox(Ui.UiTheme.DimModulate);
 
-    private string PersonPartId() => _session.World.Vessels[DemoFreePlaySession.PrimaryVesselIndex].AssemblyParts![0].PartInstanceId;
+    private string PersonPartId() =>_session.World.Vessels[DemoFreePlaySession.PrimaryVesselIndex].AssemblyParts![0].PartInstanceId;
 
     /// <summary>Keys of the controls and pack stages.</summary>
     private void ControlsKeys(ref FlightKeyState keys)
@@ -80,8 +80,9 @@ public sealed partial class EvaCheck
         switch (_stage)
         {
             case "k_back":
-                // The person comes out facing the pod: walk backwards, away from it, so the camera sees them clear of the hull.
-                if (InStage >= 2.0)
+                // The person comes out facing the pod: walk backwards, away from it, so the camera sees them clear of the hull. Plan 2183: the jump is
+                // made from further off: beside the hull the held-piece collision (ResolveHeldPieceCollisions) pushes the person back onto the ground.
+                if (InStage >= 8.0)
                     Go("k_settle");
                 break;
             case "k_settle":

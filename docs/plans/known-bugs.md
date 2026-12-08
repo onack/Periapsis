@@ -123,12 +123,3 @@ From above, the tank's top end shows a flat white ring with sixteen bolt dots ar
 - The part lights (`PartLightNodes`) were not measured for a resized part.
 - A control surface's deflected drag cube (`DragCubeBlend.ForDeflection` on the stock cube by part name) and the static, shell and override cubes of `DragOcclusion` are still the stock part's; the base cube a rescaled part samples is at its size (plan 2184).
 
-### `-harness eva -eva-script controls`: `jetpackStartsOff` and `jump` fail on main (found by plan 2167) - [not diagnosed]
-
-Both steps fail the same way on `origin/main` at 76995357 and with plan 2167; not looked into.
-
-### `-harness eva` ground and ladder scripts: `walk`, `flagDialog` and `board` fail on main (found 2026-12-04) - [not diagnosed]
-
-On 71f06d12, stock install: `-eva-script ground -site pad` fails `walk` (the person's drawn facing is 64.2 degrees off the walk direction, limit 10) and
-`flagDialog` (the flag dialog does not open); `-eva-script ladder -craft "Kerbal 1.craft"` fails `board`. The pack-flag step passes in the same runs. Whether
-the game or the harness steps are wrong is not known.
