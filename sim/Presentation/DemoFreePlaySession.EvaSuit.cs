@@ -16,9 +16,6 @@ public sealed partial class DemoFreePlaySession
     private Data.Parts.EvaSuitSpec? _evaSuit;
     private bool _evaSuitRead;
 
-    /// <summary>The action id that switches the person's headlamp (plan 395).</summary>
-    public const string ActionEvaLamp = "EvaLamp";
-
     /// <summary>The action id that takes the person's helmet off or puts it on (plan 395).</summary>
     public const string ActionEvaHelmet = "EvaHelmet";
 

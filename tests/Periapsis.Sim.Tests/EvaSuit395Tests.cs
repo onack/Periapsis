@@ -149,14 +149,14 @@ public class EvaSuit395Tests
     }
 
     [Fact]
-    public void The_lamp_key_and_the_menu_button_do_the_same_thing()
+    public void The_lamp_is_a_key_only_not_a_menu_entry()
     {
         var session = Outside();
         var part = session.World.Vessels[DemoFreePlaySession.PrimaryVesselIndex].AssemblyParts![0].PartInstanceId;
         var labels = session.GetAvailableActions(DemoFreePlaySession.PrimaryVesselIndex, part).Select(a => a.Label).ToList();
-        Assert.Contains("Lamp on", labels);
-        Assert.Null(session.ExecuteAction(DemoFreePlaySession.PrimaryVesselIndex, part, DemoFreePlaySession.ActionEvaLamp));
-        Assert.Contains("Lamp off", session.GetAvailableActions(DemoFreePlaySession.PrimaryVesselIndex, part).Select(a => a.Label));
+        Assert.DoesNotContain(labels, l => l.StartsWith("Lamp", StringComparison.Ordinal));
+        Assert.Null(session.ToggleEvaLamp());
+        Assert.True(session.EvaLampOn);
         var outcome = CrewInputRules.Apply(session, new CrewKeyFrame { ToggleLampPressed = true }, null);
         Assert.Empty(outcome.Messages);
         Assert.False(session.EvaLampOn);

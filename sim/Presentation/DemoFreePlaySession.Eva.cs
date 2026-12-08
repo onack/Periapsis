@@ -1086,16 +1086,13 @@ public sealed partial class DemoFreePlaySession
         return null;
     }
 
-    /// <summary>The actions of the controlled person's right-click menu: flag, jetpack, helmet, lamp, parachute. Each carries why it cannot be used now. Board and the ladder are keys and prompts, not entries (plan 2167).</summary>
+    /// <summary>The actions of the controlled person's right-click menu: flag, helmet, parachute. Jetpack and lamp are keys only (plan 2176). Each carries why it cannot be used now. Board and the ladder are keys and prompts, not entries (plan 2167).</summary>
     private void AddEvaActions(List<PartAction> actions)
     {
         var plantWhy = EvaHeld ? Txt.Get("#PERI_eva_let_go_first") : !_evaOnGround ? Txt.Get("#PERI_eva_ground_only") : null;
         actions.Add(new PartAction(ActionEvaPlantFlag, Txt.Get("#PERI_eva_plant_flag"), plantWhy is null, plantWhy));
-        var packWhy = !RcsEnabled && !EvaHasItem(EvaJetpackItem) ? ActionText.NoJetpack : !RcsEnabled && EvaPropellantUnits <= 0 ? Txt.Get("#PERI_eva_no_propellant") : null;
-        actions.Add(new PartAction(ActionEvaToggleJetpack, Txt.Get(RcsEnabled ? "#PERI_eva_jetpack_off" : "#PERI_eva_jetpack_on"), packWhy is null, packWhy));
         var helmetWhy = EvaHelmetOn ? WhyCannotRemoveHelmet() : null;
         actions.Add(new PartAction(ActionEvaHelmet, Txt.Get(EvaHelmetOn ? "#PERI_eva_helmet_off" : "#PERI_eva_helmet_on"), helmetWhy is null, helmetWhy));
-        actions.Add(new PartAction(ActionEvaLamp, Txt.Get(EvaLampOn ? "#PERI_eva_lamp_off" : "#PERI_eva_lamp_on"), true, null));
         var chuteOpen = EvaChuteState is { } s && (s.IsOpen || s.Phase == ParachutePhase.Armed);
         var chuteWhy = !chuteOpen && !EvaHasItem(EvaChuteItem) ? ActionText.NoChute : null;
         actions.Add(new PartAction(ActionEvaChute, Txt.Get(chuteOpen ? "#PERI_act_cut_chute" : "#PERI_eva_open_chute"), chuteWhy is null, chuteWhy));

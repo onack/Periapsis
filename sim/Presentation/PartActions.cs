@@ -46,8 +46,6 @@ public sealed partial class DemoFreePlaySession
     /// <summary>Plan 358: the person plants a flag where they stand (the person's own menu).</summary>
     public const string ActionEvaPlantFlag = "EvaPlantFlag";
 
-    /// <summary>Plan 358: switch the person's jetpack on or off (the RCS switch, R).</summary>
-    public const string ActionEvaToggleJetpack = "EvaToggleJetpack";
 
     /// <summary>Plan 358: the person opens a stowed parachute or cuts an open one (P).</summary>
     public const string ActionEvaChute = "EvaChute";
@@ -570,9 +568,7 @@ public sealed partial class DemoFreePlaySession
             switch (actionId)
             {
                 case ActionEvaPlantFlag: return RequestPlantFlag();
-                case ActionEvaToggleJetpack: return ToggleEvaJetpack();
                 case ActionEvaChute: return ToggleEvaChute();
-                case ActionEvaLamp: return ToggleEvaLamp();
                 case ActionEvaHelmet: return ToggleEvaHelmet();
             }
         }

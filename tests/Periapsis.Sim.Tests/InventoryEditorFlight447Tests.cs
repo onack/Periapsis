@@ -467,7 +467,6 @@ public class InventoryEditorFlight447Tests
         Assert.False(s.EvaHasItem(DemoFreePlaySession.EvaJetpackItem));
         Assert.False(s.RcsEnabled); // the pack that left is off
         Assert.Equal(ActionText.NoJetpack, s.ToggleEvaJetpack());
-        Assert.False(s.GetAvailableActions(DemoFreePlaySession.PrimaryVesselIndex, person).First(a => a.ActionId == DemoFreePlaySession.ActionEvaToggleJetpack).Enabled);
 
         // Back again: both items, the pack works.
         Assert.Null(s.TransferItem(vessel, part, 0, DemoFreePlaySession.PrimaryVesselIndex, person));

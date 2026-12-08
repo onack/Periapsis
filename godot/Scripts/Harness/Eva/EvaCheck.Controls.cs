@@ -456,7 +456,7 @@ public sealed partial class EvaCheck
         var window = _hud.Windows?.Find(DemoFreePlaySession.PrimaryVesselIndex, _kPart);
         var plant = window?.ButtonFor(DemoFreePlaySession.ActionEvaPlantFlag);
         var board = window?.ButtonIds.Contains("Board") == true || window?.ButtonIds.Contains("EvaLadder") == true; // plan 2167: neither is a menu entry
-        var pack = window?.ButtonFor(DemoFreePlaySession.ActionEvaToggleJetpack);
+        var keysOnly = window?.ButtonIds.Contains("EvaToggleJetpack") == true || window?.ButtonIds.Contains("EvaLamp") == true; // plan 2176: jetpack and lamp are keys only
         Step("rightClickMenu", new Dictionary<string, object?>
         {
             ["windowOpen"] = window is not null,
@@ -465,12 +465,12 @@ public sealed partial class EvaCheck
             ["plantEnabled"] = plant is { Disabled: false },
             ["plantText"] = plant?.Text,
             ["boardOrLadderPresent"] = board,
-            ["jetpackText"] = pack?.Text,
+            ["jetpackOrLampPresent"] = keysOnly,
             ["partInfoFound"] = _session.GetPartInfo(DemoFreePlaySession.PrimaryVesselIndex, _kPart) is not null,
             ["hoveredPart"] = _picker?.HoveredPartId,
             ["overUi"] = _picker?.OverUi(),
             ["windows"] = _hud.Windows?.Windows.Count,
-        }, window is not null && plant is { Disabled: false } && !board && pack is not null
+        }, window is not null && plant is { Disabled: false } && !board && !keysOnly
             && window.ButtonIds.Contains(DemoFreePlaySession.ActionEvaChute));
         _saveShot(System.IO.Path.Combine(_outDir, "eva-menu.png"));
         plant?.EmitSignal(BaseButton.SignalName.Pressed);

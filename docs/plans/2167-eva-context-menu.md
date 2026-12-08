@@ -24,13 +24,13 @@ Stock install and standard mod list gave the same rows, except row 14 (modded on
 
 | # | Entry | Source | Original | Recommendation |
 |---|---|---|---|---|
-| 1 | Plant flag | our own: `DemoFreePlaySession.AddEvaActions`, `DemoFreePlaySession.Eva.cs:1091` (`ActionEvaPlantFlag`) | the person's own event, shown while on the ground; has a key (`crew.plant_flag`) | owner's call (has a key, like Board); recommend keep, it is the one with no other cue |
+| 1 | Plant flag | our own: `DemoFreePlaySession.AddEvaActions`, `DemoFreePlaySession.Eva.cs:1091` (`ActionEvaPlantFlag`) | the person's own event, shown while on the ground; has a key (`crew.plant_flag`) | **decided: kept** (owner 2026-12-08; keeps its key) |
 | 2 | Board | our own: `Eva.cs:1093` (`ActionBoard`, plan 358) | the board key and its prompt; the original's seat part shows a board event to a person in reach [H] | **decided: removed** (menu entry, its `ExecuteAction` case and the constant are gone; `Board()` and the prompt stay) |
-| 3 | Jetpack on / off | our own: `Eva.cs:1095` (`ActionEvaToggleJetpack`) | the R key (`crew.toggle_jetpack`); the original also lists it in the person's window [H] | owner's call (has a key) |
+| 3 | Jetpack on / off | our own: `Eva.cs:1095` (`ActionEvaToggleJetpack`) | the R key (`crew.toggle_jetpack`); the original also lists it in the person's window [H] | **decided: removed (keys only)** (owner 2026-12-08, plan 2176; entry, case and constant gone; `ToggleEvaJetpack` and the R key stay) |
 | 4 | Helmet off / on | our own: `Eva.cs:1097` (`ActionEvaHelmet`, plan 395) | no key; a menu-only action | keep |
-| 5 | Lamp on / off | our own: `Eva.cs:1098` (`ActionEvaLamp`) | the U key (`crew.eva_lamp`) | owner's call (has a key) |
+| 5 | Lamp on / off | our own: `Eva.cs:1098` (`ActionEvaLamp`) | the U key (`crew.eva_lamp`) | **decided: removed (keys only)** (owner 2026-12-08, plan 2176; entry, case and constant gone; `ToggleEvaLamp` and the U key stay) |
 | 6 | Grab ladder / Let go of ladder | our own: `Eva.cs:1099` (`ActionEvaLadder`) | the F key (`crew.grab_ladder`); no on-screen ladder prompt exists today (the crew panel has none), so the ladder is key-only now: a prompt is a follow-up if the owner wants one | **decided: removed** (entry, case and constant gone; `GrabLadder`, `ReleaseLadder` and the key stay) |
-| 7 | Open parachute / Cut parachute | our own: `Eva.cs:1102` (`ActionEvaChute`); module `ModuleEvaChute` on the person | the P key (`crew.eva_chute`) | owner's call (has a key) |
+| 7 | Open parachute / Cut parachute | our own: `Eva.cs:1102` (`ActionEvaChute`); module `ModuleEvaChute` on the person | the P key (`crew.eva_chute`) | **decided: kept** (owner 2026-12-08; keeps its key) |
 | 8 | Take Surface Sample, EVA Report (run) | our own port of `ModuleScienceExperiment`: `AddScienceActions`, `ScienceRun.cs:962` (`ScienceRun:k`, label from the module's `experimentActionName`) | `DeployExperiment`, `guiActive` [H] | keep |
 | 9 | Perform EVA Science, greyed "needs an EVA science kit" | same row, third `ModuleScienceExperiment` of `kerbalEVA.cfg`; drawn greyed all the time without a kit | shown with the experiment; hidden when `hideUIwhenUnavailable` says so, which `kerbalEVA.cfg` does not set | owner's call: recommend hiding the row while the person carries no kit (a greyed row that can never work) |
 | 10 | Review Sample / Review Report | our own: `ScienceRun.cs:965` (`ScienceReview:k`, only while a result is held) | `ReviewDataEvent`, `guiActive` [H] | keep (the way into the Review window) |
