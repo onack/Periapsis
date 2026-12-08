@@ -102,7 +102,7 @@ public static class CargoBayAero
         for (var i = 0; i < parts.Count; i++)
         {
             if (definitionsByName.TryGetValue(parts[i].PartName, out var def) && BaySpecOf(def) is { } s
-                && dragCubesByPartName.TryGetValue(parts[i].PartName, out var own) && ClosedCube(own, s.ClosedPosition) is not null)
+                && PartExtentKey.TryGetDragCubes(dragCubesByPartName, parts[i].PartName, parts[i].B9Key, out var own) && ClosedCube(own, s.ClosedPosition) is not null)
                 return true;
         }
         return false;
@@ -130,7 +130,7 @@ public static class CargoBayAero
             // A module with no animation driving it is not a bay that opens (the stock fairing bases, service modules and v1
             // service bays carry the module with no ModuleAnimateGeneric): it hides nothing and, being no bay, can still be inside one.
             if (definitionsByName.TryGetValue(parts[i].PartName, out var def) && BaySpecOf(def) is { } s
-                && dragCubesByPartName.TryGetValue(parts[i].PartName, out var own) && ClosedCube(own, s.ClosedPosition) is not null)
+                && PartExtentKey.TryGetDragCubes(dragCubesByPartName, parts[i].PartName, parts[i].B9Key, out var own) && ClosedCube(own, s.ClosedPosition) is not null)
             {
                 specs[i] = s;
                 any = true;

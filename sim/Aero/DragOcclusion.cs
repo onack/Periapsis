@@ -458,7 +458,8 @@ public static class DragOcclusion
         IReadOnlyDictionary<string, double>? servoFractionsByPartId)
     {
         var part = parts[i];
-        if (!dragCubesByPartName.TryGetValue(part.PartName, out var partCubes))
+        // Plan 2194: a part drawn at another size flies the cubes of its size (its static, shell and label cubes too).
+        if (!PartExtentKey.TryGetDragCubes(dragCubesByPartName, part.PartName, part.B9Key, out var partCubes))
             return (null, null, false);
         var occupied = false;
         if (partCubes.ByLabel.ContainsKey("Fairing"))

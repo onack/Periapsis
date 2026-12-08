@@ -130,6 +130,20 @@ public sealed class PartLightNodes
         _ => 0.0,
     };
 
+    /// <summary>Plan 2194: a light's range multiplied by <paramref name="scale"/> (a spot or an omni light; any other light is left as it is).</summary>
+    private static void ScaleRange(Light3D light, double scale)
+    {
+        switch (light)
+        {
+            case SpotLight3D spot:
+                spot.SpotRange = (float)(spot.SpotRange * scale);
+                break;
+            case OmniLight3D omni:
+                omni.OmniRange = (float)(omni.OmniRange * scale);
+                break;
+        }
+    }
+
     /// <summary>Whether light <paramref name="index"/> is a real light (the budget chose it) rather than glow only.</summary>
     public bool IsReal(int index) => _real[index];
 
@@ -259,7 +273,7 @@ public sealed class PartLightNodes
     /// The light presenter of a part, or null when it has no <c>ModuleLight</c> with a light node and no cabin light with an emissive surface. The part's template must
     /// have gone through <see cref="PrepareTemplate"/>.
     /// </summary>
-    public static PartLightNodes? Capture(Node3D holder, Node3D clone, PartDefinition definition, ModelExtract? model)
+    public static PartLightNodes? Capture(Node3D holder, Node3D clone, PartDefinition definition, ModelExtract? model, double modelScale = 1.0)
     {
         var module = ModuleLightSpec.TryRead(definition);
         var colour = ColorChangerSpec.TryRead(definition);
@@ -268,6 +282,11 @@ public sealed class PartLightNodes
         var lights = new List<Light3D>();
         if (module is not null)
             Collect(holder, lights);
+        // Plan 2194: a part a DLL module resized (TweakScale) is drawn at its size, the clone carries the scale, so each light's offset already follows it
+        // (the light sits under the clone). A light's range is in metres and does not follow a node's scale: it is scaled here, once, when the part is built.
+        if (Math.Abs(modelScale - 1.0) > 1e-9)
+            foreach (var light in lights)
+                ScaleRange(light, modelScale);
         var nodes = new PartLightNodes(lights, lights.Count > 0 ? module : null, colour);
 
         if (lights.Count > 0)

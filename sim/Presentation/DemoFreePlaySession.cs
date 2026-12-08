@@ -11935,7 +11935,7 @@ Periapsis.Sim.Diagnostics.FrameProfiler.Lap("hud.manoeuvre", ref lapH);
         {
             var part = assemblyParts[partIndex];
             if (!_parachuteDataByPartName.TryGetValue(part.PartName, out var module)
-                || !_dragCubesByPartName.TryGetValue(part.PartName, out var cubes))
+                || !Data.Parts.PartExtentKey.TryGetDragCubes(_dragCubesByPartName, part.PartName, part.B9Key, out var cubes))
                 continue;
 
             if (!inputsReady)
@@ -12049,7 +12049,7 @@ Periapsis.Sim.Diagnostics.FrameProfiler.Lap("hud.manoeuvre", ref lapH);
                 var settled = true;
                 foreach (var part in assemblyParts)
                 {
-                    if (part.PartName is null || !_dragCubesByPartName.TryGetValue(part.PartName, out var cubes))
+                    if (part.PartName is null || !Data.Parts.PartExtentKey.TryGetDragCubes(_dragCubesByPartName, part.PartName, part.B9Key, out var cubes))
                         continue;
                     Craft.DeployState state;
                     if (states is not null && states.TryGetValue(part.PartInstanceId, out var stored))

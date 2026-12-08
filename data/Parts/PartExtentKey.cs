@@ -43,6 +43,17 @@ public static class PartExtentKey
         return "b9=" + string.Join(",", names);
     }
 
+    /// <summary>
+    /// Plan 2194: the drag cubes a part flies. A part drawn at another size than stock (its B9 key carries <see cref="SizeMarker"/>) takes the entry of its
+    /// size (<c>name~b9…|sz=…</c>, which <see cref="ScaledPartTable{T}"/> answers scaled); any other part takes the plain entry, as before.
+    /// </summary>
+    public static bool TryGetDragCubes<T>(IReadOnlyDictionary<string, T> table, string partName, string? b9Key, out T cubes)
+    {
+        if (b9Key is not null && b9Key.Contains(SizeMarker, StringComparison.Ordinal) && table.TryGetValue(partName + "~" + b9Key, out cubes!))
+            return true;
+        return table.TryGetValue(partName, out cubes!);
+    }
+
     /// <summary>The box of a part for its variant: the variant's own when the table has one, else the part's plain box.</summary>
     public static bool TryGet<T>(IReadOnlyDictionary<string, T> table, string partKey, string? variant, out T cube)
     {

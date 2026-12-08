@@ -757,7 +757,7 @@ public sealed partial class DemoFreePlaySession
             var id = parts[i].PartInstanceId;
             if (!_parachuteDataByPartName.ContainsKey(parts[i].PartName)
                 || !states.TryGetValue(id, out var state) || !state.IsOpen
-                || !_dragCubesByPartName.TryGetValue(parts[i].PartName, out var partCubes)
+                || !Data.Parts.PartExtentKey.TryGetDragCubes(_dragCubesByPartName, parts[i].PartName, parts[i].B9Key, out var partCubes)
                 || DragCubeBlend.ForParachuteState(state, partCubes) is not { } cube)
                 continue;
             (openBody ??= new List<CraftAssemblyPart>()).Add(bodyParts[i]);

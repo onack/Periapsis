@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using Periapsis.Data.Craft;
 using Periapsis.Data.Geometry;
 using Periapsis.Data.Parts;
+using Periapsis.Sim.Aero;
 using Periapsis.Sim.Craft;
 using Periapsis.Sim.Math;
 using Periapsis.Sim.Physics;
@@ -183,6 +184,66 @@ PART
         Assert.True(System.Math.Abs(cube.Faces[0].Length - 2.0) < 1e-9);
         Assert.True(System.Math.Abs(cube.Faces[0].Coefficient - 0.2) < 1e-9); // a shape number is kept
         Assert.True(System.Math.Abs(stock.Cubes[0].Faces[0].Area - 2.0) < 1e-9); // the stock cube is untouched
+    }
+
+    /// <summary>Plan 2194: a booster's stock cubes: a "Default" cube for the body and the three deflection labels of a control surface, all one box.</summary>
+    private static PartDragCubes BoosterCubes()
+    {
+        var faces = new List<DragCubeFace>();
+        for (var i = 0; i < 6; i++)
+            faces.Add(new DragCubeFace(2.0, 0.2, 1.0));
+        DragCube Labelled(string label) => new(label, faces, new Vec3d(0, 1, 0), new Vec3d(1, 2, 1));
+        return new PartDragCubes("parts/booster", new[]
+        {
+            Labelled("Default"), Labelled("neutral"), Labelled("fullDeflectionPos"), Labelled("fullDeflectionNeg"),
+        });
+    }
+
+    [Fact]
+    public void A_rescaled_parts_drag_cubes_are_looked_up_by_its_size_key_and_a_stock_part_keeps_its_own()
+    {
+        var stock = BoosterCubes();
+        var table = new ScaledPartTable<PartDragCubes>(
+            new Dictionary<string, PartDragCubes> { ["booster"] = stock }, ScaledPartTable<PartDragCubes>.ScalePartCubes);
+
+        Assert.True(PartExtentKey.TryGetDragCubes(table, "booster", null, out var plain) && ReferenceEquals(plain, stock));
+        Assert.True(PartExtentKey.TryGetDragCubes(table, "booster", "b9=x", out var otherB9) && ReferenceEquals(otherB9, stock));
+        Assert.True(PartExtentKey.TryGetDragCubes(table, "booster", "sz=2", out var sized));
+        Assert.True(System.Math.Abs(sized.ByLabel["neutral"].Centre.Y - 2.0) < 1e-9);
+        Assert.True(System.Math.Abs(sized.ByLabel["fullDeflectionPos"].Extent.X - 2.0) < 1e-9);
+        Assert.True(System.Math.Abs(stock.ByLabel["neutral"].Centre.Y - 1.0) < 1e-9); // the stock cubes are untouched
+    }
+
+    [Fact]
+    public void A_rescaled_control_surface_deflects_the_drag_cube_of_its_size()
+    {
+        var table = new ScaledPartTable<PartDragCubes>(
+            new Dictionary<string, PartDragCubes> { ["booster"] = BoosterCubes() }, ScaledPartTable<PartDragCubes>.ScalePartCubes);
+
+        Assert.True(PartExtentKey.TryGetDragCubes(table, "booster", "sz=2", out var sized));
+        var deflected = DragCubeBlend.ForDeflection(sized, 0.5, 1.0);
+        Assert.NotNull(deflected);
+        Assert.True(System.Math.Abs(deflected!.Extent.X - 2.0) < 1e-9); // the blend of the sized cubes, at its size
+        Assert.True(System.Math.Abs(deflected.Faces[0].Area - 8.0) < 1e-9);
+    }
+
+    [Fact]
+    public void A_rescaled_parts_occlusion_flies_its_label_cube_at_its_size_and_a_stock_part_its_stock_cube()
+    {
+        var table = new ScaledPartTable<PartDragCubes>(
+            new Dictionary<string, PartDragCubes> { ["booster"] = BoosterCubes() }, ScaledPartTable<PartDragCubes>.ScalePartCubes);
+        var parts = new List<CraftAssemblyPart>
+        {
+            new("a", "booster", new Pose(Vec3.Zero, Quat.Identity), 100.0, B9Key: "sz=2"),
+            new("b", "booster", new Pose(new Vec3(0, -3, 0), Quat.Identity), 100.0),
+        };
+
+        var state = DragOcclusion.ComputeState(parts, new Dictionary<string, PartDefinition>(), table, "Default");
+
+        Assert.NotNull(state.Cubes[0]);
+        Assert.True(System.Math.Abs(state.Cubes[0]!.Centre.Y - 2.0) < 1e-9);
+        Assert.NotNull(state.Cubes[1]);
+        Assert.True(System.Math.Abs(state.Cubes[1]!.Centre.Y - 1.0) < 1e-9);
     }
 
     private sealed class Sizing : IExternalModuleProvider

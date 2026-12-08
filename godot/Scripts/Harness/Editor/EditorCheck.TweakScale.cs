@@ -201,6 +201,10 @@ public sealed partial class EditorCheck
             var session = Flight!.Session!;
             ReportFlightPartSizes(report, session, "resumed");
             Shot("editor-tweakscale-resumed.png");
+            // Plan 2194: PERIAPSIS_TWEAKSCALE_CAM_METRES puts the flight camera that far from the craft, so a flame is in the thrust shot.
+            if (System.Environment.GetEnvironmentVariable("PERIAPSIS_TWEAKSCALE_CAM_METRES") is { Length: > 0 } camText
+                && double.TryParse(camText, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var camMetres))
+                Flight!.FlightCamera!.Distance = camMetres;
             // Plan 2055: the flight's applied thrust at full throttle with the stage pressed (the engine lit).
             session.SetControls(session.CurrentControls with { Throttle = 1.0, StageRequested = true });
         });

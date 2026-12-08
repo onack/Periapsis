@@ -158,12 +158,14 @@ public sealed class ControlSurfaceState
 /// <param name="Entry">The lifting-surface entry (area, curve set, normal axis, control fraction).</param>
 /// <param name="RangeRadians">Maximum deflection either way, radians (<c>ctrlSurfaceRange</c>).</param>
 /// <param name="SpeedRadiansPerSecond">Actuator speed, radians per second (<c>actuatorSpeed</c> is degrees per second [H]).</param>
+/// <param name="B9Key">Plan 2194: the part's B9 key (carries its size when a DLL module rescaled it), which picks the drag cubes it deflects at that size.</param>
 public readonly record struct ControlSurface(
     int PartIndex,
     string PartInstanceId,
     LiftingSurfaceEntry Entry,
     double RangeRadians,
-    double SpeedRadiansPerSecond);
+    double SpeedRadiansPerSecond,
+    string? B9Key = null);
 
 /// <summary>
 /// What the control surfaces can do right now (plan 112 M2): which control axes each takes part in and with which sign,
@@ -255,7 +257,7 @@ public static class ControlSurfaces
                 ? s
                 : DefaultActuatorSpeedDegreesPerSecond;
             (found ??= new List<ControlSurface>()).Add(new ControlSurface(
-                i, part.PartInstanceId, entry, range * System.Math.PI / 180.0, speedDegrees * System.Math.PI / 180.0));
+                i, part.PartInstanceId, entry, range * System.Math.PI / 180.0, speedDegrees * System.Math.PI / 180.0, part.B9Key));
         }
         return found ?? (IReadOnlyList<ControlSurface>)System.Array.Empty<ControlSurface>();
     }

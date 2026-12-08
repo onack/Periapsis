@@ -951,7 +951,7 @@ public sealed class FlightSession
                         var deflection = controlSurfaces.DeflectionOf(surface.PartInstanceId);
                         if (System.Math.Abs(deflection) <= 1e-9
                             || effectiveDragCubes is null
-                            || !effectiveDragCubes.TryGetValue(surface.Entry.PartName, out var surfaceCubes)
+                            || !Data.Parts.PartExtentKey.TryGetDragCubes(effectiveDragCubes, surface.Entry.PartName, surface.B9Key, out var surfaceCubes)
                             || Aero.DragCubeBlend.ForDeflection(surfaceCubes, deflection, surface.RangeRadians) is not { } deflected)
                             continue;
                         if (deflectionCubes is null)

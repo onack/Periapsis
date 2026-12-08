@@ -1607,7 +1607,7 @@ public sealed class VesselNodes
                 Periapsis.Sim.Diagnostics.FrameProfiler.Lap("rb.linked-deploy", ref lapR);
                 _chutes.Add(mask.Chute ? ChuteNodes.Capture(clone, def, model) : null);
                 Periapsis.Sim.Diagnostics.FrameProfiler.Lap("rb.chute", ref lapR);
-                var lightNodes = mask.Light ? PartLightNodes.Capture(holder, clone, def, model) : null;
+                var lightNodes = mask.Light ? PartLightNodes.Capture(holder, clone, def, model, part.ModelScale) : null;
                 if (lightNodes is not null && part.PartInstanceId is { } lightCarryId && _lightCarry.TryGetValue(lightCarryId, out var carriedLight))
                     lightNodes.Restore(carriedLight.Level, carriedLight.ColourLevel);
                 _lights.Add(lightNodes);
