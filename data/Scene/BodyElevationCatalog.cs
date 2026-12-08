@@ -329,6 +329,18 @@ public sealed class BodyElevationCatalog
             var bindings = BodyHeightMapCatalog.ReadAll(sf);
             var decals = LaunchSiteDecalCatalog.ReadAll(sf);
 
+            // Plan 2191: the stock sea bodies' own sea colours (the home sea keeps the water shader's), read once and kept for the water materials.
+            try
+            {
+                var seas = OceanWaterColours.ReadAll(sf);
+                OceanWaterColours.Set(seas);
+                log?.Invoke($"[Periapsis] Sea colours: {seas.Count} of 2 stock sea bodies read from their ocean materials");
+            }
+            catch (Exception ex)
+            {
+                warn?.Invoke($"[Periapsis] Failed to read sea colours, the seas keep the water shader's colours: {ex.Message}");
+            }
+
             // Plan 347: terrain for the bodies with no height map, from the procedural modifiers under their terrain roots.
             IReadOnlyDictionary<int, ProceduralBodyTerrain> procedural = new Dictionary<int, ProceduralBodyTerrain>();
             try

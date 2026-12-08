@@ -150,8 +150,8 @@ public sealed class TerrainNodes : IDisposable
         _terrainMaterial = terrainMaterial;
         if (withWater)
         {
-            _waterMaterial = WaterShader.CreateMaterial();
-            _waterOpaqueMaterial = WaterShader.CreateOpaqueMaterial();
+            _waterMaterial = WaterShader.CreateMaterial(bodyId);
+            _waterOpaqueMaterial = WaterShader.CreateOpaqueMaterial(bodyId);
         }
         _root = new Node3D { Name = "Terrain" };
         parent.AddChild(_root);

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 Onack and the Periapsis contributors
 using Godot;
+using Periapsis.Data.Scene;
 
 namespace Periapsis.GodotHead;
 
@@ -38,11 +39,26 @@ public static class WaterShader
         RenderingServer.GlobalShaderParameterSet("water_under", under ? 1f : 0f);
     }
 
-    public static ShaderMaterial CreateMaterial()
+    /// <summary>
+    /// Plan 2191: the water of a body. A stock sea body other than the home body takes its own sea colours (<see cref="OceanWaterColours"/>, read from its
+    /// ocean material); any other body keeps the shader's colours, which are the home sea's.
+    /// </summary>
+    public static ShaderMaterial CreateMaterial(int bodyId = 0)
     {
         HazeShader.EnsureGlobals();
         EnsureGlobal();
-        return new ShaderMaterial { Shader = _shader ??= new Shader { Code = Code, ResourceName = "TerrainWater" }, ResourceName = "Water" };
+        var material = new ShaderMaterial { Shader = _shader ??= new Shader { Code = Code, ResourceName = "TerrainWater" }, ResourceName = "Water" };
+        ApplySeaColours(material, bodyId);
+        return material;
+    }
+
+    /// <summary>Plan 2191: sets the shallow and deep colour of a water material to the body's own sea colours, when it has them.</summary>
+    public static void ApplySeaColours(ShaderMaterial material, int bodyId)
+    {
+        if (OceanWaterColours.For(bodyId) is not { } sea)
+            return;
+        material.SetShaderParameter("shallow_colour", new Vector3((float)sea.Shallow[0], (float)sea.Shallow[1], (float)sea.Shallow[2]));
+        material.SetShaderParameter("deep_colour", new Vector3((float)sea.Deep[0], (float)sea.Deep[1], (float)sea.Deep[2]));
     }
 
     /// <summary>
@@ -50,11 +66,13 @@ public static class WaterShader
     /// pixel-for-pixel what <see cref="CreateMaterial"/> gives where the water is far (<c>far_water</c> = 1: deep colour, no foam, alpha 1). Used for a chunk wholly beyond <see cref="OpaqueBeyondMetres"/>
     /// with the camera above the sea.
     /// </summary>
-    public static ShaderMaterial CreateOpaqueMaterial()
+    public static ShaderMaterial CreateOpaqueMaterial(int bodyId = 0)
     {
         HazeShader.EnsureGlobals();
         EnsureGlobal();
-        return new ShaderMaterial { Shader = _opaqueShader ??= new Shader { Code = OpaqueCode, ResourceName = "TerrainWaterOpaque" }, ResourceName = "WaterOpaque" };
+        var material = new ShaderMaterial { Shader = _opaqueShader ??= new Shader { Code = OpaqueCode, ResourceName = "TerrainWaterOpaque" }, ResourceName = "WaterOpaque" };
+        ApplySeaColours(material, bodyId);
+        return material;
     }
 
     private static Shader? _opaqueShader;

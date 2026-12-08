@@ -39,10 +39,6 @@ laps are in `docs/plans/2095-load-bootstrap-cost.md`, "On the mod branch"): whol
 The first bullet is the candidate: start `LoadedLoader()` on a pool thread while the menu is up (its 4.3 s `InstallIfEnabled` is the longest frame of the whole load now). (The laptop reading of plan 1841, 60 s with height maps 12 to 16 s, overlays 9 to 14 s, bodies 6 s, patches 3.7 s,
 was not reproduced here: those are read-ahead or hub-frame costs on this machine.)
 
-### Seas of the veiled world and the ocean moon drawn in the home sea's colours - [verified]
-
-Plan 1623 draws water on bodies 3 and 12 (`TerrainDisplayRule.OceanBodyIds`) with the one `WaterShader`, whose shallow and deep colours are the home sea's. The original's seas there are not blue. No colour source has been read from the install yet.
-
 ### Sound that is still missing - [data or sim missing]
 
 No data file names a clip for crew and EVA (jetpack, footsteps; observation Q-29-clips) or the 104 `EFFECTS` groups no module names (`docs/29` section 8 question 2; observation Q-29-unnamed-groups); `docs/observations/OBS-2026-11-03-embedded-audio-clip-bindings.md` found no jetpack or footstep clip anywhere in the data (`[P]`) and nothing that binds the 104 groups; those stay undone because the install holds no data to take them from. No occlusion. Plan 620 did the listener effects (a low-pass on the effects bus by air density, a further cut and -6 dB in the cockpit view; values `[H]`, the install holds none). Plans 504 and 617 did the ambience beds (hub day and night, editors, menu, four space tracks) and Doppler.
