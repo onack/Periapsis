@@ -85,14 +85,6 @@ plan that fixes an entry deletes it here and names it on the plan's `**Fixes:**`
 are the record. Entries fixed before 2026-10-09 are in git history
 (`git log -S "<title>" -- docs/plans/known-bugs.md`).
 
-### A straight dark line on small bodies' ground at longitude 0 - [not reproduced on af0760c]
-
-Plan 1664's `look-4-2m.png` (`bodylook -look-heights 2,1000,40000 -look-lat 0 -look-lon 0 -look-sun 80`, stock small moon id 4) showed a thin
-black vertical line at 2 m; plan 1662 saw one on the pack's 6 km moon. Plan 2187 on `af0760c` does not reproduce it: the same command at 2 m,
-headings default, 0 and 90, HUD off, has no ground column darker than its neighbours by 0.02, and home body (id 5) at lon 0 is clean. The
-longitude-0 seam is the UV wrap (`EquirectMap.UOffset` = 0), the first suspect, but nothing shows it. Open: which build made the old picture;
-a run of the same command on that build, or the old picture with its build hash, settles it.
-
 ### Parachute deploy puffs - [reported, not reproduced]
 
 Owner report 2026-11-05 (night, ocean, low altitude, Mk16 chute opening on a two-pod stack): two hard-edged half-disc "smoke puffs" at a deploy, one among the shroud lines where they converge, one beside the pod. Plan 1491 found no source: no stock chute config has an `EFFECTS` node, no deploy effect exists in the head, and real descents (`chute` with `PERIAPSIS_CHUTE_LOOK=descent`, stock install and the modded copy's ReStock chute, semi and full stage, side and behind, 1 s and 5 s after each) show no emitting particle system and no puff. Needed: the craft file and mod list of that flight (or its save), or the part names of the two pods; then run the same harness on it (`PERIAPSIS_CHUTE_DESCENT=height:speed` for the speed and height, `-craft`). The census in `harness-chute.json` (`particleSystemsAtFullStage`, `chutePartMeshes`) names whatever draws.
