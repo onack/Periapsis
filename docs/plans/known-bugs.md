@@ -17,27 +17,6 @@ Entries are marked with how much confidence to place in them:
 
 ## Open
 
-### `-harness loading` fails before the hub (found by plan 2174, same on origin/main 482f35d7)
-
-On the stock install the scenario throws `ObjectDisposedException` in `Hud._Ready` at the hub load; on the standard modded list it stops at the "This game's mods are not the mods in use"
-dialog when it presses Continue. Neither was diagnosed; the boot screen and menu part of the scenario (what plan 2174 changed) runs.
-
-### The collector pauses 6 to 14 ms every 1 to 3 s in a flight, which is most of what a loaded frame at 5x physics warp has to spare (plan 2169) - [verified, not fixable from inside the process]
-
-Under an open chute at 5x (`-harness physics-rate -rate-script chute-descent -site orbit`, stock and the standard modded list) the steady frame is under 20 ms, and what takes a frame
-past the 20 ms the clock allows at 5x and 30 Hz (yellow marker) is a blocking collection: gen 0 6 to 10 ms for about 3 MiB promoted, gen 1 11 to 14 ms for 3 to 10 MiB, one every 2.7 to
-3 s stock and every second with the mods (heap 1.4 GiB stock, 1.3 GiB of it large objects; 4.1 GiB modded). With `DOTNET_GCgen0MaxBudget=600000` set in the environment the pause was 6 ms
-at five times the collections, but the runtime reads that knob only from the environment (`runtimeconfig` keys `System.GC.Gen0MaxBudget` and `System.GC.Gen0Size` changed nothing), so the
-shipped game cannot set it before the runtime starts. What is left to do is allocate less: per frame, stock 120 KiB (terrain scheduler 24, the facility probe's hull rays 22 for a
-two-part craft, `sim.stepcore` 21, the HUD readouts 13), modded 300 KiB (the mod step `ext.whole-step` 80 to 120, Kerbal Engineer's OnGUI 25, `ext.bodies` 15 a tick,
-`ext.host.save-state` 10 with spikes of 1 MiB). Whether the owner's orange is these pauses was not confirmed (the harness frame never reaches 20 ms without a synthetic load); a bounded
-carry in `PhysicsClock` past the 3-tick cap would absorb a single pause but changes the owner's stretch-then-drop design of 2026-11-04.
-
-### `RoverSuspension341Tests.Report_rover_contacts` (moon -30,100) fails now and then in the full suite - [seen once, passes alone]
-
-The full suite of 2026-12-03 (the batch of plans 2151 to 2161, which touch no rover, wheel or terrain code) failed it once: "all four wheels touch 85.0% of the time
-at rest" (driving 100 %). The class alone passed 14 of 14 right after on the same build. Likely an order or timing dependence in the at-rest sampling; not traced.
-
 ### A modded cold start is 31 to 35 s, a 4.3 s main-thread stall, mod-start frames of up to 1.8 s and one 6 s load-thread call (plans 1841, 2097, 2098, 2099) - [verified]
 
 Owner's reading (2026-11-28, gaming PC, every test3 mod): a cold start to the space centre takes 39 s, and the loading screen stops at "Entering space centre" for a
@@ -60,16 +39,6 @@ laps are in `docs/plans/2095-load-bootstrap-cost.md`, "On the mod branch"): whol
 The first bullet is the candidate: start `LoadedLoader()` on a pool thread while the menu is up (its 4.3 s `InstallIfEnabled` is the longest frame of the whole load now). (The laptop reading of plan 1841, 60 s with height maps 12 to 16 s, overlays 9 to 14 s, bodies 6 s, patches 3.7 s,
 was not reproduced here: those are read-ahead or hub-frame costs on this machine.)
 
-### Stock alarm-clock disabler does not turn our clock off (plan 1807) - [verified in the skipped test]
-
-Plan 1807 keeps the disabler's addon from starting (owner decision: its first-run window is not shown). Its patches therefore never install and our
-stock-style alarm clock stays on. `AlarmClockModTests.The_stock_alarm_clock_disabler_turns_ours_off` is skipped with that reason. Owner decides whether
-the effect must come back without the addon (for example a host-side switch read from the mod's own API).
-
-### KPBS drill, cross-section and corridor 4: hidden model objects not compared with the shipped game - [P]
-
-`KKAOSS_drill`, `KKAOSS_CrossSection_g` and `KKAOSS_corridor_4` run the same `ModuleKPBSCorridorNodes` as `KKAOSS_corridor_6`, and the editor now reports their hidden objects (plan 1766, `-mods-kpbs-mesh`). Whether those sets match the original game is not checked: the drill's `Base_Front` and the cross-section's corner objects are hidden even with nothing attached, and the rule behind that (`replaceNodeNames`, `showAllWithNoAttachment`) is not verified.
-
 ### Editor loose parts are lost on quit, reopen and save under a name (plan 1716 left this) - [verified]
 
 A part left loose in the VAB or SPH (not connected to the craft) survives a launch and a revert to the building (plan 1716
@@ -77,10 +46,6 @@ keeps it in the launch record). The building's autosave (`autosave-VAB.craft`, w
 the saved `.craft` file still drop it: `EditorAssemblyDraftCraftWriter.Write` writes only `CopyConnectedToRoot`. So quitting the
 editor and reopening the building, or saving the craft under a name, loses the loose parts. The fix needs a sidecar file in the
 editor folder or a format decision; the craft file itself must not gain parentless parts (the loader rejects them).
-
-### `-harness deploy-debug` fails on main - [verified]
-
-Plan 1623 ran it on `origin/main` b28f7a65 (low quality, 1280x720). It fails before its placement steps: "a press on empty space must close an unpinned window (open: 1)" and the two related window checks fail. Then "the craft must rest on the surface" fails after the home landing (the science line says flying low). The craft crashes, and every later placement is refused, so the moon, other-planet, sea-planet (plan 1623) and camera-up checks measure nothing.
 
 ### Seas of the veiled world and the ocean moon drawn in the home sea's colours - [verified]
 
@@ -144,34 +109,9 @@ KIS reads an item's volume from its `volumeOverride` or, when it has none, from 
 KIS takes the portrait (and a container's picture) from a camera that renders the part's model into a texture. The stand-in kerbal part has bones and an empty helmet object but no mesh and no texture (`EnsureKerbalRig`; the figure itself is drawn by the head from `CrewFigureReader`'s prefab), so the portrait is empty or shows whatever else the camera sees (a flat grey shape on the full mod set). Needed: build the person's meshes and skin texture from the figure prefab into the stand-in part, as other parts get theirs from `ModelRoots`. The item icons in the slots are as small as the stand-in prefabs' meshes are (a dot for the wrench).
 
 
-### ReStock DepthMask: OnStart throws in the editor on every depth-mask part (plan 1844) - [mod-side, contained]
-
-`ModuleRestockDepthMask.OnLoad` returns early in the editor, so `maskTransformObjects`, `bodyTransformObject` and `depthShader` stay null, and `OnStart`'s `UpdateAllMaterials` dereferences `bodyTransformObject` (32 throws on `sepMotor1` in one `editor-stack` run; plan 1840 counted 21). The stand-in reproduces the mod's own code path, and `Runtime.Guard` contains the throw; in flight `OnLoad` runs and the throw does not occur. Left as it is: the log noise is the mod's, and the mask objects are hidden by name anyway (plan 1788).
-
-### Editor-stack fairing check on `KSP-modtest`: no drag cubes, so the check cannot see a deploy (plan 1844) - [verified]
-
-`KSP-modtest` has no `PartDatabase.cfg` in its install root (the reference install has one), so `BootstrapData` loads no drag cubes (its warning: "most parts will have no drag data"). `FairingReadouts` is empty, and the check's "fairing did not deploy" failure follows, while the sim deploys the fairing: `ActivatedPartIds` holds it at the press that fires its stage 1 (the stage counter reaches 0 there). Needed: a `PartDatabase.cfg` in that install root (the reference install's file is the one the other runs read), then the check again on it. Not verified with the file present.
-
 ### Procedural Parts: a bolted ring still drawn on the tank's top end (plan 1782) - [source not identified]
 
 From above, the tank's top end shows a flat white ring with sixteen bolt dots around a grey disc (plan 1782's `resized-tank-top-fixed.png`). The stock `ends` and `sides` objects are hidden now, so the ring is not the stock object's geometry as far as the head's node tree shows; whether it is the mod's ends texture or another mesh is not measured. Next: hide the `ModRender` records one at a time in a pad run and see which one draws the ring.
-
-### Procedural Parts: ModuleManager's patch election logs "Sequence contains no elements" (plan 1772) - [not re-checked]
-
-ModuleManager's `Awake` logs this on the pad (its patch election finds no patch files in the host). Not re-checked since plan 1772.
-
-
-### FAR: LoadGlobals "Collection was modified" during an ascent load (plan 2006) - [open, intermittent]
-
-FAR's `FARAeroData.LoadGlobals` throws `InvalidOperationException: Collection was modified` in about one launch of the standard list (not in four traced launches). Most likely the post-load settings reload (FAR's `ConfigAdapter` on a pool thread, started from `ModuleManagerPostLoad`) clears and refills `FARAeroData.AtmosphericData` while the main-thread coroutine enumerates it. Diagnosis and the three host fix options are in `docs/plans/2006-far-loadglobals-collection-modified.md`. Plan 2008's barrier holds a mod's coroutines while its own tracked tasks run, but only during the load; plan 2152 made the engine start a coroutine from another thread on the main thread (option 2's generic part), which does not reach this case (FAR's `MainThread` queue already starts `LoadGlobals` on the main thread). What is left: keep the per-mod task tracking and the hold for the whole session, which costs a task per mod message and coroutine step every frame; needs a measured design.
-
-### Config patcher: two mod-data cases the corpus tests name and tolerate (plans 2091, 2106) - [verified in the corpus tests]
-
-`FuelTanksPlus/PatchManager/ActiveMMPatches/FuelSwitch_FS.cfg:247` (`NEEDS[Firespitter|InterstellarFuelSwitch&!...&!FTP_B9PS]`) applies to `TPtankR01` to `R03`, which have no RESOURCE nodes left, so 36 reference items skip there; whether Module Manager reads that `|` and `&` mix the same way (the gate would then be off, FTP_B9PS being present) is not checked. `Kopernicus/Config/SolarPanels.cfg:162` uses `@MODULE:[SSTUModularPart]` (an unknown directive); whether that is the mod's own typo that Module Manager tolerates is not checked. `PatchApply660Tests` and `PatchDialect659Tests` list them by name.
-
-### FAR: the finned-rocket SAS launch tilts 2.33 degrees against its 2.08 limit (plans 2104, 2105) - [verified in the test]
-
-`FarChuteAndLaunchTests.Far_aero_sas_launch` (the Kerbal X with its six winglets, under FAR) leans up to 2.33 degrees on the way to 10 km; the test's limit is 2.08. It failed the same way (2.34 to 2.51) before plans 2104 and 2105, so they did not cause it; the cause is not diagnosed. It needs `PERIAPSIS_PART_DATABASE` to run, so the full suite skips it.
 
 ### Procedural Parts: a picked-up part's ghost is drawn at the default size (plan 2110) - [source identified]
 
