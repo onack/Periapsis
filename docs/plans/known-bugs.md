@@ -36,7 +36,7 @@ laps are in `docs/plans/2095-load-bootstrap-cost.md`, "On the mod branch"): whol
   `ICommAntenna`, `PQS.relativeTargetPosition`). Two of nine branch runs of plan 2099 had a 10 to 20 s stall inside one unit (a mod's start or the menu's mods; one run also doubled
   the bootstrap), none of four baseline runs did; unexplained, probably machine noise (steam, a browser), and not reproduced in the other runs.
 - Read-ahead at the menu (free for a player who waits about 12 s there): config database 6.2 s, part catalogue 7.2 s, drag cubes 10.9 s, part models 11.2 s, body overlays 4.4 to 4.8 s.
-The first bullet is the candidate: start `LoadedLoader()` on a pool thread while the menu is up (its 4.3 s `InstallIfEnabled` is the longest frame of the whole load now). (The laptop reading of plan 1841, 60 s with height maps 12 to 16 s, overlays 9 to 14 s, bodies 6 s, patches 3.7 s,
+Plan 2193 tried starting `LoadedLoader()` on a pool thread at the provider's install: no gain (seeded overlay, 6 runs alternating: branch mean 66.3 s against baseline 56.9 s on a loaded machine; `docs/plans/2193-modded-start-preload.md`). Most of the install call in the harness is the provider's constructor copying about 659 MB of mod folders into a fresh run overlay (a protected install has no overlay for a player). The loader starts only at the constructor's end, so there is nothing to overlap. A real gain needs the load started at menu time, which first needs the constructor's statics made safe off the main thread. (The laptop reading of plan 1841, 60 s with height maps 12 to 16 s, overlays 9 to 14 s, bodies 6 s, patches 3.7 s,
 was not reproduced here: those are read-ahead or hub-frame costs on this machine.)
 
 ### Sound that is still missing - [data or sim missing]
