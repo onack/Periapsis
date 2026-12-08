@@ -117,10 +117,6 @@ From above, the tank's top end shows a flat white ring with sixteen bolt dots ar
 
 `NativeModuleProvider.FiniteSliderMax` runs a slider over an unlimited range 20 units past its minimum; the original types the number.
 
-### The flag patch on a person's backpack shows the prefab's own texture, not the agency flag (plan 2166) - [diagnosed]
-
-Plan 2166 made the patch (`model01/jetpack01/kbEVA_flagDecals`) follow the pack's bone; nothing paints it with the game's flag, so it keeps the prefab's own texture.
-
 ### A resized part in flight: plume, drag and a resumed engine's thrust stay at stock size (plan 2168) - [diagnosed]
 
 - The plume and lights hang under the part holder, not the scaled model, so a resized engine's flame keeps its stock size.

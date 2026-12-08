@@ -194,18 +194,36 @@ public static class FlagLibrary
         foreach (var mesh in DecalMeshes(root, quadNames))
         {
             mesh.Visible = shown;
-            var source = mesh.MaterialOverride as StandardMaterial3D
-                ?? mesh.Mesh?.SurfaceGetMaterial(0) as StandardMaterial3D;
-            var material = source is not null ? (StandardMaterial3D)source.Duplicate() : new StandardMaterial3D { Roughness = 0.8f };
-            material.AlbedoTexture = texture;
-            material.AlbedoColor = Colors.White;
-            // A mirrored decal reads right to left: the horizontal texture coordinate runs backwards.
-            material.Uv1Scale = new Vector3(mirrored ? -1f : 1f, 1f, 1f);
-            material.Uv1Offset = new Vector3(mirrored ? 1f : 0f, 0f, 0f);
-            mesh.MaterialOverride = material;
+            PaintMeshWith(mesh, texture, mirrored);
             painted++;
         }
         return painted;
+    }
+
+    /// <summary>
+    /// Paints <paramref name="url"/> on one mesh that is not named by a quad (plan 2181: the flag patch on a person's pack, whose prefab mesh is an unnamed piece). Same material rules as
+    /// <see cref="PaintDecals"/>; the mesh's visibility is left as it is. Returns false when the url has no readable picture.
+    /// </summary>
+    public static bool PaintMesh(MeshInstance3D mesh, string? url, bool mirrored = false)
+    {
+        var texture = DecalTexture(url);
+        if (texture is null)
+            return false;
+        PaintMeshWith(mesh, texture, mirrored);
+        return true;
+    }
+
+    private static void PaintMeshWith(MeshInstance3D mesh, ImageTexture texture, bool mirrored)
+    {
+        var source = mesh.MaterialOverride as StandardMaterial3D
+            ?? mesh.Mesh?.SurfaceGetMaterial(0) as StandardMaterial3D;
+        var material = source is not null ? (StandardMaterial3D)source.Duplicate() : new StandardMaterial3D { Roughness = 0.8f };
+        material.AlbedoTexture = texture;
+        material.AlbedoColor = Colors.White;
+        // A mirrored decal reads right to left: the horizontal texture coordinate runs backwards.
+        material.Uv1Scale = new Vector3(mirrored ? -1f : 1f, 1f, 1f);
+        material.Uv1Offset = new Vector3(mirrored ? 1f : 0f, 0f, 0f);
+        mesh.MaterialOverride = material;
     }
 
     /// <summary>The mesh instances of the objects <paramref name="quadNames"/> name under <paramref name="root"/> (what <see cref="PaintDecals"/> paints).</summary>

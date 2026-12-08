@@ -352,6 +352,25 @@ public sealed partial class CrewFigureActor : Node3D
             instance.Visible = visible;
             bone.AddChild(instance);
         }
+        PaintPackFlag();
+    }
+
+    /// <summary>The agency flag url the pack's flag patch shows now (null before it is first painted).</summary>
+    private string? _packFlagShown;
+
+    /// <summary>
+    /// Plan 2181: paints the agency flag on the pack's flag patch (the prefab's own picture is a placeholder). The same flag the planted flag and the craft's decals use
+    /// (<see cref="FlagLibrary.Agency"/>); repainted only when that flag changes, so a frame costs one comparison.
+    /// </summary>
+    private void PaintPackFlag()
+    {
+        if (PackFlagDecal is not { } decal)
+            return;
+        var key = FlagLibrary.Agency;
+        if (key == _packFlagShown)
+            return;
+        if (FlagLibrary.PaintMesh(decal, key))
+            _packFlagShown = key;
     }
 
     private static Material MaterialFor(Func<SceneMaterialEntry, Material>? materials, SceneMaterialEntry[]? entries, int index)
@@ -408,6 +427,7 @@ public sealed partial class CrewFigureActor : Node3D
     public void Tick(float deltaSeconds)
     {
         var started = Time.GetTicksUsec();
+        PaintPackFlag();
         var motion = Motion?.Invoke() ?? CrewMotion.Standing;
         if (!TableOff)
         {
