@@ -37,6 +37,8 @@ public sealed partial class PartWindow : DraggablePanel
     private readonly Dictionary<string, (PartWindowSliderRow Row, Label Text, HSlider Slider)> _sliderRows = new(StringComparer.Ordinal);
     private readonly List<string> _sliderOrder = new();
     private readonly HashSet<string> _sliderDragging = new(StringComparer.Ordinal);
+    // Plan 2188: a slider over an unlimited range has a typed number beside it (the same action id as the slider).
+    private readonly Dictionary<string, LineEdit> _sliderEntries = new(StringComparer.Ordinal);
 
     /// <summary>
     /// Plan 1868: true while the window copies the model into its sliders. A range's own signal then is the model's write, not the player's: the
@@ -344,6 +346,7 @@ public sealed partial class PartWindow : DraggablePanel
         _sliderRows.Clear();
         _sliderOrder.Clear();
         _sliderDragging.Clear();
+        _sliderEntries.Clear();
         _choiceRows.Clear();
         _invCells.Clear();
         _invChoices.Clear();
@@ -528,7 +531,7 @@ public sealed partial class PartWindow : DraggablePanel
                 var box = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
                 box.AddThemeConstantOverride("separation", UiTheme.PxI(2f));
                 box.AddChild(text);
-                box.AddChild(slider);
+                box.AddChild(row.Unbounded ? UnboundedLine(id, row, slider) : slider);
                 _body.AddChild(box);
                 _sliderRows[id] = (row, text, slider);
                 _sliderOrder.Add(id);
@@ -706,6 +709,8 @@ public sealed partial class PartWindow : DraggablePanel
             }
             shown.Text.Text = row.Text;
             _sliderRows[row.Id] = (row, shown.Text, shown.Slider);
+            if (_sliderEntries.TryGetValue(row.Id, out var entry) && !entry.HasFocus())
+                entry.Text = TypedText(row.Value);
         }
         foreach (var info in m.Info)
         {
@@ -713,6 +718,55 @@ public sealed partial class PartWindow : DraggablePanel
                 label.Text = info.Text;
         }
     }
+
+    /// <summary>
+    /// Plan 2188: a slider over an unlimited range with a typed number beside it. The slider stops at its drawn maximum; the number takes any value not below
+    /// the minimum, and sends the same action as the slider does.
+    /// </summary>
+    private HBoxContainer UnboundedLine(string id, PartWindowSliderRow row, HSlider slider)
+    {
+        var line = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
+        line.AddThemeConstantOverride("separation", UiTheme.PxI(UiTheme.Gap));
+        slider.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        var entry = new LineEdit
+        {
+            Name = "UnboundedEntry", Text = TypedText(row.Value), ClearButtonEnabled = false,
+            CustomMinimumSize = new Vector2(UiTheme.Px(UiTheme.SliderValueWidth), 0), SizeFlagsHorizontal = SizeFlags.ShrinkEnd,
+        };
+        // Enter leaves the field, so the flight keys work again (as the debug window's fields).
+        entry.TextSubmitted += _ => ApplyTyped(id, entry);
+        entry.FocusExited += () => ApplyTyped(id, entry);
+        _sliderEntries[id] = entry;
+        line.AddChild(slider);
+        line.AddChild(entry);
+        return line;
+    }
+
+    /// <summary>Plan 2188: the typed number of an unlimited slider: read, clamped to the minimum, shown and sent as the slider's change.</summary>
+    private void ApplyTyped(string id, LineEdit entry)
+    {
+        if (!_sliderRows.TryGetValue(id, out var shown))
+            return;
+        var current = shown.Row;
+        var text = entry.Text.Trim().Replace(',', '.');
+        if (!double.TryParse(text, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var typed)
+            || double.IsNaN(typed) || double.IsInfinity(typed))
+        {
+            entry.Text = TypedText(current.Value); // not a number: the value stands
+            return;
+        }
+        var value = System.Math.Max(current.Min, typed);
+        entry.Text = TypedText(value);
+        if (System.Math.Abs(value - current.Value) < 1e-9)
+            return;
+        var next = current with { Value = value };
+        shown.Slider.SetValueNoSignal(System.Math.Min(value, shown.Slider.MaxValue));
+        shown.Text.Text = next.Text;
+        _sliderRows[id] = (next, shown.Text, shown.Slider);
+        Execute?.Invoke(id, System.Math.Round(value, 6));
+    }
+
+    private static string TypedText(double value) => value.ToString("0.####", System.Globalization.CultureInfo.InvariantCulture);
 
     /// <summary>The part's own slots (the section name the harness asks for).</summary>
     public const string InventorySection = "inv";

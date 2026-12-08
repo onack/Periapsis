@@ -1758,7 +1758,8 @@ public enum ExternalFieldKind
 /// <param name="Text">The value as the module words it (a switch's own on/off text, else the number with its units).</param>
 /// <param name="Stops">Plan 1804: a scale control's stock stops (ascending): a slider snaps to the nearest one unless Shift is held. Null: continuous.</param>
 /// <param name="Options">Plan 2111: a <see cref="ExternalFieldKind.Choice"/> field's option labels, in order. Null for any other kind.</param>
-public sealed record ExternalField(string Id, string Module, string Name, string Label, ExternalFieldKind Kind, double Value, double Min, double Max, double Step, string Text, IReadOnlyList<double>? Stops = null, IReadOnlyList<string>? Options = null);
+/// <param name="Unbounded">Plan 2188: a slider whose range has no upper limit (<see cref="Max"/> is only where the slider stops); a head also offers a typed number, clamped to <see cref="Min"/> only. False for a finite range.</param>
+public sealed record ExternalField(string Id, string Module, string Name, string Label, ExternalFieldKind Kind, double Value, double Min, double Max, double Step, string Text, IReadOnlyList<double>? Stops = null, IReadOnlyList<string>? Options = null, bool Unbounded = false);
 
 /// <summary>
 /// Plan 1633: the particles of one particle system a mod's code filled (SmokeScreen's engine smoke), for a head to draw. <paramref name="Data"/> holds

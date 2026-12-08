@@ -670,12 +670,18 @@ public sealed partial class NativeModuleProvider : IExternalModuleProvider, IExt
     /// <summary>Plan 1776: a value on a typed number's range: clamped, snapped to its step from the minimum (as <see cref="SnapSlider"/>).</summary>
     public static double SnapFloatEdit(UI_FloatEdit edit, double value)
     {
+        // Plan 2188: an unlimited range keeps a typed number as typed (clamped to the minimum only); the slider's 20-unit stop is not a limit on it.
+        if (!double.IsFinite(edit.maxValue))
+            return ClampToUnboundedMinimum(edit.minValue, value);
         var (low, high, step) = FloatEditSliderOf(edit);
         value = System.Math.Clamp(value, low, System.Math.Max(low, high));
         if (step > 0)
             value = System.Math.Min(high, low + System.Math.Round((value - low) / step) * step);
         return value;
     }
+
+    /// <summary>Plan 2188: a typed number on an unlimited range: not below the minimum, otherwise as typed (no upper limit, no step).</summary>
+    public static double ClampToUnboundedMinimum(double low, double value) => double.IsNaN(value) ? low : System.Math.Max(low, value);
 
     /// <summary>
     /// Plan 1761: a value on a slider: clamped to its range, snapped to its step from the minimum, and for a scale control to the nearest of its intervals.
@@ -1292,7 +1298,9 @@ public sealed partial class NativeModuleProvider : IExternalModuleProvider, IExt
                         var v = System.Convert.ToDouble(number, System.Globalization.CultureInfo.InvariantCulture);
                         var text = typed is IFormattable x ? x.ToString(string.IsNullOrEmpty(f.guiFormat) ? null : f.guiFormat, System.Globalization.CultureInfo.InvariantCulture) + (f.guiUnits ?? "") : "";
                         var (low, high, step) = FloatEditSliderOf(floatEdit);
-                        list.Add((m, f, new ExternalField(index + ":f:" + f.name, m.moduleName, f.name, NativePart.Text(f.guiName), ExternalFieldKind.Slider, v, low, high, step, text)));
+                        // Plan 2188: an unlimited range (no finite maximum) also takes a typed number, which the slider's 20-unit stop does not limit.
+                        list.Add((m, f, new ExternalField(index + ":f:" + f.name, m.moduleName, f.name, NativePart.Text(f.guiName), ExternalFieldKind.Slider, v, low, high, step, text,
+                            Unbounded: !double.IsFinite(floatEdit.maxValue))));
                     }
                     continue;
                 }

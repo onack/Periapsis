@@ -66,4 +66,30 @@ public sealed class TweakScaleSliderTests
         Assert.True(System.Math.Abs(NativeModuleProvider.SnapSlider(slider, 0.6) - 0.5) < 1e-9);
         Assert.True(System.Math.Abs(NativeModuleProvider.SnapSlider(slider, 7) - 1.0) < 1e-9);
     }
+
+    /// <summary>Plan 2188: a typed number on an unlimited range (Procedural Parts' sandbox sizes) is not held to the slider's 20-unit stop.</summary>
+    [Fact]
+    public void A_typed_number_on_an_unlimited_range_is_clamped_to_its_minimum_only()
+    {
+        var unlimited = new UI_FloatEdit { minValue = 0.5f, maxValue = float.PositiveInfinity, incrementSlide = 0.1f };
+        Assert.True(System.Math.Abs(NativeModuleProvider.SnapFloatEdit(unlimited, 50.0) - 50.0) < 1e-6);
+        Assert.True(System.Math.Abs(NativeModuleProvider.SnapFloatEdit(unlimited, 0.2) - 0.5) < 1e-9);
+        Assert.True(System.Math.Abs(NativeModuleProvider.SnapFloatEdit(unlimited, 2.345) - 2.345) < 1e-6);
+    }
+
+    [Fact]
+    public void A_typed_number_on_a_finite_range_still_snaps_and_clamps_to_its_maximum()
+    {
+        var finite = new UI_FloatEdit { minValue = 0.5f, maxValue = 4f, incrementSlide = 0.5f };
+        Assert.True(System.Math.Abs(NativeModuleProvider.SnapFloatEdit(finite, 50.0) - 4.0) < 1e-9);
+        Assert.True(System.Math.Abs(NativeModuleProvider.SnapFloatEdit(finite, 2.1) - 2.0) < 1e-9);
+    }
+
+    [Fact]
+    public void An_unlimited_slider_still_draws_20_units_past_its_minimum()
+    {
+        var (min, max, _) = NativeModuleProvider.FloatEditSliderOf(new UI_FloatEdit { minValue = 0.5f, maxValue = float.PositiveInfinity });
+        Assert.True(System.Math.Abs(min - 0.5) < 1e-6);
+        Assert.True(System.Math.Abs(max - 20.5) < 1e-6);
+    }
 }

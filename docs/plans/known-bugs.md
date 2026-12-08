@@ -102,10 +102,6 @@ KIS takes the portrait (and a container's picture) from a camera that renders th
 
 From above, the tank's top end shows a flat white ring with sixteen bolt dots around a grey disc (plan 1782's `resized-tank-top-fixed.png`). The stock `ends` and `sides` objects are hidden now, so the ring is not the stock object's geometry as far as the head's node tree shows; whether it is the mod's ends texture or another mesh is not measured. Next: hide the `ModRender` records one at a time in a pad run and see which one draws the ring.
 
-### Procedural Parts: the slider of an unlimited size stops 20 units past its minimum (plan 2110) - [source identified]
-
-`NativeModuleProvider.FiniteSliderMax` runs a slider over an unlimited range 20 units past its minimum; the original types the number.
-
 ### A resized part in flight: the flame's picture, the lights and the deflected drag cubes stay at stock size (plan 2168, narrowed by plan 2184) - [diagnosed]
 
 - Plan 2184 sized the flame by the part's rescaled thrust (`PlumeNodes.Capture`, `RenderPartSnapshot.EngineThrustFactor`), and its anchor already follows the scaled model. The flame is not yet seen in a picture: the `-mods-tweakscale` run's thrust shot (`editor-tweakscale-thrust.png`) is from inside the craft body at 518 m, with no flame in view.

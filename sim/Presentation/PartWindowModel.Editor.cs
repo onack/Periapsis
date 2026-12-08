@@ -206,7 +206,7 @@ public sealed partial class PartWindowModel
                 m.Info.Add(new PartWindowInfoRow("ext:" + label, label + ": " + value));
         foreach (var field in externalFields)
             if (field.Kind == Periapsis.Sim.World.ExternalFieldKind.Slider)
-                m.Sliders.Add(new PartWindowSliderRow(DemoFreePlaySession.ActionExternalFieldPrefix + field.Id, field.Label, field.Value, field.Min, field.Max, "", Stops: field.Stops, Step: field.Step));
+                m.Sliders.Add(new PartWindowSliderRow(DemoFreePlaySession.ActionExternalFieldPrefix + field.Id, field.Label, field.Value, field.Min, field.Max, "", Stops: field.Stops, Step: field.Step, Unbounded: field.Unbounded));
             else if (field.Kind == Periapsis.Sim.World.ExternalFieldKind.Choice && field.Options is { Count: > 0 } optionLabels)
                 m.Choices.Add(new PartWindowChoiceRow(DemoFreePlaySession.ActionExternalFieldPrefix + field.Id, field.Label, optionLabels, (int)System.Math.Round(field.Value)));
             else

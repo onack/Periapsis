@@ -41,7 +41,7 @@ public readonly record struct PartWindowThrustRow(double Limit)
 /// A labelled slider over a range of real values (plan 432: a servo's target, speed, soft limits, spring and damper): <see cref="Id"/> is the action a change runs with the new value in the range's own unit. A
 /// <see cref="ViewOnly"/> slider (the range-of-motion preview) is handled by the head and never changes the draft.
 /// </summary>
-public readonly record struct PartWindowSliderRow(string Id, string Label, double Value, double Min, double Max, string Unit, bool ViewOnly = false, IReadOnlyList<double>? Stops = null, double Step = 0.0)
+public readonly record struct PartWindowSliderRow(string Id, string Label, double Value, double Min, double Max, string Unit, bool ViewOnly = false, IReadOnlyList<double>? Stops = null, double Step = 0.0, bool Unbounded = false)
 {
     /// <summary>
     /// Plan 2111: a value on the slider: clamped to the range and, when the row has a <see cref="Step"/>, snapped to it from the minimum (a float range's
