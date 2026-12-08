@@ -14,6 +14,7 @@ get it out: dragging it to a KIS slot showed the "denied" cursor, dragging it to
   The stock window and KIS's window do not exchange items: nothing in KIS reads a stock inventory, so the "denied" cursor over a KIS slot is right.
 - The pylon is not refused by KIS for its volume: the install's `KAS/Patches/MM-KIS.cfg` makes it `carriable`, and a carried part's volume is not counted in the cap. Run through KIS in
   the host it goes into the 110 L backpack; the radial drill (2,637 L override) is refused by the same call (`Kis_backpack_takes_the_carriable_pylon_...`).
+  **Correction (plan 2185):** that held only because the pylon's stand-in read 0 L. With its model's volume (325 L by its box, 1,332 L with its drawn meshes) KIS's volume rule refuses it even though it is `carriable`; the test is now `Kis_backpack_refuses_the_carriable_pylon_by_its_volume_...`.
 - In the original, a stack dragged out of a stock inventory window (a container's or the person's own) and released over the world, outside every window, is put on the ground in front
   of the kerbal. The world is the drop target. (Owner/coordinator statement of the original's behaviour; the install's data says nothing about the controls.)
 

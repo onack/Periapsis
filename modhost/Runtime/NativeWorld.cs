@@ -36,6 +36,9 @@ public sealed class NativeWorld
     private ExperimentCatalogue? _experiments;
     private BodyScienceTable? _bodies;
     private readonly ConfigDatabase? _database;
+
+    /// <summary>Plan 2185: the install root (the folder holding <c>GameData</c>) the database was read from, or null without one: a part's model is read from it.</summary>
+    internal string? InstallRoot => _database is null ? null : Path.GetDirectoryName(_database.Root.TrimEnd('/', '\\'));
     private string _biome = "";
 
     /// <summary>Plan 1614: gives a world made without science data (the editor's first look at a part) the session's, once it has them.</summary>
@@ -1511,6 +1514,48 @@ public sealed class NativePartHost
         return made;
     }
 
+    /// <summary>
+    /// Plan 2185: a prefab with no drawn geometry of its own (a stock or KIS part whose model the native host builds no mesh from) gets an invisible
+    /// <see cref="MeshFilter"/> whose mesh is the part's model box (<see cref="PartMeshBounds"/>: the install's model extents, the box the drag cubes use).
+    /// KIS takes an item's volume from the bounds of its part's renderers (<c>PartUtilsImpl.GetPartVolume</c>, measured: the box's volume in litres), so
+    /// the box gives the volume KIS's own rule gives; a part with drawn meshes is left as it is. The box sits under the model object, where a part's
+    /// meshes are, and the prefab is never drawn (it is set inactive).
+    /// </summary>
+    private static void AddVolumeBounds(NativeWorld world, PartDefinition definition, GameObject go)
+    {
+        if (go.GetComponentsInChildren<MeshFilter>(true).Any(f => f.sharedMesh is { vertices.Length: > 0 }))
+            return;
+        if (world.InstallRoot is not { Length: > 0 } installRoot
+            || !PartMeshBounds.Build(new[] { definition }, _ => true, installRoot).TryGetValue(definition.JoinKey, out var cube))
+            return;
+        var lo = new Vector3((float)(cube.Centre.X - cube.Extent.X * 0.5), (float)(cube.Centre.Y - cube.Extent.Y * 0.5), (float)(cube.Centre.Z - cube.Extent.Z * 0.5));
+        var hi = new Vector3((float)(cube.Centre.X + cube.Extent.X * 0.5), (float)(cube.Centre.Y + cube.Extent.Y * 0.5), (float)(cube.Centre.Z + cube.Extent.Z * 0.5));
+        var box = new Bounds();
+        box.SetMinMax(lo, hi);
+        var corners = new[]
+        {
+            new Vector3(lo.x, lo.y, lo.z), new Vector3(hi.x, lo.y, lo.z), new Vector3(hi.x, hi.y, lo.z), new Vector3(lo.x, hi.y, lo.z),
+            new Vector3(lo.x, lo.y, hi.z), new Vector3(hi.x, lo.y, hi.z), new Vector3(hi.x, hi.y, hi.z), new Vector3(lo.x, hi.y, hi.z),
+        };
+        // Two triangles a face (the box is only read for its bounds; nothing draws it).
+        var triangles = new[]
+        {
+            0, 2, 1, 0, 3, 2, // z low
+            4, 5, 6, 4, 6, 7, // z high
+            0, 1, 5, 0, 5, 4, // y low
+            3, 6, 2, 3, 7, 6, // y high
+            0, 4, 7, 0, 7, 3, // x low
+            1, 2, 6, 1, 6, 5, // x high
+        };
+        var mesh = new Mesh { name = "PeriapsisVolumeBounds", vertices = corners, triangles = triangles, bounds = box };
+        var holder = new GameObject("volumeBounds");
+        holder.transform.SetParent(go.transform.Find("model") ?? go.transform, false); // the model's objects are what a part's meshes are read from
+        holder.AddComponent<MeshFilter>().sharedMesh = mesh;
+        // KIS reads the box from the renderer's bounds (the mesh filter's mesh, through the renderer on the same object); a switched-off renderer is not read.
+        // The prefab is never drawn (it is set inactive below), so the renderer draws nothing.
+        holder.AddComponent<MeshRenderer>();
+    }
+
     private static Part PrefabOf(NativeWorld world, PartDefinition definition, Func<string, Type?> resolve, IEnumerable<ModelClip> clips,
         IReadOnlyList<Periapsis.Data.Model.ObjectNode>? modelRoots, IEnumerable<Periapsis.Data.Config.ConfigNode>? extraModules = null)
     {
@@ -1544,6 +1589,7 @@ public sealed class NativePartHost
         NativeModuleProvider.EnsureConfigAttachNodes(part, definition); // Plan 1771: a mod's rescale finds each node of the instance in the original (the prefab)
         world._prefabs[definition.Name] = part;
         BuildModel(go, clips, modelRoots);
+        AddVolumeBounds(world, definition, go);
         part.collider = ColliderOf(go);
         var (scene, flight, editor, game) = (HighLogic.LoadedScene, HighLogic.LoadedSceneIsFlight, HighLogic.LoadedSceneIsEditor, HighLogic.LoadedSceneIsGame);
         // The original's loader gives a part its definition entry after compiling it [P]; while its modules load, the prefab has none. Measured: with

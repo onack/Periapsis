@@ -658,6 +658,17 @@ public class ProtoPartResourceSnapshot
     public double maxAmount;
     public bool flowState = true;
 
+    public ProtoPartResourceSnapshot() { }
+
+    /// <summary>Plan 2185: the saved form of a RESOURCE node (KIS's item resources read a part's config through it: <c>PartNodeUtils.GetResources</c>).</summary>
+    public ProtoPartResourceSnapshot(ConfigNode node)
+    {
+        resourceName = node.GetValue("name") ?? "";
+        node.TryGetValue("amount", ref amount);
+        node.TryGetValue("maxAmount", ref maxAmount);
+        node.TryGetValue("flowState", ref flowState);
+    }
+
     /// <summary>Plan 1901: the resource's definition (KIS's item resource mass reads it); looked up by name in the part resource library.</summary>
     public PartResourceDefinition definition => PartResourceLibrary.Instance.GetDefinition(resourceName);
 }

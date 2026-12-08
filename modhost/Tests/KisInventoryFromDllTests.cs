@@ -783,6 +783,54 @@ public sealed class KisInventoryFromDllTests
     }
 
     /// <summary>
+    /// Plan 2185: a stock or KIS part whose stand-in prefab has no drawn geometry of its own gets its model's box from the install (the drag cubes' extents), so KIS's
+    /// own volume rule reads its volume rather than 0 L. The wrench (0.22 L by the box) goes into the backpack with that volume; a fuel tank (over 1,000 L by its
+    /// box) is refused by the 110 L cap, where it was taken before with 0 L.
+    /// </summary>
+    [KisCorpusFact]
+    public void Kis_backpack_gives_a_stock_part_with_no_drawn_mesh_its_model_volume_and_refuses_a_large_stock_tank()
+    {
+        var f = KerbalFixture.Make();
+        var wasActive = FlightGlobals.fetch.activeVessel;
+        NativePartHost? host = null;
+        try
+        {
+            f.Loader.StartAddons(KSPAddon.Startup.Flight, new HashSet<Type>());
+            host = f.MakeKerbal(541, new Periapsis.Sim.World.ExternalEvaState("Bob Kerman", "Engineer", OnLadder: false, JetpackOn: false, Fuel: 5.0));
+            FlightGlobals.fetch.activeVessel = host.Part.vessel;
+            var inventory = host.Modules.Select(x => x.Module).First(m => m.GetType().Name == "ModuleKISInventory");
+            var items = (System.Collections.IDictionary)Read(inventory, "items")!;
+            var data = BootstrapData.Fresh(KasFromDllTests.ModRoot()!, parallel: false);
+            Part Prefab(string name, uint flightId)
+            {
+                Assert.True(data.Parts.Value!.ByName.TryGetValue(name, out var definition), name + " is not in the catalogue");
+                NativePartHost.Create(f.World, definition!, f.Resolve, flightId, new List<(string, double)>(), PartModule.StartState.PreLaunch);
+                f.World.Tick(0.02);
+                return PartLoader.getPartInfoByName(name)?.partPrefab ?? throw new InvalidOperationException("no prefab of " + name);
+            }
+            var wrench = Prefab("KIS_wrench", 542);
+            var tank = Prefab("fuelTank", 543);
+
+            Assert.True(NativeModuleProvider.AddToKisInventory(inventory, items, wrench));
+            Assert.Single(items);
+            var volume = Convert.ToDouble(Read(items[0]!, "itemVolume"));
+            _out.WriteLine($"wrench: item volume {volume:0.####} L, contents {Read(inventory, "totalContentsVolume")} of {Read(inventory, "maxVolume")} L; exceptions {f.Exceptions.Count}");
+            Assert.True(volume > 0.1, "the wrench reads " + volume + " L");
+
+            Assert.False(NativeModuleProvider.AddToKisInventory(inventory, items, tank));
+            Assert.Single(items);
+            Assert.True(Convert.ToDouble(Read(inventory, "totalContentsVolume")) <= 110.0);
+            Assert.Empty(f.Exceptions);
+        }
+        finally
+        {
+            FlightGlobals.fetch.activeVessel = wasActive;
+            if (host?.Part != null)
+                UnityEngine.Object.DestroyImmediate(host.Part.gameObject);
+        }
+    }
+
+    /// <summary>
     /// Plan 2119 slice 6: the stock cargo containers carry KIS's inventory through the install's patch (<c>Patches/MM-StockParts.cfg</c>), with the patch's sizes,
     /// and an item put in one comes out into a person's backpack by KIS's own move.
     /// </summary>
@@ -848,13 +896,12 @@ public sealed class KisInventoryFromDllTests
     }
 
     /// <summary>
-    /// Plan 2131: the KAS pylon (a stock cargo part of 325 L) is not refused by a person's KIS backpack for its volume: the install's patch makes it a part KIS lets a person
-    /// carry (<c>carriable</c>), and a carried part's volume is not counted in the 110 L cap, so it goes in (contents stay 0 of 110). The cap is real: the radial drill's
-    /// volume override (2,637 L) is refused with the slots as they were (the negative control). So the "denied" a drag from a stock container to a KIS slot showed was
-    /// the missing link between the two windows, not the volume.
+    /// Plan 2131 (corrected by plan 2185): the KAS pylon is `carriable` (the install's patch), but KIS's volume rule (<c>VolumeAvailableFor</c>) counts the item's own
+    /// volume against the 110 L cap even so. Plan 2131 saw it go in only because a stand-in prefab read 0 L; with its model's volume (325 L by the box, 1,332 L with
+    /// its drawn meshes) KIS refuses it. The small wrench goes in and the radial drill (2,637 L override) is refused with the slots as they were.
     /// </summary>
     [KisCorpusFact]
-    public void Kis_backpack_takes_the_carriable_pylon_whatever_its_stock_volume_and_still_refuses_a_part_over_the_cap()
+    public void Kis_backpack_refuses_the_carriable_pylon_by_its_volume_and_still_takes_a_small_part_and_refuses_a_part_over_the_cap()
     {
         var f = KerbalFixture.Make();
         var wasActive = FlightGlobals.fetch.activeVessel;
@@ -876,9 +923,12 @@ public sealed class KisInventoryFromDllTests
             }
             var pylon = Prefab("KAS_PortPylon", 541);
             var drill = Prefab("RadialDrill", 542);
+            var wrench = Prefab("KIS_wrench", 543);
             var pylonWent = NativeModuleProvider.AddToKisInventory(inventory, items, pylon);
             _out.WriteLine($"pylon: went {pylonWent}; contents {Read(inventory, "totalContentsVolume")} of {Read(inventory, "maxVolume")} L; slots {items.Count}");
-            Assert.True(pylonWent);
+            Assert.False(pylonWent);
+            Assert.Empty(items);
+            Assert.True(NativeModuleProvider.AddToKisInventory(inventory, items, wrench));
             Assert.Single(items);
             // Negative control: a part over the cap is still refused by the same call, with the slots as they were.
             Assert.False(NativeModuleProvider.AddToKisInventory(inventory, items, drill));
