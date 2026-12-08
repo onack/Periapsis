@@ -86,10 +86,6 @@ The rigid strut (`KAS_TJ1`), the flexible telescopic joint (`KAS_TJ2`), the tow 
 KIS takes the portrait (and a container's picture) from a camera that renders the part's model into a texture. Plan 2190 gave the stand-in kerbal part the person's figure (meshes and skin texture from the figure prefab), and a camera render of it shows the kerbal. Left: the person's inventory window itself has not been photographed (the harness run did not reach it); the figure's helmet does not follow Remove Helmet (the stand-in's own helmet object does); the figure is drawn at rest. The item icons in the slots are as small as the stand-in prefabs' meshes are (a dot for the wrench).
 
 
-### Procedural Parts: a bolted ring still drawn on the tank's top end (plan 1782) - [source not identified]
-
-From above, the tank's top end shows a flat white ring with sixteen bolt dots around a grey disc (plan 1782's `resized-tank-top-fixed.png`). The stock `ends` and `sides` objects are hidden now, so the ring is not the stock object's geometry as far as the head's node tree shows; whether it is the mod's ends texture or another mesh is not measured. Next: hide the `ModRender` records one at a time in a pad run and see which one draws the ring.
-
 ### A resized part in flight: the flame's picture, the lights and the deflected drag cubes stay at stock size (plan 2168, narrowed by plan 2184) - [diagnosed]
 
 - Plan 2184 sized the flame by the part's rescaled thrust (`PlumeNodes.Capture`, `RenderPartSnapshot.EngineThrustFactor`), and its anchor already follows the scaled model. The flame is not yet seen in a picture: the `-mods-tweakscale` run's thrust shot (`editor-tweakscale-thrust.png`) is from inside the craft body at 518 m, with no flame in view.
