@@ -105,9 +105,11 @@ public readonly struct RenderPartSnapshot
         string? jettisonedObjects = null,
         string? jettisonOnly = null,
         string? hiddenModelObjects = null,
-        double modelScale = 1.0)
+        double modelScale = 1.0,
+        double engineThrustFactor = 1.0)
     {
         ModelScale = modelScale;
+        EngineThrustFactor = engineThrustFactor;
         HiddenModelObjects = hiddenModelObjects;
         JettisonedObjects = jettisonedObjects;
         JettisonOnly = jettisonOnly;
@@ -175,6 +177,12 @@ public readonly struct RenderPartSnapshot
     /// 1 for a part no module resized. The head scales the part's model by it, as the editor does.
     /// </summary>
     public double ModelScale { get; }
+
+    /// <summary>
+    /// Plan 2184: the part's engine thrust factor (<see cref="Periapsis.Sim.Craft.CraftAssemblyPart.EngineThrustFactor"/>: a DLL module's rescale of a stock engine's thrust); 1 for a
+    /// part no module resized. The head sizes the engine's plume (its length and width follow the thrust) by it.
+    /// </summary>
+    public double EngineThrustFactor { get; }
 
     /// <summary>Plan 1534: this part is the released objects (the debris vessel's one part): the head draws only the objects named here (comma separated). Null: a whole part.</summary>
     public string? JettisonOnly { get; }

@@ -3159,7 +3159,8 @@ Periapsis.Sim.Diagnostics.FrameProfiler.Lap("hud.manoeuvre", ref lapH);
             if (models.MeshBoxes is { Count: > 0 } meshBoxes)
                 Data.Parts.PartMeshBounds.MergeInto(extentByPartName, meshBoxes);
 
-            dragCubesByPartName = dragCubeByPartName;
+            // Plan 2184: a part a DLL module rescaled (TweakScale) is sampled with its drag cube at its size (its B9 key carries the ratio, PartExtentKey.WithSize).
+            dragCubesByPartName = new Data.Parts.ScaledPartTable<Data.Parts.PartDragCubes>(dragCubeByPartName, Data.Parts.ScaledPartTable<Data.Parts.PartDragCubes>.ScalePartCubes);
             // Plan 2168: a part a DLL module rescaled (TweakScale) has its stock box at its size (the part's extent key carries the ratio, PartExtentKey.WithSize).
             partExtentsByPartName = new Data.Parts.ScaledPartTable<Data.Parts.DragCube>(extentByPartName, Data.Parts.ScaledPartTable<Data.Parts.DragCube>.ScaleBox);
             CreateLap("drag cube and extent joins");

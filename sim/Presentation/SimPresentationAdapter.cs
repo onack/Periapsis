@@ -566,7 +566,7 @@ public static class SimPresentationAdapter
                 moduleStates is not null && moduleStates.TryGetValue(p.PartInstanceId, out var moduleState) ? moduleState : 0.0,
                 p.JettisonedObjects, p.JettisonOnly,
                 hiddenModelObjects is not null && hiddenModelObjects.TryGetValue(p.PartInstanceId, out var hiddenObjects) ? hiddenObjects : null,
-                p.ModelScale));
+                p.ModelScale, p.EngineThrustFactor));
         }
         var made = new RenderPartsMemo(
             wheelStatesByInstanceId, activatedPartIds, parachuteStatesByInstanceId, deployStatesByInstanceId, selectedVariantsByInstanceId,

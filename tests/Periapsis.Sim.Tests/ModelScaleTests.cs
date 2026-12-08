@@ -144,6 +144,47 @@ PART
         Assert.Null(PartExtentKey.WithSize(null, 1.0));
     }
 
+    /// <summary>Plan 2184: the attach-node extent below the origin (the aft end the vessel's clearance reads) is the stock part's at its size, from the build and from a resume.</summary>
+    [Fact]
+    public void A_rescaled_part_has_its_aft_extent_at_its_size_from_the_build_and_from_a_resume()
+    {
+        ExternalModules.Provider = new Sizing(2.5);
+        // The unscaled part (no module state) gives the stock extent; the scaled one is that stock extent at the ratio.
+        var stock = Build().Parts[1].AftExtentBelowOrigin!.Value;
+        Assert.True(stock > 0);
+        Assert.Equal(stock * 2.5, Build().Parts[0].AftExtentBelowOrigin!.Value, 9);
+
+        ExternalModules.Provider = new Sizing(2.0);
+        var kept = new List<Periapsis.Data.Config.ConfigNode> { new("MODULE", new Periapsis.Data.Config.ConfigElement[] { new Periapsis.Data.Config.ConfigPair("name", "TweakScale") }) };
+        // A save read without a catalogue carries a stale extent: the resume sets it from the stock part at the ratio.
+        var saved = new List<CraftAssemblyPart> { new("a", "booster", new Pose(Vec3.Zero, Quat.Identity), 100.0, KeptModules: kept, AftExtentBelowOrigin: 0.25) };
+        var sized = CraftModuleMass.WithModelScales(saved, PartCatalogue.FromText(PartText))[0];
+        Assert.Equal(stock * 2.0, sized.AftExtentBelowOrigin!.Value, 9);
+    }
+
+    /// <summary>Plan 2184: a rescaled part's drag cube is looked up under its size key and is the stock cube with its box, centre, face areas and lengths at that size.</summary>
+    [Fact]
+    public void A_rescaled_parts_drag_cube_is_the_stock_one_at_its_size()
+    {
+        var faces = new List<DragCubeFace>();
+        for (var i = 0; i < 6; i++)
+            faces.Add(new DragCubeFace(2.0, 0.2, 1.0));
+        var stock = new PartDragCubes("parts/booster", new[] { new DragCube("Default", faces, new Vec3d(0, 1, 0), new Vec3d(1, 2, 1)) });
+        var table = new ScaledPartTable<PartDragCubes>(
+            new Dictionary<string, PartDragCubes> { ["booster"] = stock }, ScaledPartTable<PartDragCubes>.ScalePartCubes);
+
+        Assert.True(table.TryGetValue("booster", out var plain) && ReferenceEquals(plain, stock));
+        Assert.True(table.TryGetValue("booster~sz=2", out var sized));
+        var cube = sized.Cubes[0];
+        Assert.Equal("Default", cube.Label);
+        Assert.True(System.Math.Abs(cube.Centre.Y - 2.0) < 1e-9);
+        Assert.True(System.Math.Abs(cube.Extent.X - 2.0) < 1e-9);
+        Assert.True(System.Math.Abs(cube.Faces[0].Area - 8.0) < 1e-9); // area by the square of the ratio
+        Assert.True(System.Math.Abs(cube.Faces[0].Length - 2.0) < 1e-9);
+        Assert.True(System.Math.Abs(cube.Faces[0].Coefficient - 0.2) < 1e-9); // a shape number is kept
+        Assert.True(System.Math.Abs(stock.Cubes[0].Faces[0].Area - 2.0) < 1e-9); // the stock cube is untouched
+    }
+
     private sealed class Sizing : IExternalModuleProvider
     {
         private readonly double _ratio;

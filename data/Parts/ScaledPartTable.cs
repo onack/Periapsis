@@ -72,6 +72,23 @@ public sealed class ScaledPartTable<T> : IReadOnlyDictionary<string, T>
     /// <summary>The extent box of a part scaled by <paramref name="ratio"/> about the part's origin (the faces' drag data is not part of the box and is kept).</summary>
     public static DragCube ScaleBox(DragCube cube, double ratio) => new(cube.Label, cube.Faces, cube.Centre * ratio, cube.Extent * ratio);
 
+    /// <summary>
+    /// Plan 2184: the drag cubes of a part scaled by <paramref name="ratio"/> about the part's origin: the box and the centre by the ratio, each face's area by its square
+    /// and its length by the ratio (the coefficient is a shape number and is kept).
+    /// </summary>
+    public static PartDragCubes ScalePartCubes(PartDragCubes cubes, double ratio)
+    {
+        var scaled = new List<DragCube>(cubes.Cubes.Count);
+        foreach (var cube in cubes.Cubes)
+        {
+            var faces = new List<DragCubeFace>(cube.Faces.Count);
+            foreach (var face in cube.Faces)
+                faces.Add(new DragCubeFace(face.Area * ratio * ratio, face.Coefficient, face.Length * ratio));
+            scaled.Add(new DragCube(cube.Label, faces, cube.Centre * ratio, cube.Extent * ratio));
+        }
+        return new PartDragCubes(cubes.Url, scaled);
+    }
+
     /// <summary>The hull points of a part scaled by <paramref name="ratio"/> about the part's origin.</summary>
     public static Vec3d[] ScaleHull(Vec3d[] points, double ratio)
     {

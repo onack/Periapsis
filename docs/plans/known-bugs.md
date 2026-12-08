@@ -117,11 +117,11 @@ From above, the tank's top end shows a flat white ring with sixteen bolt dots ar
 
 `NativeModuleProvider.FiniteSliderMax` runs a slider over an unlimited range 20 units past its minimum; the original types the number.
 
-### A resized part in flight: plume, drag and a resumed engine's thrust stay at stock size (plan 2168) - [diagnosed]
+### A resized part in flight: the flame's picture, the lights and the deflected drag cubes stay at stock size (plan 2168, narrowed by plan 2184) - [diagnosed]
 
-- The plume and lights hang under the part holder, not the scaled model, so a resized engine's flame keeps its stock size.
-- Drag cubes and `AftExtentBelowOrigin` are the stock part's; only the extent box and hull points follow the size.
-- A resumed flight builds `EngineThrustFactor` as 1 (the save is read without a catalogue), so a resized engine may lose its scaled thrust after a load; not measured.
+- Plan 2184 sized the flame by the part's rescaled thrust (`PlumeNodes.Capture`, `RenderPartSnapshot.EngineThrustFactor`), and its anchor already follows the scaled model. The flame is not yet seen in a picture: the `-mods-tweakscale` run's thrust shot (`editor-tweakscale-thrust.png`) is from inside the craft body at 518 m, with no flame in view.
+- The part lights (`PartLightNodes`) were not measured for a resized part.
+- A control surface's deflected drag cube (`DragCubeBlend.ForDeflection` on the stock cube by part name) and the static, shell and override cubes of `DragOcclusion` are still the stock part's; the base cube a rescaled part samples is at its size (plan 2184).
 
 ### `-harness eva -eva-script controls`: `jetpackStartsOff` and `jump` fail on main (found by plan 2167) - [not diagnosed]
 

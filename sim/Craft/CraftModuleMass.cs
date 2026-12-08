@@ -28,12 +28,19 @@ public static class CraftModuleMass
     /// Plan 2055: the factor a DLL module's rescale puts on a stock engine's maximum thrust (its <c>maxThrust</c> as the module left it over the config's). The
     /// engine's thrust and fuel flow follow it (<see cref="CraftAssemblyPart.EngineThrustFactor"/>). 1 for a part that is no engine or that no module resized.
     /// </summary>
-    public static double EngineThrustFactor(CraftPart craftPart, PartDefinition? definition, IReadOnlyDictionary<string, PartDefinition> catalogue)
+    public static double EngineThrustFactor(CraftPart craftPart, PartDefinition? definition, IReadOnlyDictionary<string, PartDefinition> catalogue) =>
+        EngineThrustFactorOf(definition, NodesOf(craftPart, ModuleSupport.For(catalogue)));
+
+    /// <summary>
+    /// Plan 2184: the same factor from the saved module nodes alone (a flight read with no catalogue keeps its part's nodes as <c>KeptModules</c> only,
+    /// and the resumed flight must burn at the rescaled thrust the launch did).
+    /// </summary>
+    public static double EngineThrustFactorOf(PartDefinition? definition, IReadOnlyList<ConfigNode>? nodes)
     {
         if (ExternalModules.Provider is null || definition is null || !DemoEngineModule.TryParseStockEngine(definition, out var spec) || spec is null
             || spec.MaxThrustKiloNewtons <= 0)
             return 1.0;
-        return ExternalModules.PartScale(definition, NodesOf(craftPart, ModuleSupport.For(catalogue))) is { EngineMaxThrustKn: > 0 } scale
+        return ExternalModules.PartScale(definition, nodes) is { EngineMaxThrustKn: > 0 } scale
             ? scale.EngineMaxThrustKn!.Value / spec.MaxThrustKiloNewtons
             : 1.0;
     }
@@ -65,10 +72,22 @@ public static class CraftModuleMass
         {
             var p = parts[i];
             if (p.KeptModules is not { Count: > 0 } kept || !catalogue.TryGet(p.PartName, out var def) || def is null
-                || ExternalModules.PartScale(def, kept) is not { } scale || scale.ScaleRatio <= 0 || System.Math.Abs(scale.ScaleRatio - 1.0) < 1e-9)
+                || ExternalModules.PartScale(def, kept) is not { } scale)
+                continue;
+            // Plan 2184: the engine's thrust factor comes from the same saved nodes (a rescaled engine with no size change still needs it).
+            var ratio = scale.ScaleRatio > 0 ? scale.ScaleRatio : 1.0;
+            var thrust = EngineThrustFactorOf(def, kept);
+            if (System.Math.Abs(ratio - 1.0) < 1e-9 && System.Math.Abs(thrust - 1.0) < 1e-9)
                 continue;
             changed ??= new List<CraftAssemblyPart>(parts);
-            changed[i] = p with { ModelScale = scale.ScaleRatio, B9Key = Periapsis.Data.Parts.PartExtentKey.WithSize(def.B9ExtentKey, scale.ScaleRatio) };
+            changed[i] = p with
+            {
+                ModelScale = ratio,
+                B9Key = Periapsis.Data.Parts.PartExtentKey.WithSize(def.B9ExtentKey, ratio),
+                EngineThrustFactor = thrust,
+                // Plan 2184: the attach-node extent below the origin is the stock part's, at its size (a save read without a catalogue leaves it unset).
+                AftExtentBelowOrigin = CraftAssembly.AftExtentBelowOrigin(def.WithVariant(p.Variant)) is { } aft ? aft * ratio : p.AftExtentBelowOrigin,
+            };
         }
         return changed ?? parts;
     }

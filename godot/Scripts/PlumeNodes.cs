@@ -206,8 +206,9 @@ public sealed class PlumeNodes
     /// <summary>
     /// Builds the plumes of an engine part under <paramref name="container"/>, or returns null when the part is not an engine or the model has
     /// no transform to emit from. <paramref name="holder"/> and <paramref name="clone"/> are the part's nodes (the clone is the model root).
+    /// Plan 2184: <paramref name="engineThrustFactor"/> is the part's rescale of its engine's thrust (a DLL module, TweakScale); the plume is sized by the thrust it burns.
     /// </summary>
-    public static PlumeNodes? Capture(Node3D holder, Node3D clone, PartDefinition definition, Node3D container, string? gameDataDirectory = null)
+    public static PlumeNodes? Capture(Node3D holder, Node3D clone, PartDefinition definition, Node3D container, string? gameDataDirectory = null, double engineThrustFactor = 1.0)
     {
         if (!ExhaustRules.HasEngineModule(definition))
             return null;
@@ -227,7 +228,7 @@ public sealed class PlumeNodes
 
         var style = ExhaustRules.StyleOf(definition);
         // maxThrust is kilonewtons; a twin-nozzle engine's nozzles each take their share for the sizing (plan 254).
-        var perNozzleNewtons = ExhaustRules.MaxThrustKilonewtons(definition) * 1000.0 / nozzles.Count;
+        var perNozzleNewtons = ExhaustRules.MaxThrustKilonewtons(definition) * 1000.0 * engineThrustFactor / nozzles.Count; // plan 2184: a rescaled engine's flame is its rescaled thrust
         var optimisation = ExhaustRules.NozzleOptimisation(ExhaustRules.IspRatio(definition));
         var down = DownInHolder(holder, clone);
         var plumes = new PlumeNodes(clone, style) { _flames = flames, Hydrolox = ExhaustRules.IsHydrolox(definition) };

@@ -978,7 +978,9 @@ public sealed class VesselNodes
             && ReferenceEquals(parts[0].PartName, _layoutFirstName) && ReferenceEquals(parts[parts.Count - 1].PartName, _layoutLastName))
             return;
         // Plan 2168: a part drawn at another size than stock (a rescaled part) is another node set than the same part at stock size, so its factor is part of the layout.
-        var layout = string.Join("|", parts.Select(p => Math.Abs(p.ModelScale - 1.0) > 1e-9 ? p.PartName + "*" + p.ModelScale.ToString("R", System.Globalization.CultureInfo.InvariantCulture) : p.PartName)) + "#" + parts.Count;
+        // Plan 2184: and an engine's thrust factor (its flame is sized by it).
+        var layout = string.Join("|", parts.Select(p => (Math.Abs(p.ModelScale - 1.0) > 1e-9 ? p.PartName + "*" + p.ModelScale.ToString("R", System.Globalization.CultureInfo.InvariantCulture) : p.PartName)
+            + (Math.Abs(p.EngineThrustFactor - 1.0) > 1e-9 ? "^" + p.EngineThrustFactor.ToString("R", System.Globalization.CultureInfo.InvariantCulture) : ""))) + "#" + parts.Count;
         if (parts.Any(p => CrewFigureRules.IsCrewOrFlagPart(p.PartName)))
             layout += "|" + (CrewRole?.Invoke() ?? "") + "|" + (CrewFemale?.Invoke() == true ? "f" : "m") + (CrewSlim?.Invoke() == true ? "s" : "");
         if (layout == _layout)
@@ -1635,7 +1637,7 @@ public sealed class VesselNodes
                     FairingShellNodes.HideIcon(clone);
                 _fairings.Add(FairingShellNodes.Build(holder, def, part.Fairing, part.FairingDeployed, _gameDataDirectory, part.VariantName));
                 Periapsis.Sim.Diagnostics.FrameProfiler.Lap("rb.fairing", ref lapR);
-                _plumes.Add(mask.Plume ? PlumeNodes.Capture(holder, clone, def, _plumeContainer, _gameDataDirectory) : null);
+                _plumes.Add(mask.Plume ? PlumeNodes.Capture(holder, clone, def, _plumeContainer, _gameDataDirectory, part.EngineThrustFactor) : null); // plan 2184: the flame of a rescaled engine is its rescaled thrust
                 Periapsis.Sim.Diagnostics.FrameProfiler.Lap("rb.plumes", ref lapR);
                 // Plan 350: a part with a flag decal draws the craft's flag (painted in the pose loop, and again when the flag changes).
                 _flagPaints.Add(mask.Flag && FlagLibrary.DecalsOf(def) is { } decal ? new FlagPaint(clone, decal.QuadNames) : null);
