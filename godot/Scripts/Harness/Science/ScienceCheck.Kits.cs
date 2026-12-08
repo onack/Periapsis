@@ -162,7 +162,7 @@ public sealed partial class ScienceCheck
         {
             Check("one item lies on the ground and the person carries none", _session.WorldItemCount == 1 && Carried(DemoFreePlaySession.EvaScienceKitItem) == 0, $"items {_session.WorldItemCount}, carried {Carried(DemoFreePlaySession.EvaScienceKitItem)}");
             var button = CrewButton("EvaScience");
-            Check("EVA Science is disabled at once, with the reason as its tooltip", button is { Disabled: true } && button.TooltipText.Contains("needs an EVA science kit", StringComparison.Ordinal), $"disabled {button?.Disabled}, tooltip '{button?.TooltipText}'");
+            Check("EVA Science is not listed at once, with no kit (plan 2177)", button is null, $"button {(button is null ? "absent" : "present, disabled " + button.Disabled)}");
             Check("the person's window shows the slot empty", PersonSlotsEmptyOf(DemoFreePlaySession.EvaScienceKitItem), string.Join(",", _session.CarriedRow()?.Cells.Select(c => c.PartName ?? "-") ?? Array.Empty<string>()));
             Shot("kits-placed");
             return 1;

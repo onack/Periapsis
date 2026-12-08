@@ -19,5 +19,4 @@ is in `known-bugs.md` and `backlog/modded-startup-log-clean.md`.
 ## Your design calls
 
 - [ ] **Person's EVA menu** (plan 2167; Board and Grab ladder keys-only was the owner's own decision and is done). Still open, listed in
-  `docs/plans/2167-eva-context-menu.md`: hide the greyed "Perform EVA Science" row while the person has no kit; the "board the craft
-  to use this" rows on parts.
+  `docs/plans/2167-eva-context-menu.md`: the "board the craft to use this" rows on parts. (The EVA Science row is done, plan 2177.)

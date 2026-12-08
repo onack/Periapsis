@@ -43,8 +43,13 @@ public sealed partial class DemoFreePlaySession
         : !_evaOnGround ? "only while standing on the ground"
         : FlagFacilityRefusal();
 
-    /// <summary>Plan 438: true when the Crew window should offer experiment <paramref name="experimentId"/> to the person outside.</summary>
-    public bool EvaExperimentAvailable(string experimentId) => EvaExperimentTarget(experimentId) is not null;
+    /// <summary>
+    /// Plan 438: true when the Crew window should offer experiment <paramref name="experimentId"/> to the person outside. Plan 2177: the EVA science row is not listed at all
+    /// while the person carries no kit (the original hides it; <see cref="EvaExperimentRefusal"/> still says why to any caller that asks).
+    /// </summary>
+    public bool EvaExperimentAvailable(string experimentId) =>
+        EvaExperimentTarget(experimentId) is not null
+        && !(string.Equals(experimentId, EvaScienceExperimentId, StringComparison.Ordinal) && EvaScienceKitRefusal() is not null);
 
     /// <summary>
     /// Plan 438: null when the person outside can run <paramref name="experimentId"/> now, else why not: the facility level first (surface samples need the research building's

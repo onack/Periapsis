@@ -357,7 +357,7 @@ public sealed partial class CrewPanel : DraggablePanel
                 // Plan 790: a sample of a rock the person stands at (the install's asteroidSample); the tooltip says "walk up to an asteroid first" until one is within reach.
                 if (_session.EvaExperimentAvailable(DemoFreePlaySession.SurfaceSampleExperimentId))
                     AddEvaButton("AsteroidSample", Txt.Get("#PERI_crew_take_asteroid_sample"), Txt.Get("#PERI_crew_take_a_sample_of_the_asteroid_you_st"), () => _session.AsteroidSampleRefusal(), () => _session.TakeAsteroidSample(), science: () => _session.AsteroidSampleScienceRemaining());
-                // Inventory step 7: the EVA science run needs a kit in the person's inventory; without one the button is there but disabled, with the reason as its tooltip.
+                // Inventory step 7 and plan 2177: the EVA science run needs a kit in the person's inventory; without one the button is not listed at all (EvaExperimentAvailable), as in the original.
                 if (_session.EvaExperimentAvailable(DemoFreePlaySession.EvaScienceExperimentId))
                     AddEvaButton("EvaScience", Txt.Get("#PERI_crew_eva_science"), Txt.Get("#PERI_crew_perform_eva_science_with_the_kit_you"), () => _session.EvaExperimentRefusal(DemoFreePlaySession.EvaScienceExperimentId), () => _session.RunEvaExperiment(DemoFreePlaySession.EvaScienceExperimentId), science: () => _session.EvaExperimentScienceRemaining(DemoFreePlaySession.EvaScienceExperimentId));
                 // Plan 1460: EVA construction mode (the wiki's crane hook), for an engineer; the others see the button disabled with the reason.

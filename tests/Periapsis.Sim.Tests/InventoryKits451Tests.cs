@@ -379,14 +379,16 @@ public class InventoryKits451Tests
         var s = MunPerson(out _, out var person);
         Assert.NotNull(s);
         Assert.Equal(VesselKind.Eva, s.PrimaryKind);
-        Assert.True(s.EvaExperimentAvailable(DemoFreePlaySession.EvaScienceExperimentId)); // the button is there
-        Assert.Equal("needs an EVA science kit", s.EvaExperimentRefusal(DemoFreePlaySession.EvaScienceExperimentId)); // and disabled with the reason
+        Assert.False(s.EvaExperimentAvailable(DemoFreePlaySession.EvaScienceExperimentId)); // plan 2177: no kit, no row
+        Assert.Equal("needs an EVA science kit", s.EvaExperimentRefusal(DemoFreePlaySession.EvaScienceExperimentId)); // the refusal itself is unchanged
         Assert.Null(s.EvaExperimentRefusal(DemoFreePlaySession.EvaReportExperimentId)); // plan 438 unchanged
 
         Give(s, DemoFreePlaySession.EvaScienceKitItem, 1);
+        Assert.True(s.EvaExperimentAvailable(DemoFreePlaySession.EvaScienceExperimentId)); // with a kit the row is there
         Assert.Null(s.EvaExperimentRefusal(DemoFreePlaySession.EvaScienceExperimentId));
         Take(s, DemoFreePlaySession.EvaScienceKitItem);
-        Assert.Equal("needs an EVA science kit", s.EvaExperimentRefusal(DemoFreePlaySession.EvaScienceExperimentId)); // removed in flight: disabled at once
+        Assert.False(s.EvaExperimentAvailable(DemoFreePlaySession.EvaScienceExperimentId)); // removed in flight: the row goes at once
+        Assert.Equal("needs an EVA science kit", s.EvaExperimentRefusal(DemoFreePlaySession.EvaScienceExperimentId));
         Give(s, DemoFreePlaySession.EvaScienceKitItem, 1);
 
         var target = s.EvaExperimentTarget(DemoFreePlaySession.EvaScienceExperimentId)!.Value;
