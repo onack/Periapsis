@@ -958,6 +958,8 @@ public sealed partial class DemoFreePlaySession
             var runWhy = ExperimentRunRefusal(vesselIndex, partInstanceId, k);
             // hideUIwhenUnavailable: a button that can never work here is not drawn at all.
             var hidden = m.HideUiWhenUnavailable && (SituationRefusal(def, m, vesselIndex) is not null || actor == ScienceActor.None);
+            // Plan 2186: the person's own run of a kit experiment is not listed without the kit (as the crew window's row, plan 2177).
+            hidden |= actor == ScienceActor.Self && m.RequiresInventoryPart && EvaScienceKitRefusal() is not null;
             if (!hidden && (actor != ScienceActor.None || runWhy is null))
                 actions.Add(new PartAction(ActionScienceRunPrefix + k.ToString(inv), ScienceText(m.ExperimentActionName, Txt.Get("#PERI_act_sci_run", def.Title)) + ScienceRemainingBadge(ExperimentScienceRemaining(vesselIndex, partInstanceId, k)), runWhy is null, runWhy));
             if (ms.Data is not null)
@@ -981,7 +983,8 @@ public sealed partial class DemoFreePlaySession
             }
         }
         var containers = ContainerModulesOf(partName);
-        if (containers.Count > 0 && actor != ScienceActor.None)
+        // Plan 2186: the person's own stored-data row is not listed while nothing is stored (an empty greyed row of nothing).
+        if (containers.Count > 0 && actor != ScienceActor.None && !(actor == ScienceActor.Self && state.Stored.Count == 0))
         {
             var c = containers[0];
             var count = state.Stored.Count;

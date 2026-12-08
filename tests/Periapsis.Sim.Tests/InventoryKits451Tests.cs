@@ -405,6 +405,31 @@ public class InventoryKits451Tests
         Assert.False(s.EvaExperimentAvailable(DemoFreePlaySession.EvaScienceExperimentId));
     }
 
+    /// <summary>
+    /// Plan 2186: the person's own part window (its ACTIONS) lists "Perform EVA Science" only with a kit, and "Review stored data (0)" only while something is stored.
+    /// Plan 2177 hid the crew window's row; the person's menu follows the same rule.
+    /// </summary>
+    [Trait("Tier", "Install")]
+    [InstallFact]
+    public void Install_the_persons_own_menu_hides_the_eva_science_run_and_the_empty_review_without_a_kit()
+    {
+        var s = MunPerson(out _, out var person);
+        Assert.NotNull(s);
+        var p = DemoFreePlaySession.PrimaryVesselIndex;
+        var noKit = s.GetAvailableActions(p, person);
+        Assert.DoesNotContain(noKit, a => a.Label.Contains("EVA Science", StringComparison.OrdinalIgnoreCase)
+            && a.ActionId.StartsWith(DemoFreePlaySession.ActionScienceRunPrefix, StringComparison.Ordinal));
+        Assert.DoesNotContain(noKit, a => a.ActionId == DemoFreePlaySession.ActionScienceContainerReview);
+
+        Give(s, DemoFreePlaySession.EvaScienceKitItem, 1);
+        var withKit = s.GetAvailableActions(p, person);
+        var run = Assert.Single(withKit, a => a.Label.Contains("EVA Science", StringComparison.OrdinalIgnoreCase)
+            && a.ActionId.StartsWith(DemoFreePlaySession.ActionScienceRunPrefix, StringComparison.Ordinal));
+        Assert.True(run.Enabled, run.DisabledReason);
+        // Nothing is stored, so the empty review row stays hidden even with the kit.
+        Assert.DoesNotContain(withKit, a => a.ActionId == DemoFreePlaySession.ActionScienceContainerReview);
+    }
+
     [Trait("Tier", "Install")]
     [InstallFact]
     public void Install_a_kit_run_can_be_set_to_use_the_kit_up_in_the_one_place_the_rule_lives()
