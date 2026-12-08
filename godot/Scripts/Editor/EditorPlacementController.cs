@@ -944,23 +944,25 @@ public sealed partial class EditorPlacementController : Node
         var parts = new List<(string, Pose)> { (hand.Name, _ghostPose) };
         var flips = new List<int> { -1 }; // plan 638: a Radial twin is drawn flipped; its picked-up branch is not
         var sizes = new List<double> { HandSize() }; // plan 1804: the picked-up part keeps its module size (TweakScale) in the hand
-        AppendBranch(parts, sizes, _ghostPose);
+        var kept = new List<IReadOnlyList<Periapsis.Data.Config.ConfigNode>?> { HandKept() }; // plan 2182: and its kept module nodes (a procedural part's meshes)
+        AppendBranch(parts, sizes, kept, _ghostPose);
         while (flips.Count < parts.Count)
             flips.Add(-1);
         foreach (var copy in _copies)
         {
             parts.Add((hand.Name, copy.Pose));
             sizes.Add(HandSize());
+            kept.Add(HandKept());
             flips.Add(EditorCompoundLink.IsCompound(hand) ? -1 : copy.FlipAxis);
-            AppendBranch(parts, sizes, copy.Pose);
+            AppendBranch(parts, sizes, kept, copy.Pose);
             while (flips.Count < parts.Count)
                 flips.Add(-1);
         }
         var deploy = GhostDeploy(parts.Count);
         if (_grip is { } whole && _copies.Count == 0)
-            _scene.SetGhostRigid(parts, whole, _ghostPose, deploy, sizes);
+            _scene.SetGhostRigid(parts, whole, _ghostPose, deploy, sizes, kept);
         else
-            _scene.SetGhost(parts, deploy, flips, sizes);
+            _scene.SetGhost(parts, deploy, flips, sizes, kept);
         if (_grip is null)
             ShowNodeMarkers(hand);
         else
@@ -1040,7 +1042,7 @@ public sealed partial class EditorPlacementController : Node
         return result;
     }
 
-    private void AppendBranch(List<(string, Pose)> parts, List<double> sizes, Pose root)
+    private void AppendBranch(List<(string, Pose)> parts, List<double> sizes, List<IReadOnlyList<Periapsis.Data.Config.ConfigNode>?> kept, Pose root)
     {
         if (_subtree is not { Count: > 1 } subtree)
             return;
@@ -1049,11 +1051,15 @@ public sealed partial class EditorPlacementController : Node
         {
             parts.Add((subtree[i].PartName, root.Compose(back.Compose(subtree[i].AssemblyPose))));
             sizes.Add(_scene.SizeRatioOf(subtree[i])); // plan 1804
+            kept.Add(subtree[i].KeptModules); // plan 2182
         }
     }
 
     /// <summary>Plan 1804: the size factor of the part in hand: its picked-up entry's module size (1 for a part from the catalogue).</summary>
     private double HandSize() => _subtree is { Count: > 0 } subtree ? _scene.SizeRatioOf(subtree[0]) : 1.0;
+
+    /// <summary>Plan 2182: the module nodes of the part in hand's picked-up entry (null for a part from the catalogue).</summary>
+    private IReadOnlyList<Periapsis.Data.Config.ConfigNode>? HandKept() => _subtree is { Count: > 0 } subtree ? subtree[0].KeptModules : null;
 
     // ---- the commit -----------------------------------------------------------------------------------------------------------
 

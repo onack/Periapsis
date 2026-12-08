@@ -113,9 +113,9 @@ KIS takes the portrait (and a container's picture) from a camera that renders th
 
 From above, the tank's top end shows a flat white ring with sixteen bolt dots around a grey disc (plan 1782's `resized-tank-top-fixed.png`). The stock `ends` and `sides` objects are hidden now, so the ring is not the stock object's geometry as far as the head's node tree shows; whether it is the mod's ends texture or another mesh is not measured. Next: hide the `ModRender` records one at a time in a pad run and see which one draws the ring.
 
-### Procedural Parts: a picked-up part's ghost is drawn at the default size (plan 2110) - [source identified]
+### Procedural Parts: the slider of an unlimited size stops 20 units past its minimum (plan 2110) - [source identified]
 
-`EditorScene.SetGhost` draws the generated meshes of a part at its default size (`ExternalModules.PartScale(definition, null)`); it is given no kept modules, so a procedural part that was resized and then picked up shows its default shape in the hand, and the placed copy takes its own. Needed: the ghost's meshes from the picked-up entry's kept nodes. Also: the slider of an unlimited size stops 20 units past its minimum (`NativeModuleProvider.FiniteSliderMax`); the original types the number.
+`NativeModuleProvider.FiniteSliderMax` runs a slider over an unlimited range 20 units past its minimum; the original types the number.
 
 ### The flag patch on a person's backpack shows the prefab's own texture, not the agency flag (plan 2166) - [diagnosed]
 

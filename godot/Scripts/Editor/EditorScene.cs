@@ -51,6 +51,8 @@ public sealed partial class EditorScene : Node3D
     private readonly List<Node3D> _holders = new();
     private int _externalHiddenVersion; // plan 1763: the provider's editor-craft version the hidden objects were last applied for
     private readonly List<Node3D> _ghosts = new();
+    // Plan 2182: the kept module nodes each ghost was drawn with (by identity), parallel to _ghosts: a ghost is reused only for the same part, size and nodes.
+    private readonly List<IReadOnlyList<Periapsis.Data.Config.ConfigNode>?> _ghostKept = new();
     private readonly List<LinkedMeshNodes?> _linked = new();
     private readonly List<LaunchClampNodes?> _clamps = new();
     private readonly Node3D _placed = new() { Name = "Placed" };
@@ -821,7 +823,8 @@ void fragment() {
     }
 
     /// <summary>Shows the ghost: one holder per entry of <paramref name="parts"/>, posed in the assembly frame (the first is the part in hand).</summary>
-    public void SetGhost(IReadOnlyList<(string Part, Pose Pose)> parts, IReadOnlyList<double?>? deploy = null, IReadOnlyList<int>? flips = null, IReadOnlyList<double>? sizes = null)
+    public void SetGhost(IReadOnlyList<(string Part, Pose Pose)> parts, IReadOnlyList<double?>? deploy = null, IReadOnlyList<int>? flips = null, IReadOnlyList<double>? sizes = null,
+        IReadOnlyList<IReadOnlyList<Periapsis.Data.Config.ConfigNode>?>? kept = null)
     {
         _rigidKey = null;
         _ghostPivot.Transform = Transform3D.Identity;
@@ -829,6 +832,7 @@ void fragment() {
         {
             var last = _ghosts[^1];
             _ghosts.RemoveAt(_ghosts.Count - 1);
+            _ghostKept.RemoveAt(_ghostKept.Count - 1);
             _ghostPivot.RemoveChild(last);
             last.QueueFree();
         }
@@ -837,17 +841,20 @@ void fragment() {
             var flip = flips is not null && i < flips.Count ? flips[i] : -1; // plan 638: a Radial twin is drawn flipped
             // Plan 1804: a picked-up part is drawn at the size its modules gave it (TweakScale), so the ghost keeps the size the draft entry has.
             var size = sizes is not null && i < sizes.Count ? sizes[i] : 1.0;
-            if (i < _ghosts.Count && (string)_ghosts[i].GetMeta("part") == parts[i].Part && Math.Abs(_ghosts[i].GetMeta("size", 1.0).AsDouble() - size) < 1e-9)
+            // Plan 2182: the picked-up entry's kept module nodes, as the placed part gets them (a procedural part's size and meshes come from them).
+            var nodes = kept is not null && i < kept.Count ? kept[i] : null;
+            if (i < _ghosts.Count && (string)_ghosts[i].GetMeta("part") == parts[i].Part && Math.Abs(_ghosts[i].GetMeta("size", 1.0).AsDouble() - size) < 1e-9
+                && ReferenceEquals(_ghostKept[i], nodes))
             {
                 _ghosts[i].Transform = Frames.PartTransform(parts[i].Pose, flip);
                 continue;
             }
             var holder = _models.Instance(parts[i].Part, bottomOccupied: false, sizeRatio: size);
             holder.SetMeta("size", size);
-            // Plan 2110: a part whose DLL module generates its mesh (Procedural Parts) is drawn in hand as the module builds it at its default size, as a placed one
-            // is (the config's model is another height: the decoupler was drawn 1 m tall in hand and 0.2 m once placed).
+            // Plan 2110: a part whose DLL module generates its mesh (Procedural Parts) is drawn in hand as the module builds it, as a placed one is
+            // (the config's model is another height: the decoupler was drawn 1 m tall in hand and 0.2 m once placed). Plan 2182: built from the picked-up entry's nodes.
             if (_models.Definition(parts[i].Part) is { } handDefinition
-                && Periapsis.Sim.World.ExternalModules.PartScale(handDefinition, null) is { GeneratedMeshes: { Count: > 0 } handMeshes } handScale)
+                && Periapsis.Sim.World.ExternalModules.PartScale(handDefinition, nodes) is { GeneratedMeshes: { Count: > 0 } handMeshes } handScale)
                 _models.ReplaceWithGeneratedMeshes(holder, handMeshes, handScale.ModelObjects);
             SetTransparency(holder, GhostTransparency);
             holder.Transform = Frames.PartTransform(parts[i].Pose, flip);
@@ -861,10 +868,12 @@ void fragment() {
                 _ghostPivot.RemoveChild(_ghosts[i]);
                 _ghosts[i].QueueFree();
                 _ghosts[i] = holder;
+                _ghostKept[i] = nodes;
             }
             else
             {
                 _ghosts.Add(holder);
+                _ghostKept.Add(nodes);
             }
             _ghostPivot.AddChild(holder);
         }
@@ -882,9 +891,10 @@ void fragment() {
     /// Plan 409: shows the ghost as <see cref="SetGhost"/> does and remembers it as a rigid body under <paramref name="key"/> with its root at <paramref name="root"/>: later <see cref="MoveRigidGhost"/> calls
     /// move the pivot only, and the box of the ghost (the hall clamp, the floor) is worked out from the corners of every mesh box taken once, not from every mesh each frame (600 parts: 50 ms a frame).
     /// </summary>
-    public void SetGhostRigid(IReadOnlyList<(string Part, Pose Pose)> parts, object key, Pose root, IReadOnlyList<double?>? deploy = null, IReadOnlyList<double>? sizes = null)
+    public void SetGhostRigid(IReadOnlyList<(string Part, Pose Pose)> parts, object key, Pose root, IReadOnlyList<double?>? deploy = null, IReadOnlyList<double>? sizes = null,
+        IReadOnlyList<IReadOnlyList<Periapsis.Data.Config.ConfigNode>?>? kept = null)
     {
-        SetGhost(parts, deploy, sizes: sizes);
+        SetGhost(parts, deploy, sizes: sizes, kept: kept);
         _rigidBase = Frames.PartTransform(root);
         var corners = new List<Vector3>();
         foreach (var ghost in _ghosts)
