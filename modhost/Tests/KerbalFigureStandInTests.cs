@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 Onack and the Periapsis contributors
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading;
@@ -58,4 +59,53 @@ public sealed class KerbalFigureStandInTests
             NativeModuleProvider.KerbalFigureDataDirectory = previous;
         }
     }
+
+    /// <summary>
+    /// Plan 2195: the figure's helmet and visor follow the person's helmet (the stand-in's helmet object does too): helmet off hides their meshes, on shows them.
+    /// </summary>
+    [KisCorpusFact]
+    public void The_figures_helmet_and_visor_follow_the_persons_helmet()
+    {
+        var install = KasFromDllTests.ModRoot()!;
+        var previous = NativeModuleProvider.KerbalFigureDataDirectory;
+        try
+        {
+            NativeModuleProvider.KerbalFigureDataDirectory = Path.Combine(install, "KSP_x64_Data");
+            var vessel = new GameObject("helmet-vessel").AddComponent<Vessel>();
+            var part = new GameObject("kerbalEVA-helmet").AddComponent<Part>();
+            part.vessel = vessel;
+            var off = new ExternalEvaState("Jebediah Kerman", "Engineer", OnLadder: false, JetpackOn: false, Fuel: 5.0, Helmet: false, Female: false);
+            var on = off with { Helmet = true };
+
+            // Wait for the figure (a worker reads it), with the helmet off from the first step.
+            var deadline = DateTime.UtcNow.AddSeconds(120);
+            while (true)
+            {
+                NativeModuleProvider.ApplyEvaState(part, off);
+                if (HelmetPieces(part).Count > 0 || DateTime.UtcNow > deadline)
+                    break;
+                Thread.Sleep(50);
+            }
+
+            var pieces = HelmetPieces(part);
+            Assert.NotEmpty(pieces);
+            Assert.All(pieces, r => Assert.False(r.gameObject.activeInHierarchy));
+
+            NativeModuleProvider.ApplyEvaState(part, on);
+            Assert.All(pieces, r => Assert.True(r.gameObject.activeInHierarchy));
+
+            NativeModuleProvider.ApplyEvaState(part, off);
+            Assert.All(pieces, r => Assert.False(r.gameObject.activeInHierarchy));
+        }
+        finally
+        {
+            NativeModuleProvider.KerbalFigureDataDirectory = previous;
+        }
+    }
+
+    /// <summary>The mesh renderers of the figure's helmet and visor nodes (<c>helmet01/helmet</c>, <c>helmet01/visor</c>).</summary>
+    private static List<MeshRenderer> HelmetPieces(Part part) =>
+        (part.transform.Find(NativeModuleProvider.KerbalFigureObjectName)?.GetComponentsInChildren<MeshRenderer>(true) ?? Array.Empty<MeshRenderer>())
+        .Where(r => r.transform.parent is { name: "helmet01" } && r.name is "helmet" or "visor")
+        .ToList();
 }

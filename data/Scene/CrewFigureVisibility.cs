@@ -18,4 +18,10 @@ public static class CrewFigureVisibility
         || path.EndsWith("headlamp", StringComparison.Ordinal) || path.Contains("/headlamp/", StringComparison.Ordinal)
         || path.EndsWith("jetpackColliderModel", StringComparison.Ordinal)
         || path.EndsWith("FXGroupHolder", StringComparison.Ordinal) || path.Contains("/FXGroupHolder/", StringComparison.Ordinal);
+
+    /// <summary>
+    /// True for the helmet and visor nodes (plan 395): drawn while the person's helmet is on, hidden while it is off. Not a visibility rule of the prefab (the
+    /// helmet is drawn by <see cref="IsHidden"/>'s terms); the head and the mod host's stand-in kerbal switch them with the helmet state.
+    /// </summary>
+    public static bool IsHelmetPiece(string path) => path.EndsWith("helmet01/helmet", StringComparison.Ordinal) || path.EndsWith("helmet01/visor", StringComparison.Ordinal);
 }

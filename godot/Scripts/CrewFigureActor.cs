@@ -235,7 +235,7 @@ public sealed partial class CrewFigureActor : Node3D
                 parent.AddChild(holder);
             }
             holder.SetMeta(ModelBuilder.ModelNodeNameMeta, node.Name ?? "");
-            var isHelmetPiece = path.EndsWith("helmet01/helmet", StringComparison.Ordinal) || path.EndsWith("helmet01/visor", StringComparison.Ordinal);
+            var isHelmetPiece = CrewFigureVisibility.IsHelmetPiece(path);
             if (isHelmetPiece)
                 _helmetPieces.Add(holder);
             var isHeadPiece = path == "model01/head02" || path.StartsWith("model01/head02/", StringComparison.Ordinal);

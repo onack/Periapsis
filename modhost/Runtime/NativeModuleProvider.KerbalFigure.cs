@@ -4,6 +4,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using System.Threading.Tasks;
 using Periapsis.Data.Bundles;
 using Periapsis.Data.Model;
@@ -70,9 +71,28 @@ public sealed partial class NativeModuleProvider
         var figure = new GameObject(KerbalFigureObjectName);
         figure.transform.SetParent(part.transform, false);
         var model = assets.Model.Model.RootNode;
+        var helmetPieces = new List<GameObject>();
         if (model is not null)
-            BuildFigureNode(assets, model, "", figure.transform, shown: true);
+            BuildFigureNode(assets, model, "", figure.transform, shown: true, helmetPieces);
+        FigureHelmetPieces.AddOrUpdate(figure, helmetPieces);
     }
+
+    /// <summary>
+    /// Plan 2195: the figure's helmet and visor follow the person's helmet, as the stand-in's own helmet object does (<c>KerbalEVA.PeriapsisSetHelmet</c>): the
+    /// head hides them with its helmet state (<see cref="CrewFigureVisibility.IsHelmetPiece"/>), so the portrait shows the same kerbal. Main thread; a part with no
+    /// figure yet is left alone (the figure is built with the helmet state the next call gives it).
+    /// </summary>
+    internal static void ApplyKerbalFigureHelmet(Part part, bool helmetOn)
+    {
+        if (part.transform.Find(KerbalFigureObjectName) is not { } figure || !FigureHelmetPieces.TryGetValue(figure.gameObject, out var pieces))
+            return;
+        foreach (var piece in pieces)
+            if (piece.activeSelf != helmetOn)
+                piece.SetActive(helmetOn);
+    }
+
+    /// <summary>The helmet and visor objects of each built figure, by the figure's object (the state is read back, never searched for every step).</summary>
+    private static readonly ConditionalWeakTable<GameObject, List<GameObject>> FigureHelmetPieces = new();
 
     /// <summary>Reads the figure prefab and decodes its skin textures; null when the install's player file has no such prefab. Runs on a worker.</summary>
     private static KerbalFigureAssets? ReadFigure(string dataDirectory, bool female)
@@ -142,7 +162,7 @@ public sealed partial class NativeModuleProvider
     /// One node of the figure under <paramref name="parent"/>: its name and local pose as the file has them, a mesh renderer when the node is drawn (the head's rule:
     /// <see cref="CrewFigureVisibility.IsHidden"/> and the active flags of the nodes above), then its children.
     /// </summary>
-    private static void BuildFigureNode(KerbalFigureAssets assets, ObjectNode node, string path, Transform parent, bool shown)
+    private static void BuildFigureNode(KerbalFigureAssets assets, ObjectNode node, string path, Transform parent, bool shown, List<GameObject> helmetPieces)
     {
         var go = new GameObject(node.Name);
         go.transform.SetParent(parent, false);
@@ -158,11 +178,13 @@ public sealed partial class NativeModuleProvider
             go.AddComponent<MeshFilter>().sharedMesh = NativePartHost.MeshOf(drawn, node.Name);
             var renderer = go.AddComponent<MeshRenderer>();
             renderer.sharedMaterial = new Material(Shader.Find("KSP/Bumped")) { name = node.Name, mainTexture = FigureTextureOf(assets, node.Name) };
+            if (CrewFigureVisibility.IsHelmetPiece(path))
+                helmetPieces.Add(go);
         }
         foreach (var child in node.Children)
         {
             var childPath = path.Length == 0 ? child.Name : path + "/" + child.Name;
-            BuildFigureNode(assets, child, childPath, go.transform, shown && child.IsActive && !CrewFigureVisibility.IsHidden(childPath));
+            BuildFigureNode(assets, child, childPath, go.transform, shown && child.IsActive && !CrewFigureVisibility.IsHidden(childPath), helmetPieces);
         }
     }
 

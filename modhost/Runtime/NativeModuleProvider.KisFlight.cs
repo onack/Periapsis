@@ -1031,6 +1031,8 @@ public sealed partial class NativeModuleProvider
             if (!module.PeriapsisHelmetPending && module.PeriapsisHelmetOn != eva.Helmet)
                 module.PeriapsisSetHelmet(eva.Helmet, eva.Helmet);
         }
+        // Plan 2195: the figure's helmet and visor follow the stand-in's helmet object (the state the helmet button reads), so the portrait is the same kerbal.
+        ApplyKerbalFigureHelmet(part, part.FindModuleImplementing<KerbalEVA>() is { } helmetModule ? helmetModule.PeriapsisHelmetOn : eva.Helmet);
         // The kerbal part's config names no title (the entry's is empty), and KIS heads the person's inventory window with it ("<title> | <trait>"): the
         // person's name stands in [H: the original's own text is not in the install's data]. The entry is shared by every person, so this part gets its own copy.
         if (part.partInfo is { } info && !string.Equals(info.title, eva.CrewName, StringComparison.Ordinal))
