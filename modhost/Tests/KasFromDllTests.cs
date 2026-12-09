@@ -920,7 +920,7 @@ public sealed partial class KasFromDllTests
         var bar = session.World.Vessels[craft].AssemblyParts!.First(p => p.PartName == "KAS_TB60").PartInstanceId;
         Assert.Contains("Attach to a vessel", WindowButtons(session, craft, bar));
         var pod = session.World.Vessels[craft].AssemblyParts!.First(p => p.PartName == "mk1pod_v2").PartInstanceId;
-        Assert.Contains("Board", WindowButtons(session, craft, pod));
+        // Plan 2167 (owner decision): Board is keys-only, so the pod's window has no Board row.
         Assert.DoesNotContain("Attach to a vessel", WindowButtons(session, craft, pod));
     }
 
