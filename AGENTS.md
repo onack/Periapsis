@@ -350,6 +350,9 @@ framerate when it did not need to.
     The repo goes public.
   - Open design choices default to the original game's behaviour. Values come from install data or owner observations (labelled);
     owner design choices that improve on the original are recorded as such.
+  - **What only the owner can settle goes on `docs/plans/owner-test-list.md`** (owner, 2026-12-09): a comparison with the original
+    game, a bug the harness cannot reproduce, a design call, or a check on the owner's own machine. Add an item (what to do, what to
+    expect, which plan) in the same branch and carry on; do not stop the work or wait for an answer.
 
 - **Owner's words** (2026-10-31): "ghost parts" are editor parts that are not connected to the craft and float loose in
   the building (drawn partly transparent), not the placement preview.
