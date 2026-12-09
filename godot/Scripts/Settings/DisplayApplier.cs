@@ -179,6 +179,9 @@ public static class DisplayApplier
         // Plan 485: a background window that the minimise mode keeps minimised is not "restored" to the windowed mode the settings ask for (that took the desktop's focus).
         if (BackgroundWindow.Mode == "minimize" && wanted == DisplayServer.WindowMode.Windowed)
             return;
+        // Plan 2229: a window the player maximised is windowed; the map key re-applies these settings, and setting Windowed then restored it to its normal size.
+        if (WindowModeRules.KeepsMaximised(DisplayServer.WindowGetMode() == DisplayServer.WindowMode.Maximized, windowMode))
+            return;
         if (DisplayServer.WindowGetMode() != wanted)
             DisplayServer.WindowSetMode(wanted);
     }

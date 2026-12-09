@@ -43,10 +43,12 @@ was not reproduced here: those are read-ahead or hub-frame costs on this machine
 
 No data file names a clip for crew and EVA (jetpack, footsteps; observation Q-29-clips) or the 104 `EFFECTS` groups no module names (`docs/29` section 8 question 2; observation Q-29-unnamed-groups); `docs/observations/OBS-2026-11-03-embedded-audio-clip-bindings.md` found no jetpack or footstep clip anywhere in the data (`[P]`) and nothing that binds the 104 groups; those stay undone because the install holds no data to take them from. No occlusion. Plan 620 did the listener effects (a low-pass on the effects bus by air density, a further cut and -6 dB in the cockpit view; values `[H]`, the install holds none). Plans 504 and 617 did the ambience beds (hub day and night, editors, menu, four space tracks) and Doppler.
 
-### A maximised window renders below its size, and M un-maximises it - [reported]
+### A maximised window's picture is drawn below the window's pixels - [reported]
 
-Owner, 2026-12-09: maximise the game window; the picture is drawn at a lower resolution than the maximised window. Pressing M (the map key)
-also takes the window out of maximised. Not yet looked into.
+Owner, 2026-12-09: maximise the game window; the picture is drawn at a lower resolution than the maximised window. Cause found in plan 2229: the
+window is not sized wrong; the 3D view is drawn at the window's pixels times the render scale, and the quality preset sets that scale (Medium 77 %,
+Low 59 %, Medium on an integrated GPU by default; High 100 %). The original game draws at the window's pixels. Open: whether the default should change
+(a GPU cost, so an owner call; `docs/plans/owner-test-list.md`).
 
 ### The player's agency flag on a craft has a white background - [reported]
 

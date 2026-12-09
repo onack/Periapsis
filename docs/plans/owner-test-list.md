@@ -12,4 +12,8 @@ is in `known-bugs.md` and `backlog/modded-startup-log-clean.md`.
 
 ## Compared with the original
 
+- **Maximised window: 3D render scale default (plan 2229).** Maximise the window on Medium (the default on an integrated GPU): the
+  picture is drawn at 77 % of the window's pixels (Low 59 %), and the original draws at 100 %. Check the picture looks right at 100 %
+  (Settings, Graphics, Render scale 100 %) and tell whether Medium should keep 77 %; a change is a GPU cost (`known-bugs.md`, "A
+  maximised window's picture is drawn below the window's pixels"). Also check: maximise, press M and close the map; the window stays maximised.
 
