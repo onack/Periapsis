@@ -149,23 +149,65 @@ public sealed partial class KasCableCheck
     public static readonly double StrutPortMetres = double.TryParse(Environment.GetEnvironmentVariable("PERIAPSIS_KAS_STRUT_PORT"), NumberStyles.Float, CultureInfo.InvariantCulture, out var port) && port > 0 ? port : 1.3;
     public const double StrutYankMetres = 3.0;
 
+    /// <summary>
+    /// Plan 2219: the part the strut mode links. <c>KAS_TJ1</c> (default) is the telescopic joint on the <c>-craft</c>; <c>KAS_TB60</c> is the tow bar. The
+    /// tow bar links only inside 0.78 to 1.68 m and with each end within 60 degrees of its axis, so <see cref="WriteTowBarPad"/> writes the pad craft with
+    /// the bar turned to face the port (the native test's geometry) instead of the <c>-craft</c>'s hanging bar, whose axis points away from the port.
+    /// </summary>
+    public static readonly string StrutPart = string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("PERIAPSIS_KAS_STRUT_PART"))
+        ? "KAS_TJ1" : Environment.GetEnvironmentVariable("PERIAPSIS_KAS_STRUT_PART")!.Trim();
+    public static bool TowBarMode => StrutMode && StrutPart == "KAS_TB60";
+
+    /// <summary>The tow bar's rotation in the pad craft: turned about the craft's Z axis so its axis lies along the craft's X, toward the port (east).</summary>
+    private const string TowBarFacingRot = "0,0,-0.7071,0.7071";
+
+
+    /// <summary>
+    /// Plan 2219: writes the pad craft for the tow bar case (a probe core with <c>KAS_TB60</c> hanging from it, turned to face east, where the port stands), the
+    /// same craft as the native test <c>Kas_tow_bar_inside_its_range_holds_the_second_craft_at_its_length</c>. Returns its path.
+    /// </summary>
+    public static string WriteTowBarPad(string outDir)
+    {
+        Directory.CreateDirectory(outDir);
+        var path = Path.Combine(outDir, "kas-towbar-pad.craft");
+        File.WriteAllText(path, "ship = KAS Tow Pad\nversion = periapsis-kas-cable\ntype = VAB\n\n"
+            + "PART\n{\n\tpart = probeCoreCube_100\n\tpos = 0,0,0\n\trot = 0,0,0,1\n\tistg = 0\n}\n\n"
+            + "PART\n{\n\tpart = KAS_TB60_101\n\tpos = 0,-1,0\n\trot = " + TowBarFacingRot + "\n\tistg = 0\n}\n\n");
+        return path;
+    }
+
     private void LinkStrut()
     {
-        if (ExternalModules.Provider is not NativeModuleProvider provider || Environment.GetEnvironmentVariable("PERIAPSIS_KAS_STRUT_NOLINK") == "1")
+        if (ExternalModules.Provider is not NativeModuleProvider || Environment.GetEnvironmentVariable("PERIAPSIS_KAS_STRUT_NOLINK") == "1")
         {
             _log("[Periapsis.Godot] kas-strut: no link made (negative control or no provider)");
             return;
         }
+        var linked = TryLinkStrut(logRefusals: true);
+        _log("[Periapsis.Godot] kas-strut: LinkToTarget returned " + linked);
+    }
+
+    /// <summary>
+    /// Asks KAS to link the strut's source part to the port (through its API), for each port the flight has. With <paramref name="logRefusals"/> a refusal is logged
+    /// with KAS's own reason and the two parts' places (the angle and length checks read them); the tow bar's sweep asks without the log of each try.
+    /// </summary>
+    private bool TryLinkStrut(bool logRefusals)
+    {
+        if (ExternalModules.Provider is not NativeModuleProvider provider)
+            return false;
         var source = provider.FlightModules("KASLinkSourceInteractive").FirstOrDefault();
-        var linked = false;
+        if (source.Module is null)
+            return false;
         foreach (var port in provider.FlightModules("KASLinkTargetBase").Where(m => m.Vessel != source.Vessel))
         {
             var sourceIface = Iface(source.Module, "ILinkSource");
             var actorType = sourceIface.Assembly.GetType("KASAPIv2.LinkActorType")!;
-            linked = (bool)sourceIface.GetMethod("LinkToTarget", new[] { actorType, Iface(port.Module, "ILinkTarget") })!.Invoke(source.Module, new[] { Enum.Parse(actorType, "API"), port.Module })!;
+            var linked = (bool)sourceIface.GetMethod("LinkToTarget", new[] { actorType, Iface(port.Module, "ILinkTarget") })!.Invoke(source.Module, new[] { Enum.Parse(actorType, "API"), port.Module })!;
             if (linked)
-                break;
-            // Why KAS said no: its own check, which logs the reason, and the two parts' places (the angle and length checks read them).
+                return true;
+            if (!logRefusals)
+                continue;
+            // Why KAS said no: its own check, which logs the reason, and the two parts' places.
             var check = sourceIface.GetMethods().FirstOrDefault(m => m.Name == "CheckCanLinkTo" && m.GetParameters().Length == 3 && m.GetParameters()[0].ParameterType == Iface(port.Module, "ILinkTarget"));
             var why = check?.Invoke(source.Module, new object?[] { port.Module, true, true });
             static string Place(object module)
@@ -176,7 +218,7 @@ public sealed partial class KasCableCheck
             }
             _log($"[Periapsis.Godot] kas-strut: refused ({why}); source part {Place(source.Module)}; target part {Place(port.Module)}");
         }
-        _log("[Periapsis.Godot] kas-strut: LinkToTarget returned " + linked);
+        return false;
     }
 
     private void FindWinch()
@@ -239,9 +281,13 @@ public sealed partial class KasCableCheck
             if (!HookMode)
                 AddPort();
         }
-        if (_added && !_linked && simSeconds >= LinkAtSeconds)
+        // Plan 2219: the tow bar's port is turned about the pad until KAS accepts the link (see AimTowBar); that sweep sets the link itself.
+        if (_added && !_linked && TowBarMode && StrutMode && _aim < 3)
+            AimTowBar(simSeconds);
+        if (_added && !_linked && !TowBarMode && simSeconds >= LinkAtSeconds)
         {
             _linked = true;
+            _linkedAt = simSeconds;
             if (HookMode)
                 FindWinch();
             else if (StrutMode)
@@ -258,7 +304,8 @@ public sealed partial class KasCableCheck
             DriveWindow(simSeconds);
         if (HookMode && ExtendMode && _windowReleased)
             DriveExtend(simSeconds);
-        if (!WindowMode && _linked && !_yanked && simSeconds >= YankAtSeconds)
+        // Plan 2219: the pull comes two seconds after the link, and no earlier than YankAtSeconds (the tow bar's sweep links after 1 s).
+        if (!WindowMode && _linked && !_yanked && simSeconds >= Math.Max(YankAtSeconds, _linkedAt + 2.0))
         {
             _yanked = true;
             MovePort(StrutMode ? StrutYankMetres : YankMetres);
@@ -442,12 +489,114 @@ public sealed partial class KasCableCheck
             + "; session links before the next step " + _session.VesselLinks.Count);
     }
 
-    /// <summary>Plan 1877: the body-fixed point <paramref name="metres"/> east of the pad, raised by the controlled craft's aft clearance as the session raises its own pad craft.</summary>
+    /// <summary>
+    /// Plan 1877: the body-fixed point <paramref name="metres"/> from the pad along the port's bearing (east when no aim has turned it), raised by the controlled
+    /// craft's aft clearance as the session raises its own pad craft. Plan 2219: the bearing is turned about the pad's vertical by <see cref="_portBearing"/>.
+    /// </summary>
     private Vec3 PointEast(double metres)
     {
         var pad = _session.PadBodyFixedPosition;
         var east = Vec3.Cross(Vec3.UnitZ, pad).Normalized;
-        return (pad + east * metres).Normalized * (pad.Magnitude + _session.AftClearance);
+        var north = Vec3.Cross(pad.Normalized, east);
+        var dir = east * Math.Cos(_portBearing) + north * Math.Sin(_portBearing);
+        return (pad + dir * metres).Normalized * (pad.Magnitude + _session.AftClearance);
+    }
+
+    /// <summary>Plan 2219: the port's bearing from the pad (radians, from east toward north about the pad's vertical); zero is east.</summary>
+    private double _portBearing;
+    /// <summary>Plan 2219: a stand-in transform's vector (position or axis) as x, y, z: the stand-in names its components in lower case.</summary>
+    private static (double X, double Y, double Z) Vec(object transform, string property)
+    {
+        var v = transform.GetType().GetProperty(property)?.GetValue(transform);
+        if (v is null)
+            return (0, 0, 0);
+        double Get(string n)
+        {
+            var t = v.GetType();
+            var raw = t.GetField(n)?.GetValue(v) ?? t.GetField(n.ToLowerInvariant())?.GetValue(v)
+                ?? t.GetProperty(n)?.GetValue(v) ?? t.GetProperty(n.ToLowerInvariant())?.GetValue(v) ?? 0.0;
+            return Convert.ToDouble(raw, CultureInfo.InvariantCulture);
+        }
+        return (Get("X"), Get("Y"), Get("Z"));
+    }
+    /// <summary>Plan 2219: the aim's state: 0 not started, 1 trying a bearing, 3 done (linked or given up).</summary>
+    private int _aim;
+    private int _aimIndex;
+    private double _aimAt;
+    /// <summary>Plan 2219: the simulated time the link step was taken (the pull follows it by two seconds).</summary>
+    private double _linkedAt;
+
+    /// <summary>Plan 2219: the bearings tried in turn (12 steps of 30 degrees from east, settled for half a second each).</summary>
+    private const int AimSteps = 12;
+    private const double AimStepRadians = 30.0 * Math.PI / 180.0;
+    private const double AimSettleSeconds = 1.0;
+
+    /// <summary>
+    /// Plan 2219: the tow bar's port is turned about the pad's vertical until KAS accepts the link. The bar links only within 60 degrees of its axis at each end,
+    /// and the harness does not know the pad craft's heading in the stand-in's frame (a trial turn of the port did not come back as a plain rotation of the
+    /// stand-in's bearing), so each bearing is tried in turn: the port is moved, the harness waits <see cref="AimSettleSeconds"/> so the transforms follow, and
+    /// KAS's own <c>LinkToTarget</c> decides. The first accepted bearing is kept; a failed try leaves nothing linked. When none is accepted the link is
+    /// recorded as refused (the strut check then says FAILS, with the log of every try).
+    /// </summary>
+    private void AimTowBar(double simSeconds)
+    {
+        if (_aim == 0)
+        {
+            if (simSeconds < 1.25 || ExternalModules.Provider is not NativeModuleProvider provider)
+                return;
+            var bar = provider.FlightModules("KASLinkSourceInteractive").FirstOrDefault();
+            var port = provider.FlightModules("KASLinkTargetBase").FirstOrDefault(m => m.Vessel != bar.Vessel);
+            if (bar.Module is null || port.Module is null)
+                return; // the native host builds a part's modules a few frames after the craft lands: wait for them
+            // The heights of the two nodes as the stand-in has them (the bar is hung level with the port's node, see TowBarDropMetres).
+            var barP = Vec(bar.Module.GetType().GetProperty("transform")!.GetValue(bar.Module)!, "position");
+            var portP = Vec(port.Module.GetType().GetProperty("transform")!.GetValue(port.Module)!, "position");
+            _aim = 1;
+            _aimIndex = 0;
+            _portBearing = 0;
+            MovePort(StrutPortMetres);
+            _aimAt = simSeconds;
+            _log($"[Periapsis.Godot] kas-aim: bar node {barP.Y:F2} m, port node {portP.Y:F2} m above the pad's frame origin");
+            return;
+        }
+        if (_aim != 1 || simSeconds < _aimAt + AimSettleSeconds)
+            return;
+        // The stand-in's places after the settle: the port's node should move with the turn, and the bar's axis is what KAS checks.
+        if (ExternalModules.Provider is NativeModuleProvider at)
+        {
+            var bar = at.FlightModules("KASLinkSourceInteractive").FirstOrDefault();
+            var port = at.FlightModules("KASLinkTargetBase").FirstOrDefault(m => m.Vessel != bar.Vessel);
+            if (bar.Module is not null && port.Module is not null)
+            {
+                var barT = bar.Module.GetType().GetProperty("transform")!.GetValue(bar.Module)!;
+                var portT = port.Module.GetType().GetProperty("transform")!.GetValue(port.Module)!;
+                var p = Vec(portT, "position");
+                var b = Vec(barT, "position");
+                var u = Vec(barT, "up");
+                _log($"[Periapsis.Godot] kas-aim: try {_aimIndex} places: bar {b.X:F2},{b.Y:F2},{b.Z:F2} axis {u.X:F2},{u.Y:F2},{u.Z:F2}; port {p.X:F2},{p.Y:F2},{p.Z:F2}");
+            }
+        }
+        var accepted = TryLinkStrut(logRefusals: _aimIndex == 0);
+        _log($"[Periapsis.Godot] kas-aim: try {_aimIndex} at {_portBearing * 180 / Math.PI:F0} deg from east: KAS {(accepted ? "accepts" : "refuses")} the link");
+        if (accepted)
+        {
+            _aim = 3;
+            _linked = true;
+            _linkedAt = simSeconds;
+            return;
+        }
+        _aimIndex++;
+        if (_aimIndex >= AimSteps)
+        {
+            _aim = 3;
+            _linked = true; // no bearing was accepted: the strut check below reports the missing link
+            _linkedAt = simSeconds;
+            _log("[Periapsis.Godot] kas-aim: no bearing accepted; the link is not made");
+            return;
+        }
+        _portBearing = _aimIndex * AimStepRadians;
+        MovePort(StrutPortMetres);
+        _aimAt = simSeconds;
     }
 
     /// <summary>Plan 1877: moves the port's held point to <paramref name="metres"/> east of the pad (a pull on the port, as a drift would do).</summary>
