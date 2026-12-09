@@ -1511,7 +1511,7 @@ public partial class Boot : Node3D
         if (GlowCheck.IsScenario(harnessScenario))
             _glowCheck = new GlowCheck(_session, _vessel, _camera, SaveShot, outDir);
         if (MapPlumeCheck.IsScenario(harnessScenario))
-            _mapPlumeCheck = new MapPlumeCheck(_session, _vessel, _map, orbit: site == "orbit");
+            _mapPlumeCheck = new MapPlumeCheck(_session, _vessel, _map, orbit: site == "orbit", saveShot: SaveShot, shotDir: outDir);
         if (Periapsis.Sim.Presentation.Mods.ModHeads.FindScenario(harnessScenario) is { } modScenario)
             _modHeadCheck = modScenario.Create(new ModHarnessHost(_session, _vessel!, _camera, SaveShot, outDir));
         if (Iva.IvaCheck.IsScenario(harnessScenario))

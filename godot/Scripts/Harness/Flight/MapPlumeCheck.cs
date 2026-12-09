@@ -2,6 +2,7 @@
 // Copyright 2026 Onack and the Periapsis contributors
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using Periapsis.GodotHead.Map;
 using Periapsis.Sim.Physics;
@@ -56,13 +57,26 @@ public sealed class MapPlumeCheck
     private double _lastGlowAfterClose = -1, _lastEmitterAfterClose = -1;
     private int _stalePartsAtClose = -1, _framesRailsBehindMap;
 
-    public MapPlumeCheck(DemoFreePlaySession session, VesselNodes vessel, MapView map, bool orbit = false)
+    public MapPlumeCheck(DemoFreePlaySession session, VesselNodes vessel, MapView map, bool orbit = false, Action<string>? saveShot = null, string? shotDir = null)
     {
         _session = session;
         _vessel = vessel;
         _map = map;
         _orbit = orbit;
+        // Plan 2217: PERIAPSIS_MAP_PLUME_SHOTS=1 (orbit only) saves the picture of every frame from just before the close to 1.5 s after it, one PNG a frame.
+        // PERIAPSIS_MAP_PLUME_PROBE=0 leaves out the stand-in particle emitter (stock engines only).
+        _saveShot = saveShot;
+        _shotDir = shotDir;
+        _shotsOn = orbit && saveShot is not null && shotDir is not null && Environment.GetEnvironmentVariable("PERIAPSIS_MAP_PLUME_SHOTS") is { Length: > 0 } shots && shots != "0";
+        _probeOn = Environment.GetEnvironmentVariable("PERIAPSIS_MAP_PLUME_PROBE") != "0";
     }
+
+    private readonly Action<string>? _saveShot;
+    private readonly string? _shotDir;
+    private readonly bool _shotsOn, _probeOn;
+    private string? _pendingShot;
+    private int _shotsSaved;
+    private readonly List<string> _shotNames = new();
 
     private const double ProbeLifetime = 1.0;
     private Godot.GpuParticles3D? _probe;
@@ -75,7 +89,7 @@ public sealed class MapPlumeCheck
     /// </summary>
     private void EnsureProbe()
     {
-        if (_probe is not null && Godot.GodotObject.IsInstanceValid(_probe))
+        if (!_probeOn || (_probe is not null && Godot.GodotObject.IsInstanceValid(_probe)))
             return;
         _probe = new Godot.GpuParticles3D
         {
@@ -147,7 +161,8 @@ public sealed class MapPlumeCheck
 
     private void DriveOrbit(double t)
     {
-        Rate = t >= OrbitWarpFrom && t < OrbitWarpTo ? OrbitWarpRate : 1.0;
+        // Plan 2217: PERIAPSIS_MAP_PLUME_WARP=0 keeps the craft in physics behind the map (no rails warp).
+        Rate = t >= OrbitWarpFrom && t < OrbitWarpTo && Environment.GetEnvironmentVariable("PERIAPSIS_MAP_PLUME_WARP") != "0" ? OrbitWarpRate : 1.0;
         var stageNow = !_staged && t >= StageAtSeconds;
         if (stageNow)
             _staged = true;
@@ -167,8 +182,31 @@ public sealed class MapPlumeCheck
             _map.SetShown(mapWanted);
     }
 
+    /// <summary>
+    /// Plan 2217: one picture per harness frame around the close. The viewport still holds the frame drawn before this sample (the harness samples before it renders this one),
+    /// so the picture saved at sample k+1 is the render of sample k: the name carries the state of sample k.
+    /// </summary>
+    private void ShootSequence(double t, int tubes, int running, bool mapOpen)
+    {
+        if (!_shotsOn || _saveShot is null || _shotDir is null)
+            return;
+        if (_pendingShot is not null)
+        {
+            _saveShot(Path.Combine(_shotDir, _pendingShot));
+            _shotsSaved++;
+            _pendingShot = null;
+        }
+        var since = Math.Round(t - OrbitMapCloseAt, 4);
+        if (since < -0.2 - 1e-6 || since > 1.5 + 1e-6)
+            return;
+        var name = $"shot-{_shotNames.Count:D3}-{(mapOpen ? "map" : "closed")}-{since:+0.000;-0.000;0.000}s-tubes{tubes}-run{running}.png";
+        _shotNames.Add(name);
+        _pendingShot = name;
+    }
+
     private void SampleOrbit(double t, RenderFrameSnapshot frame, int tubes, int running)
     {
+        ShootSequence(t, tubes, running, _map.Active);
         var glow = MaxGlow();
         var emitting = EmittingNodes();
         if (t < StageAtSeconds)
@@ -298,6 +336,9 @@ public sealed class MapPlumeCheck
             || _framesEmitterAfterClose > 0 || _framesProbeDrawnAfterClose > 0;
         return new
         {
+            stockOnly = !_probeOn,
+            shotsSaved = _shotsSaved,
+            shotNames = _shotNames,
             framesStoppedEmitterDrawnAfterClose = _framesProbeDrawnAfterClose,
             lastStoppedEmitterDrawnAfterCloseSeconds = _lastProbeDrawnAfterClose,
             orbit = _orbit,
