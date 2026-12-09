@@ -37,7 +37,7 @@ public sealed partial class EditorCheck
     /// <summary><c>-mods-parts &lt;n&gt;</c>: cycle through the first n third-party parts only (0: none, for a picture at full graphics quality; the cycle itself is checked at low quality).</summary>
     private int _partModsLimit = int.MaxValue;
 
-    /// <summary><c>-mods-stack a,b,c</c> (plan 637): the parts of the launched stack, root first, each snapped below the one before (default: five FuelTanksPlus parts).</summary>
+    /// <summary><c>-mods-stack a,b,c</c> (plan 637): the parts of the launched stack, root first, each snapped below the one before (default: five FuelTanksPlus parts and a stock stack probe core, which the launch needs: a craft with nobody aboard and no probe core is refused, plan 832).</summary>
     private string? _partModsStack;
 
     private sealed class FolderCount
@@ -386,7 +386,7 @@ public sealed partial class EditorCheck
             return;
         // A stack of the pack's own parts, built through the same catalogue picks and snaps as a player's, then launched.
         var stack = _partModsStack?.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-            ?? new[] { "TPcone1m1", "TPtank1mL05625", "TPdecoupler1m", "TPtank1mL03750-Nuke", "TPtank1m0mA" };
+            ?? new[] { "TPcone1m1", "TPtank1mL05625", "TPdecoupler1m", "TPtank1mL03750-Nuke", "TPtank1m0mA", "probeStackSmall" };
         Do(() =>
         {
             Editor.Clear();
@@ -404,6 +404,8 @@ public sealed partial class EditorCheck
         {
             _report["stackParts"] = Editor.Draft.Entries.Count;
             Check(Editor.Draft.Entries.Count == stack.Length, $"the stack must hold {stack.Length} parts, holds {Editor.Draft.Entries.Count}");
+            // A launch the editor refuses never leaves the building, and the wait below would then run to the wall-clock guard: name the refusal instead.
+            Check(Editor.CrewLaunchRefusal() is null && Editor.LaunchRefusal() is null, "the stack must be launchable: " + (Editor.CrewLaunchRefusal() ?? Editor.LaunchRefusal()));
             Shot("editor-part-mods-stack.png");
             Editor.Scene.Camera.ClearFreeView();
             Editor.TopBar.LaunchButton!.EmitSignal(BaseButton.SignalName.Pressed);
