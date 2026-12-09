@@ -78,6 +78,9 @@ public sealed partial class PartWindow : DraggablePanel
     /// <summary>The text above a slider row (plan 432), or null.</summary>
     public string? SliderText(string actionId) => _sliderRows.TryGetValue(actionId, out var row) ? row.Text.Text : null;
 
+    /// <summary>Plan 2188: the typed number beside an unlimited slider by its action id (the harness types into it), or null.</summary>
+    public LineEdit? UnboundedEntryFor(string actionId) => _sliderEntries.TryGetValue(actionId, out var entry) ? entry : null;
+
     /// <summary>The vessel the part is on.</summary>
     public int VesselIndex { get; set; }
 

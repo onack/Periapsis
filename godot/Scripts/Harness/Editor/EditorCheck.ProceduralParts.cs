@@ -76,11 +76,23 @@ public sealed partial class EditorCheck
             var diameterSlider = window?.SliderFor(diameterId);
             report["lengthRange"] = lengthSlider is null ? null : new[] { lengthSlider.MinValue, lengthSlider.MaxValue, lengthSlider.Value };
             report["diameterRange"] = diameterSlider is null ? null : new[] { diameterSlider.MinValue, diameterSlider.MaxValue, diameterSlider.Value };
-            if (lengthSlider is not null)
+            // Plan 2188: over an unlimited range the window has a typed number beside the slider; the player types there (the typed value is sent as the slider's change).
+            var lengthEntry = window?.UnboundedEntryFor(lengthId);
+            var diameterEntry = window?.UnboundedEntryFor(diameterId);
+            report["lengthTypedEntry"] = lengthEntry is not null;
+            report["diameterTypedEntry"] = diameterEntry is not null;
+            if (lengthEntry is not null)
+                TypeInto(lengthEntry, ProcPartsValue("PERIAPSIS_PROCPARTS_LENGTH") ?? 12.0);
+            else if (lengthSlider is not null)
                 lengthSlider.Value = ProcPartsValue("PERIAPSIS_PROCPARTS_LENGTH") ?? (lengthSlider.MinValue + 0.75 * (lengthSlider.MaxValue - lengthSlider.MinValue));
             // PERIAPSIS_PROCPARTS_DIAMETER=skip leaves the diameter alone (isolates the length change from the volume limit's second change).
-            if (diameterSlider is not null && System.Environment.GetEnvironmentVariable("PERIAPSIS_PROCPARTS_DIAMETER") != "skip")
-                diameterSlider.Value =ProcPartsValue("PERIAPSIS_PROCPARTS_DIAMETER") ?? (diameterSlider.MinValue + 0.5 * (diameterSlider.MaxValue - diameterSlider.MinValue));
+            if (System.Environment.GetEnvironmentVariable("PERIAPSIS_PROCPARTS_DIAMETER") != "skip")
+            {
+                if (diameterEntry is not null)
+                    TypeInto(diameterEntry, ProcPartsValue("PERIAPSIS_PROCPARTS_DIAMETER") ?? 4.0);
+                else if (diameterSlider is not null)
+                    diameterSlider.Value = ProcPartsValue("PERIAPSIS_PROCPARTS_DIAMETER") ?? (diameterSlider.MinValue + 0.5 * (diameterSlider.MaxValue - diameterSlider.MinValue));
+            }
         });
         Wait(1.5); // the redraw follows the change in a later frame (plan 1789)
         Do(() =>
@@ -129,6 +141,25 @@ public sealed partial class EditorCheck
             Editor.PartWindows.CloseAll();
             Editor.Placement.Cancel();
         });
+        // Plan 2182: a resized procedural part picked up is drawn in the hand at its resized shape (the ghost takes the kept module nodes). The placed
+        // bounds are read before the pick; the held meshes' world size after it; both must agree.
+        Wait(0.5);
+        Do(() =>
+        {
+            report["boundsBeforePick"] = BoundsText(0);
+            Aim(Centre(BoundsOf(0)), Front);
+            report["grabbed"] = Editor.Placement.PickOff(duplicate: false);
+        });
+        Wait(0.8);
+        Do(() =>
+        {
+            report["heldMeshesWorldSize"] = HeldSizeText();
+            report["heldEntriesWhileHeld"] = Editor.Draft.Entries.Count;
+            Shot("editor-procparts-ghost.png");
+            Editor.Placement.Cancel();
+        });
+        Wait(0.8);
+        Do(() => report["entriesAfterPickCancel"] = Editor.Draft.Entries.Count);
         // A probe core on the bottom node, as a player stacks one: a craft with nobody aboard is refused at Launch (plan 832).
         Place("stack probe core", "probeCoreOcto_v2", () => NodeWorld(0, "node_stack_bottom") - NodeLocal(Editor.PartCatalogue, "probeCoreOcto_v2", "node_stack_top"), () => Front);
         Wait(0.6);
@@ -164,6 +195,38 @@ public sealed partial class EditorCheck
             report["launchedMassKg"] = session.PrimaryPhysics?.Mass ?? double.NaN;
             Shot("editor-procparts-launched.png");
         });
+    }
+
+    /// <summary>Plan 2188: types a value into an unlimited slider's number entry and submits it, as the player's Enter does.</summary>
+    private static void TypeInto(Godot.LineEdit entry, double value)
+    {
+        entry.Text = value.ToString("0.####", System.Globalization.CultureInfo.InvariantCulture);
+        entry.EmitSignal(Godot.LineEdit.SignalName.TextSubmitted, entry.Text);
+    }
+
+    /// <summary>Plan 2182: the world-space size (x, y, z in metres) of the meshes drawn in the hand, as text; "none" when nothing is held.</summary>
+    private string HeldSizeText()
+    {
+        var held = Editor.Scene.InHandHolder;
+        if (held is null)
+            return "none";
+        var sizes = new List<string>();
+        void Walk(Godot.Node node)
+        {
+            foreach (var child in node.GetChildren())
+            {
+                if (child is Godot.MeshInstance3D mi && mi.Mesh is not null)
+                {
+                    var local = mi.GetAabb().Size;
+                    var b = mi.GlobalTransform.Basis;
+                    var world = new Godot.Vector3(local.X * b.X.Length(), local.Y * b.Y.Length(), local.Z * b.Z.Length());
+                    sizes.Add($"{mi.Name} {world.X:0.000} x {world.Y:0.000} x {world.Z:0.000}");
+                }
+                Walk(child);
+            }
+        }
+        Walk(held);
+        return sizes.Count == 0 ? "no meshes" : string.Join("; ", sizes.Take(6));
     }
 
     /// <summary>The first slider of the window whose id is a field of the module and holds the field's name.</summary>
