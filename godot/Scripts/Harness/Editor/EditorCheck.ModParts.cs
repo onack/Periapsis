@@ -54,8 +54,17 @@ public sealed partial class EditorCheck
     /// <summary>Plan 1958 (<c>-mods-kis-gui</c>): the one-seat command pod on the sweep's ring, so the launch seats a person who can go outside.</summary>
     private const string KisEvaPod = "mk1pod_v2";
 
-    /// <summary>The backpack window's frame cost over the frames before it was first opened that <c>-mods-kis-fps</c> accepts (one frame at 60 Hz is 16.7 ms).</summary>
-    private const double KisFpsExtraMs = 8.0;
+    /// <summary>
+    /// Plan 2210: the backpack window's frame cost is held to a ratio of the closed baseline measured in the same run, not to an absolute number of milliseconds. The
+    /// state frames (median of 90 frames, each state) must not be more than this times the baseline (the mean of the frames before the first open and after the last
+    /// close). Load slows both sides alike, so the ratio holds on a busy machine where the absolute "+8 ms" did not (plan 2202: 47 against 34 ms, 79 against 55 ms).
+    /// The median of the three states decides, so one state that a load spike hit does not fail the run. 1.5 is the old bound's sensitivity: +8 ms on the 16.7 ms
+    /// frame (one frame at 60 Hz) the old comment named is 1.48 times that frame.
+    /// </summary>
+    private const double KisFpsRatio = 1.5;
+
+    /// <summary>Plan 2210: the ratio fails only when the median state also costs this many milliseconds more than the baseline (a noise floor for a fast frame).</summary>
+    private const double KisFpsMinDeltaMs = 2.0;
 
     /// <summary>The wall time per frame the camera rasteriser may spend on the backpack's icons in any state (before the fix: 15 ms a frame in the cut mod set, 450 ms in the full one).</summary>
     private const double KisRasterMsPerFrame = 8.0;
@@ -796,6 +805,8 @@ public sealed partial class EditorCheck
             var stockPackCheck = FlowCheckInput.Arg(OS.GetCmdlineUserArgs(), "-mods-kis-stock-pack") is not null; // plan 2119 slice 8
             const string stockItem = "strutCube";
             string? guiRefused = null;
+            // Plan 2210: the fps bounds fail the run but do not stop the GUI flow after them (the drag, the drop, the pick-back). Kept apart from guiRefused.
+            var kisFpsRefusals = new List<string>();
             string? guiItemName = null;
             var guiInfo = new List<string>();
             // Plan 1962: the kerbal that receives the wrench, found after it goes outside (the source of its drop).
@@ -1045,7 +1056,13 @@ public sealed partial class EditorCheck
                 }
                 if (FlowCheckInput.Arg(OS.GetCmdlineUserArgs(), "-mods-kis-fps") is not null)
                 {
-                    Do(() => _report["kisFps"] = _perf);
+                    Do(() =>
+                    {
+                        _report["kisFps"] = _perf;
+                        _report["kisFpsRefusals"] = kisFpsRefusals;
+                        // Plan 2210: frames are timed with vsync off (cost, not the refresh interval), as the fps checks of the other scenarios are.
+                        DisplayServer.WindowSetVsyncMode(DisplayServer.VSyncMode.Disabled);
+                    });
                     void TapTab()
                     {
                         Do(() => SendKeys("Tab"));
@@ -1067,7 +1084,7 @@ public sealed partial class EditorCheck
                         {
                             var rasterPerFrame = ((NativeProvider?.CameraRenderMilliseconds ?? 0) - rasterMs0) / 90.0;
                             if (rasterPerFrame > KisRasterMsPerFrame)
-                                guiRefused ??= $"KIS fps: '{name}' spends {rasterPerFrame:0.00} ms a frame drawing camera pictures (bound {KisRasterMsPerFrame} ms)";
+                                kisFpsRefusals.Add($"'{name}' spends {rasterPerFrame:0.00} ms a frame drawing camera pictures (bound {KisRasterMsPerFrame} ms)");
                             _perf[name + "Counts"] = new
                             {
                                 rasterRendersPerFrame = Math.Round(((NativeProvider?.CameraRenderCount ?? 0) - renders0) / 90.0, 2),
@@ -1085,7 +1102,9 @@ public sealed partial class EditorCheck
                             };
                         });
                     }
-                    Wait(1.0);
+                    // Plan 2210: a 3 s settle before the first baseline (run 2 measured 23 ms here against 12 to 14 ms in every closed state after it: the frames
+                    // straight after the sweep, not the window, carried the difference).
+                    Wait(3.0);
                     Phase("1-beforeOpen");
                     TapTab();
                     Phase("2-open");
@@ -1200,15 +1219,38 @@ public sealed partial class EditorCheck
                     TapTab();
                     Phase("5-openAfterRepeats");
                     TapTab();
+                    // Plan 2210: a closed baseline at the end of the run too, so the states are compared with the baseline of their own run before and after.
+                    Phase("6-closedEnd");
                     Do(() =>
                     {
-                        double Ms(string n) => _perf.TryGetValue(n, out var o) && o is not null ? (double)(o.GetType().GetProperty("wallMeanMs")!.GetValue(o)!) : double.NaN;
-                        var b = Ms("1-beforeOpen");
-                        _perf["kisFpsDelta"] = new { open = Ms("2-open") - b, closed = Ms("3-closedAfterFirst") - b, closedRepeats = Ms("4-closedAfterRepeats") - b, openRepeats = Ms("5-openAfterRepeats") - b, baseline = b };
-                        // The first open is not held to the wall bound: it draws each picture for the first time (a full mod set's busy world takes tens of ms for one).
-                        foreach (var n in new[] { "3-closedAfterFirst", "4-closedAfterRepeats", "5-openAfterRepeats" })
-                            if (!(Ms(n) < b + KisFpsExtraMs))
-                                guiRefused ??= $"KIS fps: '{n}' frames take {Ms(n):0.0} ms against {b:0.0} ms before the window was opened (bound +{KisFpsExtraMs} ms)";
+                        double Ms(string n) => _perf.TryGetValue(n, out var o) && o is not null ? (double)(o.GetType().GetProperty("wallMedianMs")!.GetValue(o)!) : double.NaN;
+                        var states = new[] { "3-closedAfterFirst", "4-closedAfterRepeats", "5-openAfterRepeats" };
+                        // The mean of the two closed medians: a drift of the machine during the run (run 3: 16.7 ms before the open, 25 ms at the end, no node or object
+                        // count moved) is cancelled to first order, where the lower of the two would make every later state look slow.
+                        var b = (Ms("1-beforeOpen") + Ms("6-closedEnd")) / 2.0;
+                        // The first open is not held to the bound: it draws each picture for the first time (a full mod set's busy world takes tens of ms for one).
+                        var ratios = states.Select(n => Ms(n) / b).OrderBy(x => x).ToArray();
+                        var deltas = states.Select(n => Ms(n) - b).OrderBy(x => x).ToArray();
+                        _perf["kisFpsDelta"] = new
+                        {
+                            measure = "wallMedianMs of 90 frames per state; baseline = mean of 1-beforeOpen and 6-closedEnd",
+                            open = Ms("2-open") - b,
+                            closed = Ms("3-closedAfterFirst") - b,
+                            closedRepeats = Ms("4-closedAfterRepeats") - b,
+                            openRepeats = Ms("5-openAfterRepeats") - b,
+                            closedEnd = Ms("6-closedEnd") - b,
+                            baseline = b,
+                            ratios = states.Select(n => Math.Round(Ms(n) / b, 3)).ToArray(),
+                            medianRatio = Math.Round(ratios[1], 3),
+                            medianDeltaMs = Math.Round(deltas[1], 2),
+                            bound = new { ratio = KisFpsRatio, minDeltaMs = KisFpsMinDeltaMs },
+                        };
+                        if (double.IsNaN(b) || ratios.Any(double.IsNaN))
+                            kisFpsRefusals.Add("the fps phases were not measured (a state has no median)");
+                        else if (ratios[1] > KisFpsRatio && deltas[1] > KisFpsMinDeltaMs)
+                            kisFpsRefusals.Add($"the states' median frame is {ratios[1]:0.00} times the closed baseline ({deltas[1]:0.0} ms more; bound {KisFpsRatio} times and {KisFpsMinDeltaMs} ms); states {string.Join(", ", states.Select(n => $"{n} {Ms(n):0.0} ms"))} against {b:0.0} ms");
+                        // Reported as a failure of the run, after the GUI flow (the drag and the drop run regardless).
+                        Check(kisFpsRefusals.Count == 0, "KIS fps: " + string.Join("; ", kisFpsRefusals));
                     });
                 }
                 Do(() =>
