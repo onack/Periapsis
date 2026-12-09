@@ -377,7 +377,7 @@ public sealed partial class EditorCheck
 
     private void AddModPartSweepScript()
     {
-        _timeoutSeconds = PartSweepTimeoutSeconds; // Plan 1706: the presses wait for their effects
+        _stallSeconds = PartSweepStallSeconds; // Plan 1706: the presses wait for their effects; Plan 2212: fail on a stall, not a total
         var report = new Dictionary<string, object?>();
         _report["partSweep"] = report;
         var listed = FlowCheckInput.Arg(OS.GetCmdlineUserArgs(), "-mods-part-list")?.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
@@ -816,7 +816,7 @@ public sealed partial class EditorCheck
             if (viaGui)
             {
                 // Plan 1970: the GUI path has about 1,970 steps with frames slowed by the mod load; the sweep's budget covers it.
-                _timeoutSeconds = PartSweepTimeoutSeconds;
+                _stallSeconds = PartSweepStallSeconds; // Plan 2212: the GUI path's ~1,970 steps run slower under load; a stall fails it, not a total
                 const string guiOwner = "KIS.ModuleKISInventory";
                 // Plan 1962 (diagnostic): does the container's window draw before the person goes outside?
                 Do(() =>

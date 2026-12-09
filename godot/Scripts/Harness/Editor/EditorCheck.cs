@@ -53,6 +53,15 @@ public sealed partial class EditorCheck : Node, IBootFlowCheck
     private System.Threading.Timer? _stallWatchdog;
     // Plan 1706: the part sweep's presses wait for their effects (see EditorCheck.ModParts.cs), so it sets this longer budget.
     private const double PartSweepTimeoutSeconds = 1500.0;
+    // Plan 2212: the part sweep fails when no step has advanced for this long, not after a fixed total. A sweep on a loaded machine ran past
+    // the 1500 s total at step 1945 of 1949 while still moving; a hung step still fails here, and the report says how far it got.
+    private const double PartSweepStallSeconds = 300.0;
+    /// <summary>Plan 2212: when above zero, the scenario fails after this long with no step advancing (instead of <c>_timeoutSeconds</c> in total).</summary>
+    private double _stallSeconds;
+    /// <summary>Plan 2212: the scenario clock when the current step started (a step that advances resets it).</summary>
+    private double _stepStartedSeconds;
+    /// <summary>Plan 2212: the longest step so far, in seconds (reported as <c>progress.longestStepSeconds</c>).</summary>
+    private double _longestStepSeconds;
     private const double AimDistance = 7.0;
     private const double Tolerance = 1e-4;
     private const string GameName = "Editor harness game";
@@ -221,11 +230,13 @@ public sealed partial class EditorCheck : Node, IBootFlowCheck
             }
             return;
         }
-        if (_seconds > _timeoutSeconds)
+        if (_stallSeconds > 0 ? _seconds - _stepStartedSeconds > _stallSeconds : _seconds > _timeoutSeconds)
         {
             // Plan 1821: a stalled step says which step it is and leaves a picture of the screen.
             Shot("harness-timeout.png");
-            Fail($"the scenario did not finish in time (stopped at step {_step + 1} of {_script.Count}, source {StepSource(_step)}, {_stepSeconds:F0} s in that step)");
+            Fail(_stallSeconds > 0
+                ? $"no step of the scenario advanced for {_seconds - _stepStartedSeconds:F0} s (limit {_stallSeconds:F0} s; stopped at step {_step + 1} of {_script.Count}, source {StepSource(_step)}, {_stepSeconds:F0} s in that step)"
+                : $"the scenario did not finish in time (stopped at step {_step + 1} of {_script.Count}, source {StepSource(_step)}, {_stepSeconds:F0} s in that step)");
             return;
         }
         if (_wait > 0)
@@ -241,6 +252,8 @@ public sealed partial class EditorCheck : Node, IBootFlowCheck
         if (_script[_step]())
         {
             _step++;
+            _longestStepSeconds = Math.Max(_longestStepSeconds, _stepSeconds);
+            _stepStartedSeconds = _seconds;
             _stepSeconds = 0;
             _wait = GapFrames;
         }
@@ -258,6 +271,8 @@ public sealed partial class EditorCheck : Node, IBootFlowCheck
     {
         _script.Add(step);
         _scriptSources.Add(Path.GetFileName(file) + ":" + line);
+        if (_script.Count == 1)
+            _stepStartedSeconds = _seconds; // Plan 2212: the first step's stall clock starts when the script is built
     }
 
     private void Do(Action action, [System.Runtime.CompilerServices.CallerFilePath] string file = "", [System.Runtime.CompilerServices.CallerLineNumber] int line = 0) => Add(() =>
@@ -1139,6 +1154,14 @@ public sealed partial class EditorCheck : Node, IBootFlowCheck
         _finished = true;
         _report.TryAdd("buildLog", _log.ToArray());
         _report["totalSeconds"] = Math.Round(_seconds, 1);
+        // Plan 2212: how far the script got, so a timed-out or slow run says whether it was moving (stepsDone climbing) or hung.
+        _report["progress"] = new Dictionary<string, object?>
+        {
+            ["stepsDone"] = Math.Min(_step, _script.Count),
+            ["stepsTotal"] = _script.Count,
+            ["longestStepSeconds"] = Math.Round(Math.Max(_longestStepSeconds, _stepSeconds), 1),
+            ["stallLimitSeconds"] = _stallSeconds > 0 ? _stallSeconds : null,
+        };
         _report["failures"] = _failures.ToArray();
         _report["passed"] = _failures.Count == 0;
         var name = _unsavedMode ? UnsavedScenario : _looseMode ? LooseScenario : _railPlacementMode ? RailPlacementScenario : _toolbarMode ? ToolbarScenario :_subassemblyMode ? SubassemblyScenario : _missingPartsMode ? MissingPartsScenario : _partModsMode ? PartModsScenario : _cameraMode ? CameraScenario : _ambientMode ? AmbientScenario : _seeThroughMode ? SeeThroughScenario : _fairingMode ? FairingScenario : _perfMode ? PerfScenario : _techMode ? TechScenario : _toolsMode ? ToolsScenario : _stackMode ? StackScenario : _inventoryMode ? InventoryScenario : _roboticsMode ? RoboticsScenario : _variantsMode ? VariantsScenario : _actionGroupsMode ? ActionGroupsScenario : _fixesMode ? FixesScenario : _flagsMode ? FlagsScenario : _linksMode ? LinksScenario : _symmetryMode ? SymmetryScenario : _lightMode ? LightScenario : _catalogueMode ? CatalogueScenario : _nodesMode ? NodesScenario : _gizmoMode ? GizmoScenario : _stagingMode ? StagingScenario : Scenario;
