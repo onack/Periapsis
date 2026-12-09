@@ -665,7 +665,10 @@ public sealed partial class EditorCheck
                     var deployText = model.Deploy is { } dr ? dr.Text + (dr.Enabled ? "" : " (off)") : "none";
                     rows.Add($"{mod} | {part} | window {opened}: {model.Actions.Count} buttons [{string.Join(", ", model.Actions.Select(a => a.Label + (a.Enabled ? "" : " (off)")))}], "
                         + $"{model.Sliders.Count} sliders, {model.Info.Count} info, deploy [{deployText}], readouts [{string.Join(", ", session.ExternalReadouts(vessel, id).Select(r => r.Label + "=" + r.Value))}]");
-                    foreach (var a in model.Actions.Where(a => a.Enabled))
+                    // Plan 2232: with -mods-kis-gui the sweep does not press the pod's Go EVA. The GUI flow makes it itself, after the container's window is
+                    // open: with the person already outside, KIS drew no window for the container (0 slot candidates; plan 2202's run passed with the sweep's press).
+                    var kisGuiFlow = FlowCheckInput.Arg(OS.GetCmdlineUserArgs(), "-mods-kis-gui") is not null;
+                    foreach (var a in model.Actions.Where(a => a.Enabled && !(kisGuiFlow && a.Id.StartsWith("GoEva", StringComparison.Ordinal))))
                         queue.Enqueue((mod, part, id, a.Id, false, 0));
                     if (model.Deploy is { Enabled: true, ActionId: { } deployId })
                         queue.Enqueue((mod, part, id, deployId, false, 0));

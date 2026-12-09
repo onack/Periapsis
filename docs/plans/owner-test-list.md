@@ -12,6 +12,12 @@ is in `known-bugs.md` and `backlog/modded-startup-log-clean.md`.
 
 ## Compared with the original
 
+- **A container's inventory window with the kerbal outside (plan 2232).** Build a craft with a KIS container on the pad (a stock
+  pod with a kerbal, and a KIS container a few metres from it), get out with Go EVA, then open the container's inventory (its part
+  window's inventory button). Expected from the head: the window opens, the kerbal's window opens too. Tell whether the original
+  opens the container's window with the kerbal outside, at about the same distance, and whether it stops at some distance
+  (`known-bugs.md`, "Open, found by plan 2232").
+
 - **Maximised window: 3D render scale default (plan 2229).** Maximise the window on Medium (the default on an integrated GPU): the
   picture is drawn at 77 % of the window's pixels (Low 59 %), and the original draws at 100 %. Check the picture looks right at 100 %
   (Settings, Graphics, Render scale 100 %) and tell whether Medium should keep 77 %; a change is a GPU cost (`known-bugs.md`, "A
