@@ -366,6 +366,9 @@ public sealed partial class CrewFigureActor : Node3D
     {
         if (PackFlagDecal is not { } decal)
             return;
+        // Plan 2205 diagnostic: PERIAPSIS_PACK_FLAG_PAINT=off leaves the prefab's own picture on the patch, for the before picture.
+        if (System.Environment.GetEnvironmentVariable("PERIAPSIS_PACK_FLAG_PAINT") == "off")
+            return;
         var key = FlagLibrary.Agency;
         if (key == _packFlagShown)
             return;

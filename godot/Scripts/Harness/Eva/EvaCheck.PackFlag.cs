@@ -61,6 +61,7 @@ public sealed partial class EvaCheck
     /// <summary>Adds the step <c>packFlagFollows</c> (called when the scenario's report is made): the patch's offset spread per clip, and how far the pack travelled in each.</summary>
     private void PackFlagReport()
     {
+        PackFlagTextureStep();
         if (_packSamples.Count == 0)
             return;
         var perClip = _packSamples.OrderBy(kv => kv.Key, StringComparer.Ordinal)
