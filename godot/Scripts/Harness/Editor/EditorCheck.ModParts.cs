@@ -768,7 +768,12 @@ public sealed partial class EditorCheck
         }
         // Plan 1934 (<c>-mods-kis-drop</c>): one item taken out of the first KIS container of the flight with KIS's own Drop (the context menu's call), then
         // read back: the stand-in world's new parts, the sim's vessels, and the container's items. Nothing is picked up here (see the pick-back step).
-        if (FlowCheckInput.Arg(OS.GetCmdlineUserArgs(), "-mods-kis-drop") is not null)
+        // Plan 2202: -mods-kis-gui (and the attach and stock-pack modes) run this block too. It was gated on -mods-kis-drop alone, so a run with
+        // -mods-kis-gui -mods-kis-fps never reached the GUI flow, the backpack window, or the fps phases (the report had no kisDrop, no kisFps).
+        if (FlowCheckInput.Arg(OS.GetCmdlineUserArgs(), "-mods-kis-drop") is not null
+            || FlowCheckInput.Arg(OS.GetCmdlineUserArgs(), "-mods-kis-gui") is not null
+            || FlowCheckInput.Arg(OS.GetCmdlineUserArgs(), "-mods-kis-attach") is not null
+            || FlowCheckInput.Arg(OS.GetCmdlineUserArgs(), "-mods-kis-stock-pack") is not null)
         {
             var drop = new List<string>();
             report["kisDrop"] = drop;
@@ -846,8 +851,12 @@ public sealed partial class EditorCheck
                         else
                             session.World.Roster.Update(person, m => m.WithNode(Periapsis.Sim.Inventory.RosterInventory.ToRosterNode(holder)));
                     }
-                    var refusal = session.GoEva(person);
-                    guiInfo.Add(refusal is null ? $"eva: {person} went outside (primary kind {session.PrimaryKind})" : "eva: go outside refused: " + refusal);
+                    // Plan 2202: the part sweep above presses the pod's Go EVA button, so the person may be outside already: a KIS kerbal inventory is then
+                    // there, and GoEva would be refused ("only from a crewed craft") and stop the drop. The step takes that state as done.
+                    var alreadyOut = NativeProvider.KisFlightKerbalId() is not null;
+                    var refusal = alreadyOut ? null : session.GoEva(person);
+                    guiInfo.Add(alreadyOut ? $"eva: {person} is outside already (the part sweep's Go EVA; primary kind {session.PrimaryKind})"
+                        : refusal is null ? $"eva: {person} went outside (primary kind {session.PrimaryKind})" : "eva: go outside refused: " + refusal);
                 });
                 Wait(1.0);
                 if (stockPackCheck)
@@ -1013,6 +1022,26 @@ public sealed partial class EditorCheck
                 // Owner report: the game runs at 1 fps with the backpack open, and stays there after it closes. Four states are measured (before the first open, open,
                 // closed again, after several opens and closes), each with the frame time, the profiler's scopes and the counts of the stand-in's objects and the
                 // head's nodes; the run fails when the open or the later states cost more than the baseline plus a bound.
+                // Plan 2202: the plain -mods-kis-gui run takes the backpack picture too (the fps block below takes it in its own run). The key opens and closes the
+                // window, so the flow goes on with the backpack shut, as the fps block expects.
+                if (FlowCheckInput.Arg(OS.GetCmdlineUserArgs(), "-mods-kis-fps") is null)
+                {
+                    Wait(1.0);
+                    Do(() => SendKeys("Tab"));
+                    Wait(0.3);
+                    Do(() => SendKeys());
+                    Wait(1.5);
+                    Do(() =>
+                    {
+                        Shot("kis-backpack-open.png"); // the plain run's backpack picture (the sun high, -sun-elevation 70)
+                        var open = NativeProvider?.GuiWindows().Where(w => !w.Screen && w.Owner.StartsWith("KIS.", StringComparison.Ordinal)).ToList() ?? new();
+                        kisRows.Add($"backpack open (plain gui run): {open.Count} KIS window(s): " + string.Join(" | ", open.Select(w => $"'{w.Title}' {w.Elements.Count} elements")));
+                    });
+                    Do(() => SendKeys("Tab"));
+                    Wait(0.3);
+                    Do(() => SendKeys());
+                    Wait(1.5);
+                }
                 if (FlowCheckInput.Arg(OS.GetCmdlineUserArgs(), "-mods-kis-fps") is not null)
                 {
                     Do(() => _report["kisFps"] = _perf);
@@ -1435,6 +1464,18 @@ public sealed partial class EditorCheck
                     if (guiRefused is null && !(personMassLoaded > personMassBare + 1e-6))
                         guiRefused = $"the wrench in the backpack did not add to the person's mass ({personMassBare:0.000} kg before, {personMassLoaded:0.000} after)";
                 });
+                // Plan 2202: the picture of the person's window with the wrench in its first slot (the window the release put it in, in front of the container's).
+                // The container's window is closed first (its own Close button; its items stay in it): it lies over the person's window in the picture otherwise.
+                Wait(0.5);
+                Do(() =>
+                {
+                    var containerWindow = NativeProvider?.GuiWindows().FirstOrDefault(w => !w.Screen && w.Owner.StartsWith("KIS.", StringComparison.Ordinal) && w.Title.Contains("Container", StringComparison.Ordinal));
+                    var close = containerWindow?.Elements.FirstOrDefault(e => e.Kind == ExternalGuiKind.Button && e.Text == "Close");
+                    if (close is not null)
+                        NativeProvider!.GuiInput(new ExternalGuiInput(ExternalGuiInputKind.Click, close.Key));
+                });
+                Wait(0.5);
+                Do(() => Shot("kis-wrench-in-backpack.png"));
                 // Plan 2119 (slice 6): the player's other keys of the backpack, through the head's forwarder like the Tab and G above. The right-hand key with nothing in the
                 // hand: KIS says so on the screen. The key of slot 1, a tap, with the item in slot 0 of the backpack: KIS runs the item's shortcut action.
                 var messagesBefore = 0;
