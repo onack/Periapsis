@@ -68,12 +68,29 @@ public sealed class LandingPredictionEncounterSkipTests
         var bodies = session.World.Bodies;
         var vessel = StarOrbit(1.44e10, 1.76e10, 1.0, session.UniversalTime);
         Assert.Null(LandingPrediction.Predict(vessel, bodies, session.World.BodyPositions, session.World.BodyVelocities, null, session.UniversalTime));
-        var sw = Stopwatch.StartNew();
-        for (var i = 0; i < 10; i++)
-            Assert.Null(LandingPrediction.Predict(vessel, bodies, session.World.BodyPositions, session.World.BodyVelocities, null, session.UniversalTime));
-        sw.Stop();
-        _out.WriteLine($"Predict on a 1.6e10 m star orbit: {sw.Elapsed.TotalMilliseconds / 10:F2} ms a call (22 to 28 ms before plan 1567)");
-        Assert.True(sw.Elapsed.TotalMilliseconds / 10 < 5.0, $"{sw.Elapsed.TotalMilliseconds / 10:F2} ms a call");
+        // Plan 2206: a load-independent figure. The unit is one StateFromElements, the walk's own step (the walk took about 39000 of them, 20 ms, before plan 1567);
+        // the call is measured in those units, both timed on this thread in the same moment, so a loaded machine slows both alike.
+        var unitMs = FastestMs(5, 2000, () => TwoBody.StateFromElements(StarMu, vessel.Elements, session.UniversalTime));
+        var callMs = FastestMs(5, 10, () => Assert.Null(LandingPrediction.Predict(vessel, bodies, session.World.BodyPositions, session.World.BodyVelocities, null, session.UniversalTime)));
+        var units = callMs / unitMs;
+        _out.WriteLine($"Predict on a 1.6e10 m star orbit: {callMs:F3} ms a call = {units:F0} state evaluations ({unitMs * 1000:F2} us each); the walk before plan 1567 was about 39000");
+        // Measured about 4200 here; the walk was about 39000. The bound sits between them, so a return of the walk fails it.
+        Assert.True(units < 12000, $"{units:F0} state evaluations a call");
+    }
+
+    /// <summary>The fastest of <paramref name="batches"/> batches of <paramref name="runs"/> calls, in ms a call (a load spike lands in one batch, not in the figure).</summary>
+    private static double FastestMs(int batches, int runs, System.Action action)
+    {
+        var best = double.MaxValue;
+        for (var batch = 0; batch < batches; batch++)
+        {
+            var sw = Stopwatch.StartNew();
+            for (var i = 0; i < runs; i++)
+                action();
+            sw.Stop();
+            best = System.Math.Min(best, sw.Elapsed.TotalMilliseconds / runs);
+        }
+        return best;
     }
 
     [Fact]

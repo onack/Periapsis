@@ -17,8 +17,10 @@ public sealed partial class EvaCheck
     /// <summary>The offset of the patch from the pack's base mesh may vary by at most this over a clip, m. The patch is a rigid piece: the spread is float rounding.</summary>
     private const double PackFlagSpreadLimitMetres = 0.002;
 
-    /// <summary>The pack must have moved at least this much (in the figure's frame) over the run, or the check measured a figure that did not move, m.</summary>
-    private const double PackTravelMinimumMetres = 0.02;
+    /// <summary>The pack must have moved at least this much (in the figure's frame) over the run, or the check measured a figure that did not move, m.
+    /// Plan 2206: 20 mm sat on the jetpack-suspended clip's own range (measured 19.8 to 20.6 mm across runs; the pack's bone moves by about that much in that clip),
+    /// so a run that sampled slightly less of the cycle failed a figure that moved as the clip does. A still figure measures 0 mm (the offset's float noise is far below this), so 10 mm keeps the proof.</summary>
+    private const double PackTravelMinimumMetres = 0.01;
 
     private sealed class PackSamples
     {

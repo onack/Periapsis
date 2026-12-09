@@ -313,8 +313,10 @@ public class SolarPanelShadeTests
     }
 
     /// <summary>The cost of one measurement on the 600-part benchmark shape: a column of tanks with 40 panels round it.</summary>
+    /// <remarks>Plan 2206: a timing test, so it is Slow (out of the quick tier); the bound is a ratio to a shape build timed in the same run.</remarks>
     [Fact]
-    public void One_measurement_on_a_600_part_craft_costs_well_under_a_millisecond_per_cast_set()
+    [Trait("Tier", "Slow")]
+    public void One_measurement_on_a_600_part_craft_costs_a_few_shape_builds_not_a_scan_per_ray()
     {
         var parts = new List<CraftAssemblyPart>();
         for (var i = 0; i < 560; i++)
@@ -336,20 +338,31 @@ public class SolarPanelShadeTests
                 last = SolarPanelShade.Compute(parts, snapshot.VariableGenerators, sun, shapes);
                 SolarPanelShade.BuildShapes(parts, Extents, null, h);
             }
-            const int runs = 200;
+            // Plan 2206: a load-independent figure. The cast is compared with one shape build of the same craft, timed in the same run on this thread,
+            // so a loaded machine slows both alike (absolute figures on this shared machine swung 2x between runs). The shapes are built once per part
+            // list (plan 1677), so a cast is a few shape builds at most; a cast that scans the craft per ray would be many.
+            var rays = FastestMs(5, 40, () => last = SolarPanelShade.Compute(parts, snapshot.VariableGenerators, sun, shapes));
+            var build = FastestMs(5, 40, () => SolarPanelShade.BuildShapes(parts, Extents, null, h));
+            var casts = rays / build;
+            _out.WriteLine($"600 parts, 40 panels, {label}: rays {rays:0.000} ms, shapes {build:0.000} ms, a cast is {casts:0.00} shape builds, {last.Blocked.Count} panels blocked, {last.LitShare.Count} partly lit");
+            // Measured 0.5 to 2.8 shape builds here (the hull case is the high one, under load). A cast that scanned the craft per ray would be well past 6.
+            Assert.True(casts < 6.0, $"{label}: a cast is {casts:0.00} shape builds ({rays} ms against {build} ms)");
+        }
+    }
+
+    /// <summary>The fastest of <paramref name="batches"/> batches of <paramref name="runs"/> calls, in ms a call (a load spike lands in one batch, not in the figure).</summary>
+    private static double FastestMs(int batches, int runs, Action action)
+    {
+        var best = double.MaxValue;
+        for (var batch = 0; batch < batches; batch++)
+        {
             var watch = Stopwatch.StartNew();
             for (var i = 0; i < runs; i++)
-                last = SolarPanelShade.Compute(parts, snapshot.VariableGenerators, sun, shapes);
-            var rays = watch.Elapsed.TotalMilliseconds / runs;
-            watch.Restart();
-            for (var i = 0; i < runs; i++)
-                SolarPanelShade.BuildShapes(parts, Extents, null, h);
-            var build = watch.Elapsed.TotalMilliseconds / runs;
-            _out.WriteLine($"600 parts, 40 panels, {label}: rays {rays:0.000} ms, shapes {build:0.000} ms, {last.Blocked.Count} panels blocked, {last.LitShare.Count} partly lit");
-            Assert.True(rays < 2.0, $"{label}: rays {rays} ms");
-            // Plan 1677: the shapes are built once per part list (not per cast); the box-only build of origin/main measured 1.4 to 3.3 ms on this shared machine, so 2 ms was a flaky bound.
-            Assert.True(build < 4.0, $"{label}: shapes {build} ms");
+                action();
+            watch.Stop();
+            best = System.Math.Min(best, watch.Elapsed.TotalMilliseconds / runs);
         }
+        return best;
     }
 
     private static Vec3d[] Cylinder(double radius, double height, int sides)
