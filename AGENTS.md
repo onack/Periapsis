@@ -120,6 +120,11 @@ needs the install is `[InstallFact]` in a class tagged `Install`. Load the part 
 (`PartCatalogueFrom`, `BodiesFromInstall`, `StockBodiesText`), not by calling `PartCatalogue.FromDirectory` on the install again
 per test: the shared result is read-only. `tools/test-timings.ps1` / `.sh` list the slowest tests and per-class totals.
 
+**No wall-clock limits in committed tests** (owner, 2026-12-09). A time budget (ms, seconds, fps) is a target while a
+performance feature is built; once it is met, measure it with the harness or `tools/test-timings`, and do not leave it as an
+assertion: with 7,000 tests one of them always lands on a load spike and fails the whole run (plans 2206, 2209, 2210 chased
+exactly that). A test asserts counts of work, results and ratios to nothing machine-dependent, never elapsed time.
+
 **A test puts back every process-wide value it changes** (owner, 2026-11-23). Tests share one process, so a static a test sets
 (a selection, a "current" object, a singleton, an environment variable, a cached root) is what every later test sees. Set it
 through a scope that restores the old value on dispose (`ModSelectionScope` is the pattern), or restore it in `finally`; never
