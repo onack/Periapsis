@@ -134,11 +134,7 @@ public sealed class PatchOracle669Tests
         /// </summary>
         public static readonly (string Child, string Label)[] OpenCauses =
         {
-            ("MODULE:TweakScale", "T2 engine's TWEAKSCALEEXPONENTS keeps a '-ignore' line that the cache does not hold (20 parts; cause not traced)"),
-            ("key __kop_star_count", "a '__kop_star_count = 0' key that the cache does not hold (45 parts; cause not traced)"),
-            ("MODULE:RealChuteFAR", "the cache renames ModuleParachute to RealChuteFAR; the plan 1729 guard keeps ModuleParachute (5 parts)"),
-            ("NODE:NodesCtr", "the cache renames a NODE NodesCtr to Nodes_R2_12x_12; the rename is not applied (1 part; cause not traced)"),
-            ("MODULE:ProceduralPart", "the cache holds one UPGRADE of the part, ours every UPGRADE the patches add (1 part; cause not traced)"),
+            ("NODE:NodesCtr", "the cache renames the NODE NodesCtr to Nodes_R2_12x_12 by a '@PART' block in NearFutureLaunchVehicles/Localization/ja.cfg, a block the file ends inside: plan 1779 drops it (1 part)"),
             ("key tags", "a '#autoLOC' word in the tags of rocketNoseCone_size4 that the cache keeps as written (1 part; cause not traced)"),
         };
 
@@ -215,7 +211,11 @@ public sealed class PatchOracle669Tests
                 cEl.TryAdd(Text(c), c);
 
             var oUnguarded = oOnly.Select(t => oEl[t]).Where(e => !Guarded(e)).ToList();
-            var cUnguarded = cOnly.Select(t => cEl[t]).Where(e => !Guarded(e)).ToList();
+            // Plan 2208: the cache's RealChuteFAR is the rename the plan 1729 guard declines (ModuleParachute stays in ours), so it is a guarded difference too.
+            var keepsParachute = ours.Children.OfType<DConfigNode>().Any(m => m.Name == "MODULE" && m.GetValues("name").FirstOrDefault() == "ModuleParachute");
+            var cUnguarded = cOnly.Select(t => cEl[t])
+                .Where(e => !Guarded(e) && !(keepsParachute && e is DConfigNode { Name: "MODULE" } r && r.GetValues("name").FirstOrDefault() == "RealChuteFAR"))
+                .ToList();
             var oNames = new HashSet<string>(StringComparer.Ordinal);
             foreach (var e in oOnly.Select(t => oEl[t]))
             {
@@ -284,7 +284,7 @@ public sealed class PatchOracle669Tests
     /// <summary>What was changed in our tree to read like the cache (§11.2), counted.</summary>
     private sealed class Normaliser
     {
-        public bool Order, Localise, Escape, QuoteOnly;
+        public bool Order, Localise, Escape, QuoteOnly, NoTagRule;
         private static readonly System.Text.RegularExpressions.Regex KeyWord = new(@"(?<=^|\s)#(?:auto)?LOC_\S+", System.Text.RegularExpressions.RegexOptions.CultureInvariant);
         public Dictionary<string, string> Dictionary = new(StringComparer.Ordinal);
         public int LocalisedValues, UnescapedByDictionary, EscapedTabs;
@@ -316,7 +316,7 @@ public sealed class PatchOracle669Tests
             // Plan 2201: a '#LOC_' or '#autoLOC_' word of a PART's 'tags' value is resolved in place (a tag list: '#LOC_NFLaunchVehicles_nflv-drone-5-1_tags cck-nflv'
             // is written 'cmg command ... cck-nflv', 81 parts; 'cck-containers #autoLOC_6012023' is 'cck-containers contain storage cargo surface', 1 part). Sub-nodes are
             // not: 'Mode=Terrain,#autoLOC_438839' in DISPLAY_MODES stays as written (23 parts). The rule is for 'tags' only: the only key the cache showed it for.
-            if (Localise && nodeName == "PART" && p.Key == "tags" && v.Contains('#', StringComparison.Ordinal))
+            if (Localise && !NoTagRule && nodeName == "PART" && p.Key == "tags" && v.Contains('#', StringComparison.Ordinal))
                 v = KeyWord.Replace(v, m =>
                 {
                     if (!Dictionary.TryGetValue(m.Value, out var t))
@@ -480,6 +480,8 @@ public sealed class PatchOracle669Tests
         var matchedKeys = new HashSet<string>(StringComparer.Ordinal);
         var unequal = new List<string>();
         var breakdown = new Breakdown();
+        var withoutTagRule = new Normaliser { Dictionary = o.Dictionary, Localise = true, Order = true, Escape = true, NoTagRule = true };
+        int tagsMadeEqual = 0, tagsMadeUnequal = 0;
         foreach (var p in ours)
         {
             var key = p.File.RelativePath + "|" + p.Node.GetValues("name")[0];
@@ -505,7 +507,14 @@ public sealed class PatchOracle669Tests
                     }
                 }
             var strict = levels[^1].Apply(p.Node);
-            if (!Same(strict, theirs))
+            var equalWithTags = Same(strict, theirs);
+            // Plan 2208: what the '#LOC_'/'#autoLOC_' word rule of 'tags' (plan 2201) changes, counted both ways.
+            var equalWithoutTags = Same(withoutTagRule.Apply(p.Node), theirs);
+            if (equalWithTags && !equalWithoutTags)
+                tagsMadeEqual++;
+            else if (!equalWithTags && equalWithoutTags)
+                tagsMadeUnequal++;
+            if (!equalWithTags)
             {
                 unequal.Add(key);
                 breakdown.Add(strict, theirs, stock, key);
@@ -535,10 +544,14 @@ public sealed class PatchOracle669Tests
         var cacheOnly = cacheParts.Keys.Where(k => !matchedKeys.Contains(k)).ToList();
         Assert.Single(cacheOnly);
         Assert.StartsWith("Firespitter/Parts/Command/FS_copterCockpit/part.cfg|", cacheOnly[0], StringComparison.Ordinal);
-        Assert.Equal(340, unequal.Count);
-        Assert.Equal(267, intended);
+        // Plan 2208: 340 to 275 (the body delete with a ':HAS' filter takes every match; '-key' lines are not copied; '__' values a patch writes are
+        // temporaries; RealChuteFAR counts as guarded). The tags rule: 66 parts equal only with it, 1 equal only without it (plan 2201 wrote 81 and 16).
+        Assert.Equal(275, unequal.Count);
+        Assert.Equal(273, intended);
+        Assert.Equal(66, tagsMadeEqual);
+        Assert.Equal(1, tagsMadeUnequal);
         Assert.Equal(0, breakdown.Labelled.GetValueOrDefault(Breakdown.Unlabelled));
-        int[] expectedOpen = { 20, 45, 5, 1, 1, 1 };
+        int[] expectedOpen = { 1, 1 };
         for (var i = 0; i < expectedOpen.Length; i++)
             Assert.Equal(expectedOpen[i], breakdown.Labelled.GetValueOrDefault(Breakdown.OpenCauses[i].Label));
         Assert.Equal(1460 - unequal.Count, stockEqual + modEqual);
@@ -562,7 +575,7 @@ public sealed class PatchOracle669Tests
         }
         var norm = new Normaliser { Dictionary = o.Dictionary, Order = true, Localise = true, Escape = true };
         var noLoc = new Normaliser { Dictionary = o.Dictionary, Order = true, QuoteOnly = true };
-        int filesEqual = 0, filesDeprecated = 0, filesOther = 0, filesExcluded = 0, partsSkipped = 0, nodesEqual = 0, nodesUnequal = 0, nodesExcluded = 0;
+        int filesEqual = 0, filesDeprecated = 0, filesOther = 0, filesExcluded = 0, partsSkipped = 0, nodesEqual = 0, nodesUnequal = 0, nodesExcluded = 0, excludedNowEqual = 0;
         var known = new HashSet<string>(StringComparer.Ordinal);
         foreach (var f in o.Db.Files.Where(f => f.Parsed))
         {
@@ -599,6 +612,12 @@ public sealed class PatchOracle669Tests
                 if (ExcludedNodes.ContainsKey($"{f.RelativePath} #{i}"))
                 {
                     nodesExcluded++;
+                    // Plan 2208: an excluded node that now equals the cache is taken off the list, not kept as an exclusion.
+                    if (Same((mine[i].Name == "Localization" ? noLoc : norm).Apply(mine[i]), theirs[i]))
+                    {
+                        excludedNowEqual++;
+                        _output.WriteLine($"  excluded node now equal, remove from ExcludedNodes: {f.RelativePath} #{i} {mine[i].Name}");
+                    }
                     continue;
                 }
                 // A Localization node holds the dictionary itself: its values are text, not keys to resolve.
@@ -633,6 +652,7 @@ public sealed class PatchOracle669Tests
         var cacheOnly = o.ByFile.Keys.Where(u => !known.Contains(u)).ToList();
         _output.WriteLine($"files: {filesEqual} with the same node count and every node compared ({nodesEqual} nodes equal, {nodesUnequal} unequal, {nodesExcluded} excluded by ExcludedNodes; {partsSkipped} PART nodes left to the parts test), {filesDeprecated} under zDeprecated absent from the cache, {filesExcluded} excluded by ExcludedFiles, {filesOther} other count mismatches; cache urls with no file here: {string.Join(",", cacheOnly)}");
         Assert.Equal(0, nodesUnequal);
+        Assert.Equal(0, excludedNowEqual);
         Assert.Equal(4, nodesExcluded);
         Assert.Equal(0, filesOther);
         Assert.Equal(1, filesExcluded);

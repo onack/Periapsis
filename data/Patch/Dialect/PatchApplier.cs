@@ -61,6 +61,22 @@ public static class PatchApplier
         private readonly HashSet<string> _urls = new(StringComparer.OrdinalIgnoreCase);
         private readonly Dictionary<string, List<Entry>> _index = new(StringComparer.Ordinal);
         private readonly List<ConfigNode> _chain = new();
+        /// <summary>Plan 2208: the '__' pairs a statement wrote (by reference), removed when the statements have run.</summary>
+        private readonly HashSet<ConfigPair> _temporaries = new(ReferenceEqualityComparer.Instance);
+
+        private ConfigPair Written(ConfigPair p)
+        {
+            if (p.Key.StartsWith("__", StringComparison.Ordinal))
+                _temporaries.Add(p);
+            return p;
+        }
+
+        private void RemoveTemporaries(ConfigNode n)
+        {
+            n.Children.RemoveAll(c => c is ConfigPair p && _temporaries.Contains(p));
+            foreach (var child in n.Nodes)
+                RemoveTemporaries(child);
+        }
         private List<Stmt> _statements = new();
         private bool _modsRead;
         private ConfigDbFile _stmtFile = null!;
@@ -93,6 +109,13 @@ public static class PatchApplier
 
             foreach (var s in patches.OrderBy(StageGroup).ThenBy(StageMod, StringComparer.Ordinal).ThenBy(StageSub).ThenBy(s => s.FileIndex).ThenBy(s => s.Order))
                 Guarded(s, () => RunTop(s));
+            // Plan 2208: the '__' values the statements wrote are temporaries of the patch run; the game's cache holds none of them (45 parts: '__kop_star_count').
+            // A '__' value that a file holds itself (nine '__OVERLOAD' keys of the stock Prebuilt parts) is not one of them and stays.
+            if (_temporaries.Count > 0)
+                foreach (var f in _files)
+                    if (f.Parsed)
+                        foreach (var n in f.File!.Nodes)
+                            RemoveTemporaries(n);
             sw.Stop();
             if (_modsRead)
                 _report.ModsPresent = _present.OrderBy(p => p, StringComparer.Ordinal).ToList();
@@ -910,16 +933,30 @@ public static class PatchApplier
                 return;
             }
             var copy = CloneDeep(current[0], target.SourceFile ?? "");
+            // Plan 2208: a '-key = value' line of the copied node is not in the copy (the cache's T2 engines: TweakScale's SRB preset keeps
+            // '-ignore = ModuleEngineConfigs' in 030_ScaleBehaviors.cfg, the copy in 'B9_Engine_T2_SRBS' has none). The source node keeps it.
+            DropMinusLines(copy);
             ApplyBody(copy, c.Children);
             target.Add(copy);
+        }
+
+        /// <summary>Plan 2208: removes the '-key' pairs of a node and of every node under it (a copy of a node does not carry them).</summary>
+        private static void DropMinusLines(ConfigNode n)
+        {
+            n.Children.RemoveAll(c => c is ConfigPair p && p.Key.StartsWith('-'));
+            foreach (var child in n.Nodes)
+                DropMinusLines(child);
         }
 
         /// <summary>Applies the operator of node statement <paramref name="c"/> to the nodes <paramref name="sel"/> picks inside <paramref name="target"/>.</summary>
         private void ApplyStep(ConfigNode target, DialectNode c, DialectSelector sel)
         {
             var matches = new List<ConfigNode>();
+            // Plan 2208: a body delete takes every match when its selector has a ':HAS' filter (the cache of the 2026-12 corpus: '!UPGRADE:HAS[~name__[X]] {}'
+            // inside '@UPGRADES' leaves one UPGRADE of nine, so all eight others went; the first-match rule left seven). Without a filter it takes the first
+            // match only (ReStock's '!MODEL {}' on fairingSize1 removes the fairing's own MODEL and keeps the stock AutoTruss MODEL in the cache).
             if (c.Op != DialectOp.Add)
-                matches = Pick(ChildMatches(target, sel), sel, allByDefault: false);
+                matches = Pick(ChildMatches(target, sel), sel, allByDefault: (c.Op is DialectOp.DeleteBang or DialectOp.DeleteMinus) && sel.Has is not null);
             switch (c.Op)
             {
                 case DialectOp.Add:
@@ -1012,7 +1049,7 @@ public static class PatchApplier
             {
                 if (v.Assign == DialectAssign.Set)
                 {
-                    var created = new ConfigPair(v.Name, value) { Line = v.Line };
+                    var created = Written(new ConfigPair(v.Name, value) { Line = v.Line });
                     if (v.Index is int at)
                         InsertAmong(t, created, at, e => e is ConfigPair p && p.Key == v.Name);
                     else
@@ -1030,12 +1067,12 @@ public static class PatchApplier
             if (op == DialectOp.CreateIfAbsent)
             {
                 if (positions.Count == 0)
-                    t.Add(new ConfigPair(v.Name, value) { Line = v.Line });
+                    t.Add(Written(new ConfigPair(v.Name, value) { Line = v.Line }));
                 return;
             }
             if (op == DialectOp.EditOrCreate && positions.Count == 0)
             {
-                t.Add(new ConfigPair(v.Name, value) { Line = v.Line });
+                t.Add(Written(new ConfigPair(v.Name, value) { Line = v.Line }));
                 return;
             }
             // Plan 2201: a '%key = value' that sets a key the node holds takes the key out and writes it at the end of the node. The game's cache
@@ -1045,7 +1082,7 @@ public static class PatchApplier
             {
                 for (var i = positions.Count - 1; i >= 0; i--)
                     t.Children.RemoveAt(positions[i]);
-                t.Add(new ConfigPair(v.Name, value) { Line = v.Line });
+                t.Add(Written(new ConfigPair(v.Name, value) { Line = v.Line }));
                 return;
             }
             if (positions.Count == 0)
@@ -1083,9 +1120,9 @@ public static class PatchApplier
                     continue;
                 }
                 if (copy)
-                    added.Add(new ConfigPair(pair.Key, next) { Line = v.Line });
+                    added.Add(Written(new ConfigPair(pair.Key, next) { Line = v.Line }));
                 else
-                    t.Children[i] = new ConfigPair(pair.Key, next) { Line = pair.Line };
+                    t.Children[i] = Written(new ConfigPair(pair.Key, next) { Line = pair.Line });
             }
             foreach (var a in added)
                 t.Add(a);

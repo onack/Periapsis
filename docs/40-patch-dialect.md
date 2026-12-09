@@ -128,7 +128,9 @@ appeared the same day and §11 compares every patched `PART` (and every other no
   clamps), `,*` all. `@` edits in place, `!` `-` delete, `+` `$` append a copy after the original in its file (then the body edits the copy), `%` edits or, when nothing
   matches, creates the node (with `name` when the selector is one exact name) at the end of the statement's file, `&` creates only when nothing matches. The statements stay in their files.
 - **Nodes inside a body**: no index acts on the first match `[H]` (`,*` all, `,N` the Nth) for edit, delete and copy; a plain node is appended; `%`/`&` as above.
-  Names compare case-sensitively `[H]`.
+  Names compare case-sensitively `[H]`. **Plan 2208** `[C]`: a body *delete* whose selector carries `:HAS` takes every match (`!UPGRADE:HAS[~name__[X]] {}` inside
+  `@UPGRADES` leaves one UPGRADE of nine in the cache); a body delete without `:HAS` takes the first match (ReStock's `!MODEL {}` on `fairingSize1` removes the
+  fairing's own MODEL and the cache keeps the stock `AutoTruss` MODEL). Edit and copy are unchanged, not re-tested.
 - **Values inside a body**: plain `k = v` appends; `@k` edits the first match (`,N` the Nth, `,-1` last, `,*` all); `!k`/`-k` delete every match unless indexed `[P]`; `%k` edit or create;
   `&k` create when absent; `*= /= += -=` on numbers read and written as invariant doubles (the shortest text that round-trips: `100 * 1.5 + 10` is `160`) `[H]`; `^=` is
   `Regex.Replace` with `$1` groups; `k[N]` and `k[N,sep]` act on one element of a list and keep its surrounding white space. A value copy (`+k`, `$k`) is reported, not applied (0 corpus uses).
@@ -145,6 +147,11 @@ appeared the same day and §11 compares every patched `PART` (and every other no
   A `k[N]` or `k[N,sep]` element is replaced whole, its white space with it (`@tags[1] = Q` on `x, y, z` gives `x,Q, z` in the cache: 73 parts of the
   copy differ without this rule; the same for ProceduralParts' `node_stack_top`). A computed number is written with 15 significant digits
   (`G15`: `122.448979591837`, `1.75`), as the game writes it.
+- **Plan 2208 rules** `[C]` (numbers in §11.7). (a) A `-key = value` line of a node that a `#@…` copy takes is not in the copy; the source node keeps it
+  (TweakScale's SRB preset in `030_ScaleBehaviors.cfg` keeps `-ignore`, the cache's T2 engines have none; a `-` line of a node that is not copied is kept,
+  the cache holds the four TweakScale top-level nodes with theirs). (b) A `'__'` value a statement writes is a temporary of the patch run and is removed after
+  the last statement (`%__kop_star_count = 0` and `*=`/`#$…$` on it: 45 parts, the cache holds no such key anywhere); a `'__'` value a file holds itself stays
+  (nine `__OVERLOAD` keys in the stock `Prebuilt` parts). (c) The body delete rule of §5/§10 above.
 - **Cost**: the stock install has no statement, so the step costs 1.7 ms of a 300 ms database build (the mod names are read only when a gate needs them; the stock folders are
   never walked for plugins). The modded copy: 87 ms for 259 statements.
 
@@ -237,3 +244,30 @@ The corpus has grown since §11.1-§11.5 was measured: the cache holds **1,461**
   `PART`'s own plain nodes it fixed nothing (the T2 lines came back). So the cache's rule is not a rule of position that we can see; the discriminator is not traced. Dropping
   every `__` key: the cache holds nine `__OVERLOAD` keys in nine parts, which ours also has, so the rule is not "drop `__`"; the 45 `__kop_star_count` keys are the only
   `__` difference, and their origin is not traced.
+
+### 11.7 The residual after plan 2208 `[C]` for the counts and the causes, `[P]` where stated
+
+Denominators as in §11.6: 1,460 parts in both, 1,461 cache entries, 1,536 database parts. Unequal parts at the strictest level: **340 to 275**.
+
+- **Fixed: 65 parts, measured as the set difference of the unequal lists before and after** (340 HEAD, 275 now, none joined): 45 `__kop_star_count`
+  (§10 rule b) and 20 T2 engines `TWEAKSCALEEXPONENTS` (§10 rule a). The body-delete rule (§5) is the cause of the ProceduralParts part `proceduralTankRCS`:
+  its `UPGRADE` list now matches the cache (`!UPGRADE:HAS[~name__[X]] {}` inside `@UPGRADES`), and the part stays unequal only in its drag keys, which
+  the guard keeps (intended, below). The first-match rule for a delete without `:HAS` is kept: applying all matches to every body delete took the unequal
+  count from 275 to 277 (five cache children that ours lacks: `MODEL` on three fairings, `FXModuleAnimateThrottle` on two Poodle engines), so the cache keeps the stock nodes those deletes do not reach.
+- **Intended now: 273** = 267 (plan 1729 guard) + 5 `ModuleParachute` vs `RealChuteFAR` (the cache's `RealChuteFAR` is the rename the guard declines; the classifier counts
+  it as guarded when ours keeps `ModuleParachute`) + 1 `proceduralTankRCS` (above).
+- **Open: 2.**
+  - 1 NodesCtr: `NearFutureLaunchVehicles/Localization/ja.cfg` holds an `@PART[nflv-cluster-mount-lower-5-4]` block the file ends inside. Plan 1779 drops such a
+    block; the cache applies it (its first NODE is `Nodes_R2_12x_12`). The same mechanism as `FS_copterCockpit` (§11.6), so the owner's plan 1779 decision decides it
+    and this plan does not change it. `[C]` for the mechanism (the dropped-block list of the corpus names this file and four others: `FS_copterCockpit`,
+    `XenonHallThrusters/NFPropulsionXenonHETsWaterfall.cfg` (a `@PART` block), `TweakScale/patches/020_ScaleExponents.cfg` (a `TWEAKSCALEEXPONENTS:NEEDS[TweakScaleExperimental]`
+    block) and this file; the test's pinned counts hold with all four, so none of them adds a compared unequal part.
+  - 1 rocketNoseCone_size4 `tags`: the source line is `tags = tags = #autoLOC_500153` (a doubled key). The cache keeps the value as written; our `tags` word rule
+    (§10, plan 2201) resolves the `#autoLOC` word. Cause not traced (`[H]`: the cache may not resolve a word after a second `=`; the one part is no evidence for a rule).
+- **The tags rule, counted both ways** (`tagsMadeEqual`, `tagsMadeUnequal` in the test): 66 parts are equal only with the rule, 1 only without it. Plan 2201 wrote
+  81 and 16. The net (65, 405 to 340) is the same; the split is not reproduced on this tree, and the test pins 66 and 1.
+- **Excluded nodes**: the four `ExcludedNodes` still differ (`excludedNowEqual` is asserted 0, so an excluded node that starts to equal the cache must come off the list).
+- **Tried and not kept**: a body delete with all matches for every `!`/`-` (277 unequal instead of 275; `!MODEL {}` removes one MODEL and the cache keeps the stock one; see §10).
+  Plan 2201's plain-node `-` rule stays out (§11.6): rule (a) above is limited to copies, and the four excluded TweakScale top-level nodes keep their `-` lines.
+- **Checks**: `dotnet build Periapsis.sln --no-incremental` and `godot/Periapsis.Godot.csproj --no-incremental`: 0 warnings, 0 errors. `PatchOracle669Tests` 3 of 3,
+  `PatchApply660Tests` and the other `Periapsis.Data.Tests` patch and dialect tests 121 of 121 (`PERIAPSIS_KSP_INSTALL`, `PERIAPSIS_MOD_CORPUS` set).
