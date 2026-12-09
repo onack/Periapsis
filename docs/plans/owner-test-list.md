@@ -16,7 +16,6 @@ is in `known-bugs.md` and `backlog/modded-startup-log-clean.md`.
   the helmet shell as a grey octagon (no face). Expect: whatever the original shows in that window with the helmet on (face through
   the visor, or the helmet). If the original shows the face, the camera pose or the visor's transparency is wrong (known-bugs entry
   "Kerbal Inventory System: the person's portrait").
-- **Near Future pods' lit cockpit windows in the editor** (modded). Compare with the original: on or off at rest, and how bright.
 - **Procedural Parts: changing the shape resets a typed size** (plan 2204, design call). Type a size, pick another shape. Ours
   resets the size; expect what the original does.
 

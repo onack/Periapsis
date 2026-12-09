@@ -48,6 +48,11 @@ No data file names a clip for crew and EVA (jetpack, footsteps; observation Q-29
 Owner, 2026-12-09: maximise the game window; the picture is drawn at a lower resolution than the maximised window. Pressing M (the map key)
 also takes the window out of maximised. Not yet looked into.
 
+### The player's agency flag on a craft has a white background - [reported]
+
+Owner, 2026-12-09: the agency flag drawn on a craft (flag decals and flag parts) shows a white background where the flag image is
+transparent; expected transparent, as in the original. Not yet looked into (check the flag texture's alpha and the decal material's blend).
+
 `docs/observations/QUEUE.md` is entirely unrun — `docs/00-project-plan.md` §8 carries it as a live
 risk row (*"Behavioural observations not yet **run** … blocks attachRules / flowMode / stock aero
 claims"*) and §6 records *"procedures not yet run"*. Note the queue has since **grown** (four `.craft`
@@ -64,8 +69,6 @@ game would reject (or vice versa)."*
 What plan 1472 did not settle (checked on the owner's CKAN copy, `KSP-modtest`):
 
 - 13 DMagic parts (`dmUSAsert`, `dmUSGoo`, `dmUSMat`, ... `USRPWS`) name a model in `UniversalStorage/Parts/US_1M110_Wedge_ScienceBay`, a folder the copy does not have (the mod is a dependency of that part group); they draw the placeholder cube. Nothing to change in the engine unless the dependency is meant to be optional.
-- The lit cockpit windows of the Near Future pods at rest in the editor are drawn from the file's own values and were not compared with the original game, so if they are wrong that is not one of plan 1472's causes either.
-
 ---
 
 This list holds open defects only; missing features and design gaps are plan stubs in `docs/plans/backlog/`. A
