@@ -31,15 +31,20 @@ public class LargeCraft401Tests
     [Fact]
     public void FrameProfiler_logs_a_slow_frame_with_its_largest_scopes_after_the_warm_up()
     {
+        // Load-robust (plan 2209): the test does not depend on how long an ordinary frame takes. The threshold is out of reach (1e9 ms) for every frame
+        // except the one the test makes slow: Thread.Sleep(80) is at least 80 ms of wall time, and the threshold is 30 ms. Before, the warm-up loop and the
+        // quick frame after the slow one ran at the 30 ms threshold, and a 36 ms stall of a loaded machine logged a second hitch.
+        const double unreachable = 1e9;
         FrameProfiler.Enable();
         var before = FrameProfiler.HitchMs;
-        FrameProfiler.HitchMs = 30;
+        FrameProfiler.HitchMs = unreachable;
         try
         {
             for (var i = 0; i < FrameProfiler.WarmupFrames + 5; i++)
                 FrameProfiler.EndFrame();
             Assert.Empty(FrameProfiler.Hitches);
 
+            FrameProfiler.HitchMs = 30;
             Thread.Sleep(80);
             FrameProfiler.Add("heavy-scope", 70.0);
             FrameProfiler.Add("light-scope", 1.0);
@@ -49,6 +54,8 @@ public class LargeCraft401Tests
             Assert.Contains("heavy-scope", logged, StringComparison.Ordinal);
             Assert.True(logged.IndexOf("heavy-scope", StringComparison.Ordinal) < logged.IndexOf("light-scope", StringComparison.Ordinal), "largest first");
 
+            // A frame of unknown length, under a threshold it cannot reach, is not logged.
+            FrameProfiler.HitchMs = unreachable;
             FrameProfiler.EndFrame();
             Assert.Single(FrameProfiler.Hitches);
         }
