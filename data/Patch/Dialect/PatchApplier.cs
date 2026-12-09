@@ -154,6 +154,7 @@ public static class PatchApplier
                 }
             }
 
+            var modFolders = new List<string>();
             try
             {
                 if (Directory.Exists(_root))
@@ -170,6 +171,7 @@ public static class PatchApplier
                         // The stock folders hold thousands of model and texture files and no plugin; do not walk them.
                         if (string.Equals(folder, "Squad", StringComparison.OrdinalIgnoreCase) || string.Equals(folder, "SquadExpansion", StringComparison.OrdinalIgnoreCase))
                             continue;
+                        modFolders.Add(folder);
                         foreach (var dll in Directory.EnumerateFiles(dir, "*.dll", SearchOption.AllDirectories))
                             AddDll(dll);
                     }
@@ -181,6 +183,10 @@ public static class PatchApplier
             catch (UnauthorizedAccessException)
             {
             }
+            // Plan 2200: the names a mod's own ModuleManagerAddToModList adds (KSP-Recall's KSPRECALL-* flags) are present too.
+            if (ModListAdditions.Source is { } source && modFolders.Count > 0)
+                foreach (var name in source(_root, modFolders))
+                    Add(name);
             foreach (var s in _statements)
                 if (s.Node.Pass == DialectPass.For)
                     foreach (var m in s.Node.PassMods)
@@ -408,7 +414,9 @@ public static class PatchApplier
                     {
                         if (!string.Equals(pair.Key, c.Name, StringComparison.Ordinal))
                             continue;
-                        if (c.Compare == DialectHasCompare.Exists || (c.Bracket is not null && NumericOrWildcard(c, pair.Value)))
+                        // Plan 2200: an empty bracket (`~key[]`, `#key[]`) is any value: the key is there, whatever it holds. The cache of the game's ModuleManager
+                        // shows it: EDITOR_160's `HAS[~bulkheadProfiles[]]` adds nothing to a part that already has a bulkheadProfiles value.
+                        if (c.Compare == DialectHasCompare.Exists || (c.Bracket is not null && (c.Bracket.Trim().Length == 0 || NumericOrWildcard(c, pair.Value))))
                         {
                             found = true;
                             break;

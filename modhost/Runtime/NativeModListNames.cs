@@ -1,0 +1,109 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Onack and the Periapsis contributors
+using System.Collections.Concurrent;
+using System.Reflection;
+using System.Text;
+using Periapsis.ModHost.Native.Bundles;
+
+namespace Periapsis.ModHost.Native;
+
+/// <summary>
+/// Plan 2200: the names that mods add to ModuleManager's mod list, by running each mod's own <c>ModuleManagerAddToModList</c> (a public static parameterless
+/// method ModuleManager calls before it patches; KSP-Recall returns its <c>KSPRECALL-*</c> flags, which its patches read as <c>:NEEDS</c> gates). Only the DLLs
+/// that declare the method are loaded, through <see cref="NativeModLoader.Load"/>, so no other mod's code runs here. The loader's process-wide state (the
+/// current load context, the bundle prefab assemblies) is put back after the call, so a provider loaded earlier keeps its own. A method that throws is
+/// recorded in <see cref="Failures"/> and its mod adds nothing (ModuleManager logs the same and goes on).
+/// </summary>
+public static class NativeModListNames
+{
+    /// <summary>The method ModuleManager calls on every mod assembly before it patches.</summary>
+    public const string HookName = "ModuleManagerAddToModList";
+
+    private static readonly byte[] HookBytes = Encoding.ASCII.GetBytes(HookName);
+    private static readonly ConcurrentDictionary<string, IReadOnlyList<string>> Results = new(StringComparer.Ordinal);
+    private static readonly ConcurrentQueue<string> _failures = new();
+
+    /// <summary>What the hooks could not give, one line each (empty when every hook ran).</summary>
+    public static IReadOnlyCollection<string> Failures => _failures.ToArray();
+
+    /// <summary>
+    /// The names for the mod folders <paramref name="folders"/> of <paramref name="gameData"/>, in hook order. Computed once per folder set and install (a
+    /// database rebuilt for the same mods reads the same names). Set as <see cref="Periapsis.Data.Patch.Dialect.ModListAdditions.Source"/>.
+    /// </summary>
+    public static IEnumerable<string> Names(string gameData, IReadOnlyList<string> folders)
+    {
+        var key = Path.GetFullPath(gameData) + "|" + string.Join(",", folders);
+        return Results.GetOrAdd(key, _ => Run(gameData, folders));
+    }
+
+    private static IReadOnlyList<string> Run(string gameData, IReadOnlyList<string> folders)
+    {
+        if (!folders.Any(f => NativeModLoader.PluginDlls(gameData, f).Any(DeclaresHook)))
+            return Array.Empty<string>();
+        var names = new List<string>();
+        var savedContext = NativeModLoadContext.Current;
+        var savedBundles = BundlePrefabs.CurrentModAssemblies;
+        try
+        {
+            // Every enabled mod's DLLs are loaded first, as the game has them when ModuleManager builds its list: a check that asks whether another
+            // mod's assembly is loaded (KSPe's Exists.ByName: KSP-Recall's KSPRECALL-PROCEDURALPARTS-AN needs ProceduralParts and Scale) reads the same answer.
+            var loader = NativeModLoader.Load(gameData, folders.ToArray());
+            foreach (var asm in loader.Assemblies)
+                foreach (var m in HooksOf(asm))
+                {
+                    try
+                    {
+                        if (m.Invoke(null, null) is System.Collections.IEnumerable added)
+                            foreach (var n in added)
+                                if (n is string s && s.Length > 0)
+                                    names.Add(s);
+                    }
+                    catch (Exception e)
+                    {
+                        _failures.Enqueue(asm.GetName().Name + "." + HookName + " threw " + (e.InnerException ?? e).GetType().Name + ": " + (e.InnerException ?? e).Message);
+                    }
+                }
+            foreach (var f in loader.Failures)
+                _failures.Enqueue("load: " + f.Type + ": " + f.Reason);
+        }
+        finally
+        {
+            NativeModLoadContext.Current = savedContext;
+            BundlePrefabs.CurrentModAssemblies = savedBundles;
+        }
+        return names;
+    }
+
+    /// <summary>True when the DLL's metadata names the hook (a byte search of the file; the name is ASCII in its string heap).</summary>
+    private static bool DeclaresHook(string path)
+    {
+        try
+        {
+            return File.ReadAllBytes(path).AsSpan().IndexOf(HookBytes.AsSpan()) >= 0;
+        }
+        catch (IOException e)
+        {
+            _failures.Enqueue("read " + Path.GetFileName(path) + ": " + e.Message);
+            return false;
+        }
+    }
+
+    private static IEnumerable<MethodInfo> HooksOf(Assembly asm)
+    {
+        Type?[] types;
+        try
+        {
+            types = asm.GetTypes();
+        }
+        catch (ReflectionTypeLoadException e)
+        {
+            types = e.Types;
+        }
+        foreach (var t in types)
+        {
+            var m = t?.GetMethod(HookName, BindingFlags.Public | BindingFlags.Static, null, Type.EmptyTypes, null);
+            if (m is not null)
+                yield return m;
+        }
+    }
+}

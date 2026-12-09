@@ -610,6 +610,10 @@ public partial class Boot : Node3D
             Periapsis.ModHost.Native.NativeModuleProvider.SetModOverlayRoot(System.IO.Path.GetFullPath(earlySaves).TrimEnd(System.IO.Path.DirectorySeparatorChar, System.IO.Path.AltDirectorySeparatorChar) + "-mod-overlay");
         if (ReadArg(args, "-harness") is not null && (Request?.InstallRoot ?? ReadArg(args, "-install")) is { Length: > 0 } earlyInstall)
             Periapsis.ModHost.Native.NativeModuleProvider.ProtectHarnessInstall(earlyInstall);
+        // Plan 2200: the names a mod's own ModuleManagerAddToModList adds (KSP-Recall's KSPRECALL-* flags) are present for the patches' :NEEDS gates. Set
+        // before the first database build (the start menu's); off with the native layer.
+        if (Periapsis.ModHost.Native.NativeModules.Enabled)
+            Periapsis.Data.Patch.Dialect.ModListAdditions.Source = Periapsis.ModHost.Native.NativeModListNames.Names;
 
         var harness = ReadArg(args, "-harness");
         // Plan 272/273: "boot", "hub" and "settings" are the boot flow's own scenarios (BootCheck, HubCheck, SettingsCheck); the flight they start runs as a player's would.
