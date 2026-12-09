@@ -208,17 +208,92 @@ public sealed partial class KasCableCheck
             if (!logRefusals)
                 continue;
             // Why KAS said no: its own check, which logs the reason, and the two parts' places.
-            var check = sourceIface.GetMethods().FirstOrDefault(m => m.Name == "CheckCanLinkTo" && m.GetParameters().Length == 3 && m.GetParameters()[0].ParameterType == Iface(port.Module, "ILinkTarget"));
-            var why = check?.Invoke(source.Module, new object?[] { port.Module, true, true });
+            // Plan 2231: the earlier "()" was a null method (not on ILinkSource), so the lookup now searches the module's own type and every interface it has.
+            var candidates = source.Module.GetType().GetMethods(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance)
+                .Concat(source.Module.GetType().GetInterfaces().SelectMany(i => i.GetMethods(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance)))
+                .Where(m => m.Name.Contains("CanLink", StringComparison.OrdinalIgnoreCase) || m.Name.Contains("Check", StringComparison.OrdinalIgnoreCase))
+                .Distinct()
+                .ToList();
+            _log("[Periapsis.Godot] kas-strut: KAS methods named Check/CanLink: " + string.Join("; ", candidates.Select(m => m.DeclaringType?.Name + "." + m.Name + "(" + string.Join(", ", m.GetParameters().Select(p => p.ParameterType.Name)) + ") -> " + m.ReturnType.Name)));
+            // Plan 2231: KAS's own check is CheckBasicLinkConditions(ILinkTarget, bool) -> string[] (the reasons that fail, empty when none), which is the
+            // refusal's text; CheckCanLinkTo has four flags. Both are called through the source's type and their results are logged as they are.
+            string Call(string name, object?[] args)
+            {
+                var m = candidates.FirstOrDefault(c => c.Name == name && c.GetParameters().Length == args.Length);
+                if (m is null)
+                    return $"{name}: no such method";
+                try
+                {
+                    return $"{name} -> {Describe(m.Invoke(source.Module, args))}";
+                }
+                catch (TargetInvocationException ex)
+                {
+                    return $"{name} threw {ex.InnerException?.GetType().FullName}: {ex.InnerException?.Message}";
+                }
+            }
+            var reason = Call("CheckBasicLinkConditions", new object?[] { port.Module, true }) + "; "
+                + Call("CheckCanLinkTo", new object?[] { port.Module, true, true, true });
             static string Place(object module)
             {
                 var t = module.GetType().GetProperty("transform")?.GetValue(module);
                 string P(string n) => t?.GetType().GetProperty(n)?.GetValue(t)?.ToString() ?? "?";
                 return $"{P("position")} up {P("up")} fwd {P("forward")}";
             }
-            _log($"[Periapsis.Godot] kas-strut: refused ({why}); source part {Place(source.Module)}; target part {Place(port.Module)}");
+            _log($"[Periapsis.Godot] kas-strut: refused by KAS: {reason}; source part {Place(source.Module)}; target part {Place(port.Module)}");
         }
         return false;
+    }
+
+    /// <summary>
+    /// Plan 2231: a value a mod returned, as text for the log: its type, and its public fields and properties (two levels down), so an object whose
+    /// <c>ToString</c> is empty still says what it holds. A string or a number is its own text.
+    /// </summary>
+    internal static string Describe(object? value, int depth = 0)
+    {
+        if (value is null)
+            return "null";
+        var type = value.GetType();
+        if (value is string s)
+            return "\"" + s + "\"";
+        if (type.IsPrimitive || type.IsEnum || value is decimal)
+            return Convert.ToString(value, CultureInfo.InvariantCulture) ?? "?";
+        if (depth >= 2)
+            return type.FullName + " (not expanded)";
+        if (value is System.Collections.IEnumerable items)
+        {
+            var parts = new List<string>();
+            foreach (var item in items)
+            {
+                if (parts.Count == 8)
+                {
+                    parts.Add("...");
+                    break;
+                }
+                parts.Add(Describe(item, depth + 1));
+            }
+            return type.FullName + " [" + string.Join(", ", parts) + "]";
+        }
+        var members = new List<string>();
+        foreach (var f in type.GetFields(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance))
+            members.Add(f.Name + "=" + Member(() => f.GetValue(value), depth));
+        foreach (var p in type.GetProperties(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance)
+            .Where(p => p.GetIndexParameters().Length == 0 && p.CanRead))
+            members.Add(p.Name + "=" + Member(() => p.GetValue(value), depth));
+        var text = type.FullName + " {" + string.Join(", ", members) + "}";
+        return value.ToString() is { } str && str.Length > 0 && !str.StartsWith(type.FullName ?? "", StringComparison.Ordinal)
+            ? text + " ToString \"" + str + "\"" : text;
+    }
+
+    private static string Member(Func<object?> read, int depth)
+    {
+        try
+        {
+            return Describe(read(), depth + 1);
+        }
+        catch (Exception ex)
+        {
+            return "unreadable (" + ex.GetType().Name + ")";
+        }
     }
 
     private void FindWinch()
@@ -574,6 +649,12 @@ public sealed partial class KasCableCheck
                 var b = Vec(barT, "position");
                 var u = Vec(barT, "up");
                 _log($"[Periapsis.Godot] kas-aim: try {_aimIndex} places: bar {b.X:F2},{b.Y:F2},{b.Z:F2} axis {u.X:F2},{u.Y:F2},{u.Z:F2}; port {p.X:F2},{p.Y:F2},{p.Z:F2}");
+                // Plan 2231: the sim's own vector from the pad craft to the port (inertial, shown in the stand-in's axes: Y and Z swapped) against the stand-in's.
+                var simPad = PositionOf(0);
+                var simPort = PositionOf(_portIndex);
+                var sd = simPort - simPad;
+                var stand = (p.X - b.X, p.Y - b.Y, p.Z - b.Z);
+                _log($"[Periapsis.Godot] kas-aim: try {_aimIndex} sim pad->port {sd.X:F3},{sd.Z:F3},{sd.Y:F3} (stand-in axes) {sd.Magnitude:F3} m; stand-in bar->port {stand.Item1:F3},{stand.Item2:F3},{stand.Item3:F3} {Math.Sqrt(stand.Item1 * stand.Item1 + stand.Item2 * stand.Item2 + stand.Item3 * stand.Item3):F3} m");
             }
         }
         var accepted = TryLinkStrut(logRefusals: _aimIndex == 0);
