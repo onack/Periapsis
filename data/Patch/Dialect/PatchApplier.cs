@@ -1038,6 +1038,16 @@ public static class PatchApplier
                 t.Add(new ConfigPair(v.Name, value) { Line = v.Line });
                 return;
             }
+            // Plan 2201: a '%key = value' that sets a key the node holds takes the key out and writes it at the end of the node. The game's cache
+            // shows this for ReStockPlus restock-engineplate-125-1: the part file holds TechHidden after entryCost, the cache after sound_vent_large,
+            // and the statement is '%TechHidden = True' in MakingHistoryPartHiding.cfg. An indexed or arithmetic '%' edits in place, as before.
+            if (op == DialectOp.EditOrCreate && v.Assign == DialectAssign.Set && v.Index is null && !v.IndexAll)
+            {
+                for (var i = positions.Count - 1; i >= 0; i--)
+                    t.Children.RemoveAt(positions[i]);
+                t.Add(new ConfigPair(v.Name, value) { Line = v.Line });
+                return;
+            }
             if (positions.Count == 0)
                 return;
 
@@ -1113,12 +1123,12 @@ public static class PatchApplier
             }
             var piece = pieces[k];
             var core = piece.Trim();
-            var lead = piece[..(piece.Length - piece.TrimStart().Length)];
-            var trail = piece[(piece.TrimEnd().Length)..];
             var replaced = Scalar(core, v, value, out why);
             if (replaced is null)
                 return null;
-            pieces[k] = lead + replaced + trail;
+            // Plan 2201: the piece is replaced whole, its white space with it: the cache holds tags "x,Q, z" for '@tags[1] = Q' on "x, y, z"
+            // (without this rule 73 of the modded copy's 1,460 patched parts differ from the cache; the same for ProceduralParts' node_stack_top).
+            pieces[k] = replaced;
             return string.Join(sep, pieces);
         }
 
@@ -1162,7 +1172,8 @@ public static class PatchApplier
                 why = "ArithmeticResultNotFinite";
                 return null;
             }
-            return r.ToString(CultureInfo.InvariantCulture);
+            // Plan 2201: 15 significant digits, as the game writes a computed number (its cache: 122.448979591837 for 122.44897959183673, 1.75 for 1.7500000000000002).
+            return r.ToString("G15", CultureInfo.InvariantCulture);
         }
 
         // ------------------------------------------------------------ :NEEDS inside plain (non-patch) nodes

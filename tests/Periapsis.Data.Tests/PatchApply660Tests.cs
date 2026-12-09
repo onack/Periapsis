@@ -66,7 +66,8 @@ public sealed class PatchApply660Tests : IDisposable
         var db = Db(("Mod/p.cfg", BaseParts), ("Mod/q.cfg", "@PART[a]\n{\n @k,1 = 20\n @k,-1 = 30\n @tags[1] = Q\n @tags[2] *= 1\n}\n"));
         var a = Part(db, "a");
         Assert.Equal(new[] { "1", "20", "30" }, Vals(a, "k"));
-        Assert.Equal("x, Q, z", Val(a, "tags"));
+        // Plan 2201: the replaced element takes its white space with it, as the original patcher's cache writes it (docs/40 §10).
+        Assert.Equal("x,Q, z", Val(a, "tags"));
         Assert.Contains(db.PatchReport.Skips, s => s.Reason == "NotApplied:NonNumericArithmetic");
         Assert.Equal(0, db.PatchReport.UnexplainedSkips);
     }

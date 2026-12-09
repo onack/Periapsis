@@ -140,6 +140,11 @@ appeared the same day and §11 compares every patched `PART` (and every other no
   header uses it, otherwise just the node or value that does), `NotApplied:<what>` for operands that cannot be used (`NonNumericArithmetic`, `ArithmeticResultNotFinite`,
   `ReferenceUnresolved`, `ArrayIndexOutOfRange`, `BadRegex`, `ValueCopy`), `Error:<type>` for an exception (a bug: the corpus test requires none). A statement whose gate is closed
   is not a skip.
+- **Plan 2201 rules** `[C]` (each fixes cache lines; the numbers are in §11.6). A `%key = value` that sets a key the node already holds takes the old key out and writes the
+  new pair at the end of the node (the cache's order: ReStockPlus `restock-engineplate-125-1`, `TechHidden` after `sound_vent_large`); an indexed or arithmetic `%` edits in place.
+  A `k[N]` or `k[N,sep]` element is replaced whole, its white space with it (`@tags[1] = Q` on `x, y, z` gives `x,Q, z` in the cache: 73 parts of the
+  copy differ without this rule; the same for ProceduralParts' `node_stack_top`). A computed number is written with 15 significant digits
+  (`G15`: `122.448979591837`, `1.75`), as the game writes it.
 - **Cost**: the stock install has no statement, so the step costs 1.7 ms of a 300 ms database build (the mod names are read only when a gate needs them; the stock folders are
   never walked for plugins). The modded copy: 87 ms for 259 statements.
 
@@ -206,3 +211,29 @@ design decision (it would change which parts the editor lists and which a saved 
 
 Stock (`Squad`, `SquadExpansion`): 489 parts in the cache, 489 equal. Mod (every other top-level folder: FuelTanksPlus, Mk2Expansion): 141 in the cache, 141 equal. The patch statements of the pack
 reach parts of both groups (151 nodes changed, not split by group here), so the 489 also check that patching left the unpatched parts alone.
+
+### 11.6 The residual, on the 2026-12 corpus (plan 2201) `[C]` for the counts, `[P]` for the causes
+
+The corpus has grown since §11.1-§11.5 was measured: the cache holds **1,461** `PART` entries, our database **1,536** parts, of which **1,460** are in the cache and
+**76** are in `zDeprecated` folders (none elsewhere missing). The constants of §11.3 (630 and 706) are the old corpus's and are replaced by these in the tests.
+
+- **Cache entries we do not produce: 1.** `Firespitter/Parts/Command/FS_copterCockpit/part.cfg`, a file that ends inside its `PART` block. Plan 1779 drops such a block (an owner
+  decision), so the part is absent here; the original game's cache holds it. Left as an explicit exclusion (`ExcludedFiles`), not changed.
+- **Normalisations** (equal parts after each step, cumulative, of 1,460): as written 47; dictionary keys resolved 247 (a whole value, and a `#LOC_`/`#autoLOC_` word of a
+  `PART`'s `tags` value: the tag list `#LOC_NFLaunchVehicles_nflv-drone-5-1_tags cck-nflv` becomes `cmg command ... cck-nflv`, `cck-containers #autoLOC_6012023` becomes
+  `cck-containers contain storage cargo surface`); values before nodes 1,108; escapes read and written back, values trimmed 1,120. A key word inside a sub-node's value is not
+  resolved by the cache (`DISPLAY_MODES`' `Mode=Terrain,#autoLOC_438839` stays as written, 23 parts). The rocket nose cone's `tags = tags = #autoLOC_500153` is resolved by
+  us and kept as written by the cache (1 part, open below).
+- **Unequal parts: 340 of 1,460**, by one cause each (the first that holds, `Breakdown` in the test): 267 intended (plan 1729: every difference is a child the guard keeps);
+  73 open, each labelled in `Breakdown.OpenCauses` and counted by the test: 20 the T2 engine's `TWEAKSCALEEXPONENTS` keeps a `-ignore` line the cache does not hold;
+  45 a `__kop_star_count = 0` key the cache does not hold; 5 the cache renames `ModuleParachute` to `RealChuteFAR` and the guard declines the rename (the same guard
+  mechanism as the 267); 1 a `NODE` `NodesCtr` the cache renames to `Nodes_R2_12x_12`; 1 a ProceduralParts part with one `UPGRADE` in the cache and every one the
+  patches add in ours; 1 the rocket nose cone's `tags` above. None of the 73 is traced to a statement; the labels say what differs, not why.
+- **Other top-level nodes**: 3,389 files compared, 2,246 nodes equal, 4 nodes excluded by name (`ExcludedNodes`: Kopernicus' `Kopernicus_config` (a value) and
+  `Kopernicus_config_backup` (empty in ours, one child in the cache), a stock `EXPERIMENT_DEFINITION`'s text for `SarnusFlyingLowTemperateBelts`, and TweakScale's
+  `ScaleExponents_KAS` `TWEAKSCALEEXPONENTS`, 5 children against 7). None traced.
+- **Tried and not kept** (plan 2201). A `-key = value` line in a plain node, removed together with the earlier same-named key: this fixed the 20 T2 parts and broke four
+  TweakScale top-level nodes (3 of `020_ScaleExponents.cfg`, 1 of `030_ScaleBehaviors.cfg`) that the cache keeps whole, with their `-` lines and earlier keys. Limited to a
+  `PART`'s own plain nodes it fixed nothing (the T2 lines came back). So the cache's rule is not a rule of position that we can see; the discriminator is not traced. Dropping
+  every `__` key: the cache holds nine `__OVERLOAD` keys in nine parts, which ours also has, so the rule is not "drop `__`"; the 45 `__kop_star_count` keys are the only
+  `__` difference, and their origin is not traced.

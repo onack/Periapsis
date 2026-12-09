@@ -43,11 +43,15 @@ public static class NativeModListNames
         var names = new List<string>();
         var savedContext = NativeModLoadContext.Current;
         var savedBundles = BundlePrefabs.CurrentModAssemblies;
+        // Plan 2201: the assembly list the stand-ins read (AssemblyLoader.loadedAssemblies) is set by the provider later, so during this run it held
+        // whatever came before; KSPe's Exists.ByName reads it. It is set to this run's assemblies here and put back afterwards.
+        var savedAssemblies = AssemblyLoader.loadedAssemblies.Select(a => a.assembly).ToList();
         try
         {
             // Every enabled mod's DLLs are loaded first, as the game has them when ModuleManager builds its list: a check that asks whether another
             // mod's assembly is loaded (KSPe's Exists.ByName: KSP-Recall's KSPRECALL-PROCEDURALPARTS-AN needs ProceduralParts and Scale) reads the same answer.
             var loader = NativeModLoader.Load(gameData, folders.ToArray());
+            AssemblyLoader.PeriapsisSetAssemblies(loader.Assemblies.ToList());
             foreach (var asm in loader.Assemblies)
                 foreach (var m in HooksOf(asm))
                 {
@@ -70,6 +74,7 @@ public static class NativeModListNames
         {
             NativeModLoadContext.Current = savedContext;
             BundlePrefabs.CurrentModAssemblies = savedBundles;
+            AssemblyLoader.PeriapsisSetAssemblies(savedAssemblies);
         }
         return names;
     }

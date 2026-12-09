@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 Onack and the Periapsis contributors
+using Periapsis.Data.Content;
 using Xunit;
 
 namespace Periapsis.ModHost.Native.Tests;
@@ -29,5 +30,25 @@ public class NativeModListNamesTests
         Assert.Contains("KSPRECALL-STEALBACKFUNDS", names);
         Assert.Contains("KSPRECALL-ATTACHED-ON-EDITOR", names);
         Assert.All(names, n => Assert.StartsWith("KSPRECALL-", n));
+    }
+
+    /// <summary>
+    /// Plan 2201: KSPe's Exists.ByName reads the stand-ins' assembly list, which the provider sets later. The collection sets it to the run's own
+    /// assemblies, so KSP-Recall's PROCEDURALPARTS-AN (its patches need ProceduralParts) is collected. The list is put back afterwards.
+    /// </summary>
+    [OracleFact]
+    [Trait("Tier", "Install")]
+    public void KSP_Recall_adds_PROCEDURALPARTS_AN_when_ProceduralParts_is_loaded()
+    {
+        var gameData = Path.Combine(OracleFactAttribute.OracleCorpus()!, "GameData");
+        if (!Directory.Exists(Path.Combine(gameData, "999_KSP-Recall")) || !Directory.Exists(Path.Combine(gameData, "ProceduralParts")))
+            return;
+        var before = AssemblyLoader.loadedAssemblies.Select(a => a.assembly).ToArray();
+        // The copy's own folders (a three-folder set is not enough: KSPe's check reads the loaded list, which the other mods' assemblies fill in).
+        var names = NativeModListNames.Names(gameData, ConfigDatabase.TopFolders(gameData).ToList()).ToList();
+        Assert.Contains("KSPRECALL-PROCEDURALPARTS-AN", names);
+        // The list is put back as it was; the stand-in list always holds the game's own assembly, so an empty list comes back as that one entry.
+        var expected = before.Length == 0 ? new[] { typeof(AssemblyLoader).Assembly } : before;
+        Assert.Equal(expected, AssemblyLoader.loadedAssemblies.Select(a => a.assembly).ToArray());
     }
 }
