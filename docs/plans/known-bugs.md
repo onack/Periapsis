@@ -22,15 +22,15 @@ Entries are marked with how much confidence to place in them:
 Owner's reading (2026-11-28, gaming PC, every test3 mod): a cold start to the space centre takes 39 s, and the loading screen stops at "Entering space centre" for a
 while. Measured on the dev machine (plan 2097, `-harness loading -loading-menu-wait 15`, 59-folder set, native host, three runs, plan 2095's cuts merged in; the
 laps are in `docs/plans/2095-load-bootstrap-cost.md`, "On the mod branch"): whole load 32.9 to 35.1 s, of it
-- **`Loading the game's data` 11.8 to 12.6 s**: `NativeModuleProvider.InstallIfEnabled` on the main thread 4.3 s (log line `load step 'Loading the game's data'`), then the
+- **`Loading the game's data` 11.8 to 12.6 s**: `NativeModuleProvider.InstallIfEnabled` on the main thread 4.3 s (log line `load step 'Loading the game's data'`; plan 2230 measured 19.5 to 35 s in harness runs on a busy machine: the copy of the mod folders into the run's protected overlay, `ModWriteOverlay.Seed`, which a player's start does not make unless `PERIAPSIS_MOD_CORPUS` is set [code reading, not measured on a player start]), then the
   session task 7.1 to 8.1 s, of which 6.8 to 7.1 s is the first call of `WheelPartData.BuildByPartName` (lap `wheel data`): its first part reaches
   `ColliderWheelSource` (plan 1799) -> `NativeModuleProvider.ColliderWheelOf` -> `SuppliesModule` -> `LoadedLoader()`, the native layer's whole load of the mods' DLLs
   (5.9 s inside one call, later parts 26 ms at most; not a wait, the same with a 45 s menu wait). Everything else in the bootstrap is under 0.6 s after plan 2095.
 - **`Entering the space centre`** (plans 2098 and 2099 split it into about 170 announced frames: the mod host's set-up, each body, the part prefabs, each mod's start, wait and finish, the
   planetary system's pieces and the menu's mods, each body's terrain, the biome maps; every frame names what then runs, and the frames are not held to the display's rate or the
-  engine's cap during the mod start; the whole mod start is 11.0 to 11.7 s of the 30.3 to 31.0 s load). Left in one frame, the longest first: Laythe's colour map 1.6 to 1.8 s
-  (`ScaledSpaceTextures.For`, the decode of a 2048-wide texture on the main thread; the 17 stock bodies' maps are 4.8 s of the mod start, and none depends on a mod: a worker could
-  decode them ahead of the mirror pass, a few at a time because each is 16 MB), then `EnterHub` (1.3 s, of it the provider's space-centre scene start about 1 s), ReStock's start
+  engine's cap during the mod start; the whole mod start is 11.0 to 11.7 s of the 30.3 to 31.0 s load). The stock bodies' colour maps (`ScaledSpaceTextures.For`, a BC7 decode of 2048 wide) are
+  decoded on a worker from the install call on, but a body the worker has not reached is still decoded on the main thread: Laythe's map (1.6 to 1.8 s) is the frame that stays, on a busy machine
+  (plan 2230). Left in one frame, the longest first: then `EnterHub` (1.3 s, of it the provider's space-centre scene start about 1 s), ReStock's start
   0.44 s, the planetary-system addons' start 0.47 s (Kopernicus makes the planets), the menu's mods 0.3 s, Moho's map 0.4 s. A first scene that is not the hub (a flight or the
   editor started first) still starts the mods in one frame. 174 mod exceptions are logged during the start (`ReflectionTypeLoadException`, `Kopernicus.Templates` initialiser,
   `ICommAntenna`, `PQS.relativeTargetPosition`). Two of nine branch runs of plan 2099 had a 10 to 20 s stall inside one unit (a mod's start or the menu's mods; one run also doubled

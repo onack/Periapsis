@@ -204,6 +204,8 @@ public sealed partial class NativeModuleProvider : IExternalModuleProvider, IExt
             folders = OrderFolders(installRoot, folders);
         var provider = new NativeModuleProvider(installRoot, folders);
         ExternalModules.Provider = provider;
+        // Plan 2230: the stock bodies' colour maps are decoded on workers now, while the loading screen's bootstrap runs, not on the main thread at the mod start.
+        ScaledSpaceTextures.WarmStockMaps(installRoot);
         // Plan 1818: on by default while the layer runs (a hosted mod's aerodynamics replace ours wherever the mod applies part forces; a step with none
         // keeps ours, so a mod set with no aerodynamics mod flies as before). PERIAPSIS_MODHOST_NATIVE_AERO=0 turns it off.
         ExternalModules.ReplaceAerodynamics = Environment.GetEnvironmentVariable("PERIAPSIS_MODHOST_NATIVE_AERO") != "0";
