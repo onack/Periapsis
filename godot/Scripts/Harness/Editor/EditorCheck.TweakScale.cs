@@ -17,7 +17,7 @@ namespace Periapsis.GodotHead;
 /// Plan 1753 and plan 1757, <c>editor-part-mods -mods-tweakscale</c> (native mod layer on, <c>PERIAPSIS_MODHOST_NATIVE_MODS</c> naming TweakScale, an install
 /// with <c>GameData/TweakScale</c>). A stock fuel tank is placed as the root of the draft and what the native layer made of it is written to the JSON
 /// (<c>tweakScale</c>): whether the layer runs, the mods' addons it loaded, each editor-ship part's modules (plan 1753). Then (plan 1757) its scale field in
-/// the part window is set to <c>PERIAPSIS_TWEAKSCALE_VALUE</c> (default 200) as a player does, and the window, the draft mass, the stand-in part's mass and
+/// the part window is set to <c>PERIAPSIS_TWEAKSCALE_VALUE</c> (default 2.5; a slider value, not a percentage: stock 1.25, so 2.5 is 200 %) as a player does, and the window, the draft mass, the stand-in part's mass and
 /// rescale factor, the module's own fields, the saved craft and the reload are read back, the reloaded craft is launched onto the pad. The field is the first
 /// slider whose id holds <c>PERIAPSIS_TWEAKSCALE_FIELD</c> (default <c>scale</c>). Pictures: <c>editor-tweakscale-*.png</c>.
 /// </summary>

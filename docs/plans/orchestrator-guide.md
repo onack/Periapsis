@@ -120,6 +120,9 @@ The orchestrator keeps nothing an agent or the repo does not already hold, so a 
    `SendMessage`), the open queue in order, owner decisions waiting for an answer, today's cap and current usage.
 3. Start a new orchestrator session with `start_session` (initiation `user_asked` — this rule is the owner's standing
    request; context `fresh`) pointed at this guide plus the brief, and tell the owner in one line, with its link.
+   Never `hand_off_to_session`: it forks this whole conversation, so the successor starts as full as this one
+   (2026-12-09: a hand-off opened at 83 % context).
+   Then pin the new orchestrator in the sidebar and unpin this session (`ccd_sidebar` `set_pinned`; owner, 2026-12-09).
 4. Stop starting work here; let running agents finish and forward their reports to the new session, then stop.
 
 ## 7. Stopping
