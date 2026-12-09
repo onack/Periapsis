@@ -350,7 +350,8 @@ public sealed partial class KasCableCheck
             DriveEva(simSeconds); // plan 2125: a person takes the winch's connector, walks and plugs it into the socket on the other craft
             return;
         }
-        if (!_added && simSeconds >= 1.0)
+        // Plan 2233: the tow bar's port is added at TowBarPortAddSeconds, as the native test adds it (see that constant).
+        if (!_added && simSeconds >= (TowBarMode ? TowBarPortAddSeconds : 1.0))
         {
             _added = true;
             if (!HookMode)
@@ -601,10 +602,19 @@ public sealed partial class KasCableCheck
     /// <summary>Plan 2219: the simulated time the link step was taken (the pull follows it by two seconds).</summary>
     private double _linkedAt;
 
-    /// <summary>Plan 2219: the bearings tried in turn (12 steps of 30 degrees from east, settled for half a second each).</summary>
+    /// <summary>Plan 2219: the bearings tried in turn (12 steps of 30 degrees from east, settled for a second each).</summary>
     private const int AimSteps = 12;
     private const double AimStepRadians = 30.0 * Math.PI / 180.0;
-    private const double AimSettleSeconds = 1.0;
+    /// <summary>
+    /// Plan 2233: the settle before each try is short: with 1.0 s the first try came at about 1.2 s and KAS refused it (the craft is tipped by then); with 0.2 s
+    /// the first try (about 0.8 s into the flight) was accepted. The attitude at 1.2 s was not measured.
+    /// </summary>
+    private const double AimSettleSeconds = 0.2;
+    /// <summary>
+    /// Plan 2233: the tow bar's port is added this many seconds into the flight, as the native test adds it. Later, the sim's pad craft with the bar below its core
+    /// has tipped on the pad (attitude dynamics: 77 degrees from the pad's radial about 2.5 s into the flight, measured in the head), and KAS refuses every bearing.
+    /// </summary>
+    public const double TowBarPortAddSeconds = 0.2;
 
     /// <summary>
     /// Plan 2219: the tow bar's port is turned about the pad's vertical until KAS accepts the link. The bar links only within 60 degrees of its axis at each end,
@@ -617,7 +627,7 @@ public sealed partial class KasCableCheck
     {
         if (_aim == 0)
         {
-            if (simSeconds < 1.25 || ExternalModules.Provider is not NativeModuleProvider provider)
+            if (simSeconds < TowBarPortAddSeconds || ExternalModules.Provider is not NativeModuleProvider provider)
                 return;
             var bar = provider.FlightModules("KASLinkSourceInteractive").FirstOrDefault();
             var port = provider.FlightModules("KASLinkTargetBase").FirstOrDefault(m => m.Vessel != bar.Vessel);

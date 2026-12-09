@@ -23,3 +23,8 @@ is in `known-bugs.md` and `backlog/modded-startup-log-clean.md`.
   (Settings, Graphics, Render scale 100 %) and tell whether Medium should keep 77 %; a change is a GPU cost (`known-bugs.md`, "A
   maximised window's picture is drawn below the window's pixels"). Also check: maximise, press M and close the map; the window stays maximised.
 
+- **Tow bar on the pad (plan 2233).** In the original, put a Kerbal Attachment System tow bar (KAS_TB60) below a probe core on the
+  launch pad and wait about 5 seconds without touching the controls. Expect the craft to stay upright on its pad; tell whether it
+  tips over and about when. The head's craft tips over with the bar below the core after about 2.5 seconds (`known-bugs.md`,
+  "Kerbal Attachment System"); if the original stays upright, the head's pad physics is the defect.
+
