@@ -43,9 +43,10 @@ was not reproduced here: those are read-ahead or hub-frame costs on this machine
 
 No data file names a clip for crew and EVA (jetpack, footsteps; observation Q-29-clips) or the 104 `EFFECTS` groups no module names (`docs/29` section 8 question 2; observation Q-29-unnamed-groups); `docs/observations/OBS-2026-11-03-embedded-audio-clip-bindings.md` found no jetpack or footstep clip anywhere in the data (`[P]`) and nothing that binds the 104 groups; those stay undone because the install holds no data to take them from. No occlusion. Plan 620 did the listener effects (a low-pass on the effects bus by air density, a further cut and -6 dB in the cockpit view; values `[H]`, the install holds none). Plans 504 and 617 did the ambience beds (hub day and night, editors, menu, four space tracks) and Doppler.
 
-### An engine flame shows for about half a second after the map closes with only stock engines — [reported, not reproduced]
+### A maximised window renders below its size, and M un-maximises it - [reported]
 
-Owner, 2026-11-07: stop a burn with the map open, close the map a good while later (native resolution, no FSR, in orbit), and a flame is drawn for about half a second. Plan 2217 (`docs/plans/2217-flame-after-map.md`) did not reproduce it on screen: `-harness map-plume -site orbit` with stock engines only, 1920x1080, upscaler off, default quality, a picture of every frame from 0.2 s before the close to 1.5 s after it, on rails behind the map and in physics: no flame in any frame, and no plume tube, running engine or emitting node after the close. The one thing still drawn is the nozzles' heat glow, dim red, cooling by under 0.01 in the first 0.8 s. Not tried: the owner's own craft and settings, FSR 2.2 (`DisplayApplier.SetTemporalSuspended`), the pad's pictures, a close a few seconds after the cut in physics, and a stock smoke emitter's particles (not in orbit).
+Owner, 2026-12-09: maximise the game window; the picture is drawn at a lower resolution than the maximised window. Pressing M (the map key)
+also takes the window out of maximised. Not yet looked into.
 
 `docs/observations/QUEUE.md` is entirely unrun — `docs/00-project-plan.md` §8 carries it as a live
 risk row (*"Behavioural observations not yet **run** … blocks attachRules / flowMode / stock aero
