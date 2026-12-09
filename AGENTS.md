@@ -302,6 +302,10 @@ framerate when it did not need to.
     it before it reports. Use only your own copy: never point a run at another agent's copy, and set `PERIAPSIS_KSP_INSTALL` (or the
     harness's install argument) to your copy explicitly rather than relying on the folder walk. A copy left in `C:\tmp` was found by another agent's install-backed tests as "the install" and broke them (plan
     1672, ChuteWobble329 0/6; the lookup now starts from the main checkout, but stray copies still waste disk and confuse harness runs).
+  - **Never run against the owner's modded install itself** (owner, 2026-12-09). The owner plays from it: a test run that loaded mod DLLs
+    from it locked `ModuleManager.4.2.3.dll`, and the owner's game started without Module Manager. Point `PERIAPSIS_MOD_CORPUS` and every
+    harness `-install` at the shared read-only copy `C:\tmp\ksp-modtest-copy` (the orchestrator keeps it; never write to or delete it),
+    or at a copy of your own. A copy you change (a patched file, a replaced database) is always your own, per the rule above.
   - **Plan worktree cleanup up front.** `git worktree remove` refuses a worktree holding untracked files (the copied `godot/.nuget-local`,
     `bin`/`obj`), and a `--force` may be refused by the permission check. Before reporting: `git worktree remove --force <your own worktree>`;
     if that is refused, say so in the report with the exact paths and branch names. Never work around a refused removal. When the
