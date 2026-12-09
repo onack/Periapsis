@@ -78,5 +78,5 @@ The rigid strut (`KAS_TJ1`), the flexible telescopic joint (`KAS_TJ2`), the tow 
 
 ### Kerbal Inventory System: the person's portrait in the inventory window (plan 2128, narrowed by plans 2190, 2195 and 2198) - [diagnosed]
 
-KIS takes the portrait (and a container's picture) from a camera that renders the part's model into a texture. Plan 2190 gave the stand-in kerbal part the person's figure (meshes and skin texture from the figure prefab), and a camera render of it shows the kerbal. Left: the person's inventory window itself has not been photographed (the harness run did not reach it); the figure is drawn at rest.
+KIS takes the portrait (and a container's picture) from a camera that renders the part's model into a texture. Plan 2190 gave the stand-in kerbal part the person's figure (meshes and skin texture from the figure prefab), and a camera render of it shows the kerbal. Left: in the person's inventory window itself (photographed on EVA by plan 2202, `-mods-kis-gui`, `kis-wrench-in-backpack.png`) the portrait shows a grey wedge-shaped model, not the person's figure, so the window's camera does not render the figure the stand-in part carries.
 
