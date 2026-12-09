@@ -45,6 +45,9 @@ public static class FlightResume
             session.World.BodyPositions,
             session.World.BodyVelocities);
 
+        // Plan 2223: the mod host's world is made by the first part-scale probe below; the bodies must reach it first (SupplyExternalBodiesBeforeResume).
+        session.SupplyExternalBodiesBeforeResume();
+
         // Clear the default vessels from the newly created session
         while (session.World.Vessels.Count > 0)
             session.World.RemoveVessel(session.World.Vessels.Count - 1);

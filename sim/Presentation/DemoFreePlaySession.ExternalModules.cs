@@ -329,6 +329,18 @@ public sealed partial class DemoFreePlaySession
     /// <summary>Builds a host for each part of a loaded vessel the provider supplies; drops hosts of parts that left or whose vessel unloaded.</summary>
     private IExternalModuleProvider? _externalBodiesGivenTo;
 
+    /// <summary>
+    /// Plan 2223: a save resume makes the mod host's world while it scales the saved parts (<see cref="FlightResume.Apply"/>, before any step or craft
+    /// file gives the bodies). The world's first tick runs the mods' start with the bodies it has; with none, the home body has no orbit parent, and
+    /// Kopernicus's start walks the home body's reference chain forever (the 41 % "restoring the saved flight" hang). The bodies go first, as the hub
+    /// and the editor give them. <see cref="EnsureExternalHosts"/> gives them again once the flight runs (the mirror follows).
+    /// </summary>
+    internal void SupplyExternalBodiesBeforeResume()
+    {
+        if (ExternalModules.Provider is { } provider)
+            provider.SupplySceneBodies(ExternalBodiesOf(World, HomeBodyName));
+    }
+
     private void EnsureExternalHosts()
     {
         if (ExternalModules.Provider is not { } provider || World.Vessels.Count <= PrimaryVesselIndex || _partCatalogueByName is null)
