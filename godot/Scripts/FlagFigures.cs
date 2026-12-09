@@ -198,7 +198,7 @@ public static class FlagFigures
         if (figure.ShownUrl == key)
             return;
         figure.ShownUrl = key;
-        FlagLibrary.PaintDecals(figure.ModelRoot, figure.ClothObjects, key);
+        FlagLibrary.PaintDecals(figure.ModelRoot, figure.ClothObjects, key, overWhite: true);
         foreach (var mesh in FlagLibrary.DecalMeshes(figure.ModelRoot, figure.ClothObjects))
         {
             // The cloth reads from both sides.

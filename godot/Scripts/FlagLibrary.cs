@@ -54,6 +54,7 @@ public static class FlagLibrary
     {
         _catalogue = FlagCatalogue.Scan(_gameData, _userFolder);
         Decals.Clear();
+        WhiteDecals.Clear();
         Previews.Clear();
         Cloths.Clear();
         Resolved.Clear();
@@ -80,7 +81,10 @@ public static class FlagLibrary
         return slash >= 0 ? clean.Substring(slash + 1) : clean;
     }
 
-    /// <summary>The texture for a model's own coordinates (Unity row order), or null when the url resolves to nothing readable.</summary>
+    /// <summary>
+    /// The texture for a model's own coordinates (Unity row order), or null when the url resolves to nothing readable. Its transparent pixels stay transparent (plan 2228:
+    /// a craft's flag decal shows the part beneath where the flag is see-through, as the original does); <see cref="WhiteDecalTexture"/> is the picture over white.
+    /// </summary>
     public static ImageTexture? DecalTexture(string? url)
     {
         var key = UrlOrDefault(url);
@@ -91,7 +95,7 @@ public static class FlagLibrary
         {
             try
             {
-                texture = OverWhite(TextureCacheFor().Load(path));
+                texture = TextureCacheFor().Load(path);
             }
             catch (Exception ex)
             {
@@ -100,6 +104,23 @@ public static class FlagLibrary
         }
         Decals[key] = texture;
         return texture;
+    }
+
+    private static readonly Dictionary<string, ImageTexture?> WhiteDecals = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// The picture for a model's own coordinates (Unity row order) over opaque white cloth (plan 388): the planted flag and the space centre pole, which carry a white cloth
+    /// under the image. Null when the url resolves to nothing readable.
+    /// </summary>
+    public static ImageTexture? WhiteDecalTexture(string? url)
+    {
+        var key = UrlOrDefault(url);
+        if (!WhiteDecals.TryGetValue(key, out var cloth))
+        {
+            cloth = OverWhite(DecalTexture(key));
+            WhiteDecals[key] = cloth;
+        }
+        return cloth;
     }
 
     /// <summary>The picture of a flag as it reads (top row first), for buttons and the picker; null when it cannot be read.</summary>
@@ -182,19 +203,20 @@ public static class FlagLibrary
 
     /// <summary>
     /// Paints <paramref name="url"/> on every flag decal mesh under <paramref name="root"/>: the mesh instances of the objects the quad names point at (an object, or one of its
-    /// descendants, found by the name the model file gave it, case-insensitively); <paramref name="shown"/> false hides them, <paramref name="mirrored"/> flips the picture. Each gets a material of its own, a copy of the quad's own with the albedo replaced, so the
-    /// part template's shared materials are never touched. Returns how many mesh instances were painted.
+    /// descendants, found by the name the model file gave it, case-insensitively); <paramref name="shown"/> false hides them, <paramref name="mirrored"/> flips the picture.
+    /// <paramref name="overWhite"/> paints the picture over opaque white cloth (the planted flag, the pole; plan 388) instead of cutting its transparent parts out. Each gets a
+    /// material of its own, a copy of the quad's own with the albedo replaced, so the part template's shared materials are never touched. Returns how many mesh instances were painted.
     /// </summary>
-    public static int PaintDecals(Node root, IReadOnlyList<string> quadNames, string? url, bool shown = true, bool mirrored = false)
+    public static int PaintDecals(Node root, IReadOnlyList<string> quadNames, string? url, bool shown = true, bool mirrored = false, bool overWhite = false)
     {
-        var texture = DecalTexture(url);
+        var texture = overWhite ? WhiteDecalTexture(url) : DecalTexture(url);
         if (texture is null)
             return 0;
         var painted = 0;
         foreach (var mesh in DecalMeshes(root, quadNames))
         {
             mesh.Visible = shown;
-            PaintMeshWith(mesh, texture, mirrored);
+            PaintMeshWith(mesh, texture, mirrored, overWhite);
             painted++;
         }
         return painted;
@@ -209,17 +231,25 @@ public static class FlagLibrary
         var texture = DecalTexture(url);
         if (texture is null)
             return false;
-        PaintMeshWith(mesh, texture, mirrored);
+        PaintMeshWith(mesh, texture, mirrored, overWhite: false);
         return true;
     }
 
-    private static void PaintMeshWith(MeshInstance3D mesh, ImageTexture texture, bool mirrored)
+    private static void PaintMeshWith(MeshInstance3D mesh, ImageTexture texture, bool mirrored, bool overWhite)
     {
         var source = mesh.MaterialOverride as StandardMaterial3D
             ?? mesh.Mesh?.SurfaceGetMaterial(0) as StandardMaterial3D;
         var material = source is not null ? (StandardMaterial3D)source.Duplicate() : new StandardMaterial3D { Roughness = 0.8f };
         material.AlbedoTexture = texture;
         material.AlbedoColor = Colors.White;
+        // Plan 2228: the picture's transparent parts are cut out (the part beneath shows through), as a cut-out flag is; a picture over white cloth is opaque.
+        if (overWhite)
+            material.Transparency = BaseMaterial3D.TransparencyEnum.Disabled;
+        else
+        {
+            material.Transparency = BaseMaterial3D.TransparencyEnum.AlphaScissor;
+            material.AlphaScissorThreshold = 0.5f;
+        }
         // A mirrored decal reads right to left: the horizontal texture coordinate runs backwards.
         material.Uv1Scale = new Vector3(mirrored ? -1f : 1f, 1f, 1f);
         material.Uv1Offset = new Vector3(mirrored ? 1f : 0f, 0f, 0f);

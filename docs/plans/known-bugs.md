@@ -50,11 +50,6 @@ window is not sized wrong; the 3D view is drawn at the window's pixels times the
 Low 59 %, Medium on an integrated GPU by default; High 100 %). The original game draws at the window's pixels. Open: whether the default should change
 (a GPU cost, so an owner call; `docs/plans/owner-test-list.md`).
 
-### The player's agency flag on a craft has a white background - [reported]
-
-Owner, 2026-12-09: the agency flag drawn on a craft (flag decals and flag parts) shows a white background where the flag image is
-transparent; expected transparent, as in the original. Not yet looked into (check the flag texture's alpha and the decal material's blend).
-
 `docs/observations/QUEUE.md` is entirely unrun — `docs/00-project-plan.md` §8 carries it as a live
 risk row (*"Behavioural observations not yet **run** … blocks attachRules / flowMode / stock aero
 claims"*) and §6 records *"procedures not yet run"*. Note the queue has since **grown** (four `.craft`

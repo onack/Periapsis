@@ -31,7 +31,8 @@ public sealed partial class EditorCheck
     private string _flagsUserFolder = "";
     private const string UserFlagName = "Harness Flag";
     private const string AgencyChoice = "Squad/Flags/rings";
-    private const string CraftChoice = "Squad/Flags/kerbal2";
+    // Plan 2228: the craft's flag is one with see-through pixels (the default flag), so the decal's cut-out is measured.
+    private const string CraftChoice = "Squad/Flags/default";
 
     /// <summary>The menu half of the scenario; true while it is still running (the game is created when it returns false).</summary>
     private bool FlagsMenuStep()
@@ -121,6 +122,33 @@ public sealed partial class EditorCheck
             .Count(m => m.MaterialOverride is StandardMaterial3D material && material.AlbedoTexture == texture);
     }
 
+    /// <summary>Plan 2228: how many pixels of a picture are not fully opaque (-1 when it has no picture).</summary>
+    private static int CountTransparent(ImageTexture? texture)
+    {
+        var image = texture?.GetImage();
+        if (image is null)
+            return -1;
+        image.Convert(Image.Format.Rgba8);
+        var data = image.GetData();
+        var count = 0;
+        for (var i = 3; i < data.Length; i += 4)
+            if (data[i] < 255)
+                count++;
+        return count;
+    }
+
+    /// <summary>Plan 2228: the transparency mode of the material that paints <paramref name="texture"/> on the meshes under <paramref name="root"/>, one entry per mesh.</summary>
+    private static List<string> PaintedModes(Node root, ImageTexture? texture)
+    {
+        var modes = new List<string>();
+        foreach (var mesh in root.FindChildren("*", "MeshInstance3D", true, false).OfType<MeshInstance3D>())
+        {
+            if (mesh.MaterialOverride is StandardMaterial3D material && material.AlbedoTexture == texture)
+                modes.Add(material.Transparency.ToString());
+        }
+        return modes;
+    }
+
     private int EditorPaintedMeshes(string url)
     {
         var total = 0;
@@ -130,6 +158,18 @@ public sealed partial class EditorCheck
                 total += PaintedMeshes(holder, url);
         }
         return total;
+    }
+
+    private List<string> EditorPaintedModes(string url)
+    {
+        var texture = FlagLibrary.DecalTexture(url);
+        var modes = new List<string>();
+        for (var i = 0; i < Editor.Draft.Entries.Count; i++)
+        {
+            if (Editor.Scene.HolderAt(i) is { } holder)
+                modes.AddRange(PaintedModes(holder, texture));
+        }
+        return modes;
     }
 
     private void AddFlagsScript()
@@ -252,6 +292,16 @@ public sealed partial class EditorCheck
             Check(Editor.CraftFlag == CraftChoice, "the chosen flag is the craft's flag");
             Check(Editor.Draft.MissionFlag == CraftChoice, "the draft holds the chosen flag");
             Check(painted > 0, $"every decal in the editor must show the chosen flag, painted {painted}");
+            // Plan 2228: the decal keeps the picture's see-through pixels and its material cuts them out; the white cloth stays opaque.
+            var decalTransparent = CountTransparent(FlagLibrary.DecalTexture(CraftChoice));
+            var whiteTransparent = CountTransparent(FlagLibrary.WhiteDecalTexture(CraftChoice));
+            var modes = EditorPaintedModes(CraftChoice);
+            _report["decalTransparentPixels"] = decalTransparent;
+            _report["whiteClothTransparentPixels"] = whiteTransparent;
+            _report["editorDecalModes"] = modes.GroupBy(m => m).ToDictionary(g => g.Key, g => g.Count());
+            Check(decalTransparent > 0, $"the chosen flag must have see-through pixels for this check, it has {decalTransparent}");
+            Check(whiteTransparent == 0, $"the picture over white cloth must be opaque, {whiteTransparent} pixels are not");
+            Check(modes.Count == painted && modes.All(m => m == "AlphaScissor"), $"every decal must be cut out (AlphaScissor), modes {string.Join(",", modes.Distinct())} over {modes.Count} meshes");
             AimEditorAtCockpit(3.4, "a");
         });
         Add(() => _stepSeconds > 0.4);

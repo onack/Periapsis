@@ -403,7 +403,8 @@ public sealed partial class EvaCheck
         var animator = flag.Animator;
         var planted = _session.World.Vessels[_session.World.Vessels.Count - 1];
         var partFlag = planted.AssemblyParts is { Count: > 0 } parts ? parts[0].Flag : null;
-        var expected = FlagLibrary.DecalTexture(url);
+        // Plan 2228: the planted flag's cloth is painted over white (WhiteDecalTexture), not cut out.
+        var expected = FlagLibrary.WhiteDecalTexture(url);
         var clothMeshes = FlagLibrary.DecalMeshes(flag.ModelRoot, flag.ClothObjects);
         var painted = clothMeshes.Count > 0 && clothMeshes.All(m => m.MaterialOverride is StandardMaterial3D material && expected is not null && material.AlbedoTexture == expected);
         var sign = flag.GetNodeOrNull<Label3D>("Plaque");

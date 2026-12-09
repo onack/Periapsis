@@ -218,7 +218,7 @@ public sealed class SpaceCentreNodes
         if (url == PoleFlagShown)
             return;
         PoleFlagShown = url;
-        PoleClothPainted = FlagLibrary.PaintDecals(pole, ClothObjectNames, url);
+        PoleClothPainted = FlagLibrary.PaintDecals(pole, ClothObjectNames, url, overWhite: true);
         Aabb? box = null;
         foreach (var mesh in FlagLibrary.DecalMeshes(pole, ClothObjectNames))
         {
