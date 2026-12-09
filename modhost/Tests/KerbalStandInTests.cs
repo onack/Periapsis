@@ -47,6 +47,20 @@ public sealed class KerbalStandInTests
         Assert.NotNull(NativeModuleProvider.KerbalBeforeStart(Kerbal()));
     }
 
+    /// <summary>
+    /// Plan 2227: a person outside weighs the original's 94 kg when its config names no mass (the inventory window reads the part's mass), a config mass is kept,
+    /// and any other part with no mass weighs nothing.
+    /// </summary>
+    [Fact]
+    public void A_person_outside_weighs_the_originals_mass_when_its_config_names_none()
+    {
+        var bare = PartDefinition.Parse("PART\n{\n    name = kerbalEVA\n}");
+        Assert.Equal(NativeModuleProvider.KerbalEvaMassTonnes, NativeModuleProvider.PartMassTonnes(bare), 9);
+        Assert.Equal(0.094, NativeModuleProvider.PartMassTonnes(bare), 9);
+        Assert.Equal(0.1, NativeModuleProvider.PartMassTonnes(Kerbal()), 9);
+        Assert.Equal(0.0, NativeModuleProvider.PartMassTonnes(PartDefinition.Parse("PART\n{\n    name = mk1strut\n}")), 9);
+    }
+
     private static Type? BothKisModules(string name) => name is "ModuleKISInventory" or "ModuleKISPickup" ? typeof(KerbalStandInTests) : null;
 
     private static IReadOnlyList<Periapsis.Data.Config.ConfigPair>? Settings(string node) => node switch

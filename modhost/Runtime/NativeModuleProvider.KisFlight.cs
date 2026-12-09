@@ -915,6 +915,24 @@ public sealed partial class NativeModuleProvider
     internal const string KerbalPartName = "kerbalEVA";
 
     /// <summary>
+    /// Plan 2227: the mass (tonnes) of a person outside, the part KIS's inventory window reads ("Mass: 94.0 kg" in the original, the owner's screenshot of 2026-12-09).
+    /// The install's kerbalEVA config names no mass, so the stand-in read 0 and the window showed only its contents. The same number is in the install's
+    /// <c>Physics.cfg</c> (<c>perCommandSeatReduction</c> = 0.094, "the kerbal, parachute and jetpack") [P].
+    /// </summary>
+    internal const double KerbalEvaMassTonnes = 0.094;
+
+    /// <summary>
+    /// Plan 2227: the mass (tonnes) a stand-in part is built with: its config's mass, and for a person outside (<see cref="KerbalPartName"/>) with no config mass
+    /// <see cref="KerbalEvaMassTonnes"/>. Zero for any other part without a mass.
+    /// </summary>
+    internal static double PartMassTonnes(PartDefinition definition)
+    {
+        if (definition.MassTonnes is { } configured && configured > 0.0)
+            return configured;
+        return definition.Name == KerbalPartName ? KerbalEvaMassTonnes : 0.0;
+    }
+
+    /// <summary>
     /// Plan 1959: the MODULE nodes a kerbal's stand-in part has beyond its config: KIS's <c>ModuleKISInventory</c>, which KIS adds to the kerbal's part at
     /// load (<c>KISAddonConfig.UpdateEvaPrefab</c>, IL: <c>LoadModuleConfig(prefab, ModuleKISInventory, evaInventory)</c>). No config names it (plan 1958), so
     /// it is the node the config would have had. Empty for any other part, or when KIS is not loaded.

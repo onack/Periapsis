@@ -1081,7 +1081,7 @@ public sealed class NativePartHost
         var title = definition.Title ?? definition.Name;
         part.partInfo.title = GameHooks.Localize?.Invoke(title) ?? title;
         part.partName = definition.Name;
-        part.mass = (float)(definition.MassTonnes ?? 0.0); // plan 1615: the core's heat capacity reads it
+        part.mass = (float)NativeModuleProvider.PartMassTonnes(definition); // plan 1615: the core's heat capacity reads it; plan 2227: a person outside has its mass
         part.prefabMass = part.mass; // plan 1686: the dry mass a stage simulation counts (it was 0: the upper stage weighed only its resources)
         // Plan 1659: the config's crossfeed (decouplers and some adapters say False); the flight engineer's fuel search stops at such a part.
         if (definition.SourceNode.GetValues("fuelCrossFeed") is { Count: > 0 } cf && bool.TryParse(cf[0].Trim(), out var crossFeed))
@@ -1588,7 +1588,7 @@ public sealed class NativePartHost
         // The listed entry is named with underscores for a dotted config name (above): the icon goes on that entry, or KIS's icon viewer of an item named KAS.JS1 reads none.
         (PartLoader.getPartInfoByName(definition.Name) ?? PartLoader.getPartInfoByName(definition.Name.Replace('.', '_')) ?? part.partInfo).iconPrefab ??= IconPrefabOf(modelRoots, definition.Name);
         part.partName = definition.Name;
-        part.mass = (float)(definition.MassTonnes ?? 0.0);
+        part.mass = (float)NativeModuleProvider.PartMassTonnes(definition);
         AddConfigResources(part, definition); // Plan 1771: the prefab's capacities are the originals a mod's rescale scales from (ScaleExponents zips them)
         NativeModuleProvider.EnsureConfigAttachNodes(part, definition); // Plan 1771: a mod's rescale finds each node of the instance in the original (the prefab)
         world._prefabs[definition.Name] = part;
