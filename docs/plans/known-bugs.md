@@ -85,8 +85,3 @@ The rigid strut (`KAS_TJ1`), the flexible telescopic joint (`KAS_TJ2`), the tow 
 
 KIS takes the portrait (and a container's picture) from a camera that renders the part's model into a texture. Plan 2190 gave the stand-in kerbal part the person's figure (meshes and skin texture from the figure prefab), and a camera render of it shows the kerbal. Left: the person's inventory window itself has not been photographed (the harness run did not reach it); the figure is drawn at rest. The item icons in the slots are as small as the stand-in prefabs' meshes are (a dot for the wrench).
 
-
-### A resized part in flight: the flame's picture stays at stock size (plan 2168, narrowed by plans 2184 and 2194) - [diagnosed]
-
-- Plan 2184 sized the flame by the part's rescaled thrust (`PlumeNodes.Capture`, `RenderPartSnapshot.EngineThrustFactor`), and its anchor already follows the scaled model. The flame is not yet seen in a picture: the `-mods-tweakscale` run's thrust shot (`editor-tweakscale-thrust.png`) is from inside the craft body at 518 m, with no flame in view. Plan 2194's run with `PERIAPSIS_TWEAKSCALE_CAM_METRES=30` also shows no flame: the tank fills the frame at 507 m and the nozzle is out of view.
-
