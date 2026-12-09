@@ -40,4 +40,10 @@ public static class MassUnits
             return null;
         return TonnesToKgOrNull(definition.MassTonnes);
     }
+
+    /// <summary>
+    /// A mass in kg for a readout, three decimals with a point, whatever the machine's culture (plan 2203). A readout that
+    /// formats with the current culture writes 115.000 kg as "115,000 kg" on a Norwegian machine, which reads as 115,000 kg.
+    /// </summary>
+    public static string FormatKg(double kg) => string.Format(System.Globalization.CultureInfo.InvariantCulture, "{0:0.000} kg", kg);
 }

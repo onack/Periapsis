@@ -10,6 +10,7 @@ using Periapsis.Sim.Craft;
 using Periapsis.Sim.Math;
 using Periapsis.Sim.Presentation;
 using Periapsis.Sim.Save;
+using Periapsis.Sim.Units;
 using Periapsis.Sim.World;
 
 namespace Periapsis.GodotHead;
@@ -1460,9 +1461,9 @@ public sealed partial class EditorCheck
                         guiRefused = "the release over the kerbal's slot did not put the wrench into the kerbal's inventory";
                     // The wrench in the backpack is part of the person's mass (read a step after: the flight takes it at the start of its next).
                     personMassLoaded = Flight?.Session?.PrimaryInventory?.TotalMassKg ?? double.NaN;
-                    guiInfo.Add($"the person's mass with the wrench in the backpack {personMassLoaded:0.000} kg, without {personMassBare:0.000} kg");
+                    guiInfo.Add($"the person's mass with the wrench in the backpack {MassUnits.FormatKg(personMassLoaded)}, without {MassUnits.FormatKg(personMassBare)}");
                     if (guiRefused is null && !(personMassLoaded > personMassBare + 1e-6))
-                        guiRefused = $"the wrench in the backpack did not add to the person's mass ({personMassBare:0.000} kg before, {personMassLoaded:0.000} after)";
+                        guiRefused = $"the wrench in the backpack did not add to the person's mass ({MassUnits.FormatKg(personMassBare)} before, {MassUnits.FormatKg(personMassLoaded)} after)";
                 });
                 // Plan 2202: the picture of the person's window with the wrench in its first slot (the window the release put it in, in front of the container's).
                 // The container's window is closed first (its own Close button; its items stay in it): it lies over the person's window in the picture otherwise.
@@ -1742,7 +1743,7 @@ public sealed partial class EditorCheck
                     else if (drift is not { } dd || dd.Metres > 0.02 || dd.Degrees > 1.0)
                         guiRefused = "the sim's pose of the attached part is not where KIS put it";
                     else if (Math.Abs(personMassAfter - personMassBare) > 1e-6)
-                        guiRefused = $"the person's mass did not return to {personMassBare:0.000} kg after the item left the backpack ({personMassAfter:0.000})";
+                        guiRefused = $"the person's mass did not return to {MassUnits.FormatKg(personMassBare)} after the item left the backpack ({MassUnits.FormatKg(personMassAfter)})";
                     else if (NativeProvider.KisFlightItems(kerbal).Any(l => l.EndsWith("=" + kisItem, StringComparison.Ordinal)))
                         guiRefused = "the item is in the kerbal's inventory and on the craft";
                 });
@@ -1757,9 +1758,9 @@ public sealed partial class EditorCheck
                     guiInfo.Add($"sim vessels now {s.World.Vessels.Count}; the item's vessel: {(strandedId is null ? "none" : strandedId)}");
                     // The wrench left the backpack: the person weighs what they did.
                     var personMassAfter = s.PrimaryInventory?.TotalMassKg ?? double.NaN;
-                    guiInfo.Add($"the person's mass after the drop {personMassAfter:0.000} kg");
+                    guiInfo.Add($"the person's mass after the drop {MassUnits.FormatKg(personMassAfter)}");
                     if (guiRefused is null && Math.Abs(personMassAfter - personMassBare) > 1e-6)
-                        guiRefused = $"the person's mass did not return to {personMassBare:0.000} kg after the wrench left the backpack ({personMassAfter:0.000})";
+                        guiRefused = $"the person's mass did not return to {MassUnits.FormatKg(personMassBare)} after the wrench left the backpack ({MassUnits.FormatKg(personMassAfter)})";
                     if (strandedId is null)
                         guiRefused = "the placing click made no vessel of the dropped wrench in the sim";
                     else if (NativeProvider.KisFlightItems(kerbal).Any(l => l.EndsWith("=KIS_wrench", StringComparison.Ordinal)))

@@ -66,4 +66,26 @@ public class MassUnitsTests
     {
         Assert.Null(MassUnits.PartMassKg(null));
     }
+
+    /// <summary>
+    /// Plan 2203: the harness's mass readouts were written with the current culture, so on a machine whose decimal separator is a comma a
+    /// person of 115 kg read "115,000 kg" in the report and looked like 115,000 kg. The readout is culture-invariant whatever the culture is.
+    /// </summary>
+    [Fact]
+    public void FormatKg_writes_a_point_decimal_under_a_comma_culture_and_restores_the_culture()
+    {
+        var before = System.Globalization.CultureInfo.CurrentCulture;
+        try
+        {
+            System.Globalization.CultureInfo.CurrentCulture = new System.Globalization.CultureInfo("nb-NO");
+            Assert.Equal("115.000 kg", MassUnits.FormatKg(115.0));
+            Assert.Equal("117.000 kg", MassUnits.FormatKg(117.0));
+            Assert.Equal("2.000 kg", MassUnits.FormatKg(2.0));
+            Assert.Equal("0.000 kg", MassUnits.FormatKg(0.0));
+        }
+        finally
+        {
+            System.Globalization.CultureInfo.CurrentCulture = before;
+        }
+    }
 }
