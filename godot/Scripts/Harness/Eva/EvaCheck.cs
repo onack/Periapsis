@@ -879,7 +879,9 @@ public sealed partial class EvaCheck
                 if (_close && !_floatShot && InStage >= 0.45)
                 {
                     _floatShot = true;
-                    Step("figureFloat", new Dictionary<string, object?> { ["clip"] = FigureClip() }, FigureClip() == CrewClipTable.Float);
+                    // Plan 358: out in the air the pack starts on, so the person floats with the pack's clip (plan 348's table: the pack on picks jp_suspended).
+                    Step("figureFloat", new Dictionary<string, object?> { ["clip"] = FigureClip(), ["rcsEnabled"] = _session.RcsEnabled },
+                        _session.RcsEnabled && FigureClip() == CrewClipTable.FloatJetpack);
                     FigureShot("eva-fig-float.png");
                 }
                 if (InStage >= 0.8 || (!_close && InStage >= 0.5))
