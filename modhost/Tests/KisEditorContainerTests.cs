@@ -95,6 +95,11 @@ public sealed class KisEditorContainerTests : IDisposable
         var again = provider.GuiWindows().FirstOrDefault(w => w.Owner.EndsWith("ModuleKISInventory", StringComparison.Ordinal));
         Assert.NotNull(again);
         Assert.Equal("e0", ExternalModules.EditorInventoryPartOfWindow(again!.Owner, again.Id));
+        // Plan 2198: an item's icon (a camera's picture of the item's part model) names the part it shows, so the head draws the editor's picture of it.
+        var shown = again.Elements.Where(e => e.Kind == ExternalGuiKind.Texture && e.TextureName.StartsWith(ExternalTextures.Prefix, StringComparison.Ordinal))
+            .Select(e => ExternalTextures.PartOf(e.TextureName)).ToList();
+        _out.WriteLine("icon parts: " + string.Join(", ", shown.Select(s => s ?? "-")));
+        Assert.Contains("kis_concreteBase1", shown);
         foreach (var e in exceptions)
             _out.WriteLine("exception: " + e);
         Assert.Empty(exceptions);

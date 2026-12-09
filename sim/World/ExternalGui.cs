@@ -198,6 +198,23 @@ public static class ExternalTextures
 
     private static readonly Dictionary<string, Picture> Pictures = new();
 
+    /// <summary>Plan 2198: the part a provider's picture shows (a mod's item icon names the part it draws), by key.</summary>
+    private static readonly Dictionary<string, string> Parts = new(StringComparer.Ordinal);
+
+    /// <summary>Plan 2198: names the part a picture shows, so a head can draw that part's own picture instead of the provider's.</summary>
+    public static void SetPart(string key, string partName)
+    {
+        lock (Pictures)
+            Parts[key] = partName;
+    }
+
+    /// <summary>Plan 2198: the part a picture shows (<see cref="SetPart"/>), or null.</summary>
+    public static string? PartOf(string key)
+    {
+        lock (Pictures)
+            return Parts.TryGetValue(key, out var part) ? part : null;
+    }
+
     /// <summary>Stores (or replaces) a picture.</summary>
     public static void Publish(string key, int width, int height, int version, byte[] rgba)
     {

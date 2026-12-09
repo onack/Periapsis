@@ -1109,7 +1109,7 @@ public sealed class NativePartHost
         // Plan 1633: the part's prefab, as the original's loader made it once per part when the game loaded (B9PartSwitch keeps its subtypes there and
         // copies them in any other scene: measured, with no prefab its fuel switch had 0 subtypes and threw in OnStart).
         part.partInfo.partPrefab = PrefabOf(world, definition, resolve, clips, modelRoots, extraModules);
-        part.partInfo.iconPrefab ??= IconPrefabOf(modelRoots); // plan 1769: a mod's editor icon reads its model's meshes by name
+        part.partInfo.iconPrefab ??= IconPrefabOf(modelRoots, definition.Name); // plan 1769: a mod's editor icon reads its model's meshes by name
         // Plan 1612: the part's saved form, as the flight-scene addons read it from the vessel's (refreshed from the modules' saves, RefreshSnapshot).
         part.protoPartSnapshot = new ProtoPartSnapshot { partName = definition.Name, flightID = flightId, pVesselRef = vessel.protoVessel };
         vessel.protoVessel.protoPartSnapshots.Add(part.protoPartSnapshot);
@@ -1223,7 +1223,7 @@ public sealed class NativePartHost
     /// Plan 1769: the part's editor icon prefab (<c>AvailablePart.iconPrefab</c>): a <c>model</c> object holding the part's model objects, as the icon
     /// of the original is built from the same file. A mod that builds its icon's copies of the meshes finds them by name. Nothing is drawn.
     /// </summary>
-    private static GameObject IconPrefabOf(IReadOnlyList<Periapsis.Data.Model.ObjectNode>? modelRoots)
+    private static GameObject IconPrefabOf(IReadOnlyList<Periapsis.Data.Model.ObjectNode>? modelRoots, string partName)
     {
         var icon = new GameObject("icon");
         var model = new GameObject("model");
@@ -1231,6 +1231,10 @@ public sealed class NativePartHost
         if (modelRoots is not null)
             foreach (var root in modelRoots)
                 BuildModelObject(root, model.transform);
+        // Plan 2198: the icon's meshes name the part, so a KIS item icon drawn from them is that part's picture (CameraRaster.DrawnParts).
+        foreach (var filter in icon.GetComponentsInChildren<MeshFilter>())
+            if (filter.sharedMesh is { } mesh)
+                UnityEngine.CameraRaster.MeshParts.AddOrUpdate(mesh, partName);
         return icon;
     }
 
@@ -1582,7 +1586,7 @@ public sealed class NativePartHost
         }
         // Plan 1901: the prefab's AvailablePart gets its icon model too (KIS's icon viewer reads avPart.iconPrefab of an item's part; no instance sets it).
         // The listed entry is named with underscores for a dotted config name (above): the icon goes on that entry, or KIS's icon viewer of an item named KAS.JS1 reads none.
-        (PartLoader.getPartInfoByName(definition.Name) ?? PartLoader.getPartInfoByName(definition.Name.Replace('.', '_')) ?? part.partInfo).iconPrefab ??= IconPrefabOf(modelRoots);
+        (PartLoader.getPartInfoByName(definition.Name) ?? PartLoader.getPartInfoByName(definition.Name.Replace('.', '_')) ?? part.partInfo).iconPrefab ??= IconPrefabOf(modelRoots, definition.Name);
         part.partName = definition.Name;
         part.mass = (float)(definition.MassTonnes ?? 0.0);
         AddConfigResources(part, definition); // Plan 1771: the prefab's capacities are the originals a mod's rescale scales from (ScaleExponents zips them)

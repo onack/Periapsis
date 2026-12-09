@@ -27,6 +27,15 @@ namespace UnityEngine
         /// </summary>
         public const float AmbientLight = 0.6f;
 
+        /// <summary>
+        /// Plan 2198: the part a mesh was built for (a part's icon model, <c>NativeWorld.IconPrefabOf</c>). KIS's icon copies share the mesh, so a
+        /// render texture that draws one is a picture of that part (<see cref="DrawnParts"/>).
+        /// </summary>
+        public static readonly ConditionalWeakTable<Mesh, string> MeshParts = new ConditionalWeakTable<Mesh, string>();
+
+        /// <summary>Plan 2198: the part of the meshes a target's last real draw showed (no entry: none of them was a part's).</summary>
+        public static readonly ConditionalWeakTable<RenderTexture, string> DrawnParts = new ConditionalWeakTable<RenderTexture, string>();
+
         private static readonly Stopwatch Clock = Stopwatch.StartNew();
         private static readonly ConditionalWeakTable<RenderTexture, StrongBox<double>> LastRender = new ConditionalWeakTable<RenderTexture, StrongBox<double>>();
 
@@ -194,6 +203,18 @@ namespace UnityEngine
                 return;
             }
             RenderCount++;
+            // Plan 2198: the part this picture shows, from the first of the visible meshes that a part's icon model built (none: the target keeps no part).
+            string shownPart = null;
+            foreach (var r in visible)
+                if (r.gameObject?.GetComponent<MeshFilter>()?.sharedMesh is { } shownMesh && MeshParts.TryGetValue(shownMesh, out var owner))
+                {
+                    shownPart = owner;
+                    break;
+                }
+            if (shownPart is null)
+                DrawnParts.Remove(rt);
+            else
+                DrawnParts.AddOrUpdate(rt, shownPart);
             // A solid clear colour fills the picture (the camera's default alpha is 0: transparent); any other clear mode leaves it transparent.
             var clear = cam.clearFlags == CameraClearFlags.SolidColor ? ToColor32(cam.backgroundColor) : new Color32(0, 0, 0, 0);
             Array.Fill(px, clear);

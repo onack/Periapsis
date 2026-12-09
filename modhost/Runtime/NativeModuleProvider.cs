@@ -5265,6 +5265,9 @@ public sealed partial class NativeModuleProvider : IExternalModuleProvider, IExt
         if (tex is null || tex.PeriapsisVersion == 0 || tex.width <= 0 || tex.height <= 0)
             return null;
         var key = RenderTextureKeys.GetValue(tex, t => ExternalTextures.Prefix + System.Threading.Interlocked.Increment(ref _nextTextureKey) + ":render");
+        // Plan 2198: a picture of a part's icon model names the part, so the head can draw the editor's picture of it (CameraRaster.DrawnParts).
+        if (UnityEngine.CameraRaster.DrawnParts.TryGetValue(tex, out var shownPart))
+            ExternalTextures.SetPart(key, shownPart);
         if (ExternalTextures.VersionOf(key) != tex.PeriapsisVersion)
             ExternalTextures.Publish(key, tex.width, tex.height, tex.PeriapsisVersion, tex.PeriapsisRgbaTopDown());
         return key;

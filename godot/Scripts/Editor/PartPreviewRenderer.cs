@@ -88,6 +88,19 @@ public sealed partial class PartPreviewRenderer : Node
     /// <summary>The picture of a part, or null while it is not rendered.</summary>
     public ImageTexture? Get(string partName) => _done.GetValueOrDefault(partName);
 
+    /// <summary>
+    /// Plan 2198: asks for one part's picture without dropping what the panel asked for (a mod's item icon asks while the catalogue is open). Asked again by
+    /// the caller each frame until it is rendered, because a <see cref="Request"/> drops the queue; a part with no model is not asked for.
+    /// </summary>
+    public void Ensure(string partName)
+    {
+        if (_done.ContainsKey(partName) || _unmodelled.Contains(partName) || InFlight(partName) || _queue.Contains(partName))
+            return;
+        _queue.Add(partName);
+    }
+
+    private readonly HashSet<string> _unmodelled = new(StringComparer.Ordinal);
+
     /// <summary>Asks for the pictures of these parts, in this order, and drops what was asked for before and is not rendered yet (what the panel shows changed).</summary>
     public void Request(IEnumerable<string> partNames)
     {
@@ -177,7 +190,10 @@ public sealed partial class PartPreviewRenderer : Node
             if (_done.ContainsKey(name))
                 continue;
             if (!SetUp(slot, name))
+            {
+                _unmodelled.Add(name); // plan 2198: Ensure does not ask again
                 continue;
+            }
             slot.Part = name;
         }
         MaxSetupMilliseconds = Math.Max(MaxSetupMilliseconds, clock.Elapsed.TotalMilliseconds);

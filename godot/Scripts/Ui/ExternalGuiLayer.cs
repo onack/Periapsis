@@ -23,6 +23,32 @@ public sealed partial class ExternalGuiLayer : Control
     private readonly Dictionary<string, (int Version, ImageTexture Texture)> _provided = new();
 
     /// <summary>
+    /// Plan 2198: the editor's part pictures (its catalogue renders them). A mod's picture that shows a part (KIS's item icons, <see cref="ExternalTextures.PartOf"/>)
+    /// is drawn as the editor draws that part; null outside the editor, where the mod's own picture stays.
+    /// </summary>
+    public static PartPreviewRenderer? PartPictures { get; set; }
+
+    /// <summary>Plan 2198: the parts a window asked a picture of that are not rendered yet; the window is drawn again when one is.</summary>
+    private readonly HashSet<string> _waitingParts = new(StringComparer.Ordinal);
+
+    /// <summary>
+    /// Plan 2198: the editor's picture of the part a picture key shows, or null (no part, no editor, or not rendered yet: the provider's picture is drawn).
+    /// </summary>
+    private ImageTexture? PartPictureOf(string key)
+    {
+        if (PartPictures is null || key.Length == 0 || ExternalTextures.PartOf(key) is not { } part)
+            return null;
+        if (PartPictures.Get(part) is { } picture)
+        {
+            _waitingParts.Remove(part);
+            return picture;
+        }
+        PartPictures.Ensure(part);
+        _waitingParts.Add(part);
+        return null;
+    }
+
+    /// <summary>
     /// Plan 1625: a picture the provider made itself (<see cref="ExternalTextures"/>: a mod's bundle texture or one it painted), uploaded once per
     /// version; null for any other name (the caller looks it up as a database texture).
     /// </summary>
@@ -112,6 +138,15 @@ public sealed partial class ExternalGuiLayer : Control
     public override void _Process(double delta)
     {
         using var whole = Periapsis.Sim.Diagnostics.FrameProfiler.Begin("gui.layer-process"); // plan 2076
+        // Plan 2198: a part picture the editor has rendered since the window was drawn: the window is drawn again to show it. A catalogue request drops the
+        // editor's queue, so a waiting part is asked again here.
+        if (_waitingParts.Count > 0 && PartPictures is { } pictures)
+        {
+            foreach (var name in _waitingParts)
+                pictures.Ensure(name);
+            if (_waitingParts.RemoveWhere(name => pictures.Get(name) is not null) > 0)
+                Redraw();
+        }
         var provider = ExternalModules.Provider;
         var now = provider?.GuiWindows() ?? Array.Empty<ExternalGuiWindow>();
         if (!ReferenceEquals(now, _source))
@@ -719,12 +754,14 @@ public sealed partial class ExternalGuiLayer : Control
     /// </summary>
     private void DrawPicture(Rect2 r, ExternalGuiElement e, Color tint)
     {
-        if ((ProvidedTexture(e.TextureName) ?? AgencyLogos.Texture(e.TextureName)) is not { } tex)
+        var partPicture = PartPictureOf(e.TextureName);
+        if ((partPicture ?? ProvidedTexture(e.TextureName) ?? AgencyLogos.Texture(e.TextureName)) is not { } tex)
         {
             Frame(r, UiTheme.GaugeTrack);
             return;
         }
-        var part = e.Uv.Width > 0 && e.Uv.Height > 0 ? e.Uv : (U: 0.0, V: 0.0, Width: 1.0, Height: 1.0);
+        // Plan 2198: the editor's picture is the whole part (the mod's UV names its own picture's part).
+        var part = partPicture is null && e.Uv.Width > 0 && e.Uv.Height > 0 ? e.Uv : (U: 0.0, V: 0.0, Width: 1.0, Height: 1.0);
         // UV origin is bottom left; the loaded picture is top row first.
         var size = tex.GetSize();
         var region = new Rect2((float)part.U * size.X, (1f - (float)(part.V + part.Height)) * size.Y, (float)part.Width * size.X, (float)part.Height * size.Y);
@@ -795,7 +832,7 @@ public sealed partial class ExternalGuiLayer : Control
         state >= 0 && e.Enabled && e.Look is { } look ? LookColor(look, state, tint) : fallback;
 
     /// <summary>Plan 2046: whether a control's picture resolves to a texture the head can draw (a provider's picture or an install file).</summary>
-    private bool PictureLoaded(string name) =>ProvidedTexture(name) is not null || AgencyLogos.Texture(name) is not null;
+    private bool PictureLoaded(string name) => PartPictureOf(name) is not null || ProvidedTexture(name) is not null || AgencyLogos.Texture(name) is not null;
 
     /// <summary>
     /// Plan 2046: a control's picture and text. A picture with no text fills the control as before (a 3 px inset). A picture with text is a square at the

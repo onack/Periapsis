@@ -563,6 +563,8 @@ public sealed partial class VesselEditor : Node
     {
         if (Active)
             WriteAutosave(); // plan 1270: quitting from inside the editor keeps the craft, its crew and its saved identity
+        if (ExternalGuiLayer.PartPictures == _previews)
+            ExternalGuiLayer.PartPictures = null; // plan 2198: a mod's item icons no longer read this editor's pictures
         _models.FreeTemplates();
     }
 
@@ -617,6 +619,7 @@ public sealed partial class VesselEditor : Node
 
         _previews = new PartPreviewRenderer(_models) { BudgetMs = LoadingBudgetMs }; // plan 1505: behind the loading screen several pictures a frame; _Process puts the play budget back
         AddChild(_previews);
+        ExternalGuiLayer.PartPictures = _previews; // plan 2198: a mod's item icons (KIS's) draw the part's picture from the catalogue
         _cataloguePanel = new CataloguePanel(_catalogue.ListedParts, DisplayName, _previews, new CategoryGlyphs(TextureCatalog, message => GD.Print(message)), () => Availability?.Invoke(), PartCostLine);
         _cataloguePanel.LockedPartPressed += (part, words) => Note(Txt.Get("#PERI_ed_x_is_locked_y", DisplayName(part), words));
         _cataloguePanel.HiddenParts = () => HiddenParts?.Invoke();
