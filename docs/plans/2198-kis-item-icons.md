@@ -41,6 +41,15 @@ No hand-port of KIS (plan 1728): KIS's icon camera, its copies and its window ar
   - In the 40 px slot the editor's picture is small: the shape reads, the detail does not.
 - Cost: one editor picture per part per session, shared with the catalogue (the editor renders a part's picture once and keeps it); a part with no model is marked and not asked again. The per-frame work is a dictionary lookup per icon. Not measured in ms.
 
+## Follow-up: in flight
+
+Flight is where KIS is mostly used (the person's backpack, containers on EVA), so the flight head gets part pictures too.
+
+- `ExternalGuiLayer.PartPictureMaker` (an instance property, set by `Boot.cs` on the flight HUD's layer): the layer calls it once, on the first window that shows a part, and adds the renderer it returns as a child (`PartPictures`). A flight with no such window makes no renderer, so the per-frame cost is zero then. The renderer clears `PartPictures` when it leaves the tree.
+- The flight renderer is a `PartPreviewRenderer` over `EditorPartModels` of the part catalogue and the install's `GameData`, the same as the editor's.
+- Build: `--no-incremental` 0 warnings. Quick tier: 679 / 1399 / 6383 passed, 0 failed.
+- Not verified in a picture: the person's backpack window. The `-mods-kis-gui` flow seats the person in the pod (`mk1pod_v2` must be in `-mods-part-list`; with it the launch carries 5 parts and the pod's Go EVA button exists), but no EVA or drop happened in the two flight runs (`C:/tmp/w2198-run4`, `C:/tmp/w2198-run5`: the report has no `kisFps` block and no picture). The flight path is therefore built but not seen working.
+
 ## Fixes
 
 `known-bugs.md`: the KIS entry "the person's portrait in the inventory window" is narrowed by this plan. Its sentence on the item icons (small, a dot for the wrench) is deleted; the title names plan 2198 as a narrowing.

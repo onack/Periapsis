@@ -28,15 +28,38 @@ public sealed partial class ExternalGuiLayer : Control
     /// </summary>
     public static PartPreviewRenderer? PartPictures { get; set; }
 
+    /// <summary>
+    /// Plan 2198 (flight): makes the part pictures on the first window that shows a part (a flight sets it; the editor sets <see cref="PartPictures"/>
+    /// itself). Called at most once by this layer, so a flight with no such window makes no renderer.
+    /// </summary>
+    public Func<PartPreviewRenderer?>? PartPictureMaker { get; set; }
+
     /// <summary>Plan 2198: the parts a window asked a picture of that are not rendered yet; the window is drawn again when one is.</summary>
     private readonly HashSet<string> _waitingParts = new(StringComparer.Ordinal);
 
     /// <summary>
-    /// Plan 2198: the editor's picture of the part a picture key shows, or null (no part, no editor, or not rendered yet: the provider's picture is drawn).
+    /// Plan 2198: the editor's (or the flight's) picture of the part a picture key shows, or null (no part, no renderer, or not rendered yet: the provider's
+    /// picture is drawn).
     /// </summary>
     private ImageTexture? PartPictureOf(string key)
     {
-        if (PartPictures is null || key.Length == 0 || ExternalTextures.PartOf(key) is not { } part)
+        if (key.Length == 0 || ExternalTextures.PartOf(key) is not { } part)
+            return null;
+        if (PartPictures is null && PartPictureMaker is { } make)
+        {
+            PartPictureMaker = null;
+            if (make() is { } made)
+            {
+                AddChild(made);
+                PartPictures = made;
+                made.TreeExited += () =>
+                {
+                    if (ReferenceEquals(PartPictures, made))
+                        PartPictures = null;
+                };
+            }
+        }
+        if (PartPictures is null)
             return null;
         if (PartPictures.Get(part) is { } picture)
         {

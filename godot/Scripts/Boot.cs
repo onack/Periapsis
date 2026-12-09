@@ -1070,6 +1070,11 @@ public partial class Boot : Node3D
                 _session.StabilityHoldMode = mode;
         }, Log, _bodies.SharedCatalog, rate => _input?.RequestWarp(rate), _session);
         AddChild(_hud);
+        // Plan 2198: a mod's item icon (KIS's) in a flight window draws the part's picture, rendered by the flight's own renderer on the first need.
+        var installGameData = Path.Combine(roots.InstallRoot, "GameData");
+        _hud.ExternalGui!.PartPictureMaker = () => _boot?.PartCatalogue is { } partCatalogue
+            ? new PartPreviewRenderer(new EditorPartModels(partCatalogue, installGameData, message => GD.Print(message)))
+            : null;
         // Plan 436: PERIAPSIS_NAVBALL_PREFS="<x 0..1>,<size>" sets the navball's place and size for a harness run (the settings sliders are the player's way).
         var navballEnv = System.Environment.GetEnvironmentVariable("PERIAPSIS_NAVBALL_PREFS")?.Split(',');
         if (navballEnv is { Length: 2 } && double.TryParse(navballEnv[0], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var envX)
