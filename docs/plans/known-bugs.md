@@ -36,18 +36,21 @@ frame. Inside its tick: a gen2 GC pause of 0.5 to 0.9 s, the mods' own Start (Fe
 and about 700 main-thread JIT compiles. A first scene that is not the hub
 (a flight or the editor started first) still starts the mods in one frame.
 
-### A modded cold start is about 31 to 35 s, with frames that stall (plans 1841, 2097, 2099, 2230, 2238) - [verified]
+### A modded cold start is about 31 to 35 s, with frames that stall (plans 1841, 2097, 2099, 2230, 2238, 2261) - [verified]
 
 Owner's reading (2026-11-28, gaming PC, every test3 mod): 39 s to the space centre, with the loading screen standing at
 "Entering space centre". On the dev machine (59-folder set, native host): the load is 32.9 to 35.1 s. What is still slow:
-- The mod host's install on the main thread, 4.3 s.
+- The mod host's install call on the main thread is not the player's cost: in harness runs it is 25.2 and 25.4 s, of which 25.15 s is the
+  copy of the mod folders into the run's protected overlay (`ModWriteOverlay.Seed`, called from the provider's constructor); on a player's
+  path (no harness, no protected install) the same call is 83 ms (plan 2261, one run each). Only harness timings are slowed by it.
 - The mods' start, about 11 s across about 170 announced loading frames; the longest single frames, besides the hub frame above:
   ReStock's start 0.44 s, the planetary-system addons' start 0.47 s, the menu's mods 0.3 s, a stock body's colour map
   decoded on the main thread when the worker has not reached it yet (Laythe's, 1.6 to 1.8 s on a busy machine; plan 2238
   made the decode row-parallel), Moho's map 0.4 s.
 - The planet pack's elevation maps: about 10 s (bundle open 2.6 to 2.7 s, decode 1.3 to 1.8 s, 43 loads; plan 2238).
 - 174 mod exceptions logged during the start (`ReflectionTypeLoadException`, `Kopernicus.Templates` initialiser,
-  `ICommAntenna`, `PQS.relativeTargetPosition`).
+  `ICommAntenna`, `PQS.relativeTargetPosition`). Plan 2261 could not reproduce the count (the harness report does not carry it); the logged
+  groups are listed in its plan doc, and the stand-in gap among them is the `ZipStorer` codepage 437 type initialiser (3 logged).
 - Two of nine runs of plan 2099 had a 10 to 20 s stall inside one unit; unexplained, probably machine noise, not reproduced.
 Not measured on a player's path: how much of the menu's read-ahead (config database 6.2 s, part catalogue 7.2 s, drag cubes
 10.9 s, part models 11.2 s) a player who does not wait at the menu pays.
