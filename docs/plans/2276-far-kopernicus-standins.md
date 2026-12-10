@@ -1,8 +1,8 @@
 # Plan 2276: FerramAerospaceResearch and Kopernicus stand-ins (the two gaps plan 2274 left open)
 
-**Status:** branch `2276-far-kopernicus-standins` (from `origin/main` 8f7d5ba7). One gap fixed (Kopernicus's "No main menu object!" lookup, which now
-finds its object). One gap not fixed (FAR's save NRE; the cause is narrowed but not confirmed). A new Kopernicus NRE is now visible, because the lookup
-no longer stops `MainMenuFixer` early; it is recorded as open.
+**Status:** branch `2276-far-kopernicus-standins` (from `origin/main` 8f7d5ba7). Kopernicus's "No main menu object!" is fixed: the stand-in finds its
+object, and its `MainMenuFixer.Start` no longer throws (plan 2276b, the Rotato). FAR's save NRE and exposure NRE are not fixed; the save cause is
+narrowed but not confirmed. The NRE warnings are at the baseline count (5), with "No main menu object" at 0.
 
 ## Problem
 
@@ -41,6 +41,11 @@ fresh `-saves`, `-content-settings` and `-game-settings` per run, `--max-fps 30`
 | `System.Exception` lines | 43 | 40 |
 | harness report `passed` | (report written) | `true` |
 
+Final (plan 2276b, after the Rotato; the clean run without probes): `No main menu object` 0; NRE warnings 5 (FAR save 3, exposure 2, `MainMenuFixer` 0);
+`System.Exception` lines 31; harness `passed: true`. The 5 match the baseline's origins one for one (see "The 3 extra warnings" below).
+
+The table above is the first version's (before the Rotato) and stays as the record of that step.
+
 Runs: baseline `before-r2`; after-fix `after-r2` (after a guard added at the stand-in spawn; the first after-fix run `after-r1` gave the same counts).
 The unnamed NRE warnings cannot be attributed from this log. The +3 NRE warnings are not explained by this plan; they may be the menu now reaching code
 that aborted before, but that is not shown.
@@ -63,12 +68,25 @@ draws no scene.
 
 Result: the six `No main menu object!` lines are gone (6 to 0).
 
-## Not fixed: `MainMenuFixer.Start` throws once
+## Fix 2 (plan 2276b): `MainMenuFixer.Start` no longer throws
 
-With the lookup satisfied, `MainMenuFixer.Start` throws `NullReferenceException` once per run (its stack is the top frame in the log). The code after the
-`Kerbin`/`MunPivot` lookup reads `PSystemManager.Instance.systemPrefab.rootBody`, `Kopernicus.Utility.FindBody` and the body's `scaledVersion`, and
-`CelestialBody.scaledBody`'s `ScaledSpaceOnDemand`. Which of these is null is not confirmed. It is recorded in `known-bugs.md` as open. Whether the
-bodies Kopernicus moves in the menu are right is not checked (the menu draws no scene).
+The NRE was at IL offset 630 (0x276) of `MainMenuFixer.Start`, found by a probe that reads `StackTrace(e, true).GetILOffset()` of the message's
+exception (no pdb needed). In the IL that is the statement after `Kerbin.GetComponent<Rotato>()`, which sets `rotato.speed` from the body's rotation
+period: the stock menu's Kerbin transform carries a `Rotato` (a spinning helper), and the stand-in's Kerbin had none, so the result was null. Fix: the
+stand-in's Kerbin gets a `Rotato` (`MainMenuArea` in `NativeModuleProvider.MainMenu.cs`). Start then runs to its end in the probe run and the clean run.
+The later reads (`scaledBody`, `systemPrefab.rootBody`, `FindBody`, `scaledVersion`, `Instantiate`) run only past that point, and no later failure was logged.
+
+## The 3 extra warnings (plan 2276b, line by line against the baseline)
+
+Each `System.NullReferenceException` warning is one of three origins. `Emit` prints a stack only for the first warning of an exception, so a repeat has
+no stack; its origin is the emitter path in the backtrace:
+
+- `SaveLiveScenarios` (through `Guard`), the FAR save: `FARDebugAndSettings.SaveConfigs` -> `MainThread.StartCoroutine`. Three per run, in the baseline
+  and in every fixed run.
+- `NoteFailure` for `VehicleExposure.OnDestroy` -> `Renderer.ReleaseUnmanagedResources`: two per run, one with its stack.
+- `NoteFailure` for `MainMenuFixer.Start`: appeared only with the stand-in (plan 2276's first version), two per run.
+
+The 3 extra warnings of the first version were the `MainMenuFixer.Start` failures, not an unknown source, and they are gone with the Rotato stand-in.
 
 ## Not fixed: FAR save NRE and exposure NRE
 
@@ -88,5 +106,5 @@ is not confirmed, and a wrong guess would hide a real `shuttingDown` teardown. T
 
 - FAR `MainThread.StartCoroutine` NRE on every save (FAR settings not saved): cause narrowed to a null `get_Instance` result, not confirmed.
 - FAR `VehicleExposure.OnDestroy` NRE in `Renderer.ReleaseUnmanagedResources`: not root-caused.
-- Kopernicus `MainMenuFixer.Start` NRE: new, once per run, the failing dereference not identified.
-- Five NRE warnings with no attributed origin in the after-fix log (three before).
+- The stand-in's Rotato is one member found by IL offset; the menu's other stand-in members (the areas' transforms, the scaled-space and body reads
+  after the Rotato) are not checked beyond "no later failure logged". The menu draws no scene, so the bodies' placement in the menu is not checked.

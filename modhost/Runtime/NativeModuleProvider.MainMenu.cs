@@ -30,7 +30,10 @@ public sealed partial class NativeModuleProvider
     {
         var area = new GameObject(name);
         area.transform.SetParent(parent.transform);
-        new GameObject("Kerbin").transform.SetParent(area.transform);
+        // Plan 2276b: the stock Kerbin carries a Rotato; MainMenuFixer.Start reads its speed (GetComponent<Rotato>() on Kerbin was null: the NRE at IL 630).
+        var kerbin = new GameObject("Kerbin");
+        kerbin.transform.SetParent(area.transform);
+        kerbin.AddComponent<Rotato>();
         new GameObject("MunPivot").transform.SetParent(area.transform);
         return area;
     }

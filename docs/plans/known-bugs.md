@@ -78,12 +78,6 @@ Also logged at each craft's `OnDestroy` and at quit: `FARAeroComponents.VehicleE
 
 ## P3 — cosmetic, rare, or waiting on the owner
 
-### Kopernicus's `MainMenuFixer.Start` throws `NullReferenceException` once per run (plan 2276) - [reported]
-
-The stand-in menu object (plan 2276) satisfies the lookup, so the "No main menu object!" lines are gone; `MainMenuFixer.Start` then throws once,
-after the `Kerbin`/`MunPivot` lookup. The dereference that is null is not identified (`systemPrefab.rootBody`, `Utility.FindBody`, the body's
-`scaledBody` `ScaledSpaceOnDemand`, or the stand-in's transforms). Its effect on the bodies is not checked.
-
 ### Kerbal Inventory System: the portrait's head is too large (plans 2128, 2236, 2237, 2239) - [diagnosed]
 
 The person's inventory portrait now shows the helmet and visor from the front, centred (plan 2239). The head fills the frame: its
