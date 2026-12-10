@@ -197,6 +197,18 @@ public partial class Boot
     /// </summary>
     private System.Collections.Generic.IEnumerable<LoadStep> ModStartSteps(double firstFraction, double span)
     {
+        // Plan 2253: a world that started before this (the boot load mirrors the bodies and starts the world in the install call) has no staged start left,
+        // but its terrain is still measured in the hub's one frame (3.5 to 5.9 s of a 59-folder set). Its terrain and biome maps are given here, a body a
+        // frame, so EnterModScene does not measure them again.
+        if (ExternalModules.Provider is IExternalStagedStart { WorldStarted: true } started && _session is not null)
+        {
+            var startedProvider = ExternalModules.Provider;
+            using (var terrain = started.SupplyTerrainSteps(() => _session?.SupplyExternalTerrain(startedProvider!)))
+                while (terrain.MoveNext())
+                    yield return new LoadStep(firstFraction + span * terrain.Current.Progress, ModStartText(terrain.Current), firstFraction + span);
+            _stagedTerrainSession = _session;
+            yield break;
+        }
         if (ExternalModules.Provider is not IExternalStagedStart { WorldStarted: false } staged || _boot?.StockBodiesConfigText is not { Length: > 0 } text)
             yield break;
         var slice = double.TryParse(System.Environment.GetEnvironmentVariable("PERIAPSIS_MOD_START_SLICE_MS"), System.Globalization.NumberStyles.Float,
@@ -276,6 +288,7 @@ public partial class Boot
             using (var terrain = staged.SupplyTerrainSteps(() => _session?.SupplyExternalTerrain(provider)))
                 foreach (var step in Slices(terrain))
                     yield return step;
+            _stagedTerrainSession = _session; // plan 2253: this session's terrain and biome maps are given (EnterModScene does not give them again)
             GD.Print($"[Periapsis] mod start: done in {clock.ElapsedMilliseconds} ms over {frames + 1} frames, longest {longest:F0} ms, longest gap between two texts {longestGap:F0} ms");
         }
         finally
@@ -315,6 +328,9 @@ public partial class Boot
     /// Plan 1624: the provider is given the system's bodies and their air from the stock body catalogue before the hub or editor scene starts, so mods'
     /// situation panels list the bodies and read real pressure and temperature (the flight gives its own each step).
     /// </summary>
+    /// <summary>Plan 2253: the session whose terrain and biome maps the start gave the provider (null before it runs).</summary>
+    private object? _stagedTerrainSession;
+
     private void SupplyModSceneBodies()
     {
         if (ExternalModules.Provider is not { } provider || _boot?.StockBodiesConfigText is not { Length: > 0 } text)
@@ -324,7 +340,10 @@ public partial class Boot
             _modSceneCatalogue ??= Periapsis.Sim.Config.BodyCatalogueConfig.Parse(text);
             provider.SupplySceneBodies(ModSceneBodyList());
             provider.SupplyAtmosphere(ExternalSceneBodies.Atmosphere(_modSceneCatalogue));
-            _session?.SupplyExternalTerrain(provider); // plan 1630: the hub's and editor's terrain, as the flight gives it
+            // Plan 1630: the hub's and editor's terrain, as the flight gives it. Plan 2253: the start gave this session's terrain already (ModStartSteps), and a
+            // second supply measures every body again (3 to 6 s, one frame); it is skipped then.
+            if (_session is null || !ReferenceEquals(_stagedTerrainSession, _session))
+                _session?.SupplyExternalTerrain(provider);
         }
         catch (Exception e)
         {

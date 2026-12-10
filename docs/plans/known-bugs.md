@@ -30,7 +30,7 @@ laps are in `docs/plans/2095-load-bootstrap-cost.md`, "On the mod branch"): whol
   planetary system's pieces and the menu's mods, each body's terrain, the biome maps; every frame names what then runs, and the frames are not held to the display's rate or the
   engine's cap during the mod start; the whole mod start is 11.0 to 11.7 s of the 30.3 to 31.0 s load). The stock bodies' colour maps (`ScaledSpaceTextures.For`, a BC7 decode of 2048 wide) are
   decoded on a worker from the install call on, but a body the worker has not reached is still decoded on the main thread: Laythe's map (1.6 to 1.8 s) is the frame that stays, on a busy machine
-  (plan 2230). Left in one frame, the longest first: then `EnterHub` (1.3 s, of it the provider's space-centre scene start about 1 s), ReStock's start
+  (plan 2230). Left in one frame, the longest first: then `EnterHub` (plan 2253: 2.9 to 5.1 s in a modded boot load, of it the provider's space-centre scene start `StartScene` 2.3 to 4.8 s, the rest under 0.1 s), ReStock's start
   0.44 s, the planetary-system addons' start 0.47 s (Kopernicus makes the planets), the menu's mods 0.3 s, Moho's map 0.4 s. A first scene that is not the hub (a flight or the
   editor started first) still starts the mods in one frame. 174 mod exceptions are logged during the start (`ReflectionTypeLoadException`, `Kopernicus.Templates` initialiser,
   `ICommAntenna`, `PQS.relativeTargetPosition`). Two of nine branch runs of plan 2099 had a 10 to 20 s stall inside one unit (a mod's start or the menu's mods; one run also doubled
