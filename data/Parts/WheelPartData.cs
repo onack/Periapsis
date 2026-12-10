@@ -89,6 +89,7 @@ public static class WheelPartData
         IReadOnlyList<PartDefinition> parts)
     {
         Guard.ThrowIfNull(parts);
+        ColliderWheelPrewarm?.Invoke(parts); // Plan 2240: the mod layer may read the parts' wheel models ahead (the same specs, in parallel)
 
         var byName = new Dictionary<string, WheelSpec>(StringComparer.Ordinal);
 
@@ -289,6 +290,12 @@ public static class WheelPartData
     /// values (radius, travel, spring, torques) follow the collider each step. Null by default: a build without the layer has no such wheels.
     /// </summary>
     public static Func<PartDefinition, WheelSpec?>? ColliderWheelSource { get; set; }
+
+    /// <summary>
+    /// Plan 2240: called by <see cref="BuildByPartName"/> with the part list before the parts are parsed, so that the native mod layer can read the
+    /// models of the parts that may carry a collider in parallel (its results are the ones <see cref="ColliderWheelSource"/> gives). Null by default.
+    /// </summary>
+    public static Action<IReadOnlyList<PartDefinition>>? ColliderWheelPrewarm { get; set; }
 
     /// <summary>
     /// Parse wheel kind from the wheelType config value.

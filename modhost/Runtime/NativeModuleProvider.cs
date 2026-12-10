@@ -91,6 +91,7 @@ public sealed partial class NativeModuleProvider : IExternalModuleProvider, IExt
         KerbalFigureDataDirectory = Path.Combine(installRoot, "KSP_x64_Data");
         // Plan 1799: a part whose wheel is a mod's WheelCollider gets its wheel spec from this layer (the sim's wheel contact reads it).
         WheelPartData.ColliderWheelSource = ColliderWheelOf;
+        WheelPartData.ColliderWheelPrewarm = PrewarmColliderWheels; // Plan 2240: the wheel data lap reads the candidates' models in parallel
         // Plan 1642: with a plugin root the mods' working folder is that root too (a mod writing a relative path writes into the copy, not the install).
         GameHooks.StockGameData = _gameData; // plan 1653: before any mod walks the database root
         // Plan 1781: no list given means the override, else no mods (the head passes the enabled set through InstallIfEnabled).
@@ -2885,17 +2886,71 @@ public sealed partial class NativeModuleProvider : IExternalModuleProvider, IExt
     {
         if (_colliderWheels.TryGetValue(definition, out var held))
             return held.Spec;
-        WheelSpec? spec = null;
-        // Plan 2101: a part with the stock wheel module is a stock wheel, its spec the config's (WheelPartData.TryParseWheel). A mod module on it that is no
-        // wheel (TweakScale's, on every stock gear) must not make the model's stand-in WheelCollider (spring 0) the wheel's live drive.
-        if (!definition.SourceNode.Nodes.Any(n => n.Name == "MODULE" && n.GetValues("name") is { Count: > 0 } stock && stock[0].Trim() == "ModuleWheelBase")
-            && definition.SourceNode.Nodes.Any(n => n.Name == "MODULE" && n.GetValues("name") is { Count: > 0 } names && SuppliesModule(names[0].Trim())))
-        {
-            if (WheelColliderSpec.TryFind(ModelRoots(definition), out var collider, out var down, out var name))
-                spec = WheelColliderSpec.Build(name, collider, down);
-        }
+        var spec = IsColliderWheelCandidate(definition) ? ColliderWheelFromModel(definition) : null;
         _colliderWheels.AddOrUpdate(definition, new WheelSpecHolder { Spec = spec });
         return spec;
+    }
+
+    /// <summary>
+    /// Plan 2240: whether <paramref name="definition"/> can carry a mod's WheelCollider at all: no stock wheel module (plan 2101: a stock wheel's spec is the
+    /// config's, and a mod module on a stock gear that is no wheel must not make the model's stand-in collider the wheel's drive), and one of its modules
+    /// is a DLL's. Only these parts read their model. Asks the loader, so it runs on the calling thread.
+    /// </summary>
+    private bool IsColliderWheelCandidate(PartDefinition definition, Dictionary<string, bool>? supplied = null)
+    {
+        if (definition.SourceNode.Nodes.Any(n => n.Name == "MODULE" && n.GetValues("name") is { Count: > 0 } stock && stock[0].Trim() == "ModuleWheelBase"))
+            return false;
+        // Plan 2240: a pass over many parts asks each module name once (the answer does not change while the loader is loaded).
+        bool Supplies(string moduleName)
+        {
+            if (supplied is null)
+                return SuppliesModule(moduleName);
+            if (!supplied.TryGetValue(moduleName, out var known))
+                supplied[moduleName] = known = SuppliesModule(moduleName);
+            return known;
+        }
+        return definition.SourceNode.Nodes.Any(n => n.Name == "MODULE" && n.GetValues("name") is { Count: > 0 } names && Supplies(names[0].Trim()));
+    }
+
+    /// <summary>
+    /// Plan 2240: the spec of the first WheelCollider in the part's model, or null. Reads the model files (<see cref="ModelRoots"/>) and touches no
+    /// loader state, so several parts may be read on threads of their own (<see cref="PrewarmColliderWheels"/>).
+    /// </summary>
+    private WheelSpec? ColliderWheelFromModel(PartDefinition definition) =>
+        WheelColliderSpec.TryFind(ModelRoots(definition), out var collider, out var down, out var name)
+            ? WheelColliderSpec.Build(name, collider, down)
+            : null;
+
+    /// <summary>
+    /// Plan 2240: reads the wheel specs of <paramref name="definitions"/> before their first use. The session's wheel data lap called
+    /// <see cref="ColliderWheelOf"/> for each part in turn, and each candidate's model was read one after another (4.7 to 5.1 s on the modded copy,
+    /// 1,466 definitions). The candidate test runs here, in order; the candidates' models are then read on the thread pool, and each result is kept per
+    /// definition as <see cref="ColliderWheelOf"/> would keep it. A definition already answered is left as it is.
+    /// </summary>
+    public void PrewarmColliderWheels(IReadOnlyList<PartDefinition> definitions)
+    {
+        var start = System.Diagnostics.Stopwatch.GetTimestamp();
+        var pending = new List<PartDefinition>();
+        var supplied = new Dictionary<string, bool>(StringComparer.Ordinal);
+        using (var installScope = new InstallFolderScope(_installRoot)) // one folder change for the pass (the per-call scopes nest inside it)
+        {
+            foreach (var definition in definitions)
+            {
+                if (_colliderWheels.TryGetValue(definition, out _))
+                    continue;
+                if (IsColliderWheelCandidate(definition, supplied))
+                    pending.Add(definition);
+                else
+                    _colliderWheels.AddOrUpdate(definition, new WheelSpecHolder { Spec = null });
+            }
+        }
+        var candidatesMs = System.Diagnostics.Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+        var specs = new WheelSpec?[pending.Count];
+        Parallel.For(0, pending.Count, i => specs[i] = ColliderWheelFromModel(pending[i]));
+        for (var i = 0; i < pending.Count; i++)
+            _colliderWheels.AddOrUpdate(pending[i], new WheelSpecHolder { Spec = specs[i] });
+        var totalMs = System.Diagnostics.Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+        Log?.Invoke("Info", $"wheel models: {definitions.Count} definitions, {pending.Count} candidates (candidate test {candidatesMs:F0} ms), models read in {totalMs - candidatesMs:F0} ms, {specs.Count(s => s is not null)} with a wheel collider");
     }
 
     private readonly Dictionary<string, bool> _wheelBrakeEngaged = new(StringComparer.Ordinal);
