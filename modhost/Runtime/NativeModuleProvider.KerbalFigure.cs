@@ -75,6 +75,115 @@ public sealed partial class NativeModuleProvider
         if (model is not null)
             BuildFigureNode(assets, model, "", figure.transform, shown: true, helmetPieces);
         FigureHelmetPieces.AddOrUpdate(figure, helmetPieces);
+        CentreHeadOnPortrait(figure, helmetPieces);
+        FigureFrameDiagnostic(part, figure);
+    }
+
+    /// <summary>The height of the centre line of KIS's portrait camera above the stand-in part (its local (0, 0.35, 0.7), the pose plan 2236 read from KIS's IL).</summary>
+    internal const float PortraitCentreHeight = 0.35f;
+
+    /// <summary>
+    /// Plan 2239: KIS frames the person's portrait for a head on the camera's centre line (local (0, 0.35, 0.7), looking back along -Z, orthographic half height
+    /// 0.35, so the picture spans 0 to 0.7 m high). The walking figure's origin is at its hips (its feet are about 0.26 m below it), so its head sat in the top of
+    /// the frame and the face was cut. The figure moves so the centre of its head pieces (the helmet and the visor, in the figure's own frame) is on that line:
+    /// height <see cref="PortraitCentreHeight"/>, and x and z 0 (the head's centre about 0.7 m in front of the camera, between its near and far planes).
+    /// The stand-in's other pictures and bones are not moved: the figure is a child of the part, and only its own offset changes.
+    /// </summary>
+    private static void CentreHeadOnPortrait(GameObject figure, List<GameObject> helmetPieces)
+    {
+        var lo = new Vector3(float.PositiveInfinity, float.PositiveInfinity, float.PositiveInfinity);
+        var hi = new Vector3(float.NegativeInfinity, float.NegativeInfinity, float.NegativeInfinity);
+        foreach (var piece in helmetPieces)
+        {
+            if (piece.GetComponent<MeshFilter>()?.sharedMesh?.vertices is not { Length: > 0 } verts)
+                continue;
+            foreach (var v in verts)
+            {
+                var q = v;
+                for (var cur = piece.transform; cur != null && cur != figure.transform; cur = cur.parent)
+                    q = cur.localPosition + cur.localRotation * Vector3.Scale(cur.localScale, q);
+                lo = Vector3.Min(lo, q);
+                hi = Vector3.Max(hi, q);
+            }
+        }
+        if (lo.x > hi.x)
+            return; // no head piece in the figure (a model without one is left where the file puts it)
+        var centre = (lo + hi) * 0.5f;
+        figure.transform.localPosition = new Vector3(-centre.x, PortraitCentreHeight - centre.y, -centre.z);
+    }
+
+    /// <summary>
+    /// Plan 2239: with <c>PERIAPSIS_CAMERA_DIAG=1</c>, one line per built figure: where each drawn node sits in the stand-in part's frame (the camera's frame
+    /// too: a KIS portrait camera is a child of the part), so the portrait's view can be checked against the figure. Each origin is walked up its own local
+    /// transforms (position, rotation, scale), not read through the world transform.
+    /// </summary>
+    private static void FigureFrameDiagnostic(Part part, GameObject figure)
+    {
+        var sink = Periapsis.ModHost.Native.Engine.EngineRuntime.Current?.LogSink;
+        if (!CameraRaster.Diagnostics || sink is null)
+            return;
+        var root = part.transform;
+        var nodes = new List<string>();
+        var bounds = new List<string>();
+        void Visit(Transform t)
+        {
+            if (t.GetComponent<MeshRenderer>() != null)
+            {
+                var p = PartFrame(t, root);
+                nodes.Add($"{t.name} ({p.x:0.000},{p.y:0.000},{p.z:0.000})");
+                if (t.name is "helmet" or "visor" or "headMesh02" or "body01" && t.GetComponent<MeshFilter>()?.sharedMesh is { } mesh && mesh.vertices is { Length: > 0 } verts)
+                {
+                    var lo = new Vector3(float.PositiveInfinity, float.PositiveInfinity, float.PositiveInfinity);
+                    var hi = new Vector3(float.NegativeInfinity, float.NegativeInfinity, float.NegativeInfinity);
+                    foreach (var v in verts)
+                    {
+                        var q = v;
+                        for (var cur = t; cur != null && cur != root; cur = cur.parent)
+                            q = cur.localPosition + cur.localRotation * Vector3.Scale(cur.localScale, q);
+                        lo = Vector3.Min(lo, q);
+                        hi = Vector3.Max(hi, q);
+                    }
+                    bounds.Add($"{t.name} x {lo.x:0.000}..{hi.x:0.000} y {lo.y:0.000}..{hi.y:0.000} z {lo.z:0.000}..{hi.z:0.000}");
+                }
+            }
+            for (var i = 0; i < t.childCount; i++)
+                Visit(t.GetChild(i));
+        }
+        Visit(figure.transform);
+        var bones = new List<string>();
+        foreach (var (name, _) in KerbalBones)
+            if (root.Find(name) is { } bone)
+            {
+                var b = PartFrame(bone, root);
+                bones.Add($"{name} ({b.x:0.000},{b.y:0.000},{b.z:0.000})");
+            }
+        var rootEuler = root.localEulerAngles;
+        var rootScale = root.localScale;
+        sink(Periapsis.ModHost.Native.Engine.LogKind.Info,
+            $"[camera-diag] figure of part '{part.name}' euler ({rootEuler.x:0.#},{rootEuler.y:0.#},{rootEuler.z:0.#}) scale ({rootScale.x:0.###},{rootScale.y:0.###},{rootScale.z:0.###}); "
+            + $"bones [{string.Join(", ", bones)}]; drawn nodes, origins in the part's frame [{string.Join(", ", nodes)}]; vertex bounds in the part's frame [{string.Join("; ", bounds)}]");
+        // The part's own children (the stock model and the bones), with their local transforms: where the stock helmet ("octoBody") sits and turns.
+        var children = new List<string>();
+        for (var i = 0; i < root.childCount && children.Count < 40; i++)
+        {
+            var c = root.GetChild(i);
+            if (c == figure.transform)
+                continue;
+            var lp = c.localPosition;
+            var le = c.localEulerAngles;
+            var ls = c.localScale;
+            children.Add($"{c.name} ({lp.x:0.000},{lp.y:0.000},{lp.z:0.000}) euler ({le.x:0.#},{le.y:0.#},{le.z:0.#}) scale ({ls.x:0.###},{ls.y:0.###},{ls.z:0.###}) x{c.childCount}");
+        }
+        sink(Periapsis.ModHost.Native.Engine.LogKind.Info, $"[camera-diag] part '{part.name}' children [{string.Join(", ", children)}]");
+    }
+
+    /// <summary>A transform's origin in <paramref name="part"/>'s frame, by walking its local transforms up the chain.</summary>
+    private static Vector3 PartFrame(Transform t, Transform part)
+    {
+        var p = Vector3.zero;
+        for (var cur = t; cur != null && cur != part; cur = cur.parent)
+            p = cur.localPosition + cur.localRotation * Vector3.Scale(cur.localScale, p);
+        return p;
     }
 
     /// <summary>

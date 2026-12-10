@@ -1235,6 +1235,10 @@ public sealed class NativePartHost
         foreach (var filter in icon.GetComponentsInChildren<MeshFilter>())
             if (filter.sharedMesh is { } mesh)
                 UnityEngine.CameraRaster.MeshParts.AddOrUpdate(mesh, partName);
+        // Plan 2239: the original's icon is an asset, not an object of the scene, so no camera of the scene draws it. Here it sat at the world origin on layer 0,
+        // and KIS's portrait camera (every layer) drew the pod's octagonal shell 1 m in front of it: the grey octagon. Inactive, as the asset is; a copy made
+        // from it is active when its maker activates it.
+        icon.SetActive(false);
         return icon;
     }
 

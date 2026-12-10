@@ -273,7 +273,7 @@ namespace UnityEngine
                     (sx[i], sy[i]) = ToPixel(v);
                 }
                 if (notes)
-                    drawn.Add($"{go.name}@{go.layer} {verts.Length} verts, view x {minV.x:0.###}..{maxV.x:0.###} y {minV.y:0.###}..{maxV.y:0.###} z {minV.z:0.###}..{maxV.z:0.###}");
+                    drawn.Add($"{go.name}@{go.layer} {verts.Length} verts under '{PathOf(go.transform)}', view x {minV.x:0.###}..{maxV.x:0.###} y {minV.y:0.###}..{maxV.y:0.###} z {minV.z:0.###}..{maxV.z:0.###}");
                 // The lights on this renderer's layer (a light's culling mask), as this renderer is lit.
                 var lit = new List<ViewLight>();
                 foreach (var l in lights)
@@ -470,6 +470,15 @@ namespace UnityEngine
         /// Plan 2236: a diagnostic line into the run's log, through the engine runtime's log sink (the one the modhost's own messages use; stderr is not in the
         /// harness log file). Without a runtime, stderr.
         /// </summary>
+        /// <summary>Plan 2239: a transform's name path from its root (<c>part/model/octoBody</c>), for the diagnostic's drawn list.</summary>
+        private static string PathOf(Transform t)
+        {
+            var path = t.name;
+            for (var p = t.parent; p != null; p = p.parent)
+                path = p.name + "/" + path;
+            return path;
+        }
+
         private static void DiagnosticLine(string text)
         {
             if (Periapsis.ModHost.Native.Engine.EngineRuntime.Current?.LogSink is { } sink)

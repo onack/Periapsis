@@ -39,3 +39,9 @@ is in `known-bugs.md` and `backlog/modded-startup-log-clean.md`.
   rename dialog, its name field has the keyboard) and leave it open. Then get out with Go EVA and press Tab: tell whether the original opens
   the kerbal's inventory window with the dialog still up, or only after you close it. The head holds every key while a text field has the
   keyboard, so Tab does nothing until the dialog closes (`docs/plans/2235-kis-tab-key.md`; the harness closes the dialog after the press).
+
+- **The person's portrait framing against the original (plan 2239).** Build a stock pod with a kerbal, get out with Go EVA, open the
+  kerbal's inventory (Tab, or the backpack key). The portrait in the window should now show the kerbal's helmet and visor from the front,
+  centred. Compare with the original's window at the same zoom: tell how big the head is in the portrait (the head here fills about
+  85 % of the picture's width), whether the face shows through the visor from the front, and whether the original's head sits at the
+  picture's centre. A smaller head in the original points at the figure's scale, not the camera (`known-bugs.md`, "the person's portrait").
