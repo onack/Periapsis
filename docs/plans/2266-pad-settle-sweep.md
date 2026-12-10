@@ -1,7 +1,7 @@
 # 2266: pad and runway settle sweep (every stock craft, 30 s, no input)
 
 **Status:** done as a measurement. The sweep is in place; no product change. Branch `2266-pad-settle-sweep`, not pushed.
-**Fixes:** known-bugs "stock craft tip over on the pad" was never on main; the entry is added as open (P2), see below.
+**Fixes:** none. Adds the open P2 known-bugs entry that plan 2255's commit pointed to.
 
 ## Question
 
@@ -46,8 +46,10 @@ un-skip. The game path (this sweep) has Kerbal 1 upright.
 
 ## Checks
 
-- `dotnet build tests/Periapsis.Sim.Tests` and the sweep test: 0 warnings, one passing test (`PadSettleSweepTests`, install-backed).
-- Quick tier, LandedHold/Pad/Runway filter, godot build: see the report.
+- Quick tier (`dotnet test Periapsis.sln --filter "Tier!=Install&Tier!=Slow"`): three Passed! lines, Data 1064, ModHost.Native 690 (8 skipped), Sim 5471; 0 failed.
+- `FullyQualifiedName~LandedHold|~Pad|~Runway` with `PERIAPSIS_KSP_INSTALL` set: 202 of 202 passed, 0 failed.
+- `godot/Periapsis.Godot.csproj` build: 0 warnings, 0 errors.
+- Sweep (`PadSettleSweepTests`, install-backed): one passing test, the 55 of 59 table above.
 
 ## Open
 

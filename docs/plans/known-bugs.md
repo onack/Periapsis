@@ -28,6 +28,14 @@ None open.
 
 ## P2 — slow or wrong, met often
 
+### Stock craft rest tilted after spawning on the pad or runway (plan 2266) - [open]
+
+Game path, current main, stock install: 55 of 59 stock craft are upright 30 s after spawn (`2266-pad-settle-sweep.md`). Four are not:
+AeroEquus on the pad (7.8 degrees final), and M2X ESTOC (16.5), M2X Zephyr (20.1) and Satellite Launcher (6.2) on the runway. Each reaches
+its tilt within 1 to 5 s and holds it. The flat deck is not the cause (identical numbers with one flat deck box). Not checked: whether a
+non-ground facility collider read as a roof sends these craft to the legacy rigid hold (plan 544 path). Whether the original keeps
+them upright is unknown; an owner check in the shipped game would settle it.
+
 ### Linux: five install-free tests fail (plan 2265) - [diagnosed]
 ADR-015 says Linux is supported, but on `ubuntu-latest` (GitHub run 48628542016) five tests fail that pass on Windows:
 - `NamedSave532Tests.Sanitize_gives_a_safe_file_name` ("mun: orbit?" gives "mun_ orbit?"): `sim/Save/SavePointNames.cs` uses `Path.GetInvalidFileNameChars()`, which on Linux lacks `:` and `?`, so a save name differs by OS.
