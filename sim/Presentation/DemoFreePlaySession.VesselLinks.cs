@@ -318,6 +318,66 @@ public sealed partial class DemoFreePlaySession : IExternalVesselLinks
     private bool LinkedToPrimary(int index) =>
         _vesselLinks.Count > 0 && index != PrimaryVesselIndex && World.Vessels.Count > PrimaryVesselIndex && VesselLinkJoins(_vesselLinks, PidOf(PrimaryVesselIndex), PidOf(index));
 
+    /// <summary>
+    /// Plan 2252: whether a link holds two neighbours (neither the controlled craft) that are both in the load range of it. Such a pair is in physics
+    /// while no rails warp runs (<see cref="MaintainNearbyPhysics"/> unpacks both; the rails branch packs both), so its rope acts between two ends in
+    /// physics. The controlled craft is then in physics too: its coasting path runs the neighbours' step only from the powered path.
+    /// </summary>
+    private bool LinkedNeighbourPairInLoad()
+    {
+        if (_vesselLinks.Count == 0 || World.Vessels.Count <= PrimaryVesselIndex || !TryGetPrimaryRelativeState(out var self, out var body))
+            return false;
+        var primary = PidOf(PrimaryVesselIndex);
+        foreach (var link in _vesselLinks)
+            if (IsNeighbourLink(link, primary) && link.PidB is { } other && NeighbourPairWithinLoad(NeighbourDistance(link.PidA, self.Position, body.Id),
+                NeighbourDistance(other, self.Position, body.Id), ExternalModules.LoadRangeMetres))
+                return true;
+        return false;
+    }
+
+    /// <summary>Plan 2252: whether neighbour vessel <paramref name="index"/> is kept in physics with its rope partner (<see cref="LinkedNeighbourPairInLoad"/>).</summary>
+    private bool NeighbourKeptInLoad(int index, Vec3 self, int bodyId)
+    {
+        if (_vesselLinks.Count == 0 || index == PrimaryVesselIndex || index >= World.Vessels.Count || World.Vessels.Count <= PrimaryVesselIndex)
+            return false;
+        var pid = World.Vessels[index].Pid;
+        var primary = PidOf(PrimaryVesselIndex);
+        foreach (var link in _vesselLinks)
+        {
+            if (!IsNeighbourLink(link, primary) || pid is null)
+                continue;
+            var other = link.PidA == pid ? link.PidB : link.PidB == pid ? link.PidA : null;
+            if (other is not null && NeighbourPairWithinLoad(NeighbourDistance(pid, self, bodyId), NeighbourDistance(other, self, bodyId), ExternalModules.LoadRangeMetres))
+                return true;
+        }
+        return false;
+    }
+
+    /// <summary>Plan 2252: the distance (m) of vessel <paramref name="pid"/> from <paramref name="self"/> in body <paramref name="bodyId"/>; infinity when it is not on that body.</summary>
+    private double NeighbourDistance(string pid, Vec3 self, int bodyId)
+    {
+        var index = IndexOfPid(pid);
+        if (index < 0 || World.Vessels[index].Vessel.DominantBodyId != bodyId || !TryRelativePosition(pid, out _, out var at))
+            return double.PositiveInfinity;
+        return (at - self).Magnitude;
+    }
+
+    /// <summary>Plan 2252: whether a rope keeps the controlled craft or a neighbour pair in physics now (the one rule the powered path, the rails entry and the rate use).</summary>
+    private bool LinkKeepsPhysics() => PrimaryLinkedToVessel() || LinkedNeighbourPairInLoad();
+
+    /// <summary>
+    /// Plan 2252: whether <paramref name="link"/> joins two vessels, neither of them the controlled craft (<paramref name="primaryPid"/>). Such a link is a
+    /// neighbour pair: it keeps both in physics while they are in the load range, and none of it runs while the controlled craft is elsewhere.
+    /// </summary>
+    internal static bool IsNeighbourLink(VesselLink link, string? primaryPid) =>
+        !string.IsNullOrEmpty(primaryPid) && link.PidA.Length > 0 && link.PidB is { Length: > 0 } other && link.PidA != primaryPid && other != primaryPid;
+
+    /// <summary>
+    /// Plan 2252: whether a neighbour pair is in the load range: both distances from the controlled craft (m) within <paramref name="loadRange"/>. The pair is
+    /// kept or packed as one, so a neighbour whose partner is out of range is out of range too.
+    /// </summary>
+    internal static bool NeighbourPairWithinLoad(double distanceA, double distanceB, double loadRange) => distanceA <= loadRange && distanceB <= loadRange;
+
     /// <summary>Plan 2247: whether a rope in <paramref name="links"/> has vessel <paramref name="pid"/> at one end and another vessel at the other (no anchor).</summary>
     internal static bool VesselLinkJoinsAnyVessel(IEnumerable<VesselLink> links, string? pid)
     {

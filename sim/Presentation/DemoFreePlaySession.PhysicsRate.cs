@@ -99,8 +99,8 @@ public sealed partial class DemoFreePlaySession
             PartAnimating: _deployMovingInStep,
             // Plan 1696: an engine that gave thrust in the last step (the flag the burn's own readouts read; one comparison, no part scan).
             ThrustActive: IsThrusting,
-            // Plan 2247: a rope to another vessel keeps both in physics (the rope acts only between two ends in physics).
-            LinkedToVessel: PrimaryLinkedToVessel());
+            // Plan 2247: a rope to another vessel keeps both in physics (the rope acts only between two ends in physics). Plan 2252: so does a rope between two neighbours in the load range.
+            LinkedToVessel: LinkKeepsPhysics());
     }
 
     private static bool AnyRcsFiring(double[]? duty)

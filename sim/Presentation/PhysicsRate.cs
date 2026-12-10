@@ -64,7 +64,7 @@ public enum PhysicsRateReason
 /// <param name="RoboticsMoving">A servo moved or a rotor spins in the last step (plan 1495).</param>
 /// <param name="PartAnimating">A deploy clip advanced in the last step (plan 1543).</param>
 /// <param name="ThrustActive">An engine produced thrust in the last step (plan 1696): a steady burn holds the high rate for as long as it lasts.</param>
-/// <param name="LinkedToVessel">The controlled craft is joined by a rope to another vessel (plan 2247).</param>
+/// <param name="LinkedToVessel">The controlled craft is joined by a rope to another vessel (plan 2247), or two neighbours joined by a rope are in the load range (plan 2252).</param>
 public readonly record struct PhysicsRateInputs(
     bool SurfaceContact = false,
     bool NearSurface = false,

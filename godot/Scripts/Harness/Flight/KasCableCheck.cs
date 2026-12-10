@@ -48,6 +48,7 @@ public sealed partial class KasCableCheck
     /// <summary>The picture's time: 4 s, or <c>PERIAPSIS_KAS_SHOT_SECONDS</c> (plan 1770: a longer run shows whether the rope settles).</summary>
     public static readonly double ShotAtSeconds = double.TryParse(System.Environment.GetEnvironmentVariable("PERIAPSIS_KAS_SHOT_SECONDS"),
         NumberStyles.Float, CultureInfo.InvariantCulture, out var shot) && shot > LinkAtSeconds + 2.0 ? shot
+        : Environment.GetEnvironmentVariable("PERIAPSIS_KAS_NEIGHBOUR") == "1" ? 60.0 // plan 2252: the switch, drift, pull back and round trip
         : Environment.GetEnvironmentVariable("PERIAPSIS_KAS_EVA") == "1" ? 36.0 : 20.0; // plan 2125: the person's walk with the connector takes longer
 
     /// <summary>
@@ -525,10 +526,13 @@ public sealed partial class KasCableCheck
             _yanked = true;
             MovePort(StrutMode ? StrutYankMetres : YankMetres);
         }
+        if (NeighbourMode)
+            DriveNeighbour(simSeconds);
         if ((StrutMode || OrbitMode) && RoundTripMode && _linked)
             DriveRoundTrip(simSeconds);
         // Plan 2245: once the round trip is over, the port drifts out in orbit to the strut's yank length: the stretched link is what puts the pair back into physics.
-        if (OrbitMode && RoundTripMode && _linked && _roundTripPhase == 4 && !_drifted)
+        // Plan 2252: the neighbour run drifts the port itself (DriveNeighbour), before the round trip.
+        if (OrbitMode && !NeighbourMode && RoundTripMode && _linked && _roundTripPhase == 4 && !_drifted)
         {
             _drifted = true;
             _driftAt = simSeconds;
@@ -649,6 +653,23 @@ public sealed partial class KasCableCheck
     private double _driftAt = -1, _nextDriftLog;
 
     /// <summary>
+    /// Plan 2252 (<c>PERIAPSIS_KAS_NEIGHBOUR=1</c>, with the orbit pair and <c>PERIAPSIS_KAS_ROUNDTRIP=1</c>): the winch pair is two neighbours, not the
+    /// controlled craft. A third craft is added in the orbit (<see cref="NeighbourThirdMetres"/> ahead of the winch), control moves to it, the port is drifted
+    /// out, the pair pulls back toward rest with no craft of the pair controlled, and only then does the round trip (rails warp, back to 1x) start.
+    /// </summary>
+    public static readonly bool NeighbourMode = OrbitMode && Environment.GetEnvironmentVariable("PERIAPSIS_KAS_NEIGHBOUR") == "1";
+    /// <summary>Plan 2252: the third craft's distance ahead of the winch along the track (m): inside the load range and the unpack range of the pair.</summary>
+    public const double NeighbourThirdMetres = 150.0;
+    /// <summary>Plan 2252: control moves to the third craft this long after the link.</summary>
+    public const double NeighbourSwitchAfterSeconds = 3.0;
+    /// <summary>Plan 2252: the port drifts out this long after the switch.</summary>
+    public const double NeighbourDriftAfterSeconds = 3.0;
+    /// <summary>Plan 2252: the pull back is measured this long after the drift (the rope draws the port back to rest by then).</summary>
+    public const double NeighbourPullBackSeconds = 10.0;
+    private bool _switched, _pulledBack, _holdsLogged;
+    private double _switchedAt = -1, _holdsAt = -1;
+
+    /// <summary>
     /// Plan 2245: moves the port along the orbit until it is <see cref="StrutYankMetres"/> from the controlled craft (its elements' mean anomaly advanced, the
     /// same semi-major axis, so the pair stays in one orbit). The rope is stretched by the drift, which takes the controlled craft into physics
     /// (<c>VesselLinkStretchedFor</c>), so the link is measured on the physics side after the rails trip.
@@ -665,12 +686,12 @@ public sealed partial class KasCableCheck
         var n = Math.Sqrt(body.Mu / (a * a * a));
         var now = _session.UniversalTime;
         var meanNow = el.MeanAnomaly + n * (now - el.Epoch);
-        var gap = SeparationOf(DemoFreePlaySession.PrimaryVesselIndex, _portIndex);
+        var gap = SeparationOf(_pairA, _portIndex);
         var moved = el with { MeanAnomaly = meanNow + (OrbitDriftMetres - gap) / a, Epoch = now };
         world.ReplaceVessel(_portIndex, new Periapsis.Sim.Vessel.RailsVessel(port.DominantBodyId, moved, now, port.Name));
         // Plan 2247: the port is in physics (the rope keeps it there), and its physics state would ignore the record moved above: its next unpack reads the record.
         _session.ForgetNeighbourPhysics(_portIndex);
-        var keys = $"primary key {_session.ExternalVesselKey(DemoFreePlaySession.PrimaryVesselIndex)[^6..]}, port key {_session.ExternalVesselKey(_portIndex)[^6..]}";
+        var keys = $"winch key {_session.ExternalVesselKey(_pairA)[^6..]}, port key {_session.ExternalVesselKey(_portIndex)[^6..]}";
         _log($"[Periapsis.Godot] kas-drift: {keys}; pack changes so far: {string.Join("; ", (ExternalModules.Provider as NativeModuleProvider)?.PackChangeLog ?? new List<string>())}");
         _log($"[Periapsis.Godot] kas-drift: port moved along the orbit from {gap:F3} m to {OrbitDriftMetres:F1} m apart; links {_session.VesselLinks.Count}, "
             + $"rest {(_session.VesselLinks.Count > 0 ? _session.VesselLinks[0].Tether.RestLength.ToString("F3", CultureInfo.InvariantCulture) : "NaN")} m");
@@ -690,7 +711,7 @@ public sealed partial class KasCableCheck
 
     private void DriveRoundTrip(double simSeconds)
     {
-        if (_roundTripPhase == 0 && simSeconds >= Math.Max(RoundTripAtSeconds, _linkedAt + 2.0) && _yanked)
+        if (_roundTripPhase == 0 && simSeconds >= Math.Max(RoundTripAtSeconds, _linkedAt + 2.0) && _yanked && (!NeighbourMode || _pulledBack))
         {
             var clamped = _session.ClampWarpRate(RoundTripWarp);
             _roundTripStartUt = _session.UniversalTime;
@@ -720,6 +741,80 @@ public sealed partial class KasCableCheck
             _roundTripPhase = 4;
             _log($"[Periapsis.Godot] kas-roundtrip: still on rails {RoundTripPhysicsWaitSeconds:F0} s after the warp dropped to 1x: {LinkState()}");
         }
+    }
+
+    /// <summary>
+    /// Plan 2252: the neighbour run. The third craft is added and control moves to it (the pair's indices follow the switch), the port is drifted out,
+    /// and the pull back is logged; the holds check follows the round trip (phase 4) five seconds on.
+    /// </summary>
+    private void DriveNeighbour(double simSeconds)
+    {
+        if (!_linked || !_yanked)
+            return;
+        if (!_switched && simSeconds >= _linkedAt + NeighbourSwitchAfterSeconds)
+        {
+            _switched = true;
+            _switchedAt = simSeconds;
+            var third = AddOrbitNeighbour();
+            if (third < 0)
+            {
+                _log("[Periapsis.Godot] kas-neighbour: the third craft was not added in orbit");
+                return;
+            }
+            var winchPid = _session.World.Vessels[_pairA].Pid;
+            var portPid = _session.World.Vessels[_portIndex].Pid;
+            var refusal = _session.SwitchControlTo(third);
+            _pairA = IndexOfPid(winchPid);
+            _pairB = IndexOfPid(portPid);
+            _portIndex = _pairB;
+            _log($"[Periapsis.Godot] kas-neighbour: control switched to the third craft (index {third}): {(refusal ?? "accepted")}; winch index {_pairA}, port index {_pairB}, "
+                + $"controlled craft {(_session.PrimaryPhysics is null ? "rails" : "physics")}, {LinkState()}");
+        }
+        if (_switched && !_drifted && simSeconds >= _switchedAt + NeighbourDriftAfterSeconds)
+        {
+            _drifted = true;
+            _driftAt = simSeconds;
+            DriftPortInOrbit();
+        }
+        if (_drifted && !_pulledBack && simSeconds >= _driftAt + NeighbourPullBackSeconds)
+        {
+            _pulledBack = true;
+            _log($"[Periapsis.Godot] kas-neighbour: {NeighbourPullBackSeconds:F0} s after the drift: {LinkState()}, controlled craft {(_session.PrimaryPhysics is null ? "rails" : "physics")}");
+        }
+        if (_roundTripPhase == 4 && _holdsAt < 0)
+            _holdsAt = simSeconds;
+        if (_holdsAt >= 0 && !_holdsLogged && simSeconds >= _holdsAt + 5.0)
+        {
+            _holdsLogged = true;
+            var rest = _session.VesselLinks.Count > 0 ? _session.VesselLinks[0].Tether.RestLength : double.NaN;
+            var apart = Separation();
+            var holds = _session.VesselLinks.Count > 0 && Math.Abs(apart - rest) < 0.75; // the link measures between its anchors, the separation between the craft's centres
+            _log($"[Periapsis.Godot] kas-neighbour: {(holds ? "HOLDS" : "FAILS")} 5 s after the round trip: apart {apart.ToString("F3", CultureInfo.InvariantCulture)} m, "
+                + $"link rest {rest.ToString("F3", CultureInfo.InvariantCulture)} m, {LinkState()}");
+        }
+    }
+
+    /// <summary>Plan 2252: a probe core (the third craft) in the winch pair's orbit, <see cref="NeighbourThirdMetres"/> ahead of the winch. Its index, or -1.</summary>
+    private int AddOrbitNeighbour()
+    {
+        if (_catalogue is null)
+            return -1;
+        Directory.CreateDirectory(_outDir);
+        var path = Path.Combine(_outDir, "kas-orbit-third.craft");
+        File.WriteAllText(path, "ship = KAS Orbit Third\nversion = periapsis-kas-cable\ntype = VAB\n\nPART\n{\n\tpart = probeCoreCube_200\n\tpos = 0,0,0\n\trot = 0,0,0,1\n\tistg = 0\n}\n\n");
+        var world = _session.World;
+        var winch = world.Vessels[_pairA].Vessel;
+        var elements = winch.Elements;
+        var bodyId = winch.DominantBodyId;
+        var body = world.Bodies.First(b => b.Id == bodyId);
+        var radius = body.EquatorialRadius ?? 0.0;
+        var a = elements.SemiMajorAxis;
+        var n = Math.Sqrt(body.Mu / (a * a * a));
+        var meanNow = elements.MeanAnomaly + n * (_session.UniversalTime - elements.Epoch);
+        var meanDeg = (meanNow + NeighbourThirdMetres / a) * 180.0 / Math.PI;
+        var index = _session.TryAddOrbitalVessel(path, _catalogue, _densities, bodyId, a - radius, meanDeg);
+        _log($"[Periapsis.Godot] kas-neighbour: third craft added in orbit at index {index}, {NeighbourThirdMetres:F0} m ahead of the winch; vessels {world.Vessels.Count}");
+        return index;
     }
 
     private void AddPort(double? metres = null)
@@ -805,7 +900,18 @@ public sealed partial class KasCableCheck
     }
 
     /// <summary>Plan 1785: the distance between the two craft now (metres).</summary>
-    private double Separation() => (PositionOf(0) - PositionOf(1)).Magnitude;
+    private double Separation() => NeighbourMode ? SeparationOf(_pairA, _pairB) : (PositionOf(0) - PositionOf(1)).Magnitude;
+
+    /// <summary>Plan 2252: the winch pair's indices (the winch and the port) in the world now: the neighbour run's switch moves them.</summary>
+    private int _pairA = DemoFreePlaySession.PrimaryVesselIndex, _pairB = 1;
+
+    private int IndexOfPid(string? pid)
+    {
+        for (var i = 0; i < _session.World.Vessels.Count; i++)
+            if (pid is not null && _session.World.Vessels[i].Pid == pid)
+                return i;
+        return -1;
+    }
 
     /// <summary>Links the winch's cable to the port's cable target through KAS's API (LinkToTarget with the API actor).</summary>
     private void Link()

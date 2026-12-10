@@ -4072,7 +4072,7 @@ Periapsis.Sim.Diagnostics.FrameProfiler.Lap("hud.manoeuvre", ref lapH);
         // warp a coasting capsule (throttle 0) stayed on the rails path through the air: no drag, no heating, no landing
         // (it flew through a 29.6 km periapsis at 2.2 km/s with its orbit unchanged). StepPowered's AdvancePowered enters
         // physics wherever the density is above zero.
-        else if (_controls.Throttle > 0 || ((HasLockedEngineActive() || HoverEngineActive()) && !AreEnginesStarved) || inPhysics || IsLanded || PrimaryInsideAtmosphere() || RcsFiringDemanded() || PrimaryLinkedToVessel())
+        else if (_controls.Throttle > 0 || ((HasLockedEngineActive() || HoverEngineActive()) && !AreEnginesStarved) || inPhysics || IsLanded || PrimaryInsideAtmosphere() || RcsFiringDemanded() || LinkKeepsPhysics())
         {
             StepPowered(deltaTime);
         }
@@ -5967,13 +5967,13 @@ Periapsis.Sim.Diagnostics.FrameProfiler.Lap("hud.manoeuvre", ref lapH);
         // is above zero" check could never fire and only firing an engine left the rails. Inside the air, leave them here.
         // Plan 1812: a link stretched past its rest length takes the craft into physics too, so the rope can pull it (a craft at rest on the pad is on rails).
         // Plan 2247: a craft joined to another by a rope stays in physics (and enters it here), so the rope solves between two ends in physics.
-        if (_flight.Mode == FlightMode.Rails && (PrimaryInsideAtmosphere() || RcsFiringDemanded() || AttitudeCommandDemanded() || VesselLinkStretchedFor(PrimaryVesselIndex) || PrimaryLinkedToVessel()))
+        if (_flight.Mode == FlightMode.Rails && (PrimaryInsideAtmosphere() || RcsFiringDemanded() || AttitudeCommandDemanded() || VesselLinkStretchedFor(PrimaryVesselIndex) || LinkKeepsPhysics()))
             _flight = _flight.EnterPhysics(World.Bodies, inventory.TotalMassKg);
 
         var inventoryBefore = inventory;
         // Plan 1739: a craft that is turning under its reaction wheels stays in physics; a coasting handoff would drop the wheel torque (and its charge) at the step's end.
         // Plan 2247: nor a rope's pull (a coasting handoff would leave the other end's rope with nothing to act on).
-        var tryHandoff = RailsHandoffAllowed() && CanHandoffFromSurface(_flight.ActivePhysics) && !AttitudeCommandDemanded() && !PrimaryLinkedToVessel();
+        var tryHandoff = RailsHandoffAllowed() && CanHandoffFromSurface(_flight.ActivePhysics) && !AttitudeCommandDemanded() && !LinkKeepsPhysics();
         if (_flight.ActivePhysics is not { } phys)
         {
             // No physics state yet — nothing to advance with real aero/torque.
@@ -6449,7 +6449,10 @@ Periapsis.Sim.Diagnostics.FrameProfiler.Lap("hud.manoeuvre", ref lapH);
             var packRange = inAir ? VesselActivationRanges.FlyingPackMetres : VesselActivationRanges.OrbitPackMetres;
             // Plan 2247: a neighbour joined to the controlled craft by a rope is in physics at any distance (the rope acts only between two ends in physics).
             var roped = LinkedToPrimary(i);
-            if (dist <= unpackRange || roped)
+            // Plan 2252: a neighbour joined by a rope to another neighbour, both in the load range of the controlled craft, is in physics with it (no rails warp
+            // runs this step; the rails branch packs both). Out of range, the pair follows the distance rules above.
+            var pairKept = !roped && NeighbourKeptInLoad(i, self.Position, body.Id);
+            if (dist <= unpackRange || roped || pairKept)
             {
                 if (!_unpacked.ContainsKey(i))
                 {

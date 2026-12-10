@@ -72,4 +72,38 @@ public class VesselLinkKeepPhysicsTests
         Assert.False(DemoFreePlaySession.VesselLinkJoins(links, "controlled", "port"));
         Assert.True(DemoFreePlaySession.VesselLinkJoinsAnyVessel(links, "controlled"));
     }
+
+    [Fact]
+    public void A_rope_between_two_neighbours_is_a_neighbour_link()
+    {
+        Assert.True(DemoFreePlaySession.IsNeighbourLink(Rope("winch", "port"), "third"));
+        Assert.True(DemoFreePlaySession.IsNeighbourLink(Rope("port", "winch"), "third"));
+    }
+
+    [Fact]
+    public void A_link_to_the_controlled_craft_or_an_anchor_is_no_neighbour_link()
+    {
+        Assert.False(DemoFreePlaySession.IsNeighbourLink(Rope("winch", "port"), "winch"));
+        Assert.False(DemoFreePlaySession.IsNeighbourLink(Rope("winch", "port"), "port"));
+        Assert.False(DemoFreePlaySession.IsNeighbourLink(Rope("winch", null), "third"));
+        Assert.False(DemoFreePlaySession.IsNeighbourLink(Rope("", "port"), "third"));
+    }
+
+    [Fact]
+    public void No_controlled_craft_id_makes_no_neighbour_link()
+    {
+        Assert.False(DemoFreePlaySession.IsNeighbourLink(Rope("winch", "port"), null));
+        Assert.False(DemoFreePlaySession.IsNeighbourLink(Rope("winch", "port"), ""));
+    }
+
+    [Fact]
+    public void A_neighbour_pair_is_in_the_load_range_only_when_both_are()
+    {
+        const double load = 2500.0;
+
+        Assert.True(DemoFreePlaySession.NeighbourPairWithinLoad(4.0, 2500.0, load));
+        Assert.True(DemoFreePlaySession.NeighbourPairWithinLoad(0.0, 0.0, load));
+        Assert.False(DemoFreePlaySession.NeighbourPairWithinLoad(2500.5, 4.0, load));
+        Assert.False(DemoFreePlaySession.NeighbourPairWithinLoad(4.0, double.PositiveInfinity, load));
+    }
 }
