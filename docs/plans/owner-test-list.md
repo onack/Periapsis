@@ -51,3 +51,9 @@ is in `known-bugs.md` and `backlog/modded-startup-log-clean.md`.
   centred. Compare with the original's window at the same zoom: tell how big the head is in the portrait (the head here fills about
   85 % of the picture's width), whether the face shows through the visor from the front, and whether the original's head sits at the
   picture's centre. A smaller head in the original points at the figure's scale, not the camera (`known-bugs.md`, "the person's portrait").
+
+- **Crew mass against the original's wiki (plan 2267).** Your reference: an EVA kerbal with no jetpack and no parachute weighs 45 kg; with
+  both, 94 kg. Ours: 94 kg dry, and the jetpack's propellant on top (25 kg full, so 119 kg with a full tank). Tell us whether the original's
+  94 kg includes the jetpack's fuel, and whether the original lets you take the jetpack or parachute off the kerbal (ours cannot). A seated
+  kerbal adds 45 kg to a pod, a crew cabin or the lab; check the original's VAB mass of a crewed Hitchhiker cabin against an empty one
+  (expected 45 kg per kerbal). `docs/plans/2267-crew-mass.md`.
