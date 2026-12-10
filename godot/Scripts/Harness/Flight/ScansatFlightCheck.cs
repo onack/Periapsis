@@ -32,6 +32,13 @@ public sealed class ScansatFlightCheck
     public const double MapShotAt = 62.0;
     public const double CloseMapAt = 64.0;
     public const double EngineerShotAt = 68.0;
+    /// <summary>
+    /// Plan 2275: the big map's picture before and after its body is changed (<c>SCANmap.setBody</c>), which is the step SCANsat takes into its
+    /// scaled-space texture cache (<c>CacheScaledSpaceTexture</c>). The change is at 30 s, after the big map has opened at 8 s.
+    /// </summary>
+    public const double BigMapBeforeAt = 26.0, BodyChangeAt = 30.0, BigMapAfterAt = 36.0;
+    /// <summary>Plan 2275: the big map's "Projection" checkbox is clicked at 22 s (the projection view the plan names).</summary>
+    public const double ProjectionToggleAt = 22.0;
 
     /// <summary>The toolbar strip's toggles in their order: main map, big map, zoom map, overlay, instruments, settings.</summary>
     private const int BigMapToggle = 1, ZoomMapToggle = 2;
@@ -55,6 +62,7 @@ public sealed class ScansatFlightCheck
     private readonly Action<string> _log;
     private readonly Action _finish;
     private bool _scanStarted, _mapOpened, _toolbarMapPressed, _zoomMapPressed, _zoomRefreshed, _mapShot, _mapClosed, _zoomShot, _engineerShot;
+    private bool _bigBefore, _bodyChanged, _bigAfter, _projectionToggled;
 
     public ScansatFlightCheck(NativeModuleProvider? provider, Func<string, Button?> railButton, string outDir, Action<string> saveShot, Action<string> log, Action finish)
     {
@@ -140,6 +148,29 @@ public sealed class ScansatFlightCheck
             _saveShot(Path.Combine(_outDir, "scansat-flight-map.png"));
             _log($"[Periapsis.Godot] scansat-flight: map picture taken at {simSeconds:F1} s; {ScanState()}");
             LogWindows();
+        }
+        if (!_projectionToggled && simSeconds >= ProjectionToggleAt)
+        {
+            _projectionToggled = true;
+            ToggleBigMapProjection(simSeconds);
+        }
+        if (!_bigBefore && simSeconds >= BigMapBeforeAt)
+        {
+            _bigBefore = true;
+            Directory.CreateDirectory(_outDir);
+            _saveShot(Path.Combine(_outDir, "scansat-flight-bigmap-before.png"));
+            _log($"[Periapsis.Godot] scansat-flight: big map picture before the body change taken at {simSeconds:F1} s");
+        }
+        if (!_bodyChanged && simSeconds >= BodyChangeAt)
+        {
+            _bodyChanged = true;
+            ChangeBigMapBody(simSeconds);
+        }
+        if (!_bigAfter && simSeconds >= BigMapAfterAt)
+        {
+            _bigAfter = true;
+            _saveShot(Path.Combine(_outDir, "scansat-flight-bigmap-after.png"));
+            _log($"[Periapsis.Godot] scansat-flight: big map picture after the body change taken at {simSeconds:F1} s");
         }
         if (!_mapClosed && simSeconds >= CloseMapAt)
         {
@@ -312,6 +343,67 @@ public sealed class ScansatFlightCheck
             _log($"{tag} probe failed: {ex.GetType().Name}: {ex.Message}");
         }
     }
+
+    /// <summary>
+    /// Plan 2275: changes the big map's body through <c>SCANmap.setBody</c> (the stock body list, the first of Mun, Minmus, Duna that is not the
+    /// map's current body), then logs the stub's cameras. This is the scenario's path into SCANsat's scaled-space texture cache; the
+    /// <c>[camera-diag]</c> lines show whether a render-texture camera draws the body. Reads and calls SCANsat's own method only.
+    /// </summary>
+    private void ChangeBigMapBody(double t)
+    {
+        var tag = $"[Periapsis.Godot] scansat-flight: big map body change at {t:F0} s";
+        try
+        {
+            var ctrl = _provider?.ComponentObjects("SCANcontroller").FirstOrDefault();
+            var assembly = ctrl?.GetType().Assembly;
+            var bigType = assembly is null ? null : FindType(assembly, "SCAN_UI_BigMap");
+            var bigMap = bigType is null ? null : Raw(bigType, "bigmap");
+            if (bigMap is null)
+            {
+                _log($"{tag}: no big map");
+                return;
+            }
+            var globalsType = AppDomain.CurrentDomain.GetAssemblies().Select(a => a.GetType("FlightGlobals")).FirstOrDefault(x => x is not null);
+            var bodies = globalsType is null ? new List<object>() : Items(Raw(Raw(globalsType, "fetch"), "bodies")).ToList();
+            var current = BodyName(Raw(bigMap, "currentBody") ?? Raw(bigMap, "body"));
+            var target = bodies.FirstOrDefault(b => BodyName(b) is "Mun" or "Minmus" or "Duna" && BodyName(b) != current);
+            var setBody = bigMap.GetType().GetMethods(AllMembers).FirstOrDefault(m => m.Name == "setBody" && m.GetParameters().Length == 1);
+            _log($"{tag}: current body '{current}', {bodies.Count} bodies, target '{(target is null ? "none" : BodyName(target))}', setBody {(setBody is null ? "absent" : setBody.GetParameters()[0].ParameterType.Name)}");
+            if (target is null || setBody is null || !setBody.GetParameters()[0].ParameterType.IsInstanceOfType(target))
+                return;
+            setBody.Invoke(bigMap, new[] { target });
+            _log($"{tag}: setBody({Read(target, "bodyName")}) returned; big map body now '{Read(Raw(bigMap, "currentBody") ?? Raw(bigMap, "body"), "bodyName")}'");
+            LogCameras(tag);
+        }
+        catch (Exception e)
+        {
+            _log($"{tag}: {e.GetType().Name}: {(e.InnerException ?? e).Message}");
+        }
+    }
+
+    /// <summary>
+    /// Plan 2275: clicks the big map's "Projection" checkbox through the GUI input the toolbar toggles use (the element whose text is
+    /// "Projection", in a window of SCANsat's canvas). Logs what it found; nothing else is set.
+    /// </summary>
+    private void ToggleBigMapProjection(double t)
+    {
+        var tag = $"[Periapsis.Godot] scansat-flight: big map projection toggle at {t:F0} s";
+        if (_provider is null)
+            return;
+        var windows = _provider.GuiWindows().ToList();
+        var matches = windows.SelectMany(w => w.Elements.Select(e => (Window: w, Element: e)))
+            .Where(x => x.Element.Kind.ToString() == "Toggle" && (x.Element.Text ?? "").Contains("Projection", StringComparison.OrdinalIgnoreCase))
+            .ToList();
+        _log($"{tag}: {matches.Count} 'Projection' toggle(s) among {windows.Count} windows [{string.Join(", ", windows.Select(w => w.Owner))}]");
+        var first = matches.FirstOrDefault();
+        if (first.Element is null)
+            return;
+        _provider.GuiInput(new Periapsis.Sim.World.ExternalGuiInput(Periapsis.Sim.World.ExternalGuiInputKind.Click, first.Element.Key));
+        _log($"{tag}: clicked '{first.Element.Text}' in '{first.Window.Owner}'; taken [{string.Join(", ", _provider.LastInputTaken)}], dropped [{string.Join(", ", _provider.LastInputDropped)}]");
+    }
+
+    /// <summary>Plan 2275: a body's name as the stock field holds it (the reflection read wraps it in a description).</summary>
+    private static string BodyName(object? body) => Raw(body, "bodyName")?.ToString() ?? "";
 
     /// <summary>Plan 1846: SCANsat's zoom map's own <c>RefreshMap</c> (the call its colour and type controls make), then the pixel count after it.</summary>
     private void RefreshZoomMap(double t)

@@ -479,6 +479,17 @@ namespace UnityEngine
             return path;
         }
 
+        /// <summary>Plan 2275: copies the stand-in does not perform (<c>Graphics.Blit</c>, <c>Texture2D.ReadPixels</c>): counted, and the first 20 logged under the diagnostic flag.</summary>
+        public static int CopyCount { get; private set; }
+
+        public static void NoteCopy(string call, Texture source, Texture dest)
+        {
+            CopyCount++;
+            if (!Diagnostics || CopyCount > 20)
+                return;
+            DiagnosticLine($"[camera-diag] {call} #{CopyCount}: source '{source?.name}' {source?.width}x{source?.height} {source?.GetType().Name}, destination '{dest?.name}' {dest?.width}x{dest?.height} {dest?.GetType().Name}");
+        }
+
         private static void DiagnosticLine(string text)
         {
             if (Periapsis.ModHost.Native.Engine.EngineRuntime.Current?.LogSink is { } sink)

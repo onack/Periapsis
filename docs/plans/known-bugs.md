@@ -93,12 +93,13 @@ camera differs; the install data does not say which. Owner check in `owner-test-
 The native host runs KIS's own rule unchanged: the window closes unless a pick-up module of the active vessel is within the
 container's `maxDistance` (3 m). Whether the original closes it the same way is an owner question (`owner-test-list.md`).
 
-### SCANsat's scaled-space texture path may need the scaled-space layer (plans 2237, 2241) - [reported]
+### SCANsat's scaled-space texture path may need the scaled-space layer (plans 2237, 2241, 2275) - [reported]
 
-`CameraRaster` skips layer 10 (scaled space) for every world camera. No SCANsat picture measured so far is drawn by a camera, but
-`SCANsat.dll` references `set_targetTexture`, `Blit` and `ReadPixels` next to `CacheScaledSpaceTexture`, and no harness scenario
-reaches that path. The stub's `Graphics.Blit` is a no-op (`modhost/Stubs/UnityEngine.CoreModule/Camera.cs`). Check: a run that
-opens the big map's projection or changes a body, with `PERIAPSIS_CAMERA_DIAG=1`.
+`CameraRaster` skips layer 10 (scaled space) for every world camera. Plan 2275 ran `scansat-flight` with the big map's Projection
+checkbox ticked at 22 s and its body changed to Mun at 30 s (`SCANmap.setBody`): no render-texture camera drew (zero `[camera-diag]`
+lines in four runs), no `Graphics.Blit` or `Texture2D.ReadPixels` call reached the stub (counted by `CameraRaster.NoteCopy`), and the
+five stub cameras all had no target. So `CacheScaledSpaceTexture` is still not reached. Open: which SCANsat action runs it, and whether
+its copy through `Blit` matters (the stub's `Blit` and `ReadPixels` are still no-ops).
 
 ### Kerbal Attachment System: what the links do not simulate (plans 1751, 2126) - [verified]
 

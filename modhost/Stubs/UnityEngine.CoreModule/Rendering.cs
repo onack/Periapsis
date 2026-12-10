@@ -353,6 +353,7 @@ namespace UnityEngine
         /// <summary>Copies from the screen: there is no screen here, so the block is cleared [H].</summary>
         public void ReadPixels(Rect source, int destX, int destY)
         {
+            CameraRaster.NoteCopy("Texture2D.ReadPixels", RenderTexture.active, this);
             _pixelWrites++;
             for (var j = 0; j < (int)source.height; j++)
                 for (var i = 0; i < (int)source.width; i++)

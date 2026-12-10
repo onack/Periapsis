@@ -157,17 +157,12 @@ namespace UnityEngine
         {
         }
 
-        public static void Blit(Texture source, RenderTexture dest)
-        {
-        }
+        /// <summary>Plan 2275: the copy is not performed (nothing is drawn here); under PERIAPSIS_CAMERA_DIAG the call is counted and the first ones logged.</summary>
+        public static void Blit(Texture source, RenderTexture dest) => CameraRaster.NoteCopy("Graphics.Blit", source, dest);
 
-        public static void Blit(Texture source, RenderTexture dest, Material mat)
-        {
-        }
+        public static void Blit(Texture source, RenderTexture dest, Material mat) => CameraRaster.NoteCopy("Graphics.Blit", source, dest);
 
-        public static void Blit(Texture source, RenderTexture dest, Material mat, int pass)
-        {
-        }
+        public static void Blit(Texture source, RenderTexture dest, Material mat, int pass) => CameraRaster.NoteCopy("Graphics.Blit", source, dest);
     }
 
     /// <summary>Plan 1625: the application (4 corpus DLLs): where it runs and quitting (refused: a mod does not end the game here [H]).</summary>
