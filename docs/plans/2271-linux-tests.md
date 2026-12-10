@@ -32,7 +32,16 @@ Plan 2265 put the install-free tests on GitHub Actions and ran them on `windows-
 
 ## Outcome
 
-Pending the GitHub run on the branch (`gh workflow run tests.yml --ref 2271-linux-tests`).
+GitHub run [48648727879](https://github.com/onack/Periapsis/actions/runs/48648727879) on `ubuntu-latest` (image ubuntu-26.04), branch `2271-linux-tests`, started by `workflow_dispatch` (no temporary trigger was needed): every job green.
+
+| Job | Passed | Failed | Skipped | Total |
+|---|---|---|---|---|
+| Build solution | build succeeded | 0 | | |
+| Test Periapsis.Data.Tests | 1135 | 0 | 3 | 1138 |
+| Test Periapsis.ModHost.Native.Tests | 692 | 0 | 9 | 701 |
+| Test Periapsis.Sim.Tests | 5521 | 0 | 20 | 5541 |
+
+The skips are the install-backed tests (no install on the runner) plus, in ModHost.Native, `GameSettingsValuesTests` (no `settings.cfg`). The branch's remote copy is deleted after the run; the commit stays local.
 
 ## Open
 
