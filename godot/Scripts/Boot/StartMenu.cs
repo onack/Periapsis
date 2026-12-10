@@ -82,6 +82,14 @@ public sealed partial class StartMenu : Control
     private bool _modsFromNewGame;
     private ModSet? _newGameMods;
 
+    /// <summary>Plan 2256: asks whether the head still reads the game's data in the background (the planet, the catalogues, the crew figures); the loading spinner shows while it does.</summary>
+    public Func<bool>? BackgroundLoading { get; set; }
+
+    private LoadingSpinner? _spinner;
+
+    /// <summary>Plan 2256: the loading spinner is on screen now (the harness reads it).</summary>
+    public bool LoadingSpinnerShown => _spinner?.Spinning == true;
+
     /// <summary>Plan 1449: the mods installed (with part counts) and the set this process loaded; null shows no mods page content.</summary>
     public ModMenuInfo? ModInfo { get; set; }
 
@@ -403,6 +411,8 @@ public sealed partial class StartMenu : Control
 
     public override void _Process(double delta)
     {
+        // Plan 2256: the spinner is on while the menu waits for its data or the head reads something in the background (a change only is written).
+        _spinner?.SetBusy(DataPending || BackgroundLoading?.Invoke() == true);
         if (!DataPending)
             return;
         _dataWaitSeconds += delta;
@@ -558,6 +568,14 @@ public sealed partial class StartMenu : Control
         _message.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         column.AddChild(_message);
         centre.AddChild(UiKit.Panel(column, active: true));
+        // Plan 2256: the loading spinner in the bottom-right corner, above the menu and taking no mouse input.
+        _spinner = new LoadingSpinner(Txt.Get("#PERI_menu_loading"));
+        _spinner.AnchorLeft = _spinner.AnchorRight = 1f;
+        _spinner.AnchorTop = _spinner.AnchorBottom = 1f;
+        _spinner.GrowHorizontal = GrowDirection.Begin;
+        _spinner.GrowVertical = GrowDirection.Begin;
+        _spinner.OffsetRight = _spinner.OffsetBottom = -UiTheme.PxI(UiTheme.Margin);
+        AddChild(_spinner);
         ShowPage(_mainPage);
     }
 

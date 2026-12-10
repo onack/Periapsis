@@ -539,6 +539,7 @@ public partial class BootFlow : Node
         || string.Equals(harness, ConfigContractsCheck.Scenario, StringComparison.OrdinalIgnoreCase)
         || string.Equals(harness, FacilitiesCheck.Scenario, StringComparison.OrdinalIgnoreCase)
         || string.Equals(harness, LoadingCheck.Scenario, StringComparison.OrdinalIgnoreCase)
+        || string.Equals(harness, MenuSpinnerCheck.Scenario, StringComparison.OrdinalIgnoreCase)
         || string.Equals(harness, StrategiesCheck.Scenario, StringComparison.OrdinalIgnoreCase)
         || string.Equals(harness, CareerUiCheck.Scenario, StringComparison.OrdinalIgnoreCase)
         || string.Equals(harness, WindowsCheck.Scenario, StringComparison.OrdinalIgnoreCase)
@@ -636,6 +637,8 @@ public partial class BootFlow : Node
             return RevertDropCheck.Create(this, _args);
         if (string.Equals(harness, LoadingCheck.Scenario, StringComparison.OrdinalIgnoreCase))
             return LoadingCheck.Create(this, _args);
+        if (string.Equals(harness, MenuSpinnerCheck.Scenario, StringComparison.OrdinalIgnoreCase))
+            return MenuSpinnerCheck.Create(this, _args);
         if (string.Equals(harness, MissionControlCheck.Scenario, StringComparison.OrdinalIgnoreCase))
             return MissionControlCheck.Create(this, _args);
         if (string.Equals(harness, ConfigContractsCheck.Scenario, StringComparison.OrdinalIgnoreCase))
@@ -778,6 +781,18 @@ public partial class BootFlow : Node
         }).CallDeferred());
     }
 
+    /// <summary>
+    /// Plan 2256: what the start menu still waits for in the background, read by its loading spinner each frame: the install's data read ahead (<see cref="BootstrapData"/>), the
+    /// height maps (<see cref="ElevationPrefetch"/>), the texture index (<see cref="SharedBodyTextures"/>), the crew figures' prefetch and the planet scene behind the menu. The
+    /// JIT warm-up is not listed: it runs behind everything and holds nothing the player waits for.
+    /// </summary>
+    private bool MenuStillLoading() =>
+        Periapsis.Sim.Presentation.BootstrapData.PreloadRunning
+        || Periapsis.Sim.Presentation.ElevationPrefetch.Running
+        || SharedBodyTextures.Running
+        || CrewFigureLibrary.PrefetchBusy
+        || _menuScene?.Reading == true;
+
     private MusicPlayer? _menuMusic;
 
     /// <summary>The start menu's ambience clip while the menu plays it (null when it does not; harness).</summary>
@@ -834,6 +849,7 @@ public partial class BootFlow : Node
                 SavedDisabledBundled = BundledModsSettings.Read(_settings.Current) };
         menu.RestartWithModsRequested += mods => RestartWith(mods, null, null);
         menu.EnabledModsChanged += SaveEnabledMods; // plan 1746
+        menu.BackgroundLoading = MenuStillLoading; // plan 2256: the loading spinner
         menu.OrderPlan = () => ModOrderPlanOf(ModInfo()); // plan 2008: the page's order, from the saved order and the defaults now
         menu.ModOrderChanged += order => _settings.Update(file => ModLoadOrderSettings.Write(file, order)); // plan 2008
         menu.ModOrderReset += () => _settings.Update(ModLoadOrderSettings.Clear); // plan 2008

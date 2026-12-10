@@ -58,6 +58,9 @@ public sealed partial class MenuScene : Node3D
     /// <summary>True once the planet is drawn (the body files were read and the globe built).</summary>
     public bool PlanetShown => _bodies?.NodeFor(FlightSessionBootstrap.HomeBodyId) is not null;
 
+    /// <summary>Plan 2256: true while the body catalogue and the height maps are still being read on the worker (the menu's loading spinner reads it).</summary>
+    public bool Reading => _loading is not null;
+
     /// <summary>The home planet's spin root, or null before it is built.</summary>
     public Node3D? Planet => _bodies?.NodeFor(FlightSessionBootstrap.HomeBodyId);
 

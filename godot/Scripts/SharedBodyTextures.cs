@@ -40,6 +40,16 @@ public static class SharedBodyTextures
         }
     }
 
+    /// <summary>Plan 2256: true while the index is still being built (the menu's loading spinner reads it).</summary>
+    public static bool Running
+    {
+        get
+        {
+            lock (Gate)
+                return _task is { IsCompleted: false };
+        }
+    }
+
     /// <summary>The index, waiting for the build when it is still running. Null when it could not be built.</summary>
     public static BodyTextureCatalog? Get(string kspDataDirectory)
     {

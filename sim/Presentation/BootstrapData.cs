@@ -156,6 +156,22 @@ public sealed class BootstrapData
             return _shared is { } current && string.Equals(current.InstallRoot, installRoot, StringComparison.OrdinalIgnoreCase);
     }
 
+    /// <summary>Plan 2256: true while a read of the preloaded data is still running (the start menu's loading spinner reads it). False when nothing is preloaded.</summary>
+    public static bool PreloadRunning
+    {
+        get
+        {
+            lock (Gate)
+                return _shared is { } current && current.HasReadsRunning;
+        }
+    }
+
+    private bool HasReadsRunning =>
+        !_configs.IsCompleted || !_bodies.IsCompleted || !_parts.IsCompleted || !_densities.IsCompleted || !_unitCosts.IsCompleted
+        || !_physics.IsCompleted || !_dragCubes.IsCompleted || !_localization.IsCompleted || !_definitions.IsCompleted || !_abundance.IsCompleted
+        || _partModels is { IsCompleted: false }
+        || (_surfaceObjects.IsValueCreated && !_surfaceObjects.Value.IsCompleted);
+
     /// <summary>The parsed <c>GameData</c> (plan 625), or null when the install has no <c>GameData</c> folder.</summary>
     public ConfigDatabase? Configs => _configs.GetAwaiter().GetResult();
 
@@ -493,6 +509,16 @@ public static class ElevationPrefetch
             // The load's first use of the sampler builds it again and raises the error there.
         }
         return catalogue;
+    }
+
+    /// <summary>Plan 2256: true while a read started here is still running (a finished read that nobody has taken yet is not busy).</summary>
+    public static bool Running
+    {
+        get
+        {
+            lock (Gate)
+                return _task is { IsCompleted: false };
+        }
     }
 
     /// <summary>The read started for <paramref name="installRoot"/>, taken (the next call gets none), or null when none is waiting.</summary>
