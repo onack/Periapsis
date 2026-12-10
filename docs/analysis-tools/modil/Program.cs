@@ -172,8 +172,10 @@ void Walk(MethodDefinitionHandle mh, string typeName, Action<string>? sink, Stre
                 operand = il[pos].ToString(); pos += 1; break;
             case OperandType.InlineVar: operand = BitConverter.ToUInt16(il, pos).ToString(); pos += 2; break;
             case OperandType.InlineI: case OperandType.InlineBrTarget: operand = BitConverter.ToInt32(il, pos).ToString(); pos += 4; break;
-            case OperandType.ShortInlineR: pos += 4; break;
-            case OperandType.InlineI8: case OperandType.InlineR: pos += 8; break;
+            // Plan 2236: float and double constants are printed (the portrait camera's pose is in ldc.r4 operands).
+            case OperandType.ShortInlineR: operand = BitConverter.ToSingle(il, pos).ToString("R"); pos += 4; break;
+            case OperandType.InlineR: operand = BitConverter.ToDouble(il, pos).ToString("R"); pos += 8; break;
+            case OperandType.InlineI8: pos += 8; break;
             case OperandType.InlineSwitch:
             {
                 int n = BitConverter.ToInt32(il, pos); pos += 4 + 4 * n; operand = "switch" + n; break;

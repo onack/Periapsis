@@ -43,8 +43,11 @@ public readonly record struct EvaInput(
 /// </remarks>
 public static class EvaMotion
 {
-    /// <summary>Mass without propellant, kg. [H]</summary>
-    public const double DryMassKg = 90.0;
+    /// <summary>
+    /// Mass without propellant, kg: the install's <c>perCommandSeatReduction</c> (0.094 t, "the kerbal, parachute and jetpack", <c>Physics.cfg</c>), the weight the
+    /// originals give a person outside (KIS's window reads 94.0 kg, plan 2236). Was 90 kg [H] before plan 2236. The propellant is on top of it.
+    /// </summary>
+    public const double DryMassKg = 94.0;
 
     /// <summary>Collision and ground-clearance radius, m. [H]</summary>
     public const double RadiusMetres = 0.35;

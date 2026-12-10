@@ -12,6 +12,12 @@ is in `known-bugs.md` and `backlog/modded-startup-log-clean.md`.
 
 ## Compared with the original
 
+- **Person's mass and portrait (plan 2236).** Go EVA from a pod on the pad, open the kerbal's inventory window (Tab) with nothing
+  in the backpack, and read Mass. Expect 94.0 kg (the sim's dry mass is now 94 kg, from the install's `perCommandSeatReduction`).
+  Tell whether the original reads 94.0 kg too for a kerbal outside, and whether a full jetpack's 25 kg of propellant should count in
+  the person's mass (the sim now gives 119 kg with a full jetpack). The portrait is still the grey helmet octagon: in the original,
+  tell how big the head is in the portrait and from which side it is seen (`known-bugs.md`, "the person's portrait").
+
 - **A container's inventory window with the kerbal outside (plan 2232).** Build a craft with a KIS container on the pad (a stock
   pod with a kerbal, and a KIS container a few metres from it), get out with Go EVA, then open the container's inventory (its part
   window's inventory button). Expected from the head: the window opens, the kerbal's window opens too. Tell whether the original

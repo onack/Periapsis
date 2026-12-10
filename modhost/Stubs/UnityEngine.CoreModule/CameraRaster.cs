@@ -443,7 +443,43 @@ namespace UnityEngine
             Recent.Add(Last);
             if (Recent.Count > 16)
                 Recent.RemoveAt(0);
+            // Plan 2236: KIS's own cameras (the person's portrait is "KASCamItem", parented to the part) are logged (DiagnosticLine), so the run's log shows the pose
+            // and target of each one (the notes above reach only the harness report). Capped: KIS renders ten icons a frame.
+            // Plan 2236: the name KIS gives is the camera's GameObject's ("KASCamItem..."); the component's own name is not checked here.
+            if (cam.gameObject.name.StartsWith("KASCam", StringComparison.Ordinal) && KisCameraLogLines < KisCameraLogLimit)
+            {
+                KisCameraLogLines++;
+                var local = cam.transform.localPosition;
+                var euler = cam.transform.localEulerAngles;
+                var parent = cam.transform.parent != null ? cam.transform.parent.name : "(none)";
+                DiagnosticLine($"[camera-diag] '{cam.gameObject.name}' parent '{parent}' local ({local.x:0.###},{local.y:0.###},{local.z:0.###}) "
+                    + $"localEuler ({euler.x:0.#},{euler.y:0.#},{euler.z:0.#}) target '{rt.name}' {w}x{h}: {Last}");
+            }
         }
+
+        /// <summary>
+        /// Plan 2236: a diagnostic line into the run's log, through the engine runtime's log sink (the one the modhost's own messages use; stderr is not in the
+        /// harness log file). Without a runtime, stderr.
+        /// </summary>
+        private static void DiagnosticLine(string text)
+        {
+            if (Periapsis.ModHost.Native.Engine.EngineRuntime.Current?.LogSink is { } sink)
+                sink(Periapsis.ModHost.Native.Engine.LogKind.Info, text);
+            else
+                Console.Error.WriteLine(text);
+        }
+
+        /// <summary>Plan 2236: how many KIS camera lines the diagnostic has written so far.</summary>
+        private static int KisCameraLogLines;
+
+        /// <summary>Plan 2236: how many draws of a render target the diagnostic has written so far.</summary>
+        private static int KisRefreshLogLines;
+
+        /// <summary>Plan 2236: the most draws of a render target the diagnostic writes in one run.</summary>
+        private const int KisRefreshLogLimit = 400;
+
+        /// <summary>Plan 2236: the most KIS camera lines the diagnostic writes in one run.</summary>
+        private const int KisCameraLogLimit = 40;
 
         /// <summary>
         /// Plan 1914: the enabled directional lights of the world, in the camera's view space. Only directional lights are modelled: a light's direction is
@@ -834,9 +870,19 @@ namespace UnityEngine
             var now = Clock.Elapsed.TotalSeconds;
             if (LastRender.TryGetValue(rt, out var last) && now - last.Value < RefreshSeconds)
                 return;
+            var targeting = new List<string>();
             foreach (var cam in Camera.allCameras)
                 if (cam.targetTexture == rt)
+                {
+                    targeting.Add(cam.gameObject.name);
                     Render(cam);
+                }
+            // Plan 2236 (diagnostic): each picture drawn is named with the cameras aimed at it, so a portrait that is not rendered shows in the log.
+            if (Diagnostics && KisRefreshLogLines < KisRefreshLogLimit)
+            {
+                KisRefreshLogLines++;
+                DiagnosticLine($"[camera-diag] draw of target {rt.width}x{rt.height}: {targeting.Count} camera(s) aimed at it of {Camera.allCamerasCount} [{string.Join(", ", targeting)}]");
+            }
             Stamp(rt);
         }
 

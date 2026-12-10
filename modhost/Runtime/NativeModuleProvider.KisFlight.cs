@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 Onack and the Periapsis contributors
 using Periapsis.Data.Parts;
+using Periapsis.Sim.Physics;
 using UnityEngine;
 
 namespace Periapsis.ModHost.Native;
@@ -919,7 +920,7 @@ public sealed partial class NativeModuleProvider
     /// The install's kerbalEVA config names no mass, so the stand-in read 0 and the window showed only its contents. The same number is in the install's
     /// <c>Physics.cfg</c> (<c>perCommandSeatReduction</c> = 0.094, "the kerbal, parachute and jetpack") [P].
     /// </summary>
-    internal const double KerbalEvaMassTonnes = 0.094;
+    internal const double KerbalEvaMassTonnes = EvaMotion.DryMassKg / 1000.0; // plan 2236: the sim's person, the same number (94 kg)
 
     /// <summary>
     /// Plan 2227: the mass (tonnes) a stand-in part is built with: its config's mass, and for a person outside (<see cref="KerbalPartName"/>) with no config mass
