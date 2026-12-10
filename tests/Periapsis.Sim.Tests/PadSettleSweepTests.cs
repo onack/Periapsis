@@ -20,9 +20,14 @@ namespace Periapsis.Sim.Tests;
 /// <summary>
 /// Plan 2266: every stock craft (Ships/VAB on the pad, Ships/SPH on the runway) is spawned, the launch-site collision world is attached as
 /// the head attaches it, and it settles 30 s of sim time with no input. Per craft: the largest tilt, the final tilt, the largest rise above the
-/// spawn altitude, and whether it ends upright (tilt under 5 degrees). Rows go to the file named by <c>PERIAPSIS_PAD_SWEEP_OUT</c>. Run once
+/// spawn altitude, and whether it ends upright. Rows go to the file named by <c>PERIAPSIS_PAD_SWEEP_OUT</c>. Run once
 /// The test never fails on the numbers: it is a measurement. <c>PERIAPSIS_PAD_SWEEP_ONLY</c> (comma-separated craft names) and
 /// <c>PERIAPSIS_PAD_SWEEP_TRACE=1</c> (a line every second) are for tracing one craft.
+/// <para>
+/// Plan 2272: a pad craft (VAB) is upright when its tilt is under 5 degrees. A runway craft (SPH, a plane on its gear) is upright when every one of its
+/// wheels or legs is loaded (touching the runway), not by an absolute tilt: a plane's nose-up rest is its own geometry. Its pitch and roll are
+/// reported separately (the plane's nose is body -Y, its up is body +Z).
+/// </para>
 /// </summary>
 [Trait("Tier", "Install")]
 public sealed class PadSettleSweepTests
@@ -37,7 +42,8 @@ public sealed class PadSettleSweepTests
     public PadSettleSweepTests(ITestOutputHelper output) => _out = output;
 
     /// <summary>One row of the sweep.</summary>
-    private sealed record Row(string Site, string Craft, double MaxTiltDegrees, double FinalTiltDegrees, double MaxRiseMetres, bool Upright, bool Landed, string? Error);
+    private sealed record Row(string Site, string Craft, double MaxTiltDegrees, double FinalTiltDegrees, double MaxRiseMetres, bool Upright, bool Landed,
+        double FinalPitchDegrees, double FinalRollDegrees, int Wheels, int WheelsTouching, string? Error);
 
     [InstallFact]
     public void Every_stock_craft_settles_on_the_pad_or_runway_and_is_measured()
@@ -62,7 +68,8 @@ public sealed class PadSettleSweepTests
                     continue;
                 var row = Settle(root, craftPath, name, site == "runway");
                 rows.Add(row);
-                _out.WriteLine($"{site,-6} {name,-28} max {row.MaxTiltDegrees,7:F2}  final {row.FinalTiltDegrees,7:F2}  rise {row.MaxRiseMetres,6:F3} m  upright {row.Upright}  landed {row.Landed}  {row.Error}");
+                _out.WriteLine($"{site,-6} {name,-28} max {row.MaxTiltDegrees,7:F2}  final {row.FinalTiltDegrees,7:F2}  pitch {row.FinalPitchDegrees,7:F2}  roll {row.FinalRollDegrees,7:F2}  "
+                    + $"rise {row.MaxRiseMetres,6:F3} m  wheels {row.WheelsTouching}/{row.Wheels}  upright {row.Upright}  landed {row.Landed}  {row.Error}");
             }
         }
 
@@ -77,10 +84,12 @@ public sealed class PadSettleSweepTests
     private static string Format(IEnumerable<Row> rows)
     {
         var sb = new StringBuilder();
-        sb.AppendLine("site,craft,max_tilt_deg,final_tilt_deg,max_rise_m,upright,landed_at_end,error");
+        sb.AppendLine("site,craft,max_tilt_deg,final_tilt_deg,final_pitch_deg,final_roll_deg,wheels,wheels_touching,max_rise_m,upright,landed_at_end,error");
         foreach (var r in rows)
             sb.AppendLine(string.Join(",", r.Site, "\"" + r.Craft + "\"",
                 r.MaxTiltDegrees.ToString("F3", CultureInfo.InvariantCulture), r.FinalTiltDegrees.ToString("F3", CultureInfo.InvariantCulture),
+                r.FinalPitchDegrees.ToString("F3", CultureInfo.InvariantCulture), r.FinalRollDegrees.ToString("F3", CultureInfo.InvariantCulture),
+                r.Wheels, r.WheelsTouching,
                 r.MaxRiseMetres.ToString("F3", CultureInfo.InvariantCulture), r.Upright, r.Landed, (r.Error ?? string.Empty).Replace(',', ';')));
         return sb.ToString();
     }
@@ -113,13 +122,18 @@ public sealed class PadSettleSweepTests
                     Console.WriteLine($"trace {name} t={(i + 1) * StepSeconds:F1}s tilt={tilt:F3} rise={Altitude(session, out _) - startAltitude:F3} landed={session.IsLanded} clamp={session.IsClampHeld} padDeck={session.StandingOnPadDeck}");
             }
             var finalTilt = TiltDegrees(session);
+            var (pitch, roll) = PitchRollDegrees(session);
+            var wheels = session.PrimaryContactElements.Count;
+            var touching = session.LastContactSummary.LoadedContactCount;
             if (Trace)
                 DumpGeometry(session, name);
-            return new Row(site, name, maxTilt, finalTilt, maxRise, finalTilt < UprightDegrees, session.IsLanded, null);
+            // Plan 2272: a runway plane is judged by its wheels (all touching); the pad craft by its tilt.
+            var upright = runway && wheels > 0 ? touching == wheels : finalTilt < UprightDegrees;
+            return new Row(site, name, maxTilt, finalTilt, maxRise, upright, session.IsLanded, pitch, roll, wheels, touching, null);
         }
         catch (Exception ex)
         {
-            return new Row(site, name, double.NaN, double.NaN, double.NaN, false, false, $"{ex.GetType().Name}: {ex.Message}");
+            return new Row(site, name, double.NaN, double.NaN, double.NaN, false, false, double.NaN, double.NaN, 0, 0, $"{ex.GetType().Name}: {ex.Message}");
         }
     }
 
@@ -194,5 +208,19 @@ public sealed class PadSettleSweepTests
         var up = rel.Position.Normalized;
         var nose = session.EffectiveAttitude.Rotate(Vec3.UnitZ).Normalized;
         return System.Math.Acos(System.Math.Clamp(Vec3.Dot(up, nose), -1.0, 1.0)) * 180.0 / System.Math.PI;
+    }
+
+    /// <summary>
+    /// Plan 2272: the settled pitch (nose up positive) and roll (right wing down positive) of a plane, from the radial up in the body frame: the nose is
+    /// body -Y and the up of a level plane is body +Z, so pitch is atan2(-up.Y, up.Z) and roll atan2(up.X, up.Z). Both are zero for a craft that is level.
+    /// </summary>
+    private static (double Pitch, double Roll) PitchRollDegrees(DemoFreePlaySession session)
+    {
+        if (!session.TryGetPrimaryRelativeState(out var rel, out _))
+            return (0, 0);
+        var upBody = session.EffectiveAttitude.Inverse.Rotate(rel.Position.Normalized);
+        var pitch = System.Math.Atan2(-upBody.Y, upBody.Z) * 180.0 / System.Math.PI;
+        var roll = System.Math.Atan2(upBody.X, upBody.Z) * 180.0 / System.Math.PI;
+        return (pitch, roll);
     }
 }

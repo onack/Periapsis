@@ -7733,6 +7733,12 @@ Periapsis.Sim.Diagnostics.FrameProfiler.Lap("hud.manoeuvre", ref lapH);
     /// <summary>Plan 611: the gap left under the lowest wheel of a craft stood on its gear at spawn.</summary>
     public const double GearSeatGapMetres = 0.005;
 
+    /// <summary>
+    /// Plan 2272: how far a wheel foot may sit under the surface at the spawn placement and still count as clear. Albatross 3 has its feet 0.04 m under
+    /// and spawned right; the runway craft that bounced had their feet 0.6 and 0.9 m under. The threshold sits between the two.
+    /// </summary>
+    public const double GearSeatSinkToleranceMetres = 0.2;
+
     /// <summary>Plan 611: the largest pitch a spawn will turn a craft by to bring its wheels to the ground together.</summary>
     public const double GearSeatMaxPitchDegrees = 6.0;
 
@@ -7740,8 +7746,11 @@ Periapsis.Sim.Diagnostics.FrameProfiler.Lap("hud.manoeuvre", ref lapH);
     /// Plan 611: stands a wheeled craft spawned on a surface (the runway) on its gear, as the original's planes sit: pitched until the two wheels
     /// that carry it touch together, with the lowest wheel a few millimetres above the ground (<paramref name="surfaceBodyFixed"/> is the ground
     /// point plus <see cref="RunwaySpawnClearanceMetres"/>, as <see cref="ResolveRunwayBodyFixedPosition"/> gives it). Dropped level, the lowest wheel
-    /// hit alone and its impact swung the craft past the tipping angle (Ravenspear Mk1, Mk3, Thunderbird). Leaves a craft with fewer than two wheels,
-    /// or whose wheels do not span the centre of mass, as the spawn made it.
+    /// hit alone and its impact swung the craft past the tipping angle (Ravenspear Mk1, Mk3, Thunderbird). Leaves a craft with fewer than two wheels
+    /// as the spawn made it. A craft whose wheels do not pair across its centre of mass, or need more than the pitch cap, keeps its spawn placement
+    /// unless a wheel foot would be under the surface there; then it is stood level on its deepest wheel (<see cref="GearSeating.Lowest"/>). Plan 2272:
+    /// the aft clearance measures a wheel's origin, not its foot, so the spawn left some of those feet under the runway and the craft launched off it
+    /// (Satellite Launcher 0.6 m, M2X ESTOC's feet 0.4 m under).
     /// </summary>
     private void SeatOnGear(Vec3 surfaceBodyFixed)
     {
@@ -7768,8 +7777,16 @@ Periapsis.Sim.Diagnostics.FrameProfiler.Lap("hud.manoeuvre", ref lapH);
             var contact = attitude.Rotate(e.AnchorVesselFrame + e.AxisVesselFrame * (e.TravelMetres + e.RadiusMetres));
             points.Add((Vec3.Dot(contact, nose), -Vec3.Dot(contact, up)));
         }
-        if (points.Count < 2 || GearSeating.Solve(points, GearSeatMaxPitchDegrees * System.Math.PI / 180.0) is not { } seat)
+        if (points.Count < 2)
             return;
+        var surfaceRadius = surfaceBodyFixed.Magnitude - RunwaySpawnClearanceMetres;        var seated = GearSeating.Solve(points, GearSeatMaxPitchDegrees * System.Math.PI / 180.0);
+        if (seated is not { } seat)
+        {
+            // Plan 2272: no pair spans the centre of mass within the cap. The spawn placement stands unless a wheel foot would be under the surface.
+            if (!GearSeating.FeetBelowSurface(points, phys.Position.Magnitude, surfaceRadius, GearSeatSinkToleranceMetres) || GearSeating.Lowest(points) is not { } lowest)
+                return;
+            seat = lowest;
+        }
 
         var body = FindBody(World, World.Vessels[PrimaryVesselIndex].Vessel.DominantBodyId);
         var radius = surfaceBodyFixed.Magnitude - RunwaySpawnClearanceMetres + seat.DepthBelowCentreMetres + GearSeatGapMetres;

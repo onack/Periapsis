@@ -28,11 +28,11 @@ None open.
 
 ## P2 — slow or wrong, met often
 
-### Runway stock craft rest tilted after spawning (plans 2266, 2270) - [open]
+### M2X ESTOC and M2X Zephyr rest tail-down on the runway (plans 2266, 2270, 2272) - [reported]
 
-Game path, stock install: M2X ESTOC (16.5 degrees final), M2X Zephyr (20.1) and Satellite Launcher (6.2, after a 0.625 m rise) do not end upright
-(`2270-tilted-stock-craft.md`). Their centre of mass lies outside the gear and hull contacts as the dump reads it. Open: either the centre of
-mass's Y sign differs from the anchors for SPH planes, or the runway surface under the belly is not the level the wheels stand on.
+Game path, stock install: M2X ESTOC (16.5 degrees) and M2X Zephyr (20.1) settle with the nose gear clear of the runway, on the tail hull.
+Their centre of mass lies 1.6 m behind the main gear, from the craft file's own positions and masses (`2272-runway-craft-settle.md`), so
+this may be the right physics for these craft. Open: whether the original keeps them level on all their wheels (owner check).
 
 ### Entering the space centre with mods: one frame of about 3 to 6 s (plans 2098, 2099, 2253, 2258) - [verified]
 

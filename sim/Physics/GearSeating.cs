@@ -28,6 +28,32 @@ public static class GearSeating
     public readonly record struct Seat(double PitchRadians, double DepthBelowCentreMetres);
 
     /// <summary>
+    /// Plan 2272: the level pose of a craft <see cref="Solve"/> cannot seat (no pair of wheels spans its centre of mass, or the pair needs a pitch past the cap):
+    /// no pitch, and the deepest wheel foot at the ground. A spawn that leaves those feet where the aft clearance put them (a wheel's origin, not its foot)
+    /// starts them under the runway, and the craft is thrown off it. Null with no points.
+    /// </summary>
+    public static Seat? Lowest(IReadOnlyList<(double Along, double Depth)> points)
+    {
+        if (points.Count == 0)
+            return null;
+        var depth = double.NegativeInfinity;
+        foreach (var p in points)
+            depth = System.Math.Max(depth, p.Depth);
+        return new Seat(0.0, depth);
+    }
+
+    /// <summary>
+    /// Plan 2272: true when a craft whose centre of mass sits at <paramref name="centreRadiusMetres"/> from the body centre would have its deepest
+    /// wheel foot more than <paramref name="toleranceMetres"/> under the surface at <paramref name="surfaceRadiusMetres"/>. A craft that is not sunk
+    /// keeps the placement it was given.
+    /// </summary>
+    public static bool FeetBelowSurface(IReadOnlyList<(double Along, double Depth)> points, double centreRadiusMetres, double surfaceRadiusMetres, double toleranceMetres)
+    {
+        var lowest = Lowest(points);
+        return lowest is { } seat && centreRadiusMetres - seat.DepthBelowCentreMetres < surfaceRadiusMetres - toleranceMetres;
+    }
+
+    /// <summary>
     /// The resting pose on <paramref name="points"/>, the wheels' ground-contact points in a level frame about the centre of mass
     /// (<c>Along</c> forward, <c>Depth</c> below the centre of mass). The rigid craft rests on the pair of points that spans the centre of
     /// mass (one ahead of it, one behind it) with no third point lower; pitching it so that pair is level is exact for a flat ground.

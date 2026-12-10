@@ -11,9 +11,9 @@ with what you saw). Newest first.
 
 ## Compared with the original
 
-- **Stock craft that settle tilted (plans 2266, 2270).** Put each of these on its site and wait 30 s without touching anything:
-  M2X ESTOC, M2X Zephyr and Satellite Launcher on the runway. Ours end at about 17°, 20° and 6° of tilt, with the nose wheel in the
-  air for the two M2X. Tell whether the original's rest on all their wheels, level. (AeroEquus on the pad, 8°, has no landing gear and
+- **Stock craft that settle tilted (plans 2266, 2270, 2272).** Put M2X ESTOC and M2X Zephyr on the runway and wait 30 s without touching
+  anything. Ours end at about 17° and 20° of tilt, with the nose wheel in the air, resting on the tail. The centre of mass is behind the
+  main gear by the craft file's own numbers, so this may be right. Tell whether the original's rest on all their wheels, level. (AeroEquus on the pad, 8°, has no landing gear and
   rests on its hull as its shape dictates: plan 2270.)
 
 - **Crew mass (plans 2236, 2267).** Your reference: an EVA kerbal weighs 45 kg bare, 94 kg with jetpack and parachute. Ours: 94 kg,
