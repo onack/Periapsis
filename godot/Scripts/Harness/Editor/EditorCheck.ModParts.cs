@@ -417,6 +417,13 @@ public sealed partial class EditorCheck
                     missing.Add(mod + "/" + part);
                     continue;
                 }
+                // Plan 2246: under -mods-kis-gui the crewed pod is the EVA pod placed below, 45 degrees round from the container. The ring's copy of the pod
+                // (the first pod on the ring, 180 degrees from the container) would take the seat and put the person 10 m from the container. Its slot stays empty.
+                if (FlowCheckInput.Arg(OS.GetCmdlineUserArgs(), "-mods-kis-gui") is not null && part == KisEvaPod)
+                {
+                    i++;
+                    continue;
+                }
                 if (PartSweepStackFed.Contains(part))
                 {
                     stacked.Add((mod, part));
@@ -455,10 +462,14 @@ public sealed partial class EditorCheck
             {
                 var podChild = evaPod.GetAttachmentNodes().FirstOrDefault(n => n.Key == "node_attach") is { Key: not null } ps ? ps
                     : evaPod.GetAttachmentNodes().FirstOrDefault() is { Key: not null } pf ? pf : new AttachmentNode("node_attach", 0, 0, 0, 0, 0, -1, null);
-                var podAngle = 2 * Math.PI * wanted.Length / (wanted.Length + 1.0);
+                // Plan 2246: the pod goes 45 degrees round the ring from the KIS container, turned so its hatch faces the container. The old spot (240 degrees,
+                // 5 m from the container's centre, the hatch facing away) put the person 10 m from the container's centre, 7.5 m from its surface: out of KIS's 3 m reach.
+                var containerIndex = wanted.ToList().FindIndex(w => IsKisContainerPart(w.Item2));
+                var podAngle = (containerIndex >= 0 ? 2 * Math.PI * containerIndex / wanted.Length : 2 * Math.PI * wanted.Length / (wanted.Length + 1.0)) + Math.PI / 4;
                 var podPos = root.AssemblyPose.Position + new Vec3(5.0 * Math.Cos(podAngle), 0, 5.0 * Math.Sin(podAngle));
+                var podTurn = Quat.FromAxisAngle(Vec3.UnitY, Math.PI);
                 // Not in <c>present</c>: the sweep presses the mod parts' buttons, and a stock pod's presses would only send its person out (and cost the run).
-                Editor.Draft.AttachAt(root.EntryId, rootNode, KisEvaPod, podChild, new Pose(podPos, Quat.Identity), evaPod.MassTonnes);
+                Editor.Draft.AttachAt(root.EntryId, rootNode, KisEvaPod, podChild, new Pose(podPos, podTurn), evaPod.MassTonnes);
             }
             Editor.Scene.Rebuild(Editor.Draft);
             report["missingParts"] = missing.ToArray();
@@ -828,6 +839,8 @@ public sealed partial class EditorCheck
             var kisFpsRefusals = new List<string>();
             string? guiItemName = null;
             var guiInfo = new List<string>();
+            // Plan 2246: the EVA pod's hatch (the sim's own, HatchPoint) and the container's centre, inertial, read before Go EVA.
+            (Vec3 Hatch, Vec3 Outward, Vec3 Container)? evaSpot = null;
             // Plan 1962: the kerbal that receives the wrench, found after it goes outside (the source of its drop).
             string? kerbal = null;
             var personMassBare = double.NaN;
@@ -882,12 +895,36 @@ public sealed partial class EditorCheck
                         else
                             session.World.Roster.Update(person, m => m.WithNode(Periapsis.Sim.Inventory.RosterInventory.ToRosterNode(holder)));
                     }
+                    // Plan 2246: where the sim puts the hatch and the container, read from the craft as it stands before the person steps out.
+                    if (session.TryPrimaryPhys(out var craftPhys, out _) && session.World.Vessels.Count > 0)
+                    {
+                        var craft = session.World.Vessels[DemoFreePlaySession.PrimaryVesselIndex];
+                        var att = session.EffectiveAttitude;
+                        var craftParts = craft.AssemblyParts ?? new List<CraftAssemblyPart>();
+                        var com = Periapsis.Sim.Physics.MassBlocks.CentreOfMassOf(craftParts);
+                        var podPart = craftParts.Where(p => p.PartName is not null && p.PartName.Contains(KisEvaPod, StringComparison.Ordinal)).Select(p => (CraftAssemblyPart?)p).FirstOrDefault();
+                        var contPart = craftParts.Where(p => p.PartName is not null && IsKisContainerPart(p.PartName)).Select(p => (CraftAssemblyPart?)p).FirstOrDefault();
+                        var hatch = podPart is { } pod ? session.HatchPoint(craft, pod.PartInstanceId, att, craftPhys.Position) : null;
+                        if (hatch is { } h && contPart is { } cont)
+                        {
+                            var containerCentre = craftPhys.Position + att.Rotate(CraftAssembly.AssemblyToBodyPosition(cont.LocalPose.Position - com));
+                            evaSpot = (h.Position, h.Outward, containerCentre);
+                            guiInfo.Add($"eva layout (m, before Go EVA): hatch to container {(h.Position - containerCentre).Magnitude:F2}; hatch outward {h.Outward.X:F2},{h.Outward.Y:F2},{h.Outward.Z:F2}; "
+                                + $"pod assembly pose {podPart!.Value.LocalPose.Position.X:F2},{podPart.Value.LocalPose.Position.Y:F2},{podPart.Value.LocalPose.Position.Z:F2}; "
+                                + $"container assembly pose {cont.LocalPose.Position.X:F2},{cont.LocalPose.Position.Y:F2},{cont.LocalPose.Position.Z:F2}; centre of mass {com.X:F2},{com.Y:F2},{com.Z:F2}");
+                        }
+                        else
+                            guiInfo.Add($"eva layout: no hatch or no container (pod part {podPart is not null}, container part {contPart is not null}, hatch {hatch is not null})");
+                    }
                     // Plan 2202: the part sweep above presses the pod's Go EVA button, so the person may be outside already: a KIS kerbal inventory is then
                     // there, and GoEva would be refused ("only from a crewed craft") and stop the drop. The step takes that state as done.
                     var alreadyOut = NativeProvider.KisFlightKerbalId() is not null;
                     var refusal = alreadyOut ? null : session.GoEva(person);
                     guiInfo.Add(alreadyOut ? $"eva: {person} is outside already (the part sweep's Go EVA; primary kind {session.PrimaryKind})"
                         : refusal is null ? $"eva: {person} went outside (primary kind {session.PrimaryKind})" : "eva: go outside refused: " + refusal);
+                    // Plan 2246: the same instant as the placement (the pad turns with the body, so a read a second later is 100 m off).
+                    if (evaSpot is { } at && session.TryPrimaryPhys(out var placed, out _))
+                        guiInfo.Add($"eva distances at Go EVA (m): person to hatch {(placed.Position - at.Hatch).Magnitude:F2}; person to container {(placed.Position - at.Container).Magnitude:F2}");
                 });
                 Wait(1.0);
                 if (stockPackCheck)
@@ -1413,6 +1450,12 @@ public sealed partial class EditorCheck
                     guiInfo.AddRange(NativeProvider!.KisFlightReachLines(ContainerIdNow()));
                     if (containerSlots.Count == 0)
                         guiRefused = "no slot of the container's inventory window drawn";
+                });
+                // Plan 2246: the container's window drawn with the person outside (the picture the plan asks for).
+                Do(() =>
+                {
+                    if (guiRefused is null)
+                        Shot("kis-container-window-eva.png");
                 });
                 // Owner playtest: a press and drag on a filled slot moved the whole window and a plain click did nothing, because the head started the window drag on
                 // any press that hit no keyed control and never sent the mouse to the mod. Here the mouse is pushed into the viewport (the routing a player's mouse takes):

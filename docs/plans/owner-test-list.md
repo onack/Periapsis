@@ -24,6 +24,8 @@ is in `known-bugs.md` and `backlog/modded-startup-log-clean.md`.
   opens the container's window with the kerbal outside, at about the same distance, and whether it stops at some distance
   (`known-bugs.md`, "Open, found by plan 2232"). Plan 2243: KIS closes the window when no pick-up of the kerbal's is within
   its 3 m reach of the container; check whether the original closes it at about 3 m (and whether a kerbal 7 m out loses it).
+  Plan 2246: the harness's kerbal now stands 1.4 m from the container (the old ring layout put it 7.5 m out); the 7 m case is for a
+  real craft to test by hand.
 
 - **Maximised window: 3D render scale default (plan 2229).** Maximise the window on Medium (the default on an integrated GPU): the
   picture is drawn at 77 % of the window's pixels (Low 59 %), and the original draws at 100 %. Check the picture looks right at 100 %
