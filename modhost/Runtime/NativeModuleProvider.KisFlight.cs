@@ -820,6 +820,50 @@ public sealed partial class NativeModuleProvider
         return lines;
     }
 
+    /// <summary>
+    /// Plan 2243 (diagnostic): the reach test KIS's container runs every half second while its person is outside
+    /// (<c>ModuleKISInventory.CheckActionMenuVisibility</c>, from its visibility coroutine): each pick-up module of the active vessel with its
+    /// <c>maxDistance</c> and position, and the distance KSPDev's <c>Colliders.GetSqrDistanceToPartOrDefault</c> gives from it to the container part
+    /// (+Infinity: no collider it can measure). The window closes when no pick-up is within reach. Reads only.
+    /// </summary>
+    public IReadOnlyList<string> KisFlightReachLines(string containerId)
+    {
+        var lines = new List<string>();
+        if (KisInventoryPart(containerId) is not { } owner || owner.Host.Part is not { } part)
+            return new[] { "reach: no container " + containerId };
+        var active = FlightGlobals.ActiveVessel;
+        lines.Add($"reach: container vessel is active {ReferenceEquals(part.vessel, active)}; active vessel {active?.vesselName ?? "none"} with {active?.parts.Count ?? 0} parts");
+        var colliders = part.GetComponentsInChildren<Collider>(true);
+        lines.Add($"reach: container colliders {colliders.Length}: " + string.Join("; ", colliders.Select(c =>
+            $"{c.GetType().Name}{(c.enabled ? "" : " disabled")}{(c.isTrigger ? " trigger" : "")}{(c.gameObject.activeInHierarchy ? "" : " inactive")} at {c.transform.position:0.00}")));
+        lines.Add($"reach: container vessel at {part.vessel?.transform.position:0.00}, root {part.vessel?.rootPart?.transform.position:0.00}; container local {part.transform.localPosition:0.00} in {part.transform.parent?.name ?? "no parent"}");
+        lines.Add($"reach: active vessel at {active?.transform.position:0.00}; active vessel's parts {string.Join(", ", active?.parts.Select(q => q.name + "@" + q.transform.position.ToString("0.00")) ?? Array.Empty<string>())}");
+        System.Reflection.MethodInfo? method = null;
+        try
+        {
+            var kisRefs = NativeModLoadContext.LiveAssembly("KIS")?.GetReferencedAssemblies().Where(r => r.Name?.StartsWith("KSPDev_Utils", StringComparison.Ordinal) == true).ToList() ?? new();
+            var kspdev = AppDomain.CurrentDomain.GetAssemblies().FirstOrDefault(a => a.GetName().Name == "KSPDev_Utils")
+                ?? (kisRefs.Count > 0 ? System.Reflection.Assembly.Load(kisRefs[0]) : null);
+            method = kspdev?.GetTypes().Where(t => t.Name == "Colliders")
+                .SelectMany(t => t.GetMethods(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static))
+                .FirstOrDefault(m => m.Name == "GetSqrDistanceToPartOrDefault");
+        }
+        catch (Exception e) { lines.Add("reach: lookup threw " + e.GetType().Name + ": " + e.Message); }
+        lines.Add("reach: method " + (method is null ? "not found" : method.ToString()));
+        foreach (var vessel in active is null ? Array.Empty<Vessel>() : new[] { active })
+            foreach (var p in vessel.parts)
+                foreach (var pickup in p.Modules.Cast<PartModule>().Where(m => m != null && m.GetType().Name == "ModuleKISPickup"))
+                {
+                    var maxDistance = pickup.GetType().GetField("maxDistance", AnyInstance)?.GetValue(pickup);
+                    var at = pickup.transform.position;
+                    string sq;
+                    try { sq = method is null ? "no method" : method.Invoke(null, new object?[] { at, part, float.PositiveInfinity, null })?.ToString() ?? "null"; }
+                    catch (Exception e) { sq = "threw " + e.GetType().Name + ": " + (e.InnerException?.Message ?? e.Message); }
+                    lines.Add($"reach: pick-up on {p.name} maxDistance {maxDistance} at {at:0.00}; squared distance to container {sq}");
+                }
+        return lines;
+    }
+
     /// <summary>Plan 1962 (diagnostic): a KIS inventory's showGui flag, as text, for the harness. Reads only.</summary>
     public string KisFlightShowGui(string partId)
     {

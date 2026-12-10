@@ -1401,6 +1401,7 @@ public sealed partial class EditorCheck
                     }
                     NativeProvider.KisFlightOpenWindow(c);
                     guiInfo.Add($"container {c} after open: {NativeProvider.KisFlightShowGui(c)}; kerbal {kerbal}: {NativeProvider.KisFlightShowGui(kerbal)}; KIS windows now {WindowsNow()}");
+                    guiInfo.AddRange(NativeProvider.KisFlightReachLines(c));
                 });
                 Wait(0.5);
                 Do(() =>
@@ -1409,6 +1410,7 @@ public sealed partial class EditorCheck
                         return;
                     containerSlots.AddRange(SlotsOf(ContainerIdNow()));
                     guiInfo.Add($"container window: {containerSlots.Count} slot candidates; windows {WindowsNow()}");
+                    guiInfo.AddRange(NativeProvider!.KisFlightReachLines(ContainerIdNow()));
                     if (containerSlots.Count == 0)
                         guiRefused = "no slot of the container's inventory window drawn";
                 });
