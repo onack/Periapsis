@@ -111,7 +111,7 @@ dotnet test Periapsis.sln --filter "Tier=Install"                 # the install-
 **The install-free suite runs on GitHub** (plan 2265, `.github/workflows/tests.yml`): on every push to `main` and on every
 pull request it runs `dotnet test Periapsis.sln --filter "Tier!=Install"` (Slow included), one job per test project (Data, Sim,
 ModHost.Native), with a `.trx` artifact per job. Locally, the quick tier plus the Install tier is the full check; the GitHub run
-covers the rest. Its first runs failed five tests on Linux only, so the jobs run on `windows-latest` until those are fixed (listed in `docs/plans/2265-github-actions-tests.md`).
+covers the rest. The jobs run on `ubuntu-latest` (plan 2271 fixed the five Linux-only failures that plan 2265 found; a Linux failure is a defect, not a runner quirk).
 
 Full command list in `README.md`. After touching `sim/`/`data/` run the **quick tier plus your own targeted tests**
 (`--filter` on the classes you changed, slow or install-backed ones included) before declaring anything done; the

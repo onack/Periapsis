@@ -51,8 +51,8 @@ jobs:
             path: tests/Periapsis.Sim.Tests/Periapsis.Sim.Tests.csproj
           - project: Periapsis.ModHost.Native.Tests
             path: modhost/Tests/Periapsis.ModHost.Native.Tests.csproj
-    # windows-latest: ubuntu-latest fails five tests (Linux-only failures, listed in docs/plans/2265-github-actions-tests.md). The solution builds on ubuntu (build job).
-    runs-on: windows-latest
+    # ubuntu-latest since plan 2271 (the five Linux-only failures of plan 2265 are fixed there). Switch back to windows-latest only to diagnose a Windows-only failure.
+    runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7.0.1

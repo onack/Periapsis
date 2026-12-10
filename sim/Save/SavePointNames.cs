@@ -16,6 +16,13 @@ public static class SavePointNames
     /// <summary>The longest name kept, in characters.</summary>
     public const int MaxLength = 48;
 
+    /// <summary>
+    /// The characters a Windows file name cannot hold (the set <c>Path.GetInvalidFileNameChars</c> gives on Windows, written out so it does not depend on the
+    /// OS): a save made on Linux or macOS opens on Windows, and a name means the same file on every platform. The control characters are caught by
+    /// <see cref="char.IsControl(char)"/>.
+    /// </summary>
+    private const string InvalidNameChars = "\"<>|:*?";
+
     private static readonly string[] DeviceNames =
     {
         "CON", "PRN", "AUX", "NUL", "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9", "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9",
@@ -29,7 +36,6 @@ public static class SavePointNames
     {
         if (string.IsNullOrWhiteSpace(typed))
             return "";
-        var invalid = Path.GetInvalidFileNameChars();
         var sb = new StringBuilder();
         var lastSpace = false;
         foreach (var ch in typed!.Trim())
@@ -42,7 +48,7 @@ public static class SavePointNames
                 continue;
             }
             lastSpace = false;
-            sb.Append(char.IsControl(ch) || ch == '/' || ch == '\\' || invalid.Contains(ch) || ch == ':' ? '_' : ch);
+            sb.Append(char.IsControl(ch) || ch == '/' || ch == '\\' || InvalidNameChars.Contains(ch) ? '_' : ch);
         }
         var name = sb.ToString();
         if (name.Length > MaxLength)

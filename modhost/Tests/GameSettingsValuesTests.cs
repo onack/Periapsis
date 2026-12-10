@@ -104,13 +104,10 @@ public sealed class GameSettingsValuesTests
         }
     }
 
-    [Fact]
+    [InstallSettingsFact]
     public void Every_numeric_or_flag_field_that_the_install_names_holds_the_install_value()
     {
-        var root = StockInstall.Root;
-        if (root is null)
-            return; // no install (a CI machine): the install-backed check is skipped, the parsing tests above still run
-        var file = GameSettingsValues.ReadInstallSettings(root);
+        var file = GameSettingsValues.ReadInstallSettings(StockInstall.Root!);
         Assert.NotNull(file);
         // The stand-in must have read an install: a field keeps its default when the type was first used with no install root (the module
         // initializer above sets the root before any test runs).
@@ -140,5 +137,20 @@ public sealed class GameSettingsValuesTests
         Assert.Contains("FRAMERATE_LIMIT", checkedNames);
         Assert.Contains("MAP_MAX_ORBIT_BEFORE_FORCE2D", checkedNames);
         Assert.Contains("TERRAIN_SHADER_QUALITY", checkedNames);
+    }
+}
+
+/// <summary>
+/// A fact that needs the install's <c>settings.cfg</c>. xunit 2.9.3 has no <c>Assert.Skip</c>, so the skip is decided at discovery: no install named by
+/// <c>PERIAPSIS_KSP_INSTALL</c>, or an install with no <c>settings.cfg</c> (a stock Steam install has none), reports as Skipped, not as passed or failed.
+/// </summary>
+public sealed class InstallSettingsFactAttribute : FactAttribute
+{
+    public InstallSettingsFactAttribute()
+    {
+        if (StockInstall.Root is not { Length: > 0 } root)
+            Skip = "no reference install; set PERIAPSIS_KSP_INSTALL to the install root";
+        else if (!File.Exists(Path.Combine(root, "settings.cfg")))
+            Skip = "the install has no settings.cfg (a stock Steam install has none)";
     }
 }

@@ -45,14 +45,33 @@ public static class TextureResolver
         if (string.IsNullOrEmpty(stem))
             return TextureResolveResult.Unresolved(reference);
 
+        List<string>? sameStem = null;
         foreach (var ext in FallbackExtensions)
         {
             var candidate = Path.Combine(searchDir, stem + ext);
             if (File.Exists(candidate))
                 return TextureResolveResult.ExtensionSubstituted(reference, Path.GetFullPath(candidate), ext);
+            // Windows matches the file name and extension whatever their case (shared.DDS for shared.dds); Linux does not, so the listing decides.
+            sameStem ??= FilesWithStem(searchDir, stem);
+            if (sameStem.FirstOrDefault(f => string.Equals(Path.GetExtension(f), ext, StringComparison.OrdinalIgnoreCase)) is { } found)
+                return TextureResolveResult.ExtensionSubstituted(reference, Path.GetFullPath(found), ext);
         }
 
         return TextureResolveResult.Unresolved(reference);
+    }
+
+    /// <summary>
+    /// The files in <paramref name="directory"/> whose name without its extension is <paramref name="stem"/> (case ignored, as on Windows), in ordinal order so a
+    /// pick is the same on every platform and every run.
+    /// </summary>
+    private static List<string> FilesWithStem(string directory, string stem)
+    {
+        if (!Directory.Exists(directory))
+            return new List<string>();
+        return Directory.EnumerateFiles(directory)
+            .Where(f => string.Equals(Path.GetFileNameWithoutExtension(f), stem, StringComparison.OrdinalIgnoreCase))
+            .OrderBy(f => f, StringComparer.Ordinal)
+            .ToList();
     }
 
     /// <summary>
@@ -64,9 +83,11 @@ public static class TextureResolver
         Guard.ThrowIfNullOrEmpty(stem);
 
         var found = new List<string>();
+        var sameStem = FilesWithStem(directory, stem);
         foreach (var ext in FallbackExtensions)
         {
-            if (File.Exists(Path.Combine(directory, stem + ext)))
+            if (File.Exists(Path.Combine(directory, stem + ext))
+                || sameStem.Any(f => string.Equals(Path.GetExtension(f), ext, StringComparison.OrdinalIgnoreCase)))
                 found.Add(ext);
         }
 

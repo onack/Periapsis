@@ -29,6 +29,24 @@ public sealed class ListWriterBehaviour : MonoBehaviour
         WriterDone = true;
     });
 
+    /// <summary>The writer's change, made on a worker and waited for by the caller: the same clear and refill as <see cref="StartWriter"/>, without the spin.</summary>
+    public void Rewrite(int count)
+    {
+        Items.Clear();
+        for (var i = 0; i < count; i++)
+            Items.Add(i);
+    }
+
+    /// <summary>One enumeration of <see cref="Items"/> that stays open across steps: the list is changed between two of them, as a worker would.</summary>
+    public IEnumerator ReadAcrossSteps()
+    {
+        foreach (var _ in Items)
+        {
+            Reads++;
+            yield return null;
+        }
+    }
+
     public IEnumerator ReadEachFrame(int frames)
     {
         for (var f = 0; f < frames; f++)
@@ -91,14 +109,21 @@ public sealed class ModLoadBarrierTests : IDisposable
     private static int CollectionErrors(EngineRuntime rt) =>
         rt.Log.Count(l => l.Kind == LogKind.Exception && l.Text.Contains(CollectionModified, StringComparison.Ordinal));
 
-    [Fact, Trait("Tier", "Slow")]
-    public void Without_the_barrier_the_reader_overlaps_the_writer_and_throws()
+    [Fact]
+    public void Without_the_barrier_a_change_between_two_steps_of_a_read_throws()
     {
-        // The control: the writer starts after 10 ms, while the reader (30 frames) is still stepping, so the two overlap on each run.
-        var errors = 0;
-        for (var rep = 0; rep < 5; rep++)
-            errors += RunOnce(barrier: false, taskDelayMs: 10, readFrames: 8);
-        Assert.True(errors > 0, "the control must reproduce the race at least once: " + errors);
+        // The control, forced rather than raced: the reader's enumeration stays open across a step (a yield inside the foreach), and the
+        // writer's change lands between two steps. No thread or delay is involved, so it throws on every run; the barrier keeps a loader's
+        // change out of that gap (the tests below).
+        var rt = EngineRuntime.Current;
+        var before = CollectionErrors(rt);
+        var behaviour = new GameObject("control-mod-" + Guid.NewGuid().ToString("N")[..6]).AddComponent<ListWriterBehaviour>();
+        behaviour.Rewrite(10);
+        behaviour.StartCoroutine(behaviour.ReadAcrossSteps());
+        rt.Tick(0.02f); // the reader steps into its loop and yields with the enumeration open
+        behaviour.Rewrite(300); // the writer's change, finished before the reader's next step
+        rt.Tick(0.02f); // the reader's next step enumerates a changed list
+        Assert.True(CollectionErrors(rt) - before > 0, "the control must reproduce the race");
     }
 
     [Fact, Trait("Tier", "Slow")]
