@@ -369,7 +369,19 @@ public sealed partial class DemoFreePlaySession
             provider.SupplySceneBodies(ExternalBodiesOf(World, HomeBodyName));
             SupplyExternalTerrain(provider);
         }
+        // Plan 2254: the hosts of parts that left go before any part is made. A resume replaces the vessels the session started with (FlightResume removes
+        // them from the world first), and their stand-ins still held their flight ids: a saved part that names one of those ids (a mod's saved link names the
+        // part by it) took a new id, and the link saved with it came back to nothing (a tow bar over a pad craft that carries one: KAS logged a failed joint).
         var present = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var index in LoadedExternalVessels())
+        {
+            if (World.Vessels[index].AssemblyParts is not { } presentParts)
+                continue;
+            var presentVesselKey = ExternalVesselKey(index);
+            foreach (var p in presentParts)
+                present.Add(HostKey(presentVesselKey, p.PartInstanceId));
+        }
+        DisposeGoneExternalHosts(present);
         var seededFlightIds = false;
         var batchOpen = false;
         foreach (var index in LoadedExternalVessels())
@@ -381,7 +393,6 @@ public sealed partial class DemoFreePlaySession
             foreach (var p in parts)
             {
                 var key = HostKey(vesselKey, p.PartInstanceId);
-                present.Add(key);
                 if (_externalHosts.ContainsKey(key) || _externalNone.Contains(key))
                     continue;
                 if (p.PartName is null || !_partCatalogueByName.TryGetValue(p.PartName, out var def))
@@ -448,6 +459,11 @@ public sealed partial class DemoFreePlaySession
                 Console.Error.WriteLine("[external-modules] the parts' start was not finished: " + e.GetType().Name + ": " + e.Message);
             }
         }
+    }
+
+    /// <summary>Plan 2254: disposes the hosts (and the no-host marks) of parts that are not in <paramref name="present"/>.</summary>
+    private void DisposeGoneExternalHosts(HashSet<string> present)
+    {
         foreach (var gone in _externalHosts.Keys.Where(k => !present.Contains(k)).ToList())
         {
             _externalHosts[gone].Part.Dispose();

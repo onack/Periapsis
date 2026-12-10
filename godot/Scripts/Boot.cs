@@ -1373,6 +1373,7 @@ public partial class Boot : Node3D
                 () => (_modRenders?.DrawnCount ?? -1, _modRenders?.Builds ?? -1), () => FrameKasCable())
             {
                 Input = _input, Forwarder = ExternalInput, DrawnObjects = () => _modRenders?.DrawnInfo() ?? System.Array.Empty<(string, string?, bool, bool, double)>(),
+                SavesFolder = new Periapsis.Sim.Save.GameFolder(_savesRoot), // plan 2254: PERIAPSIS_KAS_SAVE writes the run's own saves folder
             };
         if (harnessScenario == Harness.MapScenario)
             _mapCheck = new Map.MapCheck(_session, _map, _camera, () => _harness!.FinishNow(), SaveShot, outDir, Log)

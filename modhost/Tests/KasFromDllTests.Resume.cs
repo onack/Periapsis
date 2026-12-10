@@ -16,7 +16,7 @@ namespace Periapsis.ModHost.Native.Tests;
 public sealed partial class KasFromDllTests
 {
     /// <summary>The flight of <paramref name="saveText"/> in a new session with a new provider (the first flight's provider is let go).</summary>
-    private KasFlight ResumeFlight(string saveText)
+    private KasFlight ResumeFlight(string saveText, string? startCraft = null, bool stepFirst = true)
     {
         var root = ModRoot()!;
         var flight = new KasFlight();
@@ -39,9 +39,11 @@ public sealed partial class KasFromDllTests
         var dir = Path.Combine(CorpusCopy.RunRoot, "periapsis-kas-resume-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(dir);
         var craft = Path.Combine(dir, "placeholder.craft");
-        File.WriteAllText(craft, CraftText("Placeholder", ("probeCoreCube_100", "0,0,0")));
+        File.WriteAllText(craft, startCraft ?? CraftText("Placeholder", ("probeCoreCube_100", "0,0,0")));
         flight.Session = FlightSessionBootstrap.Create(new FlightSessionRequest { InstallRoot = root, CraftPath = craft, Data = _data, SpawnOnPad = true }).Session!;
-        flight.Run(3);
+        // Plan 2254: a head resumes before its first step (no part of the craft it started with is made); the default steps first.
+        if (stepFirst)
+            flight.Run(3);
         FlightResume.Apply(flight.Session, saveText, _data.Parts.Value);
         flight.Run(30);
         return flight;
@@ -162,6 +164,58 @@ public sealed partial class KasFromDllTests
         using var second = ResumeFlight(saveText);
         AssertResumedLinks(first, second, 1, kind, force, "KAS.TJ1", "KAS.JS1");
         Assert.Equal(vessels, second.Session.World.Vessels.Count);
+        first.Dispose();
+    }
+
+    /// <summary>
+    /// Plan 2254: the tow bar (a connector body with a joint to each end, so one rigid link) inside its range, saved and resumed in a fresh session. The
+    /// pad-craft harness run shows the saved link not coming back (KAS logs a failed joint on the bar's module).
+    /// </summary>
+    [KasCorpusFact]
+    public void Kas_tow_bar_is_restored_when_the_flight_is_resumed()
+    {
+        var (first, linked) = LinkPartsByApi("KAS_TB60", "KAS_JS1", 1.2, true, TowBarFacing, "0,0,0,1");
+        Assert.True(linked, "KAS refused the tow bar inside its range");
+        Assert.Single(first.Session.VesselLinks);
+        var saveText = first.Session.World.ToFlightSaveText();
+        var vessels = first.Session.World.Vessels.Count;
+        using var second = ResumeFlight(saveText);
+        AssertResumedLinks(first, second, 1, TetherKind.Rigid, 600_000.0, "KAS.TB60", "KAS.JS1");
+        Assert.Equal(vessels, second.Session.World.Vessels.Count);
+        first.Dispose();
+    }
+
+    /// <summary>
+    /// Plan 2254: the tow bar over a pad craft that carries one, resumed before the session's first step (the head's order: the save is applied at load,
+    /// before any part of the craft it started with is made).
+    /// </summary>
+    [KasCorpusFact]
+    public void Kas_tow_bar_is_restored_when_a_head_resumes_before_its_first_step()
+    {
+        var (first, linked) = LinkPartsByApi("KAS_TB60", "KAS_JS1", 1.2, true, TowBarFacing, "0,0,0,1");
+        Assert.True(linked, "KAS refused the tow bar inside its range");
+        var saveText = first.Session.World.ToFlightSaveText();
+        var padCraft = CraftText("Pad", ("probeCoreCube_100", "0,0,0"), ("KAS.TB60_102", "0,-1.2,0"));
+        using var second = ResumeFlight(saveText, padCraft, stepFirst: false);
+        AssertResumedLinks(first, second, 1, TetherKind.Rigid, 600_000.0, "KAS.TB60", "KAS.JS1");
+        first.Dispose();
+    }
+
+    /// <summary>
+    /// Plan 2254: the same tow bar, resumed in a session that started with a craft of its own that carries a tow bar too (the harness's pad craft, which the
+    /// head flies before the save is applied). The fresh launch loses the link here.
+    /// </summary>
+    [KasCorpusFact]
+    public void Kas_tow_bar_is_restored_when_the_flight_resumes_over_a_craft_with_a_tow_bar()
+    {
+        var (first, linked) = LinkPartsByApi("KAS_TB60", "KAS_JS1", 1.2, true, TowBarFacing, "0,0,0,1");
+        Assert.True(linked, "KAS refused the tow bar inside its range");
+        var saveText = first.Session.World.ToFlightSaveText();
+        var padCraft = CraftText("Pad", ("probeCoreCube_100", "0,0,0"), ("KAS.TB60_102", "0,-1.2,0"));
+        using var second = ResumeFlight(saveText, padCraft);
+        AssertResumedLinks(first, second, 1, TetherKind.Rigid, 600_000.0, "KAS.TB60", "KAS.JS1");
+        // The replaced craft's tow bar (flight id 2 too) is gone from the flight part tree: one part holds the id the save gave the bar.
+        Assert.Single(second.Provider.FlightPartsOfVessels().Where(p => p.Part.flightID == 2));
         first.Dispose();
     }
 

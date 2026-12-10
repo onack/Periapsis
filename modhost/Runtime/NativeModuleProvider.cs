@@ -7025,6 +7025,9 @@ public sealed partial class NativeModuleProvider : IExternalModuleProvider, IExt
         {
             _provider._parts.Remove(this);
             _provider._partsVersion++;
+            // Plan 2254: the part's entry of the flight part tree goes with it; a stale entry listed a replaced craft's part beside the resumed one.
+            foreach (var key in _provider._flightParts.Where(e => ReferenceEquals(e.Value.Part, _host.Part)).Select(e => e.Key).ToList())
+                _provider._flightParts.Remove(key);
             if (_host.Part != null && _host.Part.vessel != null)
                 _provider._modifiedVessels.Add(_host.Part.vessel); // plan 1686
             _host.Remove(_world);

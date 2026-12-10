@@ -493,6 +493,11 @@ public sealed partial class KasCableCheck
             DriveEva(simSeconds); // plan 2125: a person takes the winch's connector, walks and plugs it into the socket on the other craft
             return;
         }
+        // Plan 2254: a resumed run starts with the pair the save holds (nothing is added or linked).
+        if (ResumeMode && !_added)
+            StartResumed(simSeconds);
+        if (ResumeMode && _linked && !_resumeLogged && simSeconds >= 1.0) // the resumed parts are made by the first steps
+            LogResumed(simSeconds);
         // Plan 2233: the tow bar's port is added at TowBarPortAddSeconds, as the native test adds it (see that constant).
         if (!_added && simSeconds >= (TowBarMode ? TowBarPortAddSeconds : 1.0))
         {
@@ -519,6 +524,9 @@ public sealed partial class KasCableCheck
                 _yanked = _released = _secondYanked = _retracted = true;
             }
         }
+        // Plan 2254: the save is written after the link and before the pull (PERIAPSIS_KAS_SAVE=1); the run ends there.
+        if (SaveMode && _linked && !_saved && simSeconds >= _linkedAt + SaveAfterLinkSeconds)
+            SaveLinkedFlight(simSeconds);
         // Plan 1765: the head's builds and the provider's recomputes over the second before the picture: a link that is still must build nothing.
         // Plan 1765: the picture is framed on the two craft (the flight camera would show the pad from afar); set each frame from the link on.
         if (_linked && !_shot)
