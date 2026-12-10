@@ -333,8 +333,9 @@ public sealed partial class DemoFreePlaySession
     /// </summary>
     private bool IsOnRailsForExternal(int index)
     {
+        // Plan 2247: TryPrimaryPhys is true on rails too (it reads the rails record into a state), so it cannot say the craft is in physics; the flight's mode does.
         if (index == PrimaryVesselIndex)
-            return !TryPrimaryPhys(out _, out _);
+            return PrimaryPhysics is null;
         return World.Vessels[index].LandedBodyFixed is null && !_unpacked.ContainsKey(index);
     }
 

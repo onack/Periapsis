@@ -46,6 +46,9 @@ public enum PhysicsRateReason
 
     /// <summary>An engine is producing thrust (<see cref="PhysicsRateInputs.ThrustActive"/>). A steady burn changes nothing from one tick to the next, so without this reason the rate would drop to low after the hold and the readouts would step (plan 1696).</summary>
     Thrust = 1024,
+
+    /// <summary>The controlled craft is joined by a rope to another vessel (plan 2247): the rope acts only between two ends in physics, so both stay there while it holds.</summary>
+    LinkedVessel = 2048,
 }
 
 /// <summary>What the session knows about the primary vessel at the start of a frame (plan 1494). Plain values, so the choice is a pure function.</summary>
@@ -61,6 +64,7 @@ public enum PhysicsRateReason
 /// <param name="RoboticsMoving">A servo moved or a rotor spins in the last step (plan 1495).</param>
 /// <param name="PartAnimating">A deploy clip advanced in the last step (plan 1543).</param>
 /// <param name="ThrustActive">An engine produced thrust in the last step (plan 1696): a steady burn holds the high rate for as long as it lasts.</param>
+/// <param name="LinkedToVessel">The controlled craft is joined by a rope to another vessel (plan 2247).</param>
 public readonly record struct PhysicsRateInputs(
     bool SurfaceContact = false,
     bool NearSurface = false,
@@ -73,7 +77,8 @@ public readonly record struct PhysicsRateInputs(
     bool HoverActive = false,
     bool RoboticsMoving = false,
     bool PartAnimating = false,
-    bool ThrustActive = false)
+    bool ThrustActive = false,
+    bool LinkedToVessel = false)
 {
     /// <summary>Empty space, nothing happening. (<c>new PhysicsRateInputs()</c> and <c>default</c> are not this: a struct's own default puts a craft at 0 m.)</summary>
     public static PhysicsRateInputs Quiet => new(SurfaceContact: false);
@@ -117,6 +122,8 @@ public static class PhysicsRateSelector
             reasons |= PhysicsRateReason.PartAnimation;
         if (inputs.ThrustActive)
             reasons |= PhysicsRateReason.Thrust;
+        if (inputs.LinkedToVessel)
+            reasons |= PhysicsRateReason.LinkedVessel;
         return reasons;
     }
 

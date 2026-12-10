@@ -307,6 +307,40 @@ public sealed partial class DemoFreePlaySession : IExternalVesselLinks
     }
 
     /// <summary>
+    /// Plan 2247: whether a rope joins the controlled craft to another vessel (not an anchor). Such a rope acts only between two ends in physics, so the
+    /// controlled craft stays in physics while it holds (no rails warp: the rails branch returns before this is asked), and the neighbour with it
+    /// (<see cref="LinkedToPrimary"/>). A coasting craft otherwise hands back to rails and the pair would never pull together (plan 2245).
+    /// </summary>
+    private bool PrimaryLinkedToVessel() =>
+        _vesselLinks.Count > 0 && World.Vessels.Count > PrimaryVesselIndex && VesselLinkJoinsAnyVessel(_vesselLinks, PidOf(PrimaryVesselIndex));
+
+    /// <summary>Plan 2247: whether vessel <paramref name="index"/> is joined to the controlled craft by a rope (<see cref="PrimaryLinkedToVessel"/>).</summary>
+    private bool LinkedToPrimary(int index) =>
+        _vesselLinks.Count > 0 && index != PrimaryVesselIndex && World.Vessels.Count > PrimaryVesselIndex && VesselLinkJoins(_vesselLinks, PidOf(PrimaryVesselIndex), PidOf(index));
+
+    /// <summary>Plan 2247: whether a rope in <paramref name="links"/> has vessel <paramref name="pid"/> at one end and another vessel at the other (no anchor).</summary>
+    internal static bool VesselLinkJoinsAnyVessel(IEnumerable<VesselLink> links, string? pid)
+    {
+        if (string.IsNullOrEmpty(pid))
+            return false;
+        foreach (var link in links)
+            if (link.PidB is { Length: > 0 } other && (link.PidA == pid || other == pid))
+                return true;
+        return false;
+    }
+
+    /// <summary>Plan 2247: whether a rope in <paramref name="links"/> joins vessels <paramref name="pidA"/> and <paramref name="pidB"/> (in either order).</summary>
+    internal static bool VesselLinkJoins(IEnumerable<VesselLink> links, string? pidA, string? pidB)
+    {
+        if (string.IsNullOrEmpty(pidA) || string.IsNullOrEmpty(pidB))
+            return false;
+        foreach (var link in links)
+            if (link.PidB is { } other && ((link.PidA == pidA && other == pidB) || (link.PidA == pidB && other == pidA)))
+                return true;
+        return false;
+    }
+
+    /// <summary>
     /// Plan 1812: whether a link that names vessel <paramref name="index"/> is stretched past its rest length now. The primary at rest on rails is not
     /// in physics, so a link cannot act on it; a stretched link wakes it (the flight's rule for a craft that needs physics, as a firing RCS does).
     /// </summary>

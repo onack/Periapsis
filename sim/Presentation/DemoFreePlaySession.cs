@@ -4072,7 +4072,7 @@ Periapsis.Sim.Diagnostics.FrameProfiler.Lap("hud.manoeuvre", ref lapH);
         // warp a coasting capsule (throttle 0) stayed on the rails path through the air: no drag, no heating, no landing
         // (it flew through a 29.6 km periapsis at 2.2 km/s with its orbit unchanged). StepPowered's AdvancePowered enters
         // physics wherever the density is above zero.
-        else if (_controls.Throttle > 0 || ((HasLockedEngineActive() || HoverEngineActive()) && !AreEnginesStarved) || inPhysics || IsLanded || PrimaryInsideAtmosphere() || RcsFiringDemanded())
+        else if (_controls.Throttle > 0 || ((HasLockedEngineActive() || HoverEngineActive()) && !AreEnginesStarved) || inPhysics || IsLanded || PrimaryInsideAtmosphere() || RcsFiringDemanded() || PrimaryLinkedToVessel())
         {
             StepPowered(deltaTime);
         }
@@ -4840,6 +4840,12 @@ Periapsis.Sim.Diagnostics.FrameProfiler.Lap("hud.manoeuvre", ref lapH);
 
     /// <summary>True when vessel <paramref name="index"/> is inside the physics bubble.</summary>
     public bool IsNearbyVesselInPhysics(int index) => _unpacked.ContainsKey(index);
+
+    /// <summary>
+    /// Plan 2247: a neighbour's physics state is dropped so its next unpack reads its rails record again (the harness moves a neighbour's record with it;
+    /// a state kept in physics would ignore the move).
+    /// </summary>
+    public void ForgetNeighbourPhysics(int index) => _unpacked.Remove(index);
 
     /// <summary>Last <see cref="TryDockWithTarget"/> failure reason, or null after a success or no attempt.</summary>
     public string? LastDockFailureReason { get; private set; }
@@ -5960,12 +5966,14 @@ Periapsis.Sim.Diagnostics.FrameProfiler.Lap("hud.manoeuvre", ref lapH);
         // Plan 138: on rails the call below passes no atmosphere, so FlightSession's own "enter physics where the density
         // is above zero" check could never fire and only firing an engine left the rails. Inside the air, leave them here.
         // Plan 1812: a link stretched past its rest length takes the craft into physics too, so the rope can pull it (a craft at rest on the pad is on rails).
-        if (_flight.Mode == FlightMode.Rails && (PrimaryInsideAtmosphere() || RcsFiringDemanded() || AttitudeCommandDemanded() || VesselLinkStretchedFor(PrimaryVesselIndex)))
+        // Plan 2247: a craft joined to another by a rope stays in physics (and enters it here), so the rope solves between two ends in physics.
+        if (_flight.Mode == FlightMode.Rails && (PrimaryInsideAtmosphere() || RcsFiringDemanded() || AttitudeCommandDemanded() || VesselLinkStretchedFor(PrimaryVesselIndex) || PrimaryLinkedToVessel()))
             _flight = _flight.EnterPhysics(World.Bodies, inventory.TotalMassKg);
 
         var inventoryBefore = inventory;
         // Plan 1739: a craft that is turning under its reaction wheels stays in physics; a coasting handoff would drop the wheel torque (and its charge) at the step's end.
-        var tryHandoff = RailsHandoffAllowed() && CanHandoffFromSurface(_flight.ActivePhysics) && !AttitudeCommandDemanded();
+        // Plan 2247: nor a rope's pull (a coasting handoff would leave the other end's rope with nothing to act on).
+        var tryHandoff = RailsHandoffAllowed() && CanHandoffFromSurface(_flight.ActivePhysics) && !AttitudeCommandDemanded() && !PrimaryLinkedToVessel();
         if (_flight.ActivePhysics is not { } phys)
         {
             // No physics state yet — nothing to advance with real aero/torque.
@@ -6439,7 +6447,9 @@ Periapsis.Sim.Diagnostics.FrameProfiler.Lap("hud.manoeuvre", ref lapH);
                 && pos.Magnitude - airSource.BodyRadius < airSource.TopAltitude;
             var unpackRange = inAir ? VesselActivationRanges.FlyingUnpackMetres : VesselActivationRanges.OrbitUnpackMetres;
             var packRange = inAir ? VesselActivationRanges.FlyingPackMetres : VesselActivationRanges.OrbitPackMetres;
-            if (dist <= unpackRange)
+            // Plan 2247: a neighbour joined to the controlled craft by a rope is in physics at any distance (the rope acts only between two ends in physics).
+            var roped = LinkedToPrimary(i);
+            if (dist <= unpackRange || roped)
             {
                 if (!_unpacked.ContainsKey(i))
                 {

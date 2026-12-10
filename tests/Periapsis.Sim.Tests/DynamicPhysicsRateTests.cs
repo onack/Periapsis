@@ -29,10 +29,12 @@ public class DynamicPhysicsRateTests
     [InlineData(nameof(PhysicsRateInputs.RoboticsMoving), PhysicsRateReason.Robotics)]
     [InlineData(nameof(PhysicsRateInputs.PartAnimating), PhysicsRateReason.PartAnimation)]
     [InlineData(nameof(PhysicsRateInputs.ThrustActive), PhysicsRateReason.Thrust)]
+    [InlineData(nameof(PhysicsRateInputs.LinkedToVessel), PhysicsRateReason.LinkedVessel)]
     public void Each_trigger_alone_gives_its_reason(string flag, PhysicsRateReason expected)
     {
         var inputs = flag switch
         {
+            nameof(PhysicsRateInputs.LinkedToVessel) => new PhysicsRateInputs(LinkedToVessel: true),
             nameof(PhysicsRateInputs.ThrustActive) => new PhysicsRateInputs(ThrustActive: true),
             nameof(PhysicsRateInputs.SurfaceContact) => new PhysicsRateInputs(SurfaceContact: true),
             nameof(PhysicsRateInputs.NearSurface) => new PhysicsRateInputs(NearSurface: true),

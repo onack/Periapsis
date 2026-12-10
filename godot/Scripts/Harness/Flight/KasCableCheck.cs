@@ -606,6 +606,8 @@ public sealed partial class KasCableCheck
         var gap = SeparationOf(DemoFreePlaySession.PrimaryVesselIndex, _portIndex);
         var moved = el with { MeanAnomaly = meanNow + (YankMetres - gap) / a, Epoch = now };
         world.ReplaceVessel(_portIndex, new Periapsis.Sim.Vessel.RailsVessel(port.DominantBodyId, moved, now, port.Name));
+        // Plan 2247: the port is in physics (the rope keeps it there), and its physics state would ignore the record moved above: its next unpack reads the record.
+        _session.ForgetNeighbourPhysics(_portIndex);
         var keys = $"primary key {_session.ExternalVesselKey(DemoFreePlaySession.PrimaryVesselIndex)[^6..]}, port key {_session.ExternalVesselKey(_portIndex)[^6..]}";
         _log($"[Periapsis.Godot] kas-drift: {keys}; pack changes so far: {string.Join("; ", (ExternalModules.Provider as NativeModuleProvider)?.PackChangeLog ?? new List<string>())}");
         _log($"[Periapsis.Godot] kas-drift: port moved along the orbit from {gap:F3} m to {YankMetres:F1} m apart; links {_session.VesselLinks.Count}, "
