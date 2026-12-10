@@ -6,6 +6,7 @@
 using Periapsis.Data.Scene; using Periapsis.Data.Model;
 if (args.Length < 2) { Console.Error.WriteLine("usage: decalfit <KSP_x64_Data> extent|fit [noskirt]"); return 1; }
 var dir = args[0]; var mode = args[1];
+if (mode == "collide") { CollideMode.Run(dir); return 0; }
 if (mode == "points") { HeightsMode.Run(dir, args[2]); return 0; }
 if (mode == "combine") { CombineMode.Run(dir, args[2], args.Length > 3 ? double.Parse(args[3], System.Globalization.CultureInfo.InvariantCulture) : 0, args.Contains("mirror")); return 0; } bool noSkirt = args.Contains("noskirt");
 // Site selection (default: the island). "ksc" registers the space-centre decal instead.
