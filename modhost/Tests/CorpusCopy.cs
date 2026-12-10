@@ -56,6 +56,9 @@ internal static class CorpusCopy
         }
         catch (ArgumentException) { return false; }
         catch (InvalidOperationException) { return false; }
+        // 2273: a PID that now names a process this user cannot open (a system or another account's) throws Win32Exception from HasExited. That
+        // process exists, so the folder stays. The throw used to escape this static initializer and crash the test host before any test ran.
+        catch (System.ComponentModel.Win32Exception) { return true; }
     }
 
     /// <summary>Deletes a folder, read-only files included, ignoring anything that cannot be deleted (a locked file never fails a test).</summary>

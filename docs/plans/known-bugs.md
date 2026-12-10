@@ -75,6 +75,10 @@ Every scenario save of a modded game logs `NullReferenceException` at `FerramAer
 makes it has not been identified. Also logged at each craft's `OnDestroy` and at quit: `FARAeroComponents.VehicleExposure.OnDestroy` ->
 `Geometry.Exposure.Renderer.ReleaseUnmanagedResources` NRE. Not a stand-in gap that was confirmed; plan 2274's loading run shows both.
 
+### Firespitter biplane gear wheel: the wheel spec test fails (plan 2273) - [reported]
+`FirespitterWheelFromDllTests.Biplane_gear_wheel_collider_gives_its_wheel_spec` is the one failure of the install-backed ModHost run
+on the private corpus copy (292 passed, 8 skipped, 1 failed of 301, plan 2273 run). Not diagnosed; it is not a corpus write.
+
 ## P3 — cosmetic, rare, or waiting on the owner
 
 ### Kopernicus logs "No main menu object!" at each start (4 to 6 lines; plan 2274) - [reported]
