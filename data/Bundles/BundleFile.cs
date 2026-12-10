@@ -100,6 +100,10 @@ public sealed class BundleObject
 /// <summary>The UnityFS container: header, blocks info, blocks (none or LZ4 compression), nodes (docs/08 §1).</summary>
 internal static class UnityFsContainer
 {
+    /// <summary>
+    /// The nodes of a UnityFS container, each copied out of the decompressed stream as the blocks decompress (plan 2269: the stream itself is not
+    /// built first, so a bundle's resources are not allocated twice).
+    /// </summary>
     public static List<(string Path, byte[] Data)> Nodes(byte[] b)
     {
         var r = new BigEndian(b);
@@ -132,17 +136,34 @@ internal static class UnityFsContainer
             q.U32();
             nodes.Add((off, size, q.CStr()));
         }
-        var data = new byte[blocks.Sum(x => (long)x.U)];
+        var streamLength = blocks.Sum(x => (long)x.U);
+        var outs = new byte[nodes.Count][];
+        for (var i = 0; i < nodes.Count; i++)
+        {
+            if (nodes[i].Off < 0 || nodes[i].Size < 0 || nodes[i].Off + nodes[i].Size > streamLength)
+                throw new InvalidDataException("bundle node lies outside its data");
+            outs[i] = new byte[nodes[i].Size];
+        }
         long o = 0;
         var p = dataOff;
         foreach (var bl in blocks)
         {
             var chunk = Decompress(b, p, (int)bl.C, (int)bl.U, bl.F & 0x3Fu);
-            Buffer.BlockCopy(chunk, 0, data, (int)o, chunk.Length);
+            var chunkEnd = o + chunk.Length;
+            for (var i = 0; i < nodes.Count; i++)
+            {
+                var from = Math.Max(o, nodes[i].Off);
+                var to = Math.Min(chunkEnd, nodes[i].Off + nodes[i].Size);
+                if (from < to)
+                    Buffer.BlockCopy(chunk, (int)(from - o), outs[i], (int)(from - nodes[i].Off), (int)(to - from));
+            }
             o += bl.U;
             p += (int)bl.C;
         }
-        return nodes.Select(n => (n.Path, data.AsSpan((int)n.Off, (int)n.Size).ToArray())).ToList();
+        var result = new List<(string Path, byte[] Data)>(nodes.Count);
+        for (var i = 0; i < nodes.Count; i++)
+            result.Add((nodes[i].Path, outs[i]));
+        return result;
     }
 
     private static byte[] Decompress(byte[] src, int off, int len, int dstLen, uint kind) => kind switch

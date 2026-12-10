@@ -286,13 +286,20 @@ public sealed class BundlePrefabs
             height = (int)(o.Fields.GetValueOrDefault("m_Height") as long? ?? 0),
         };
         t.PeriapsisStoredBytes = BaseLevelBlocks(_file, o);
-        if (BundleTextures.Decode(_file, o) is { } d)
+        // Plan 2269: the pixels are decoded when the texture is first read, not for every texture of the bundle when it is loaded. The counters count
+        // the decodes that have run.
+        var format = BundleTextures.FormatOf(o);
+        var textureFormat = Enum.IsDefined(typeof(TextureFormat), format) ? (TextureFormat)format : TextureFormat.RGBA32;
+        t.PeriapsisAdoptLazy(t.width, t.height, textureFormat, () =>
         {
-            t.PeriapsisLoadRgba(d.Width, d.Height, d.Rgba, Enum.IsDefined(typeof(TextureFormat), d.Format) ? (TextureFormat)d.Format : TextureFormat.RGBA32);
-            TexturesDecoded++;
-        }
-        else
+            if (BundleTextures.Decode(_file, o) is { } d)
+            {
+                TexturesDecoded++;
+                return d.Rgba;
+            }
             TexturesUndecoded++;
+            return null;
+        });
         return t;
     }
 

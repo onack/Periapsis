@@ -92,7 +92,60 @@ namespace UnityEngine
         /// <summary>Plan 1634 (RasterPropMonitor): the mip level streaming should load (kept).</summary>
         public int requestedMipmapLevel { get; set; }
 
-        private Color32[] _pixels = Array.Empty<Color32>();
+        private Color32[] _colours = Array.Empty<Color32>();
+
+        // Plan 2269: a bundle texture is decoded when its pixels are first needed (see PeriapsisAdoptLazy): the decoded RGBA is kept as it is, and the
+        // Color32 array is made only when a pixel is read. Until then the texture holds no pixels of either kind.
+        private readonly object _adoptGate = new();
+        private Func<byte[]> _adoptedSource;
+        private byte[] _adoptedRgba;
+        private int _adoptedWidth, _adoptedHeight;
+
+        private Color32[] _pixels
+        {
+            get { Materialise(); return _colours; }
+            set { lock (_adoptGate) { _adoptedSource = null; _adoptedRgba = null; _colours = value; } }
+        }
+
+        /// <summary>Runs the pending decode (once); a source that gives nothing leaves the texture without pixels, as a failed load always did.</summary>
+        private void DecodeAdopted()
+        {
+            lock (_adoptGate)
+            {
+                var source = _adoptedSource;
+                if (source is null)
+                    return;
+                _adoptedSource = null;
+                _adoptedRgba = source();
+            }
+        }
+
+        private void Materialise()
+        {
+            DecodeAdopted();
+            lock (_adoptGate)
+            {
+                var rgba = _adoptedRgba;
+                if (rgba is null)
+                    return;
+                _adoptedRgba = null;
+                var px = new Color32[Math.Max(0, _adoptedWidth * _adoptedHeight)];
+                for (var k = 0; k < px.Length && 4 * k + 3 < rgba.Length; k++)
+                    px[k] = new Color32(rgba[4 * k], rgba[4 * k + 1], rgba[4 * k + 2], rgba[4 * k + 3]);
+                _colours = px;
+            }
+        }
+
+        /// <summary>The number of pixels the texture holds (decoding a pending texture first), without making its Color32 array.</summary>
+        private int StoredPixelCount
+        {
+            get
+            {
+                DecodeAdopted();
+                lock (_adoptGate)
+                    return _adoptedRgba is null ? _colours.Length : Math.Max(0, _adoptedWidth * _adoptedHeight);
+            }
+        }
 
         /// <summary>Plan 2050: counts every write to the pixels (a write without Apply still changes them); the visible-pixel answer is kept per count.</summary>
         private int _pixelWrites;
@@ -173,7 +226,29 @@ namespace UnityEngine
         public int PeriapsisVersion { get; private set; }
 
         /// <summary>Plan 1625 (not a loader literal): true when the texture holds pixels (made from code, decoded from a bundle, or loaded from an image).</summary>
-        public bool PeriapsisHasPixels => _pixels.Length > 0 && _pixels.Length == width * height;
+        public bool PeriapsisHasPixels => StoredPixelCount > 0 && StoredPixelCount == width * height;
+
+        /// <summary>
+        /// Plan 2269: the texture's pixels come from <paramref name="decode"/> (RGBA rows bottom first, or null when it cannot decode) on the first
+        /// pixel read, a HasPixels query or a size-dependent read, not when it is created. The decoder runs once. Its array is kept as the texture's
+        /// own RGBA; the Color32 pixels are made from it only when a pixel is read. The pixels read are those a <see cref="PeriapsisLoadRgba"/> gives.
+        /// </summary>
+        public void PeriapsisAdoptLazy(int w, int h, TextureFormat textureFormat, Func<byte[]> decode)
+        {
+            lock (_adoptGate)
+            {
+                width = Math.Max(0, w);
+                height = Math.Max(0, h);
+                format = textureFormat;
+                _adoptedWidth = width;
+                _adoptedHeight = height;
+                _adoptedRgba = null;
+                _colours = Array.Empty<Color32>();
+                _adoptedSource = decode;
+            }
+            _pixelWrites++;
+            PeriapsisVersion++;
+        }
 
         /// <summary>Plan 1625 (not a loader literal): the pixels as RGBA bytes, top row first (the head's picture order; the engine keeps rows bottom first).</summary>
         public byte[] PeriapsisRgbaTopDown()
