@@ -164,6 +164,12 @@ public sealed partial class KasCableCheck
     /// <summary>Plan 2245: the port's distance in orbit: inside the winch's 4.22 m rope, so the rope is slack at the link and taut once the drift passes it.</summary>
     public const double OrbitPortMetres = 4.0;
 
+    /// <summary>Plan 2249: the port's distance in orbit: the strut's (<see cref="StrutPortMetres"/>) with <c>PERIAPSIS_KAS_STRUT=1</c>, else the winch's.</summary>
+    public static double OrbitPortDistance => StrutMode ? StrutPortMetres : OrbitPortMetres;
+
+    /// <summary>Plan 2249: the drift's target in orbit: the strut's yank length with a strut, else the winch's.</summary>
+    public static double OrbitDriftMetres => StrutMode ? StrutYankMetres : YankMetres;
+
     /// <summary>Plan 2245: a probe core with the winch (<c>KAS_W1</c>) hung 1 m below it, the winch's cable source in the orbit pair.</summary>
     public static string WriteOrbitWinchCraft(string outDir)
     {
@@ -172,6 +178,24 @@ public sealed partial class KasCableCheck
         File.WriteAllText(path, "ship = KAS Orbit Winch\nversion = periapsis-kas-cable\ntype = VAB\n\n"
             + "PART\n{\n\tpart = probeCoreCube_100\n\tpos = 0,0,0\n\trot = 0,0,0,1\n\tistg = 0\n}\n\n"
             + "PART\n{\n\tpart = KAS_W1_101\n\tpos = 0,-1,0\n\trot = 0,0,0,1\n\tistg = 0\n}\n\n");
+        return path;
+    }
+
+    /// <summary>
+    /// Plan 2249: a probe core with the strut (<see cref="StrutPart"/>, the telescopic joint by default) hung 1 m below it, the orbit strut pair's craft.
+    /// <c>PERIAPSIS_KAS_ORBIT_STRUT_ROT</c> (a quaternion x,y,z,w) turns the strut about the core, for the angle experiment: the default is the
+    /// pad craft's unturned strut.
+    /// </summary>
+    public static string WriteOrbitStrutCraft(string outDir)
+    {
+        Directory.CreateDirectory(outDir);
+        var path = Path.Combine(outDir, "kas-orbit-strut.craft");
+        var rot = Environment.GetEnvironmentVariable("PERIAPSIS_KAS_ORBIT_STRUT_ROT")?.Trim();
+        if (string.IsNullOrEmpty(rot))
+            rot = "0,0,0,1";
+        File.WriteAllText(path, "ship = KAS Orbit Strut\nversion = periapsis-kas-cable\ntype = VAB\n\n"
+            + "PART\n{\n\tpart = probeCoreCube_100\n\tpos = 0,0,0\n\trot = 0,0,0,1\n\tistg = 0\n}\n\n"
+            + "PART\n{\n\tpart = " + StrutPart + "_101\n\tpos = 0,-1,0\n\trot = " + rot + "\n\tistg = 0\n}\n\n");
         return path;
     }
 
@@ -191,7 +215,7 @@ public sealed partial class KasCableCheck
         var a = elements.SemiMajorAxis;
         var n = Math.Sqrt(body.Mu / (a * a * a));
         var meanNow = elements.MeanAnomaly + n * (_session.UniversalTime - elements.Epoch);
-        var meanDeg = (meanNow + OrbitPortMetres / a) * 180.0 / Math.PI;
+        var meanDeg = (meanNow + OrbitPortDistance / a) * 180.0 / Math.PI;
         var index = _session.TryAddOrbitalVessel(path, _catalogue!, _densities, bodyId, a - radius, meanDeg);
         if (index < 0)
         {
@@ -263,7 +287,11 @@ public sealed partial class KasCableCheck
             var actorType = sourceIface.Assembly.GetType("KASAPIv2.LinkActorType")!;
             var linked = (bool)sourceIface.GetMethod("LinkToTarget", new[] { actorType, Iface(port.Module, "ILinkTarget") })!.Invoke(source.Module, new[] { Enum.Parse(actorType, "API"), port.Module })!;
             if (linked)
+            {
+                if (logRefusals)
+                    _log($"[Periapsis.Godot] kas-strut: accepted; source part {PlaceOf(source.Module)}; target part {PlaceOf(port.Module)}; vessels {_session.World.Vessels.Count}");
                 return true;
+            }
             if (!logRefusals)
                 continue;
             // Why KAS said no: its own check, which logs the reason, and the two parts' places.
@@ -292,12 +320,11 @@ public sealed partial class KasCableCheck
             }
             var reason = Call("CheckBasicLinkConditions", new object?[] { port.Module, true }) + "; "
                 + Call("CheckCanLinkTo", new object?[] { port.Module, true, true, true });
-            static string Place(object module)
-            {
-                var t = module.GetType().GetProperty("transform")?.GetValue(module);
-                string P(string n) => t?.GetType().GetProperty(n)?.GetValue(t)?.ToString() ?? "?";
-                return $"{P("position")} up {P("up")} fwd {P("forward")}";
-            }
+            // Plan 2249: the four flags of CheckCanLinkTo, one at a time, to see which check says no (the reason list above is empty).
+            var flagged = new[] { (false, false, false), (true, false, false), (false, true, false), (false, false, true), (true, true, false), (true, false, true), (false, true, true) }
+                .Select(f => $"({(f.Item1 ? 1 : 0)}{(f.Item2 ? 1 : 0)}{(f.Item3 ? 1 : 0)}) " + Call("CheckCanLinkTo", new object?[] { port.Module, f.Item1, f.Item2, f.Item3 }));
+            reason += "; flags " + string.Join(", ", flagged);
+            static string Place(object module) => PlaceOf(module);
             // Plan 2245: the two link types and the vessels' situations (the orbit pair's port is refused where the pad's is not).
             string Typed(object module)
             {
@@ -311,9 +338,42 @@ public sealed partial class KasCableCheck
                 }
             }
             var situation = $"vessel 0 held {(_session.World.Vessels[0].LandedBodyFixed is not null ? 1 : 0)}, vessel {(port.Vessel == source.Vessel ? "same" : "other")} held {(_session.World.Vessels.Count > 1 && _session.World.Vessels[1].LandedBodyFixed is not null ? 1 : 0)}";
+            // Plan 2249: the sim's two positions: the session's (PositionOf) and the snapshot's (the record of each vessel, which the head's origin uses).
+            var recordGap = _session.World.Vessels.Count > 1 ? (SimPresentationAdapter.VesselInertialPosition(_session.World, _session.World.Vessels[1].Vessel) - SimPresentationAdapter.VesselInertialPosition(_session.World, _session.World.Vessels[0].Vessel)).Magnitude : double.NaN;
+            // The frame the head draws (CaptureFrame) and the scene position the vessel roots take (GodotFrames.Position).
+            var frame = _session.CaptureFrame();
+            var snapGap = frame.Vessels.Count > 1 ? (frame.Vessels[1].CameraLocalPositionExact - frame.Vessels[0].CameraLocalPositionExact).Magnitude : double.NaN;
+            var sceneGap = frame.Vessels.Count > 1 ? (GodotFrames.Position(frame.Vessels[1]) - GodotFrames.Position(frame.Vessels[0])).Length() : float.NaN;
+            situation += $"; sim separation {SeparationOf(0, 1):F3} m, record separation {recordGap:F3} m, snapshot separation {snapGap:F3} m, scene separation {sceneGap:F3} m, primary in physics {(_session.FlightMode == FlightMode.Physics ? 1 : 0)}";
+            // Plan 2249: where the port lies in the controlled craft's own axes (sim inertial): the craft's up (Y) and forward (Z) dot the port's offset.
+            if (_portIndex > 0 && _session.World.Vessels[0].Vessel is { } controlled)
+            {
+                var mu = _session.World.Bodies.First(b => b.Id == controlled.DominantBodyId).Mu;
+                var rel0 = controlled.RelativeState(mu);
+                var q = FlightControls.LookRotation(rel0.Velocity, rel0.Position);
+                var off = PositionOf(_portIndex) - PositionOf(0);
+                var n = off.Magnitude;
+                var dotY = Periapsis.Sim.Math.Vec3.Dot(off,q.Rotate(Periapsis.Sim.Math.Vec3.UnitY)) / n;
+                var dotZ = Periapsis.Sim.Math.Vec3.Dot(off,q.Rotate(Periapsis.Sim.Math.Vec3.UnitZ)) / n;
+                var dotX = Periapsis.Sim.Math.Vec3.Dot(off,q.Rotate(Periapsis.Sim.Math.Vec3.UnitX)) / n;
+                situation += $"; port offset {n:F3} m in the craft's axes: X {dotX:F3}, Y (up) {dotY:F3}, Z (forward) {dotZ:F3}";
+            }
             _log($"[Periapsis.Godot] kas-strut: refused by KAS: {reason}; source part {Place(source.Module)}; target part {Place(port.Module)}; link types source {Typed(source.Module)} target {Typed(port.Module)}; {situation}");
         }
         return false;
+    }
+
+    /// <summary>Plan 2249: a KAS module's transform (position, up, forward), as text for the log.</summary>
+    private static string PlaceOf(object module)
+    {
+        var t = module.GetType().GetProperty("transform")?.GetValue(module);
+        string P(string n) => t?.GetType().GetProperty(n)?.GetValue(t)?.ToString() ?? "?";
+        // The part's own transform and its vessel's transform, for the frame the host gives KAS.
+        static object? Member(object? o, string name) => o is null ? null : o.GetType().GetProperty(name)?.GetValue(o) ?? o.GetType().GetField(name)?.GetValue(o);
+        static string Pos(object? o) => Member(Member(o, "transform"), "position")?.ToString() ?? "?";
+        var part = Member(module, "part");
+        var vessel = Member(part, "vessel");
+        return $"{P("position")} up {P("up")} fwd {P("forward")}; part at {Pos(part)}; vessel at {Pos(vessel)}";
     }
 
     /// <summary>
@@ -582,7 +642,9 @@ public sealed partial class KasCableCheck
     private double _roundTripBackAt = -1;
 
     /// <summary>Plan 2245: the orbit pair is linked this late (the port's link type is read a few seconds after it is built; at 2 s KAS refused it).</summary>
-    public const double OrbitLinkAtSeconds = 6.0;
+    /// <remarks>Plan 2249: <c>PERIAPSIS_KAS_ORBIT_LINK_S</c> overrides it (the link time experiment).</remarks>
+    public static readonly double OrbitLinkAtSeconds = double.TryParse(Environment.GetEnvironmentVariable("PERIAPSIS_KAS_ORBIT_LINK_S"), NumberStyles.Float, CultureInfo.InvariantCulture, out var linkAt) && linkAt > 0
+        ? linkAt : 6.0;
     private bool _drifted;
     private double _driftAt = -1, _nextDriftLog;
 
@@ -604,13 +666,13 @@ public sealed partial class KasCableCheck
         var now = _session.UniversalTime;
         var meanNow = el.MeanAnomaly + n * (now - el.Epoch);
         var gap = SeparationOf(DemoFreePlaySession.PrimaryVesselIndex, _portIndex);
-        var moved = el with { MeanAnomaly = meanNow + (YankMetres - gap) / a, Epoch = now };
+        var moved = el with { MeanAnomaly = meanNow + (OrbitDriftMetres - gap) / a, Epoch = now };
         world.ReplaceVessel(_portIndex, new Periapsis.Sim.Vessel.RailsVessel(port.DominantBodyId, moved, now, port.Name));
         // Plan 2247: the port is in physics (the rope keeps it there), and its physics state would ignore the record moved above: its next unpack reads the record.
         _session.ForgetNeighbourPhysics(_portIndex);
         var keys = $"primary key {_session.ExternalVesselKey(DemoFreePlaySession.PrimaryVesselIndex)[^6..]}, port key {_session.ExternalVesselKey(_portIndex)[^6..]}";
         _log($"[Periapsis.Godot] kas-drift: {keys}; pack changes so far: {string.Join("; ", (ExternalModules.Provider as NativeModuleProvider)?.PackChangeLog ?? new List<string>())}");
-        _log($"[Periapsis.Godot] kas-drift: port moved along the orbit from {gap:F3} m to {YankMetres:F1} m apart; links {_session.VesselLinks.Count}, "
+        _log($"[Periapsis.Godot] kas-drift: port moved along the orbit from {gap:F3} m to {OrbitDriftMetres:F1} m apart; links {_session.VesselLinks.Count}, "
             + $"rest {(_session.VesselLinks.Count > 0 ? _session.VesselLinks[0].Tether.RestLength.ToString("F3", CultureInfo.InvariantCulture) : "NaN")} m");
     }
 
