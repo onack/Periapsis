@@ -10,6 +10,7 @@ using System.Text;
 using Periapsis.Data.Parts;
 using Periapsis.ModHost.Native;
 using Periapsis.Sim.Math;
+using Periapsis.Sim.Physics;
 using Periapsis.Sim.Presentation;
 using Periapsis.Sim.World;
 
@@ -393,6 +394,8 @@ public sealed partial class KasCableCheck
             _yanked = true;
             MovePort(StrutMode ? StrutYankMetres : YankMetres);
         }
+        if (StrutMode && RoundTripMode && _linked)
+            DriveRoundTrip(simSeconds);
         if (StrutMode && _linked && !_shot && simSeconds >= ShotAtSeconds - 0.5 && !_strutRead)
         {
             _strutRead = true;
@@ -480,6 +483,55 @@ public sealed partial class KasCableCheck
     }
 
     /// <summary>Writes the port craft and puts it on the ground beside the controlled one (the session's own loader, by reflection).</summary>
+    /// <summary>
+    /// Plan 2244 (<c>PERIAPSIS_KAS_ROUNDTRIP=1</c>, with the strut mode): after the pull, the controlled craft goes onto rails (rails warp at
+    /// <see cref="RoundTripWarp"/>), stays there <see cref="RoundTripRailsGameSeconds"/> of game time, and comes back to physics at 1x. The link state (the
+    /// session's links, the host's joints, the joints it broke) is logged at each phase, so a link that survives the trip reads as HOLDS at the picture.
+    /// </summary>
+    public static readonly bool RoundTripMode = Environment.GetEnvironmentVariable("PERIAPSIS_KAS_ROUNDTRIP") == "1";
+    public const double RoundTripAtSeconds = 8.0;
+    public const double RoundTripWarp = 100.0;
+    public const double RoundTripRailsGameSeconds = 60.0;
+    private int _roundTripPhase;
+    private double _roundTripStartUt;
+
+    /// <summary>The warp the harness steps this frame at while the round trip is on rails (null: 1x, the default).</summary>
+    public double? Rate => RoundTripMode && (_roundTripPhase == 1 || _roundTripPhase == 2) ? RoundTripWarp : null;
+
+    private string LinkState()
+    {
+        var host = ExternalModules.Provider as NativeModuleProvider;
+        var rest = _session.VesselLinks.Count > 0 ? _session.VesselLinks[0].Tether.RestLength : double.NaN;
+        return $"ut {_session.UniversalTime:F1}, mode {_session.FlightMode}, session links {_session.VesselLinks.Count} (rest {rest:F3} m), "
+            + $"host joints {host?.LinkJoints().Count ?? -1}, joints broken {host?.JointsBroken ?? -1}, apart {(_session.World.Vessels.Count > 1 ? Separation() : double.NaN):F3} m";
+    }
+
+    private void DriveRoundTrip(double simSeconds)
+    {
+        if (_roundTripPhase == 0 && simSeconds >= Math.Max(RoundTripAtSeconds, _linkedAt + 2.0) && _yanked)
+        {
+            var clamped = _session.ClampWarpRate(RoundTripWarp);
+            _roundTripStartUt = _session.UniversalTime;
+            _roundTripPhase = 1;
+            _log($"[Periapsis.Godot] kas-roundtrip: to rails at {RoundTripWarp:F0}x (clamp grants {clamped:F0}x): {LinkState()}");
+        }
+        else if (_roundTripPhase == 1 && _session.FlightMode == FlightMode.Rails)
+        {
+            _roundTripPhase = 2;
+            _log($"[Periapsis.Godot] kas-roundtrip: on rails: {LinkState()}");
+        }
+        else if (_roundTripPhase == 2 && _session.UniversalTime - _roundTripStartUt >= RoundTripRailsGameSeconds)
+        {
+            _roundTripPhase = 3;
+            _log($"[Periapsis.Godot] kas-roundtrip: back to 1x after {RoundTripRailsGameSeconds:F0} s on rails: {LinkState()}");
+        }
+        else if (_roundTripPhase == 3 && _session.FlightMode == FlightMode.Physics)
+        {
+            _roundTripPhase = 4;
+            _log($"[Periapsis.Godot] kas-roundtrip: in physics again: {LinkState()}");
+        }
+    }
+
     private void AddPort(double? metres = null)
     {
         if (_catalogue is null)

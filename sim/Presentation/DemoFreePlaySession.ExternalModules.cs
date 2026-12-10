@@ -326,6 +326,18 @@ public sealed partial class DemoFreePlaySession
         return list;
     }
 
+    /// <summary>
+    /// Plan 2244: whether the sim runs vessel <paramref name="index"/> on rails this step while it stays loaded for the mods. The controlled craft is on rails
+    /// when it has no physics (the rails warp dropped it, <see cref="AdvanceRailsCheckingContact"/>); a neighbour is on rails when it is outside the physics
+    /// bubble (<c>_unpacked</c>) and not held on the ground (a held craft is the ground's hold, the same as in physics for a mod).
+    /// </summary>
+    private bool IsOnRailsForExternal(int index)
+    {
+        if (index == PrimaryVesselIndex)
+            return !TryPrimaryPhys(out _, out _);
+        return World.Vessels[index].LandedBodyFixed is null && !_unpacked.ContainsKey(index);
+    }
+
     /// <summary>Builds a host for each part of a loaded vessel the provider supplies; drops hosts of parts that left or whose vessel unloaded.</summary>
     private IExternalModuleProvider? _externalBodiesGivenTo;
 
@@ -595,6 +607,7 @@ public sealed partial class DemoFreePlaySession
             // Plan 1665: the airflow (surface velocity, Mach, density) for a mod's aerodynamics; the controlled vessel only.
             SurfaceVelocity = primary && TryPrimaryPhys(out var air, out var airBody)
                 && (air.Velocity - BodyFixedFrame.SurfaceVelocity(air.Position, airBody.RotationPeriod)) is { } sv ? (sv.X, sv.Y, sv.Z) : null,
+            OnRails = IsOnRailsForExternal(index),
             Mach = flow.Mach,
             AirDensity = flow.Density,
             Parts = poses,

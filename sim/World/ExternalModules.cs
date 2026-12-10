@@ -1274,6 +1274,13 @@ public sealed record ExternalVesselState(string BodyName, bool BodyHasAtmosphere
     /// <summary>Plan 1612: the vessel's id (the key of <see cref="ExternalPartRequest.VesselKey"/>).</summary>
     public string VesselKey { get; init; } = "";
 
+    /// <summary>
+    /// Plan 2244: the vessel is on rails in the sim (no physics this step) though it stays loaded (within the load range): the provider sends its parts the
+    /// original's <c>OnPartPack</c> when this turns true and <c>OnPartUnpack</c> when it turns false again. A craft held on the ground is not on rails (its
+    /// physics is the ground's hold, and a loaded landed craft is unpacked in the original).
+    /// </summary>
+    public bool OnRails { get; init; }
+
     /// <summary>Plan 1612: the vessel's name.</summary>
     public string VesselName { get; init; } = "";
 

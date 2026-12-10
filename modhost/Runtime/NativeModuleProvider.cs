@@ -2327,6 +2327,7 @@ public sealed partial class NativeModuleProvider : IExternalModuleProvider, IExt
         // Plan 2081: the mods' warp ceiling lasts one step: the mods that run below ask again if they still want the warp held.
         GameHooks.ClearWarpRateCeiling();
         EnsureDropHook(); // plan 2119 (slice 4)
+        SendPackMessages(vessels); // plan 2244: a vessel that went on or off rails since the last step
         // Plan 1784: the step's sections, in the frame profile (np.*); a Mark is zero and a Lap does nothing while the profiler is off.
         var lap = Periapsis.Sim.Diagnostics.FrameProfiler.Mark();
         DiagnosticPhase = "step: mirror";
