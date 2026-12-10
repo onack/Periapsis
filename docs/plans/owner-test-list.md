@@ -10,6 +10,13 @@ switches, the Community Category Kit icons and part lists, the backpack flag, th
 after a resume, FAR's CountPixels line, the Aeris 4A on the runway (stock), and Custom Barn Kit prices and part limits. What it found
 is in `known-bugs.md` and `backlog/modded-startup-log-clean.md`.
 
+## Design calls
+
+- **3D render scale of the quality presets (plan 2229).** The 3D view is drawn at the window's pixels times the render scale:
+  Medium 77 % (the default on an integrated GPU), Low 59 %, High 100 %. Decide whether Medium (and Low) should draw at 100 %; it costs
+  GPU time (`known-bugs.md`, "A maximised window's picture is drawn below the window's pixels"). Owner, 2026-12-10: maximising a window
+  below 100 % and pressing M keeps it maximised (confirmed).
+
 ## Compared with the original
 
 - **Pad and runway collision surface (plan 2266).** Ask side A whether the original's launch pad and runway use one flat
@@ -30,10 +37,6 @@ is in `known-bugs.md` and `backlog/modded-startup-log-clean.md`.
   Plan 2246: the harness's kerbal now stands 1.4 m from the container (the old ring layout put it 7.5 m out); the 7 m case is for a
   real craft to test by hand.
 
-- **Maximised window: 3D render scale default (plan 2229).** Maximise the window on Medium (the default on an integrated GPU): the
-  picture is drawn at 77 % of the window's pixels (Low 59 %), and the original draws at 100 %. Check the picture looks right at 100 %
-  (Settings, Graphics, Render scale 100 %) and tell whether Medium should keep 77 %; a change is a GPU cost (`known-bugs.md`, "A
-  maximised window's picture is drawn below the window's pixels"). Also check: maximise, press M and close the map; the window stays maximised.
 
 - **Tow bar on the pad (plan 2233).** In the original, put a Kerbal Attachment System tow bar (KAS_TB60) below a probe core on the
   launch pad and wait about 5 seconds without touching the controls. Expect the craft to stay upright on its pad; tell whether it
