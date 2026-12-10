@@ -12,10 +12,10 @@ using Periapsis.Sim.Save;
 namespace Periapsis.GodotHead;
 
 /// <summary>
-/// The <c>menu-spinner</c> scenario (plan 2256): the start menu's loading spinner. The run starts the player's way (a staged start, so the menu's data and its read-ahead
-/// run in the background: the harness sets <c>PERIAPSIS_LOADING=on</c> for that), records every change of the spinner from the menu's first frame, takes a picture while it
-/// turns (<c>menu-spinner-shown.png</c>) and one after it has gone (<c>menu-spinner-gone.png</c>), and checks that the spinner takes no mouse input, that the menu's New Game
-/// and Mods are on when it is gone, and that it is off at the end. Arguments as the <c>loading</c> scenario's: <c>-install</c>, <c>-saves</c>, <c>-content-settings</c>
+/// The <c>menu-spinner</c> scenario (plan 2256, extended by plan 2268): the start menu's loading spinner and the line under the pages that says what is loading. The run starts the player's way (a staged start, so the menu's data and its read-ahead
+/// run in the background: the harness sets <c>PERIAPSIS_LOADING=on</c> for that), records every change of the spinner and of the line from the menu's first frame, takes a picture while it
+/// turns (<c>menu-spinner-shown.png</c>) and one after it has gone (<c>menu-spinner-gone.png</c>), and checks that the spinner takes no mouse input, that the line and the spinner go on and off together
+/// (the line never goes first), that neither shows a seconds counter, that the menu's New Game and Mods are on when it is gone, and that it is off at the end. Arguments as the <c>loading</c> scenario's: <c>-install</c>, <c>-saves</c>, <c>-content-settings</c>
 /// and <c>-game-settings</c> are required (temporary roots, never the player's own); <c>-mods A,B</c> runs a mod set; writes <c>harness-menu-spinner.json</c>.
 /// </summary>
 public sealed partial class MenuSpinnerCheck : Node, IBootFlowCheck
@@ -39,6 +39,13 @@ public sealed partial class MenuSpinnerCheck : Node, IBootFlowCheck
     private bool _pictureGone;
     private double _shownAt = -1;
     private double _goneAt = -1;
+    // Plan 2268: the line under the pages must be on exactly while the spinner is, and show no counter.
+    private readonly List<Dictionary<string, object?>> _lineChanges = new();
+    private bool _lastLine;
+    private int _lineOffWhileSpinning;
+    private int _spinnerOffWhileLine;
+    private string _lineTextAtShown = "";
+    private bool _lineShownAtGone;
     private bool _dataPendingAtGone = true;
     private bool _newGameOnAtGone;
     private bool _modsOnAtGone;
@@ -104,6 +111,24 @@ public sealed partial class MenuSpinnerCheck : Node, IBootFlowCheck
             if (shown && _shownAt < 0)
                 _shownAt = _seconds;
         }
+        var line = _menu.LoadingLineShown;
+        if (line != _lastLine)
+        {
+            _lastLine = line;
+            _lineChanges.Add(new Dictionary<string, object?>
+            {
+                ["atSeconds"] = Math.Round(_seconds, 2),
+                ["frame"] = _menuFrames,
+                ["shown"] = line,
+                ["spinnerShown"] = shown,
+            });
+            if (line && _lineTextAtShown.Length == 0)
+                _lineTextAtShown = _menu.MessageText;
+        }
+        if (shown && !line)
+            _lineOffWhileSpinning++;
+        else if (line && !shown)
+            _spinnerOffWhileLine++;
         if (shown && !_pictureShown && _menuFrames >= PictureAfterFrames)
         {
             _pictureShown = true;
@@ -119,6 +144,7 @@ public sealed partial class MenuSpinnerCheck : Node, IBootFlowCheck
                 // The menu turns New Game and Mods on when its data is in (StartMenu.SetData): with the spinner gone the data is in.
                 _newGameOnAtGone = !_dataPendingAtGone;
                 _modsOnAtGone = !_menu.MainModsButton.Disabled;
+                _lineShownAtGone = _menu.LoadingLineShown;
                 _flow.SaveShot(Path.Combine(_outDir, "menu-spinner-gone.png"));
                 _pictureGone = true;
                 Finish();
@@ -150,6 +176,25 @@ public sealed partial class MenuSpinnerCheck : Node, IBootFlowCheck
             Fail("the spinner takes mouse input (it must ignore the mouse)");
         if (spinner is { Visible: true })
             Fail("the spinner is still visible at the end");
+        // Plan 2268: the line and the spinner go together, and neither shows a counter.
+        var caption = spinner?.GetNodeOrNull<Label>("Caption");
+        if (_lineChanges.Count == 0)
+            Fail("the line under the pages (what is loading) was never shown");
+        if (_lineOffWhileSpinning > 0)
+            Fail($"the line under the pages went before the spinner ({_lineOffWhileSpinning} frames with the spinner on and the line off)");
+        if (_spinnerOffWhileLine > 0)
+            Fail($"the spinner went before the line under the pages ({_spinnerOffWhileLine} frames with the line on and the spinner off)");
+        if (_lineShownAtGone)
+            Fail("the line under the pages is still there when the spinner has gone");
+        if (_lineTextAtShown.Any(char.IsDigit))
+            Fail($"the line under the pages shows a seconds counter: '{_lineTextAtShown}'");
+        if (caption is not null && caption.Text.Any(char.IsDigit))
+            Fail($"the spinner's caption shows a counter: '{caption.Text}'");
+        _report["loadingLineChanges"] = _lineChanges.ToArray();
+        _report["loadingLineText"] = _lineTextAtShown;
+        _report["loadingLineOffWhileSpinning"] = _lineOffWhileSpinning;
+        _report["spinnerOffWhileLine"] = _spinnerOffWhileLine;
+        _report["loadingLineShownWhenGone"] = _lineShownAtGone;
         _report["spinnerShownSeconds"] = _shownAt < 0 ? null : Math.Round(_shownAt, 2);
         _report["spinnerGoneSeconds"] = _goneAt < 0 ? null : Math.Round(_goneAt, 2);
         _report["changes"] = _changes.ToArray();

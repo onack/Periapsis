@@ -32,8 +32,9 @@ public sealed partial class StartMenu : Control
     private CareerTexts _texts;
     private readonly bool _deferData;
     private Button? _newGameButton;
-    private double _dataWaitSeconds;
-    private int _dataWaitShown = -1;
+    /// <summary>Plan 2268: the line under the pages that says what is loading, while the spinner shows (set and cleared with it, never a counter).</summary>
+    private static string LoadingLine => Txt.Get("#PERI_menu_reading_data");
+    private bool _loadingLineSet;
     private readonly Dictionary<string, Button> _modeButtons = new(StringComparer.Ordinal);
     private readonly Dictionary<string, Label> _modeDescriptions = new(StringComparer.Ordinal);
     private readonly Dictionary<string, DifficultyRow> _rows = new(StringComparer.Ordinal);
@@ -90,6 +91,8 @@ public sealed partial class StartMenu : Control
     /// <summary>Plan 2256: the loading spinner is on screen now (the harness reads it).</summary>
     public bool LoadingSpinnerShown => _spinner?.Spinning == true;
 
+    /// <summary>Plan 2268: the line that says what is loading is under the pages now (the harness reads it; it goes with the spinner).</summary>
+    public bool LoadingLineShown => _message.Text == LoadingLine;
     /// <summary>Plan 1449: the mods installed (with part counts) and the set this process loaded; null shows no mods page content.</summary>
     public ModMenuInfo? ModInfo { get; set; }
 
@@ -402,9 +405,6 @@ public sealed partial class StartMenu : Control
             _newGameButton.Disabled = false;
         if (_mainModsButton is not null)
             _mainModsButton.Disabled = false;
-        if (_message.Text.Length > 0 && _dataWaitShown >= 0)
-            _message.Text = "";
-        _dataWaitShown = -1;
         RefreshMainModsButton();
         RefreshModsButton();
     }
@@ -412,15 +412,22 @@ public sealed partial class StartMenu : Control
     public override void _Process(double delta)
     {
         // Plan 2256: the spinner is on while the menu waits for its data or the head reads something in the background (a change only is written).
-        _spinner?.SetBusy(DataPending || BackgroundLoading?.Invoke() == true);
-        if (!DataPending)
-            return;
-        _dataWaitSeconds += delta;
-        var whole = (int)_dataWaitSeconds;
-        if (whole == _dataWaitShown)
-            return;
-        _dataWaitShown = whole;
-        ShowMessage(Txt.Get("#PERI_menu_reading_data_x", whole.ToString(System.Globalization.CultureInfo.InvariantCulture)), false);
+        // Plan 2268: the line under the pages goes with it, on and off in the same frame. An error the menu shows meanwhile is kept, and the line is
+        // cleared only while it is still there.
+        var busy = DataPending || BackgroundLoading?.Invoke() == true;
+        _spinner?.SetBusy(busy);
+        if (busy)
+        {
+            if (_message.Text.Length == 0)
+                ShowMessage(LoadingLine, false);
+            _loadingLineSet = true;
+        }
+        else if (_loadingLineSet)
+        {
+            _loadingLineSet = false;
+            if (_message.Text == LoadingLine)
+                _message.Text = "";
+        }
     }
 
     /// <summary>Raised with the name the player typed when New Game is confirmed; the second argument is true when a game of that name exists and the player agreed to replace it.</summary>

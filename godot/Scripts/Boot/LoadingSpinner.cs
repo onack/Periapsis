@@ -27,13 +27,14 @@ public sealed partial class LoadingSpinner : HBoxContainer
         Name = "LoadingSpinner";
         MouseFilter = MouseFilterEnum.Ignore;
         AddThemeConstantOverride("separation", UiTheme.PxI(UiTheme.Gap));
-        var label = UiKit.Text(caption, UiTheme.FontCaption, UiTheme.TextDim);
+        var label = UiKit.Text(caption, UiTheme.FontBody, UiTheme.TextDim);
         label.MouseFilter = MouseFilterEnum.Ignore;
         label.Name = "Caption";
         AddChild(label);
 
-        var size = UiTheme.Px(20f);
-        var dot = UiTheme.Px(4f);
+        // Plan 2268: the ring is about three and a quarter times its plan 2256 size, sized from the kit's value font; the dots are a fifth of it.
+        var size = UiTheme.Px(UiTheme.FontValue * 2.5f);
+        var dot = size / 5f;
         var radius = size / 2f - dot / 2f;
         _ring = new Control { Name = "Ring", MouseFilter = MouseFilterEnum.Ignore, CustomMinimumSize = new Vector2(size, size), Size = new Vector2(size, size) };
         _ring.PivotOffset = new Vector2(size / 2f, size / 2f);
