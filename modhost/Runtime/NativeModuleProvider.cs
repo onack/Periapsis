@@ -90,8 +90,12 @@ public sealed partial class NativeModuleProvider : IExternalModuleProvider, IExt
         // Plan 2190: the install's data folder, where a stand-in kerbal's figure is read from (EnsureKerbalFigure).
         KerbalFigureDataDirectory = Path.Combine(installRoot, "KSP_x64_Data");
         // Plan 1799: a part whose wheel is a mod's WheelCollider gets its wheel spec from this layer (the sim's wheel contact reads it).
-        WheelPartData.ColliderWheelSource = ColliderWheelOf;
-        WheelPartData.ColliderWheelPrewarm = PrewarmColliderWheels; // Plan 2240: the wheel data lap reads the candidates' models in parallel
+        // Plan 2255: the hooks follow the provider in use (ExternalModules.Provider), not the last one constructed. They were this instance's methods, so
+        // a provider built by a test (or dropped when a session ends) stayed the process's wheel source, and its log went on to a finished test.
+        // The head sets ExternalModules.Provider right after it builds the provider, so the product sees the same provider either way.
+        WheelPartData.ColliderWheelSource = definition => (ExternalModules.Provider as NativeModuleProvider)?.ColliderWheelOf(definition);
+        // Plan 2240: the wheel data lap reads the candidates' models in parallel
+        WheelPartData.ColliderWheelPrewarm = definitions => (ExternalModules.Provider as NativeModuleProvider)?.PrewarmColliderWheels(definitions);
         // Plan 1642: with a plugin root the mods' working folder is that root too (a mod writing a relative path writes into the copy, not the install).
         GameHooks.StockGameData = _gameData; // plan 1653: before any mod walks the database root
         // Plan 1781: no list given means the override, else no mods (the head passes the enabled set through InstallIfEnabled).

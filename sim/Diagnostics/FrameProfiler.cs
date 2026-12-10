@@ -79,6 +79,10 @@ public static class FrameProfiler
     /// <summary>Adds <paramref name="ms"/> (the sum of <paramref name="calls"/> calls) to the scope called <paramref name="name"/>.</summary>
     public static void Add(string name, double ms, int calls)
     {
+        // Plan 2255: the same thread rule as Begin, Mark and Lap. A LapSet flushes from whichever session ran the frame, so a session on another
+        // thread (a parallel test, a worker) would write these dictionaries while the recording thread reads them.
+        if (!Enabled || Environment.CurrentManagedThreadId != _thread)
+            return;
         Totals.TryGetValue(name, out var t);
         Totals[name] = (t.Ms + ms, t.Calls + calls);
         Cumulative.TryGetValue(name, out var c);

@@ -188,6 +188,12 @@ public static class KspCorpus
             if (direct != null)
                 return direct;
 
+            // Plan 2255: the reference install's folder is tried before its siblings. Enumeration order put another,
+            // modded install folder ahead of it, and the landed-hold Kerbal 1 craft split on that install.
+            var reference = Qualify(Path.Combine(dir, "Kerbal Space Program"));
+            if (reference != null)
+                return reference;
+
             foreach (var sub in SafeEnumerateDirectories(dir))
             {
                 var candidate = Qualify(sub);

@@ -85,7 +85,11 @@ public sealed class StandInGetTypesTests
 
     /// <summary>
     /// Every DLL of the mod corpus, loaded through the native loader the harness uses, lists its types (and their members) with no
-    /// <see cref="TypeLoadException"/>, in the loader's assemblies and in the process's. Other loader exceptions are written to the output, not asserted.
+    /// <see cref="TypeLoadException"/>. Other loader exceptions are written to the output, not asserted.
+    /// <para>
+    /// Plan 2255: only this test's own loader's assemblies are checked. The process's assemblies also hold what other tests loaded into the shared
+    /// process (another copy of a mod, a stand-in a different corpus test built), so a full run failed on a type that its own loader never touched.
+    /// </para>
     /// </summary>
     [ModCorpusFact]
     [Trait("Tier", "Install")]
@@ -95,7 +99,7 @@ public sealed class StandInGetTypesTests
         var loader = NativeModLoader.Load(gameData, folders);
         var failures = new List<string>();
         var others = new List<string>();
-        foreach (var asm in loader.Assemblies.Concat(AppDomain.CurrentDomain.GetAssemblies()).Distinct())
+        foreach (var asm in loader.Assemblies.Distinct())
         {
             failures.AddRange(TypeLoadFailures(asm));
             try

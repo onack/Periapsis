@@ -295,11 +295,24 @@ public sealed class LandedHold096Tests
         var gameData = Path.Combine(root, "GameData");
         var (catalogue, _) = InstallCache.PartCatalogueFrom(gameData);
         var densities = ResourceDefinitionConfig.DensitiesKgPerUnitFromDirectory(gameData);
-        var session = DemoFreePlaySession.Create(
-            bodyId: 2, altitudeAboveSurface: DemoFreePlaySession.DefaultAltitudeMetres, bodiesConfigText: SpinningBodyText,
-            spawnOnPad: true, elevationSampler: null, externalCraftPath: craftPath, externalPartCatalogue: catalogue,
-            externalResourceDensities: densities, physicsConfig: DemoFreePlayRotationTests.MinimalPhysics(),
-            dragCubes: DragCubeSet.ParseFile(partDatabase));
+        // Plan 2255: the session reads its part meshes, deployed hulls and panels from the install root it is
+        // given. Without one (the environment fallback is unset in a test run) the pad seat is 0.24 m low and the craft
+        // tips over on touchdown; the game passes its root the same way (FlightSessionBootstrap).
+        var previousRoot = DemoFreePlaySession.InstallRootForCreate.Value;
+        DemoFreePlaySession.InstallRootForCreate.Value = root;
+        DemoFreePlaySession session;
+        try
+        {
+            session = DemoFreePlaySession.Create(
+                bodyId: 2, altitudeAboveSurface: DemoFreePlaySession.DefaultAltitudeMetres, bodiesConfigText: SpinningBodyText,
+                spawnOnPad: true, elevationSampler: null, externalCraftPath: craftPath, externalPartCatalogue: catalogue,
+                externalResourceDensities: densities, physicsConfig: DemoFreePlayRotationTests.MinimalPhysics(),
+                dragCubes: DragCubeSet.ParseFile(partDatabase));
+        }
+        finally
+        {
+            DemoFreePlaySession.InstallRootForCreate.Value = previousRoot;
+        }
         session.StabilityAssistEnabled = true;
         session.SetControls(session.CurrentControls with { Throttle = 0 });
         Run(session, 2);
