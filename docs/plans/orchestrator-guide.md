@@ -38,7 +38,7 @@ only what the orchestrator does; it doesn't repeat those.
 - Check `get_usage` before every new start.
 - **Reminder hooks (plan 1518, advisory only, never block).** `.claude/hooks/orchestrator-reminders.ps1` (`.sh` twin; tests
   `orchestrator-reminders.tests.ps1`) does three things. After each `get_usage` it prints a verdict per figure (weekly vs the
-  day's cap: START or cap reached; 5-hour at 80 %: STOP; context at 50 %: HAND OVER). On a finished agent (`SubagentStop`) it says
+  day's cap: START or cap reached; 5-hour at 80 %: STOP; context at 75 %: HAND OVER). On a finished agent (`SubagentStop`) it says
   a slot is free. On each owner message (`UserPromptSubmit`) it prints a 4-line reminder of the budget, hand-over, main-checkout
   and plain-language rules. The last two run only in an orchestrator session, which is any session that has called `get_usage`
   (the hook drops `orchestrator-<session id>.marker` in the state folder at the first call; so the first prompt of a day carries
@@ -111,10 +111,11 @@ The owner files bugs with the pause menu's Report bug button as issues on `KSP-P
   background with `PERIAPSIS_KSP_INSTALL` set.
 - After many merges, run a harness sweep like plans 460 and 497.
 
-## 6. Handing over at half context (owner, 2026-10-24)
+## 6. Handing over at 75 % context (owner, 2026-10-24; 75 % since 2026-12-10)
 
 The orchestrator keeps nothing an agent or the repo does not already hold, so a long session only costs tokens. Check
-`get_usage` for the session's own context with every usage check. At **50 %** context:
+`get_usage` for the session's own context with every usage check. At **75 %** context (the owner raised it from 50 % on
+2026-12-10, when the context window went from 1M to 500k tokens):
 1. Push any notes (known-bugs, backlog stubs, guide changes) so the queue lives in the repo, not in the session.
 2. Write a short hand-over brief: running agents (plan number, worktree, what is left, their agent names for
    `SendMessage`), the open queue in order, owner decisions waiting for an answer, today's cap and current usage.

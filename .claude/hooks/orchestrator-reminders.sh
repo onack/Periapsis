@@ -53,7 +53,7 @@ usage)
         out="${out:+$out; }$s"
     fi
     if [ -n "$ctx" ]; then
-        if lt "$ctx" 50; then s="context $(rnd "$ctx") % < 50 % -> ok"; else s="context $(rnd "$ctx") % >= 50 % -> HAND OVER now (guide section 6)"; fi
+        if lt "$ctx" 75; then s="context $(rnd "$ctx") % < 75 % -> ok"; else s="context $(rnd "$ctx") % >= 75 % -> HAND OVER now (guide section 6)"; fi
         out="${out:+$out; }$s"
     fi
     printf '{"hookSpecificOutput":{"hookEventName":"PostToolUse","additionalContext":"Orchestrator usage check: %s."}}\n' "$out"
@@ -64,7 +64,7 @@ stop)
 prompt)
     if [ "$is_orch" = 1 ]; then
         echo "- Orchestrator: use the weekly budget to the last percent of the day's cap; the limit only pauses agents."
-        echo '- Orchestrator: hand over to a new session at 50 % context (guide section 6).'
+        echo '- Orchestrator: hand over to a new session at 75 % context (guide section 6).'
         echo '- Orchestrator: do not pull or build in the main checkout unless the owner asks.'
         echo '- Orchestrator: report to the owner in plain language (what changed for them, what was not verified).'
     fi

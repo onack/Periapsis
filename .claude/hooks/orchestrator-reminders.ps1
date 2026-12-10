@@ -70,8 +70,8 @@ try {
             }
             if ($null -ne $ctx) {
                 $x = [math]::Round($ctx)
-                if ($ctx -ge 50) { $lines += "context $x % >= 50 % -> HAND OVER now (guide section 6)" }
-                else { $lines += "context $x % < 50 % -> ok" }
+                if ($ctx -ge 75) { $lines += "context $x % >= 75 % -> HAND OVER now (guide section 6)" }
+                else { $lines += "context $x % < 75 % -> ok" }
             }
             $msg = "Orchestrator usage check: " + ($lines -join '; ') + "."
             ConvertTo-Json -Compress -InputObject ([ordered]@{ hookSpecificOutput = [ordered]@{ hookEventName = 'PostToolUse'; additionalContext = $msg } })
@@ -82,7 +82,7 @@ try {
         'prompt' {
             if ($isOrch) {
                 Write-Output '- Orchestrator: use the weekly budget to the last percent of the day''s cap; the limit only pauses agents.'
-                Write-Output '- Orchestrator: hand over to a new session at 50 % context (guide section 6).'
+                Write-Output '- Orchestrator: hand over to a new session at 75 % context (guide section 6).'
                 Write-Output '- Orchestrator: do not pull or build in the main checkout unless the owner asks.'
                 Write-Output '- Orchestrator: report to the owner in plain language (what changed for them, what was not verified).'
             }

@@ -34,16 +34,16 @@ foreach ($r in $runners) {
     Check "$n prompt before marker" ([string]::IsNullOrWhiteSpace(($run.Invoke('prompt', '{"session_id":"s1"}') | Out-String))) ''
     Check "$n stop before marker" ([string]::IsNullOrWhiteSpace(($run.Invoke('stop', '{"session_id":"s1"}') | Out-String))) ''
 
-    # usage: defaults (cap 100), weekly 98, 5-hour 82, context 52
-    $m = Msg ($run.Invoke('usage', (Usage 's1' 82 98 52 $false)))
+    # usage: defaults (cap 100), weekly 98, 5-hour 82, context 77
+    $m = Msg ($run.Invoke('usage', (Usage 's1' 82 98 77 $false)))
     Check "$n weekly start" ($m -match 'weekly 98 % < cap 100 % -> START') $m
     Check "$n 5-hour stop" ($m -match '5-hour 82 % >= 80 % -> STOP') $m
-    Check "$n context handover" ($m -match 'context 52 % >= 50 % -> HAND OVER') $m
+    Check "$n context handover" ($m -match 'context 77 % >= 75 % -> HAND OVER') $m
     # the response given as a JSON string (escaped quotes) reads the same
     $m = Msg ($run.Invoke('usage', (Usage 's1' 30 40 10 $true)))
     Check "$n string response weekly" ($m -match 'weekly 40 % < cap 100 %') $m
     Check "$n 5-hour ok" ($m -match '5-hour 30 % < 80 % -> ok') $m
-    Check "$n context ok" ($m -match 'context 10 % < 50 % -> ok') $m
+    Check "$n context ok" ($m -match 'context 10 % < 75 % -> ok') $m
 
     # cap file
     New-Item -ItemType Directory -Force -Path $orch | Out-Null
@@ -59,7 +59,7 @@ foreach ($r in $runners) {
     # the usage call marked s1 as an orchestrator
     $p = ($run.Invoke('prompt', '{"session_id":"s1"}') | Out-String)
     Check "$n prompt four reminders" (([regex]::Matches($p, '(?m)^- ')).Count -eq 4) $p
-    Check "$n prompt mentions hand over" ($p -match '50 % context' -and $p -match 'main checkout' -and $p -match 'plain language' -and $p -match 'last percent') $p
+    Check "$n prompt mentions hand over" ($p -match '75 % context' -and $p -match 'main checkout' -and $p -match 'plain language' -and $p -match 'last percent') $p
     $s = ($run.Invoke('stop', '{"session_id":"s1"}') | Out-String)
     Check "$n stop slot message" ($s -match 'a slot is free') $s
     # another session is not an orchestrator
