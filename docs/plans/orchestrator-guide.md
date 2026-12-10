@@ -109,6 +109,10 @@ The owner files bugs with the pause menu's Report bug button as issues on `KSP-P
   sending timer notices after merging, stop it with `TaskStop`.
 - When several merges have skipped the full suite, run `dotnet test <repo>/Periapsis.sln` once yourself in the
   background with `PERIAPSIS_KSP_INSTALL` set.
+  **At night (22:00 to 07:00) skip the full suite** (owner, 2026-12-10): merge on the quick tier plus each agent's
+  targeted tests, and use the freed CPU and memory for more agents (a full run's ModHost test host takes up to 30 GB).
+  Run one full suite on main soon after 07:00 covering the night's merges, then go back to the daytime interval.
+  An agent whose task is a full-run failure may still run the projects it fixes.
 - After many merges, run a harness sweep like plans 460 and 497.
 
 ## 6. Long sessions: rely on compaction, keep the state note current (owner, 2026-12-10)
