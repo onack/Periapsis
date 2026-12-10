@@ -18,6 +18,15 @@ public sealed partial class NativeModuleProvider
     /// <summary>The vessels the provider has told the parts are packed (the last state it sent for each loaded vessel).</summary>
     private readonly HashSet<string> _packedVessels = new(StringComparer.Ordinal);
 
+    /// <summary>Plan 2245: the <c>OnPartPack</c> messages sent so far (one per stand-in part per change), for the harness's link log.</summary>
+    public int PackMessagesSent { get; private set; }
+
+    /// <summary>Plan 2245: the <c>OnPartUnpack</c> messages sent so far (one per stand-in part per change), for the harness's link log.</summary>
+    public int UnpackMessagesSent { get; private set; }
+
+    /// <summary>Plan 2245: the first pack and unpack changes, as "vessel (last six of its id) message parts" (the harness's diagnostic; capped).</summary>
+    public List<string> PackChangeLog { get; } = new();
+
     /// <summary>
     /// Plan 2244: the packed-state changes in <paramref name="vessels"/> against <paramref name="packed"/>, and the set brought up to date: a vessel whose
     /// <see cref="ExternalVesselState.OnRails"/> differs from the set is reported (true: packed, now; false: unpacked, now). A vessel the step no longer
@@ -53,12 +62,36 @@ public sealed partial class NativeModuleProvider
         foreach (var (vesselKey, packed) in ApplyPackStates(vessels, _packedVessels))
         {
             var message = packed ? "OnPartPack" : "OnPartUnpack";
+            var sent = 0;
             foreach (var ((key, _), (part, _)) in _flightParts.ToList())
             {
                 if (key != vesselKey)
                     continue;
+                sent++;
+                if (packed)
+                    PackMessagesSent++;
+                else
+                    UnpackMessagesSent++;
                 _world?.Runtime.Guard(() => part.SendMessage(message));
             }
+            // Plan 2245: a vessel whose parts are not made yet keeps its change for the step that makes them. A part's creation message is OnPartUnpack
+            // whatever its vessel's state, so a part made in a packed vessel needs the pack message at the next step; the change is reported again then.
+            if (PackChangeLog.Count < 50)
+                PackChangeLog.Add(vesselKey[Math.Max(0, vesselKey.Length - 6)..] + " " + message + " parts " + sent);
+            if (sent == 0)
+                ReportAgain(_packedVessels, vesselKey, packed);
         }
+    }
+
+    /// <summary>
+    /// Plan 2245: undoes a change <see cref="ApplyPackStates"/> recorded for a vessel that had no parts to send it to (the set then says what the vessel
+    /// was before the change), so the next step reports the change again.
+    /// </summary>
+    internal static void ReportAgain(ISet<string> packed, string vesselKey, bool packedNow)
+    {
+        if (packedNow)
+            packed.Remove(vesselKey);
+        else
+            packed.Add(vesselKey);
     }
 }

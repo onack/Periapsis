@@ -36,6 +36,20 @@ public sealed class PackStateTests
     }
 
     [Fact]
+    public void A_change_with_no_parts_to_send_to_is_reported_again_next_step()
+    {
+        // Plan 2245: a vessel listed before its parts are made (its parts come a step later) is packed for them then, not never.
+        var packed = new HashSet<string>();
+        var first = NativeModuleProvider.ApplyPackStates(new[] { StateOf("craft-a", true) }, packed);
+        Assert.Single(first);
+        NativeModuleProvider.ReportAgain(packed, "craft-a", true);
+
+        var next = NativeModuleProvider.ApplyPackStates(new[] { StateOf("craft-a", true) }, packed);
+        Assert.Equal(new[] { ("craft-a", true) }, next.Select(c => (c.VesselKey, c.Packed)).ToArray());
+        Assert.Contains("craft-a", packed);
+    }
+
+    [Fact]
     public void A_vessel_coming_back_off_rails_is_reported_unpacked()
     {
         var packed = new HashSet<string> { "craft-a" };

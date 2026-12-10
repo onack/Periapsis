@@ -769,6 +769,9 @@ public partial class Boot : Node3D
         // Plan 2219: the tow bar case flies a pad craft whose bar faces the port (the -craft's bar hangs away from it, and KAS refuses it).
         if (KasCableCheck.IsScenario(harnessScenario) && KasCableCheck.TowBarMode)
             craft = KasCableCheck.WriteTowBarPad(outDir);
+        // Plan 2245: the orbit winch pair flies a probe core with a winch, started in orbit (run with -site orbit).
+        if (KasCableCheck.IsScenario(harnessScenario) && KasCableCheck.OrbitMode)
+            craft = KasCableCheck.WriteOrbitWinchCraft(outDir);
         // Plan 405: the science scenario flies a probe with a pod, goo and sensors on the pad (script pad) or a vehicle with a low seat (script eva).
         // Plan 1476, 1532: a script a mod head adds can fly a craft of its own (the dmagic script flies a pod with a magnetometer boom; it needs the modded copy as the install).
         if (ScienceCheck.IsScenario(harnessScenario) && ReadArg(args, "-craft") is null && Periapsis.Sim.Presentation.Mods.ModHeads.FindScienceScript(ReadArg(args, "-science-script")) is { WriteCraft: { } writeModCraft })

@@ -153,6 +153,59 @@ public sealed partial class KasCableCheck
     public const double StrutYankMetres = 3.0;
 
     /// <summary>
+    /// Plan 2245 (<c>PERIAPSIS_KAS_ORBIT=1</c>, with the round trip): the winch pair is in a circular orbit, not on the pad. The controlled craft
+    /// (<see cref="WriteOrbitWinchCraft"/>) is spawned by the harness with <c>-site orbit</c>; the port is added in the same orbit <see cref="OrbitPortMetres"/>
+    /// ahead of it along the track (<see cref="AddOrbitPort"/>), so the pair is linked in orbit and can go on rails together. A strut (the tow bar, the
+    /// telescopic joint) is refused in orbit: KAS checks the port's angle to the strut's axis, which the along-track port does not meet (plan 2245 run 4).
+    /// The pad's pulls and held point do not apply in orbit: the scripted pulls are skipped and the drift stands in for the yank.
+    /// </summary>
+    public static readonly bool OrbitMode = Environment.GetEnvironmentVariable("PERIAPSIS_KAS_ORBIT") == "1";
+
+    /// <summary>Plan 2245: the port's distance in orbit: inside the winch's 4.22 m rope, so the rope is slack at the link and taut once the drift passes it.</summary>
+    public const double OrbitPortMetres = 4.0;
+
+    /// <summary>Plan 2245: a probe core with the winch (<c>KAS_W1</c>) hung 1 m below it, the winch's cable source in the orbit pair.</summary>
+    public static string WriteOrbitWinchCraft(string outDir)
+    {
+        Directory.CreateDirectory(outDir);
+        var path = Path.Combine(outDir, "kas-orbit-winch.craft");
+        File.WriteAllText(path, "ship = KAS Orbit Winch\nversion = periapsis-kas-cable\ntype = VAB\n\n"
+            + "PART\n{\n\tpart = probeCoreCube_100\n\tpos = 0,0,0\n\trot = 0,0,0,1\n\tistg = 0\n}\n\n"
+            + "PART\n{\n\tpart = KAS_W1_101\n\tpos = 0,-1,0\n\trot = 0,0,0,1\n\tistg = 0\n}\n\n");
+        return path;
+    }
+
+    /// <summary>
+    /// Plan 2245: the port in the controlled craft's orbit. Its mean anomaly is the controlled craft's now (its elements' mean anomaly advanced by the mean
+    /// motion to the universal time) plus <see cref="StrutPortMetres"/> of arc, so the two craft keep that separation on rails (both are Kepler orbits of
+    /// the same size and shape). The port is added at the current universal time, so its epoch is now.
+    /// </summary>
+    private void AddOrbitPort(string path)
+    {
+        var world = _session.World;
+        var primary = world.Vessels[DemoFreePlaySession.PrimaryVesselIndex].Vessel;
+        var elements = primary.Elements;
+        var bodyId = primary.DominantBodyId;
+        var body = world.Bodies.First(b => b.Id == bodyId);
+        var radius = body.EquatorialRadius ?? 0.0;
+        var a = elements.SemiMajorAxis;
+        var n = Math.Sqrt(body.Mu / (a * a * a));
+        var meanNow = elements.MeanAnomaly + n * (_session.UniversalTime - elements.Epoch);
+        var meanDeg = (meanNow + OrbitPortMetres / a) * 180.0 / Math.PI;
+        var index = _session.TryAddOrbitalVessel(path, _catalogue!, _densities, bodyId, a - radius, meanDeg);
+        if (index < 0)
+        {
+            _log("[Periapsis.Godot] kas-orbit: the port craft was not added in orbit");
+            return;
+        }
+        _portIndex = index;
+        _log($"[Periapsis.Godot] kas-orbit: port added in orbit at {a - radius:F0} m altitude, mean anomaly {meanDeg:F6} deg (controlled craft {(meanNow * 180.0 / Math.PI):F6} deg); "
+            + $"separation {SeparationOf(DemoFreePlaySession.PrimaryVesselIndex, index):F4} m; vessels {world.Vessels.Count}");
+    }
+
+    private double SeparationOf(int a, int b) => (PositionOf(a) - PositionOf(b)).Magnitude;
+
+    /// <summary>
     /// Plan 2219: the part the strut mode links. <c>KAS_TJ1</c> (default) is the telescopic joint on the <c>-craft</c>; <c>KAS_TB60</c> is the tow bar. The
     /// tow bar links only inside 0.78 to 1.68 m and with each end within 60 degrees of its axis, so <see cref="WriteTowBarPad"/> writes the pad craft with
     /// the bar turned to face the port (the native test's geometry) instead of the <c>-craft</c>'s hanging bar, whose axis points away from the port.
@@ -245,7 +298,20 @@ public sealed partial class KasCableCheck
                 string P(string n) => t?.GetType().GetProperty(n)?.GetValue(t)?.ToString() ?? "?";
                 return $"{P("position")} up {P("up")} fwd {P("forward")}";
             }
-            _log($"[Periapsis.Godot] kas-strut: refused by KAS: {reason}; source part {Place(source.Module)}; target part {Place(port.Module)}");
+            // Plan 2245: the two link types and the vessels' situations (the orbit pair's port is refused where the pad's is not).
+            string Typed(object module)
+            {
+                try
+                {
+                    return LinkTypeOf(module) is { } type ? "\"" + type + "\"" : "null";
+                }
+                catch (Exception ex)
+                {
+                    return "unreadable (" + ex.GetType().Name + ")";
+                }
+            }
+            var situation = $"vessel 0 held {(_session.World.Vessels[0].LandedBodyFixed is not null ? 1 : 0)}, vessel {(port.Vessel == source.Vessel ? "same" : "other")} held {(_session.World.Vessels.Count > 1 && _session.World.Vessels[1].LandedBodyFixed is not null ? 1 : 0)}";
+            _log($"[Periapsis.Godot] kas-strut: refused by KAS: {reason}; source part {Place(source.Module)}; target part {Place(port.Module)}; link types source {Typed(source.Module)} target {Typed(port.Module)}; {situation}");
         }
         return false;
     }
@@ -368,7 +434,7 @@ public sealed partial class KasCableCheck
         // Plan 2219: the tow bar's port is turned about the pad until KAS accepts the link (see AimTowBar); that sweep sets the link itself.
         if (_added && !_linked && TowBarMode && StrutMode && _aim < 3)
             AimTowBar(simSeconds);
-        if (_added && !_linked && !TowBarMode && simSeconds >= LinkAtSeconds)
+        if (_added && !_linked && !TowBarMode && simSeconds >= (OrbitMode ? OrbitLinkAtSeconds : LinkAtSeconds))
         {
             _linked = true;
             _linkedAt = simSeconds;
@@ -378,6 +444,11 @@ public sealed partial class KasCableCheck
                 LinkStrut();
             else
                 Link();
+            if (OrbitMode)
+            {
+                // Plan 2245: no pad pulls in orbit (the port's held point is a pad point); the drift after the round trip is the pull.
+                _yanked = _released = _secondYanked = _retracted = true;
+            }
         }
         // Plan 1765: the head's builds and the provider's recomputes over the second before the picture: a link that is still must build nothing.
         // Plan 1765: the picture is framed on the two craft (the flight camera would show the pad from afar); set each frame from the link on.
@@ -394,8 +465,20 @@ public sealed partial class KasCableCheck
             _yanked = true;
             MovePort(StrutMode ? StrutYankMetres : YankMetres);
         }
-        if (StrutMode && RoundTripMode && _linked)
+        if ((StrutMode || OrbitMode) && RoundTripMode && _linked)
             DriveRoundTrip(simSeconds);
+        // Plan 2245: once the round trip is over, the port drifts out in orbit to the strut's yank length: the stretched link is what puts the pair back into physics.
+        if (OrbitMode && RoundTripMode && _linked && _roundTripPhase == 4 && !_drifted)
+        {
+            _drifted = true;
+            _driftAt = simSeconds;
+            DriftPortInOrbit();
+        }
+        if (OrbitMode && _drifted && simSeconds >= _nextDriftLog)
+        {
+            _nextDriftLog = simSeconds + 0.5;
+            _log($"[Periapsis.Godot] kas-drift: t {simSeconds:F1} s, {LinkState()}, held {(_session.World.Vessels[0].LandedBodyFixed is not null ? 1 : 0)}{(_session.World.Vessels[1].LandedBodyFixed is not null ? 1 : 0)}, primary {(_session.PrimaryPhysics is null ? "rails" : "physics")}");
+        }
         if (StrutMode && _linked && !_shot && simSeconds >= ShotAtSeconds - 0.5 && !_strutRead)
         {
             _strutRead = true;
@@ -494,6 +577,40 @@ public sealed partial class KasCableCheck
     public const double RoundTripRailsGameSeconds = 60.0;
     private int _roundTripPhase;
     private double _roundTripStartUt;
+    /// <summary>Plan 2245: how long the round trip waits at 1x for physics to come back before it says the craft stayed on rails.</summary>
+    public const double RoundTripPhysicsWaitSeconds = 15.0;
+    private double _roundTripBackAt = -1;
+
+    /// <summary>Plan 2245: the orbit pair is linked this late (the port's link type is read a few seconds after it is built; at 2 s KAS refused it).</summary>
+    public const double OrbitLinkAtSeconds = 6.0;
+    private bool _drifted;
+    private double _driftAt = -1, _nextDriftLog;
+
+    /// <summary>
+    /// Plan 2245: moves the port along the orbit until it is <see cref="StrutYankMetres"/> from the controlled craft (its elements' mean anomaly advanced, the
+    /// same semi-major axis, so the pair stays in one orbit). The rope is stretched by the drift, which takes the controlled craft into physics
+    /// (<c>VesselLinkStretchedFor</c>), so the link is measured on the physics side after the rails trip.
+    /// </summary>
+    private void DriftPortInOrbit()
+    {
+        if (_portIndex < 0)
+            return;
+        var world = _session.World;
+        var port = world.Vessels[_portIndex].Vessel;
+        var el = port.Elements;
+        var a = el.SemiMajorAxis;
+        var body = world.Bodies.First(b => b.Id == port.DominantBodyId);
+        var n = Math.Sqrt(body.Mu / (a * a * a));
+        var now = _session.UniversalTime;
+        var meanNow = el.MeanAnomaly + n * (now - el.Epoch);
+        var gap = SeparationOf(DemoFreePlaySession.PrimaryVesselIndex, _portIndex);
+        var moved = el with { MeanAnomaly = meanNow + (YankMetres - gap) / a, Epoch = now };
+        world.ReplaceVessel(_portIndex, new Periapsis.Sim.Vessel.RailsVessel(port.DominantBodyId, moved, now, port.Name));
+        var keys = $"primary key {_session.ExternalVesselKey(DemoFreePlaySession.PrimaryVesselIndex)[^6..]}, port key {_session.ExternalVesselKey(_portIndex)[^6..]}";
+        _log($"[Periapsis.Godot] kas-drift: {keys}; pack changes so far: {string.Join("; ", (ExternalModules.Provider as NativeModuleProvider)?.PackChangeLog ?? new List<string>())}");
+        _log($"[Periapsis.Godot] kas-drift: port moved along the orbit from {gap:F3} m to {YankMetres:F1} m apart; links {_session.VesselLinks.Count}, "
+            + $"rest {(_session.VesselLinks.Count > 0 ? _session.VesselLinks[0].Tether.RestLength.ToString("F3", CultureInfo.InvariantCulture) : "NaN")} m");
+    }
 
     /// <summary>The warp the harness steps this frame at while the round trip is on rails (null: 1x, the default).</summary>
     public double? Rate => RoundTripMode && (_roundTripPhase == 1 || _roundTripPhase == 2) ? RoundTripWarp : null;
@@ -503,7 +620,8 @@ public sealed partial class KasCableCheck
         var host = ExternalModules.Provider as NativeModuleProvider;
         var rest = _session.VesselLinks.Count > 0 ? _session.VesselLinks[0].Tether.RestLength : double.NaN;
         return $"ut {_session.UniversalTime:F1}, mode {_session.FlightMode}, session links {_session.VesselLinks.Count} (rest {rest:F3} m), "
-            + $"host joints {host?.LinkJoints().Count ?? -1}, joints broken {host?.JointsBroken ?? -1}, apart {(_session.World.Vessels.Count > 1 ? Separation() : double.NaN):F3} m";
+            + $"host joints {host?.LinkJoints().Count ?? -1}, joints broken {host?.JointsBroken ?? -1}, apart {(_session.World.Vessels.Count > 1 ? Separation() : double.NaN):F3} m, "
+            + $"pack sent {host?.PackMessagesSent ?? -1}, unpack sent {host?.UnpackMessagesSent ?? -1}";
     }
 
     private void DriveRoundTrip(double simSeconds)
@@ -530,6 +648,14 @@ public sealed partial class KasCableCheck
             _roundTripPhase = 4;
             _log($"[Periapsis.Godot] kas-roundtrip: in physics again: {LinkState()}");
         }
+        else if (_roundTripPhase == 3 && _roundTripBackAt < 0)
+            _roundTripBackAt = simSeconds;
+        else if (_roundTripPhase == 3 && simSeconds - _roundTripBackAt >= RoundTripPhysicsWaitSeconds)
+        {
+            // Plan 2245: a craft in orbit at 1x can stay on rails (nothing asks for physics); the run says so and ends the round trip here.
+            _roundTripPhase = 4;
+            _log($"[Periapsis.Godot] kas-roundtrip: still on rails {RoundTripPhysicsWaitSeconds:F0} s after the warp dropped to 1x: {LinkState()}");
+        }
     }
 
     private void AddPort(double? metres = null)
@@ -545,6 +671,11 @@ public sealed partial class KasCableCheck
         foreach (var (part, pos) in new[] { ("probeCoreCube_200", "0,0,0"), (EvaMode && Environment.GetEnvironmentVariable("PERIAPSIS_KAS_EVA_PART") == "KAS_RTS1" ? "KAS_PortPylon_201" : "KAS_JS1_201", "0,-1,0") })
             text.Append("PART\n{\n\tpart = " + part + "\n\tpos = " + pos + "\n\trot = 0,0,0,1\n\tistg = 0\n}\n\n");
         File.WriteAllText(path, text.ToString());
+        if (OrbitMode)
+        {
+            AddOrbitPort(path); // plan 2245: the port goes into the controlled craft's orbit, not onto the pad
+            return;
+        }
 
         var beside = PointEast(metres ?? (StrutMode ? StrutPortMetres : PortMetres));
         var body = _session.World.Bodies.First(b => b.Id == _session.PadBodyId);
