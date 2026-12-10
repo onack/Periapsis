@@ -838,6 +838,9 @@ public partial class Boot : Node3D
                 // Plan 2237: the camera diagnostic (PERIAPSIS_CAMERA_DIAG=1) is an Info line that the option above drops; it is printed on its own.
                 else if (kind is "Info" && text.StartsWith("[camera-diag]", StringComparison.Ordinal)) GD.Print("[modhost-native] " + text);
             };
+        // Plan 2238: the mods' DLLs load on a worker from here, while the session's bootstrap reads the planet pack's maps (which it waits for first).
+        if (Periapsis.Sim.World.ExternalModules.Provider is Periapsis.ModHost.Native.NativeModuleProvider warmed)
+            warmed.StartLoaderWarmUp();
         var installCallMs = loadStepClock.ElapsedMilliseconds;
         var sessionRequest = new FlightSessionRequest
             {

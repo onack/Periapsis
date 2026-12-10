@@ -246,23 +246,44 @@ public sealed partial class NativeModuleProvider : IExternalModuleProvider, IExt
                 Log?.Invoke("Info", "native host roots: install " + GameHooks.InstallRoot + ", mods see " + modsSeen
                     + ", game assembly " + StandInAssemblyLocation.Location(typeof(KSPUtil).Assembly));
         }
-        if (_loader is not null)
+        // Plan 2238: the load is made once, by whichever thread asks first or by the warm-up the head started (StartLoaderWarmUp); the field is set here only.
+        lock (_loaderGate)
+        {
+            if (_loader is not null)
+                return _loader;
+            try
+            {
+                _loader = _loaderWarmUp is { } warm ? warm.GetAwaiter().GetResult() : NativeModLoader.Load(_pluginGameData, _folders);
+            }
+            catch (Exception e)
+            {
+                Log?.Invoke("Error", "the mods did not load, the rest of the game runs without them: " + e.GetType().Name + ": " + e.Message);
+                _loader = new NativeModLoader();
+            }
+            foreach (var failure in _loader.Failures)
+                // A DLL held back on purpose ("not loaded: ...": a dependency that is not installed, a duplicate assembly name, a name the host answers) is
+                // what the original's loader does too: info. Anything else is a real failure.
+                Log?.Invoke(failure.Reason.StartsWith("not loaded:", StringComparison.Ordinal) ? "Info" : "Error",
+                    failure.Assembly + (failure.Type.Length > 0 ? " " + failure.Type : "") + ": " + failure.Reason);
             return _loader;
-        try
-        {
-            _loader = NativeModLoader.Load(_pluginGameData, _folders);
         }
-        catch (Exception e)
+    }
+
+    private readonly object _loaderGate = new();
+    private System.Threading.Tasks.Task<NativeModLoader>? _loaderWarmUp;
+
+    /// <summary>
+    /// Plan 2238: starts the load of the enabled mods' DLLs on a worker, so that a session's first query of a mod's part module (the bootstrap's wheel data,
+    /// 4.5 to 6.4 s in a modded resume) finds it made while the rest of the bootstrap (the planet pack's maps, 7 to 11 s) runs. The loader field is not set
+    /// here: <see cref="LoadedLoader"/> takes the result the first time anything asks for the loader, as it does without the warm-up.
+    /// </summary>
+    public void StartLoaderWarmUp()
+    {
+        lock (_loaderGate)
         {
-            Log?.Invoke("Error", "the mods did not load, the rest of the game runs without them: " + e.GetType().Name + ": " + e.Message);
-            _loader = new NativeModLoader();
+            if (_loader is null && _loaderWarmUp is null)
+                _loaderWarmUp = System.Threading.Tasks.Task.Run(() => NativeModLoader.Load(_pluginGameData, _folders));
         }
-        foreach (var failure in _loader.Failures)
-            // A DLL held back on purpose ("not loaded: ...": a dependency that is not installed, a duplicate assembly name, a name the host answers) is
-            // what the original's loader does too: info. Anything else is a real failure.
-            Log?.Invoke(failure.Reason.StartsWith("not loaded:", StringComparison.Ordinal) ? "Info" : "Error",
-                failure.Assembly + (failure.Type.Length > 0 ? " " + failure.Type : "") + ": " + failure.Reason);
-        return _loader;
     }
 
     /// <summary>

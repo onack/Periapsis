@@ -401,6 +401,18 @@ public class BlockDecoderTests
         var src = new byte[8]; // need 16 bytes for one block
         Assert.Throws<ArgumentException>(() => BlockDecoders.DecodeBC7(src, 4, 4));
     }
+
+    [Fact]
+    public void BC7_ParallelRows_MatchSequential()
+    {
+        // Plan 2238: a 256 x 192 map (64 x 48 blocks, past the parallel threshold) of random blocks, which use every mode: the row-parallel decode gives the same bytes.
+        const int w = 256, h = 192;
+        var src = new byte[(w / 4) * (h / 4) * 16];
+        new Random(2238).NextBytes(src);
+        var sequential = BlockDecoders.DecodeBC7(src, w, h, parallel: false);
+        var parallel = BlockDecoders.DecodeBC7(src, w, h, parallel: true);
+        Assert.Equal(sequential, parallel);
+    }
 }
 
 public class UnityTextureFormatTests

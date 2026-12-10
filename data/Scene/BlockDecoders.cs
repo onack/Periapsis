@@ -187,7 +187,18 @@ public static class BlockDecoders
     /// Handles all 8 BC7 modes including partition patterns, endpoint unquantization,
     /// and optional alpha channel.
     /// </summary>
-    public static byte[] DecodeBC7(byte[] src, int width, int height)
+    public static byte[] DecodeBC7(byte[] src, int width, int height) => DecodeBC7(src, width, height, parallel: true);
+
+    /// <summary>
+    /// Plan 2238: a map at least this many blocks big (1,024 blocks, a 128 x 128 map) decodes its block rows on the thread pool. A block writes only its own
+    /// 4 x 4 pixels and reads only its own 16 bytes, so the rows are independent and the result is the same bytes in any order.
+    /// </summary>
+    internal const int ParallelBlockThreshold = 1024;
+
+    /// <summary>
+    /// <see cref="DecodeBC7(byte[], int, int)"/>; <paramref name="parallel"/> false decodes the rows one after another (the tests compare the two).
+    /// </summary>
+    public static byte[] DecodeBC7(byte[] src, int width, int height, bool parallel)
     {
         Guard.ThrowIfNull(src);
         if (width <= 0 || height <= 0)
@@ -202,16 +213,22 @@ public static class BlockDecoders
 
         var dst = new byte[width * height * 4];
 
-        for (int by = 0; by < blocksY; by++)
-        {
-            for (int bx = 0; bx < blocksX; bx++)
-            {
-                int blockOffset = (by * blocksX + bx) * 16;
-                DecodeBC7Block(src, blockOffset, dst, bx * 4, by * 4, width, height);
-            }
-        }
+        if (parallel && blocksY > 1 && blocksX * blocksY >= ParallelBlockThreshold)
+            System.Threading.Tasks.Parallel.For(0, blocksY, by => DecodeBC7Row(src, dst, by, blocksX, width, height));
+        else
+            for (int by = 0; by < blocksY; by++)
+                DecodeBC7Row(src, dst, by, blocksX, width, height);
 
         return dst;
+    }
+
+    private static void DecodeBC7Row(byte[] src, byte[] dst, int by, int blocksX, int width, int height)
+    {
+        for (int bx = 0; bx < blocksX; bx++)
+        {
+            int blockOffset = (by * blocksX + bx) * 16;
+            DecodeBC7Block(src, blockOffset, dst, bx * 4, by * 4, width, height);
+        }
     }
 
     private static void DecodeBC7Block(
