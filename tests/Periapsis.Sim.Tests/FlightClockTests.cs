@@ -25,7 +25,7 @@ public class FlightClockTests
     {
         var root = Periapsis.Data.Tests.KspCorpus.InstallRoot;
         if (root == null) return null;
-        var request = new FlightSessionRequest { InstallRoot = root, ElevationCatalog = SharedElevation.Value };
+        var request = new FlightSessionRequest { InstallRoot = root, Data = Periapsis.Sim.Tests.SharedElevation.Data(root), ElevationCatalog = SharedElevation.Value };
         configure(request);
         return FlightSessionBootstrap.Create(request);
     }

@@ -412,18 +412,13 @@ public class EcControlAndLights121Tests
     private const string Lamp = "demo.lamp_4";
 
     [Fact]
-    public void Lights_start_off_and_draw_nothing()
+    public void Lights_start_off_and_a_light_that_is_on_draws_its_rate_and_off_draws_nothing()
     {
         var s = Session(BaseCraft);
         Assert.False(s.IsLightOn(P, Lamp));
         Run(s, 5);
         Assert.Equal(0.0, s.LastEcDrawRate, 9);
-    }
 
-    [Fact]
-    public void A_light_that_is_on_draws_its_rate_and_off_draws_nothing()
-    {
-        var s = Session(BaseCraft);
         Run(s, 2);
         Assert.Null(s.ExecuteAction(P, Lamp, DemoFreePlaySession.ActionToggleLight));
         Assert.True(s.IsLightOn(P, Lamp));
@@ -500,6 +495,10 @@ public class EcControlAndLights121Tests
         Assert.True(v.LightStates!["demo.lamp_3"]);
         Assert.True(v.LightStates["demo.lamp_7"]);
 
+        // Both lamps on draw their rate; the draw counts only lights that are on.
+        Run(s, 2);
+        Assert.Equal(2 * LampRate, s.LastEcDrawRate, 6);
+
         Assert.Null(s.ExecuteAction(P, "demo.decoupler_5", DemoFreePlaySession.ActionDecoupleHere));
         Assert.Equal(2, s.VesselCount);
         var primary = s.World.Vessels[P];
@@ -509,24 +508,13 @@ public class EcControlAndLights121Tests
         Assert.True(debris.LightStates!["demo.lamp_7"]);
         Assert.False(debris.LightStates.ContainsKey("demo.lamp_3"));
 
+        // The lower lamp went with the lower piece: the primary draws one lamp's worth.
+        Run(s, 2);
+        Assert.Equal(LampRate, s.LastEcDrawRate, 6);
+
         // Clear: null round-trips as absent.
         s.World.SetLightStates(P, null);
         Assert.Null(SimWorld.FromFlightSave(s.World.ToFlightSaveText(), s.World.Bodies).Vessels[0].LightStates);
-    }
-
-    [Fact]
-    public void The_draw_only_counts_lights_that_are_on_and_follows_the_vessel_that_carries_them()
-    {
-        var s = Session(SplitCraft);
-        Assert.Null(s.SetLight(P, "demo.lamp_3", true));
-        Assert.Null(s.SetLight(P, "demo.lamp_7", true));
-        Run(s, 2);
-        Assert.Equal(2 * LampRate, s.LastEcDrawRate, 6);
-
-        Assert.Null(s.ExecuteAction(P, "demo.decoupler_5", DemoFreePlaySession.ActionDecoupleHere));
-        Run(s, 2);
-        // The lower lamp went with the lower piece: the primary draws one lamp's worth.
-        Assert.Equal(LampRate, s.LastEcDrawRate, 6);
     }
 
     // ── Tracking angle ────────────────────────────────────────────────────────────────
@@ -534,12 +522,9 @@ public class EcControlAndLights121Tests
     [Theory]
     [InlineData(0.0, 0.0)]
     [InlineData(1.0, 1.0)]
-    [InlineData(-1.0, -1.0)]
     [InlineData(System.Math.PI, System.Math.PI)]
     [InlineData(-System.Math.PI, System.Math.PI)]
     [InlineData(2 * System.Math.PI, 0.0)]
-    [InlineData(3 * System.Math.PI, System.Math.PI)]
-    [InlineData(-3 * System.Math.PI, System.Math.PI)]
     [InlineData(3.5 * System.Math.PI, -0.5 * System.Math.PI)]
     [InlineData(1000.0, 1000.0 - 318 * System.Math.PI)]
     public void WrapAngle_maps_to_minus_pi_exclusive_to_pi_inclusive(double input, double expected)

@@ -73,12 +73,12 @@ public class SmallMoonTopographyTests
         Assert.True(globalMax > 5700 && globalMax < 6000, $"{globalMax}");
         Assert.True(sampler.MaximumProceduralElevationMetres(Body) >= globalMax, "the mesh bound must cover the tallest mesa");
         Assert.True(maxA[Array.FindIndex(map.Attributes.ToArray(), a => a.Name == "Greater Flats")] < 3500);
+        // Plan 2218 merge: the per-group slope report (plan 1419b) runs with the band check; it prints only.
+        Slope_distribution_per_group();
     }
 
     /// <summary>Plan 1419b: slope (degrees, from heights 0.1 degree = about 105 m apart) at points 0.5 degrees apart, per biome group: p50 / p90 / p99.</summary>
-    [Trait("Tier", "Install")]
-    [InstallFact]
-    public void Slope_distribution_per_group()
+    private void Slope_distribution_per_group()
     {
         var cat = BodyElevationCatalog.Load(KspCorpus.InstallRootRequired)!;
         var sampler = cat.Sampler;

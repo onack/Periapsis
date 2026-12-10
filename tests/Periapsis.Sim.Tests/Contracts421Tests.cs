@@ -102,13 +102,7 @@ public class Contracts421Tests
         Assert.Contains(f.Engine.Offered, o => o.Body == "Moon");
         Assert.Contains(f.Engine.Offered, o => o.Prestige != ContractPrestige.Trivial);
         Assert.DoesNotContain(f.Engine.Offered, o => o.Body == "Sun");
-    }
-
-    [Fact]
-    public void Offers_are_never_duplicates()
-    {
-        var f = new ContractFixture(tune: t => t.OfferTarget = 40).WithProgress("Space", "Orbit:Home", "Orbit:Moon", "Land:Moon");
-        f.Engine.RefreshOffers(f.Ut, false);
+        // Offers are never duplicates.
         var keys = f.Engine.Offered.Select(o => o.TypeName + "/" + o.Body + "/" + string.Join(",", o.Parameters.Select(p => p.PartName + p.Scope + p.TestSituation))).ToList();
         Assert.Equal(keys.Count, keys.Distinct().Count());
     }

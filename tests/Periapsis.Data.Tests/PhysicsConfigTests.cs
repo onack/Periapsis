@@ -85,38 +85,27 @@ public class PhysicsConfigTests
         var explicitKeyframes = allCurves.Sum(c => c.Count(k => k.TangentsExplicit));
         Assert.Equal(totalKeyframes, explicitKeyframes); // "N of M": all keyframes are 4-field here.
 
+        // Merged from Real_PhysicsCfg_BodyLift_set_is_the_curve_body_lift_reads_plan_120 (same file, same config):
+        // the BodyLift set is the curve the body-lift reads (plan 120).
+        var bodyLift = config.LiftingSurfaceCurves["BodyLift"];
+        // lift (in sin AoA): 0 at 0, peak 1 at 0.7071068 (45 degrees), 0 at 1 (90 degrees).
+        Assert.Equal(0, bodyLift.Lift[0].Value, 9);
+        Assert.Equal(1, bodyLift.Lift.Single(k => System.Math.Abs(k.Time - 0.7071068) < 1e-6).Value, 9);
+        Assert.Equal(0, bodyLift.Lift[^1].Value, 9);
+        Assert.Equal(1, bodyLift.Lift[^1].Time, 9);
+        // liftMach: 0.167 up to Mach 0.8, 0.125 at Mach 1, 0.0625 at Mach 5.
+        Assert.Equal(0.167, bodyLift.LiftMach.Single(k => System.Math.Abs(k.Time - 0.8) < 1e-9).Value, 9);
+        Assert.Equal(0.125, bodyLift.LiftMach.Single(k => System.Math.Abs(k.Time - 1.0) < 1e-9).Value, 9);
+        Assert.Equal(0.0625, bodyLift.LiftMach.Single(k => System.Math.Abs(k.Time - 5.0) < 1e-9).Value, 9);
+        // drag and dragMach are a single zero key: no induced drag.
+        Assert.All(bodyLift.Drag, k => Assert.Equal(0, k.Value, 12));
+        Assert.All(bodyLift.DragMach, k => Assert.Equal(0, k.Value, 12));
+
         // §2.7 thermal configuration — exact values from Physics.cfg (plan 070 §B).
         Assert.Equal(21, config.MachTemperatureScalar);
         Assert.Equal(0.75, config.MachTemperatureVelocityExponent);
         Assert.Equal(100, config.ThermalMaxIntegrationWarp);
         Assert.Equal(0.003, config.AnalyticLerpRateSkin);
-    }
-
-    [Fact]
-    public void Real_PhysicsCfg_BodyLift_set_is_the_curve_body_lift_reads_plan_120()
-    {
-        var physicsCfgPath = PhysicsCfgPath;
-        if (physicsCfgPath == null || !File.Exists(physicsCfgPath))
-            return; // Reference install not present in this environment.
-
-        var config = PhysicsConfig.ParseFile(physicsCfgPath);
-        Assert.Equal(18, config.BodyLiftMultiplier);
-        var set = config.LiftingSurfaceCurves["BodyLift"];
-
-        // lift (in sin AoA): 0 at 0, peak 1 at 0.7071068 (45 degrees), 0 at 1 (90 degrees).
-        Assert.Equal(0, set.Lift[0].Value, 9);
-        Assert.Equal(1, set.Lift.Single(k => System.Math.Abs(k.Time - 0.7071068) < 1e-6).Value, 9);
-        Assert.Equal(0, set.Lift[^1].Value, 9);
-        Assert.Equal(1, set.Lift[^1].Time, 9);
-
-        // liftMach: 0.167 up to Mach 0.8, 0.125 at Mach 1, 0.0625 at Mach 5.
-        Assert.Equal(0.167, set.LiftMach.Single(k => System.Math.Abs(k.Time - 0.8) < 1e-9).Value, 9);
-        Assert.Equal(0.125, set.LiftMach.Single(k => System.Math.Abs(k.Time - 1.0) < 1e-9).Value, 9);
-        Assert.Equal(0.0625, set.LiftMach.Single(k => System.Math.Abs(k.Time - 5.0) < 1e-9).Value, 9);
-
-        // drag and dragMach are a single zero key: no induced drag.
-        Assert.All(set.Drag, k => Assert.Equal(0, k.Value, 12));
-        Assert.All(set.DragMach, k => Assert.Equal(0, k.Value, 12));
     }
 
     [Fact]

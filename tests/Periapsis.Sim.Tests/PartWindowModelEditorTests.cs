@@ -51,6 +51,11 @@ public class PartWindowModelEditorTests
         Assert.Equal(1.0, m.Thrust!.Value.Limit);
         Assert.Equal("100%", m.Thrust.Value.Text);
         Assert.Null(m.Note);
+
+        // An editable resource changes the structure key, so a view rebuilds into a slider.
+        var editor = m.StructureKey();
+        Assert.Contains("R:LiquidFuel:e|", editor);
+        Assert.Contains("thr|", editor);
     }
 
     [Fact]
@@ -89,6 +94,9 @@ public class PartWindowModelEditorTests
         Assert.NotNull(PartWindowModel.ApplyEditor(draft, pod, Pod, PartWindowModel.EditorActionDeploy));
         Assert.NotNull(PartWindowModel.ApplyEditor(draft, pod, Pod, "nonsense"));
         Assert.NotNull(PartWindowModel.ApplyEditor(draft, "gone", Pod, PartWindowModel.EditorActionDeploy));
+        // A part with nothing to set is not deployable.
+        Assert.False(PartWindowModel.IsEditorDeployable(Strut));
+        Assert.False(PartWindowModel.IsEditorDeployable(Engine));
     }
 
     [Fact]
@@ -104,21 +112,5 @@ public class PartWindowModelEditorTests
         draft.TryGetEntry(b, out var other);
         Assert.Equal(0.5, other.LaunchSettings!.Value.ThrustLimit);
         Assert.Equal("Applies to 1 symmetry part", PartWindowModel.BuildEditor(draft, a, Engine, "E").Note);
-    }
-
-    [Fact]
-    public void An_editable_resource_changes_the_structure_key_so_a_view_rebuilds_into_a_slider()
-    {
-        var (draft, _, engine) = Craft();
-        var editor = PartWindowModel.BuildEditor(draft, engine, Engine, "E").StructureKey();
-        Assert.Contains("R:LiquidFuel:e|", editor);
-        Assert.Contains("thr|", editor);
-    }
-
-    [Fact]
-    public void A_part_with_nothing_to_set_is_not_deployable()
-    {
-        Assert.False(PartWindowModel.IsEditorDeployable(Strut));
-        Assert.False(PartWindowModel.IsEditorDeployable(Engine));
     }
 }

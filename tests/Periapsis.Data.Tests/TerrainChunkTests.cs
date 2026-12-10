@@ -16,8 +16,11 @@ public class TerrainChunkTests
     }
 
     [Fact]
-    public void VertexCount_MainGridPlusSkirt()
+    public void VertexCount_MainGridPlusSkirt_and_TriangleCount()
     {
+        // Plan 2218 merge: the triangle count (was TriangleCount_MainGridPlusFourSkirtStrips) runs here, on the same chunk.
+        TriangleCount_MainGridPlusFourSkirtStrips();
+
         var key = new TerrainQuadtreeKey(0, 0, 0, 0);
         var mesh = TerrainChunk.Generate(key, 600_000);
 
@@ -27,8 +30,7 @@ public class TerrainChunkTests
         Assert.Equal(1089 + 132, mesh.ElevationsMetres.Length);
     }
 
-    [Fact]
-    public void TriangleCount_MainGridPlusFourSkirtStrips()
+    private static void TriangleCount_MainGridPlusFourSkirtStrips()
     {
         var key = new TerrainQuadtreeKey(0, 0, 0, 0);
         var mesh = TerrainChunk.Generate(key, 600_000);
@@ -39,8 +41,11 @@ public class TerrainChunkTests
     }
 
     [Fact]
-    public void NoElevation_AllPositionsOnSphere()
+    public void NoElevation_AllPositionsOnSphere_and_centre_world_on_body_radius()
     {
+        // Plan 2218 merge: the centre's radius (was CentreWorld_IsOnBodyRadius) runs here.
+        CentreWorld_IsOnBodyRadius();
+
         const double radius = 0.5;
         var key = new TerrainQuadtreeKey(0, 0, 0, 0);
         var mesh = TerrainChunk.Generate(key, radius);
@@ -83,8 +88,12 @@ public class TerrainChunkTests
     }
 
     [Fact]
-    public void MinMaxElevation_TrackSampler()
+    public void MinMaxElevation_TrackSampler_and_zero_without_a_sampler()
     {
+        // Plan 2218 merge: the no-sampler zero case (was NoElevationSampler_MinMaxAreZero) runs here.
+        NoElevationSampler_MinMaxAreZero();
+
+
         var key = new TerrainQuadtreeKey(0, 0, 0, 0);
         var mesh = TerrainChunk.Generate(key, 600_000,
             elevationMetresSampler: (lat, _) => lat > 0 ? 1000.0 : -500.0);
@@ -93,8 +102,7 @@ public class TerrainChunkTests
         Assert.True(mesh.MaxElevationMetres >= 1000.0);
     }
 
-    [Fact]
-    public void NoElevationSampler_MinMaxAreZero()
+    private static void NoElevationSampler_MinMaxAreZero()
     {
         var key = new TerrainQuadtreeKey(0, 0, 0, 0);
         var mesh = TerrainChunk.Generate(key, 600_000);
@@ -219,8 +227,7 @@ public class TerrainChunkTests
         }
     }
 
-    [Fact]
-    public void CentreWorld_IsOnBodyRadius()
+    private static void CentreWorld_IsOnBodyRadius()
     {
         const double radius = 600_000;
         var key = new TerrainQuadtreeKey(0, 0, 0, 0);
@@ -230,8 +237,12 @@ public class TerrainChunkTests
     }
 
     [Fact]
-    public void Water_IsGridOnlyAtSeaLevel()
+    public void Water_IsGridOnlyAtSeaLevel_and_shares_the_terrain_triangulation()
     {
+        // Plan 2218 merge: the shared-triangulation check (was Water_SharesTerrainGridTriangulation) runs after the sea-level check.
+        Water_SharesTerrainGridTriangulation();
+
+
         const double r = 600_000;
         var key = new TerrainQuadtreeKey(2, 6, 17, 40);
         var water = TerrainChunk.GenerateWater(key, r);
@@ -242,8 +253,7 @@ public class TerrainChunkTests
             Assert.Equal(r, (p + water.CentreWorld).Length, 6);
     }
 
-    [Fact]
-    public void Water_SharesTerrainGridTriangulation()
+    private static void Water_SharesTerrainGridTriangulation()
     {
         var key = new TerrainQuadtreeKey(4, 5, 3, 29);
         var terrain = TerrainChunk.Generate(key, 600_000, (lat, lon) => 1000.0 * Math.Sin(lon * 40));

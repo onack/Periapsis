@@ -112,7 +112,7 @@ public class ControlFromHereTests
     }
 
     [Fact]
-    public void Frame_FollowsTheChosenPart_NotTheFirstCommandPart()
+    public void Frame_FollowsTheChosenPart_NotTheFirstCommandPart_and_a_chosen_port_points_along_the_docking_axis()
     {
         var parts = new[]
         {
@@ -129,18 +129,15 @@ public class ControlFromHereTests
 
         // An id that matches nothing falls back to the first command part.
         Assert.True(ControlFrames.IsIdentity(ControlFrames.Compute(parts, Catalogue, "nope")));
-    }
 
-    [Fact]
-    public void Frame_OfAChosenPort_PointsAlongTheDockingAxis()
-    {
-        var parts = new[]
+        // A chosen port points along the docking axis.
+        var portParts = new[]
         {
             Part("pod", "test.pod", 0, null),
             Part("port", "test.dockingPort", 1, "pod", QuarterTurnX),
         };
-        var frame = ControlFrames.Compute(parts, Catalogue, "port");
-        var axis = DockingMagnet.PortsOn(parts).Single().BodyOut;
+        var frame = ControlFrames.Compute(portParts, Catalogue, "port");
+        var axis = DockingMagnet.PortsOn(portParts).Single().BodyOut;
         Assert.True(Vec3.Dot(frame.Rotate(Vec3.UnitZ), axis) > 0.999);
     }
 
@@ -156,20 +153,11 @@ public class ControlFromHereTests
 
         var w2 = Pair(out _, out _, hostHasPod: false);
         w2.SetControlPart(0, "a.port");
+        w2.SetControlPart(1, "b.pod"); // the target's choice is ignored: the active vessel's choice is kept
         Dock(w2);
         Assert.Equal("a.port", w2.Vessels[0].ControlPartId);
         var kept = ControlFrames.Compute(w2.Vessels[0].AssemblyParts!, Catalogue, w2.Vessels[0].ControlPartId);
         Assert.True(ControlFrames.IsIdentity(kept) || Vec3.Dot(kept.Rotate(Vec3.UnitZ), Vec3.UnitZ) > 0.999);
-    }
-
-    [Fact]
-    public void Dock_KeepsTheActiveVesselsChoice_AndIgnoresTheTargets()
-    {
-        var w = Pair(out _, out _);
-        w.SetControlPart(0, "a.port");
-        w.SetControlPart(1, "b.pod");
-        Dock(w);
-        Assert.Equal("a.port", w.Vessels[0].ControlPartId);
     }
 
     [Fact]

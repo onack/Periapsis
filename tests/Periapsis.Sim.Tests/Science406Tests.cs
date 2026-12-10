@@ -39,6 +39,8 @@ public class Science406Tests
     public void Recovering_the_same_result_again_and_again_earns_less_each_time()
     {
         var ledger = Ledger();
+        var gains = new List<ScienceGain>();
+        ledger.Gained += gains.Add;
         // cap 10, a full result is 5. Each repeat gets the fraction of the cap not yet earned: 5, 5 x 0.5, 5 x 0.25, 5 x 0.125 ...
         var expected = new[] { 5.0, 2.5, 1.25, 0.625 };
         var balance = 0.0;
@@ -54,18 +56,9 @@ public class Science406Tests
             ledger.Record(Event(ScienceEventKind.Recovered, 20));
         Assert.True(ledger.Balance <= 10.0 + 1e-9);
         Assert.True(ledger.Balance > 9.99);
-    }
-
-    [Fact]
-    public void A_gain_event_reports_each_banking_with_the_new_balance()
-    {
-        var ledger = Ledger();
-        var gains = new List<ScienceGain>();
-        ledger.Gained += gains.Add;
-        ledger.Record(Event(ScienceEventKind.Recovered, 20));
-        ledger.Record(Event(ScienceEventKind.Recovered, 20));
-        Assert.Equal(new[] { 5.0, 2.5 }, gains.Select(g => g.Points));
-        Assert.Equal(new[] { 5.0, 7.5 }, gains.Select(g => g.Balance));
+        // Each banking reports its points and the new balance (the first two banks).
+        Assert.Equal(new[] { 5.0, 2.5 }, gains.Take(2).Select(g => g.Points));
+        Assert.Equal(new[] { 5.0, 7.5 }, gains.Take(2).Select(g => g.Balance));
         Assert.All(gains, g => Assert.Equal("Probe", g.Title));
     }
 
@@ -97,6 +90,13 @@ public class Science406Tests
         var big = Ledger();
         big.Record(Event(ScienceEventKind.Recovered, 80, subject: "probe@BodySrfLandedBig"));
         Assert.Equal(10.0, big.Balance, 9);
+        // A collected result discovers the subject with nothing earned.
+        var collected = Ledger();
+        collected.Record(Event(ScienceEventKind.Collected, 20));
+        var record = Assert.Single(collected.Subjects);
+        Assert.Equal(0.0, record.Earned);
+        Assert.Equal("Shores", record.Biome);
+        Assert.Equal(0.0, collected.Balance);
     }
 
     [Fact]
@@ -108,19 +108,20 @@ public class Science406Tests
         Assert.Equal(5.0, ledger.EarnedOf("probe@BodySrfLandedShores"), 9);
         ledger.Record(Event(ScienceEventKind.Recovered, 20));
         Assert.Equal(15.0, ledger.Balance, 9); // 2.5 x 2 more
-    }
-
-    [Fact]
-    public void A_preview_changes_nothing_and_matches_what_banking_gives()
-    {
-        var ledger = Ledger();
-        ledger.Record(Event(ScienceEventKind.Recovered, 20));
-        var before = ledger.Balance;
-        var preview = ledger.Preview(ScienceEventKind.Recovered, "probe", "Body", ScienceSituation.Landed, "probe@BodySrfLandedShores", 20);
+        // A preview changes nothing and matches what banking gives.
+        var pv = Ledger();
+        pv.Record(Event(ScienceEventKind.Recovered, 20));
+        var before = pv.Balance;
+        var preview = pv.Preview(ScienceEventKind.Recovered, "probe", "Body", ScienceSituation.Landed, "probe@BodySrfLandedShores", 20);
         Assert.Equal(2.5, preview, 9);
-        Assert.Equal(before, ledger.Balance, 9);
-        ledger.Record(Event(ScienceEventKind.Recovered, 20));
-        Assert.Equal(before + preview, ledger.Balance, 9);
+        Assert.Equal(before, pv.Balance, 9);
+        pv.Record(Event(ScienceEventKind.Recovered, 20));
+        Assert.Equal(before + preview, pv.Balance, 9);
+        // Science stored in a lab is banked whole, without a subject, at the reward multiplier.
+        var lab = Ledger(reward: 1.5);
+        lab.Record(new ScienceEvent(ScienceEventKind.LabRecovered, 0, "V", "lab", "", "", "", ScienceSituation.Landed, 0.0, 40.0));
+        Assert.Equal(60.0, lab.Balance, 9);
+        Assert.Empty(lab.Subjects);
     }
 
     [Fact]
@@ -135,39 +136,15 @@ public class Science406Tests
         Assert.Empty(ledger.Subjects);
         Assert.Equal(2, ledger.Log.Events.Count);
         Assert.Equal(0.0, ledger.Preview(ScienceEventKind.Recovered, "probe", "Body", ScienceSituation.Landed, "probe@BodySrfLandedShores", 20));
-    }
-
-    [Fact]
-    public void The_balance_never_goes_negative_and_an_unknown_experiment_banks_nothing()
-    {
-        var ledger = Ledger();
-        ledger.Add(3);
-        ledger.Add(-100);
-        Assert.Equal(0.0, ledger.Balance);
-        ledger.Resolver = (_, _, _) => null;
-        ledger.Record(Event(ScienceEventKind.Recovered, 20));
-        Assert.Equal(0.0, ledger.Balance);
-        Assert.Empty(ledger.Subjects);
-    }
-
-    [Fact]
-    public void A_collected_result_discovers_the_subject_with_nothing_earned()
-    {
-        var ledger = Ledger();
-        ledger.Record(Event(ScienceEventKind.Collected, 20));
-        var record = Assert.Single(ledger.Subjects);
-        Assert.Equal(0.0, record.Earned);
-        Assert.Equal("Shores", record.Biome);
-        Assert.Equal(0.0, ledger.Balance);
-    }
-
-    [Fact]
-    public void Science_stored_in_a_lab_is_banked_whole_without_a_subject()
-    {
-        var ledger = Ledger(reward: 1.5);
-        ledger.Record(new ScienceEvent(ScienceEventKind.LabRecovered, 0, "V", "lab", "", "", "", ScienceSituation.Landed, 0.0, 40.0));
-        Assert.Equal(60.0, ledger.Balance, 9);
-        Assert.Empty(ledger.Subjects);
+        // The balance never goes negative, and an unknown experiment banks nothing.
+        var floor = Ledger();
+        floor.Add(3);
+        floor.Add(-100);
+        Assert.Equal(0.0, floor.Balance);
+        floor.Resolver = (_, _, _) => null;
+        floor.Record(Event(ScienceEventKind.Recovered, 20));
+        Assert.Equal(0.0, floor.Balance);
+        Assert.Empty(floor.Subjects);
     }
 
     [Fact]
@@ -213,23 +190,18 @@ public class Science406Tests
         loaded.RestoreLaunch();
         Assert.Equal(5.0, loaded.Balance, 9);
         Assert.Single(loaded.Subjects);
-    }
-
-    [Fact]
-    public void Damaged_or_missing_text_gives_an_empty_ledger()
-    {
-        var ledger = Ledger();
-        ledger.Record(Event(ScienceEventKind.Recovered, 20));
-        ledger.LoadFromFileText("not a config {{{");
-        Assert.Equal(0.0, ledger.Balance);
-        Assert.Empty(ledger.Subjects);
-        ledger.Record(Event(ScienceEventKind.Recovered, 20));
-        ledger.LoadFromFileText(null);
-        Assert.Equal(0.0, ledger.Balance);
-        // A subject with a bad situation is skipped, the rest is kept.
-        ledger.LoadFromFileText("PERIAPSIS_SCIENCE_LEDGER\n{\n balance = 7\n SUBJECT\n {\n id = a\n experiment = e\n body = B\n situation = Nowhere\n earned = 1\n }\n SUBJECT\n {\n id = b\n experiment = e\n body = B\n situation = Landed\n biome = \n earned = 2\n }\n}\n");
-        Assert.Equal(7.0, ledger.Balance, 9);
-        var kept = Assert.Single(ledger.Subjects);
+        // Damaged or missing text gives an empty ledger; a subject with a bad situation is skipped, the rest kept.
+        var damaged = Ledger();
+        damaged.Record(Event(ScienceEventKind.Recovered, 20));
+        damaged.LoadFromFileText("not a config {{{");
+        Assert.Equal(0.0, damaged.Balance);
+        Assert.Empty(damaged.Subjects);
+        damaged.Record(Event(ScienceEventKind.Recovered, 20));
+        damaged.LoadFromFileText(null);
+        Assert.Equal(0.0, damaged.Balance);
+        damaged.LoadFromFileText("PERIAPSIS_SCIENCE_LEDGER\n{\n balance = 7\n SUBJECT\n {\n id = a\n experiment = e\n body = B\n situation = Nowhere\n earned = 1\n }\n SUBJECT\n {\n id = b\n experiment = e\n body = B\n situation = Landed\n biome = \n earned = 2\n }\n}\n");
+        Assert.Equal(7.0, damaged.Balance, 9);
+        var kept = Assert.Single(damaged.Subjects);
         Assert.Equal("b", kept.Id);
         Assert.Equal(2.0, kept.Earned, 9);
     }
@@ -253,16 +225,7 @@ public class Science406Tests
 
     [Trait("Tier", "Install")]
     [InstallFact]
-    public void Biome_keys_read_as_words()
-    {
-        Assert.Equal("Launch Pad", ScienceArchiveModel.BiomeWords("LaunchPad"));
-        Assert.Equal("Shores", ScienceArchiveModel.BiomeWords("Shores"));
-        Assert.Equal("", ScienceArchiveModel.BiomeWords(""));
-    }
-
-    [Trait("Tier", "Install")]
-    [InstallFact]
-    public void The_archive_filters_by_body_situation_experiment_and_what_remains()
+    public void The_archive_filters_by_body_situation_experiment_and_what_remains_and_biome_keys_read_as_words()
     {
         var rows = new[]
         {
@@ -283,6 +246,9 @@ public class Science406Tests
         Assert.Equal(new[] { "Home", "Moon" }, model.Bodies);
         Assert.Equal(0.5, rows[0].Fraction, 9);
         Assert.Contains("Launch Pad", ScienceArchiveModel.RowText(rows[1] with { Biome = "LaunchPad" }));
+        Assert.Equal("Launch Pad", ScienceArchiveModel.BiomeWords("LaunchPad"));
+        Assert.Equal("Shores", ScienceArchiveModel.BiomeWords("Shores"));
+        Assert.Equal("", ScienceArchiveModel.BiomeWords(""));
     }
 
     // ---- the install, through a session ------------------------------------------------------------------------------------------

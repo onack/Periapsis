@@ -23,18 +23,14 @@ public class PartVariantsVisibleObjects265Tests
         "A");
 
     [Fact]
-    public void A_shown_shroud_is_left_to_the_shroud_rule_and_a_hidden_one_is_kept()
+    public void A_shown_shroud_is_left_to_the_shroud_rule_and_a_hidden_one_is_kept_and_an_unknown_name_gives_the_default()
     {
         var shroud = new[] { "Shroud" };
         var a = PartVariantsData.VisibleObjects(Entry(), "A", shroud);
         Assert.Equal(new[] { "Truss=False" }, a.Select(p => p.Key + "=" + p.Value).ToArray());
         var b = PartVariantsData.VisibleObjects(Entry(), "B", shroud);
         Assert.Equal(new[] { "Shroud=False", "Truss=True" }, b.Select(p => p.Key + "=" + p.Value).ToArray());
-    }
-
-    [Fact]
-    public void An_unknown_or_missing_name_gives_the_default_variant()
-    {
+        // Merged from An_unknown_or_missing_name_gives_the_default_variant.
         var none = PartVariantsData.VisibleObjects(Entry(), null, null);
         Assert.Equal(new[] { "Shroud=True", "Truss=False" }, none.Select(p => p.Key + "=" + p.Value).ToArray());
         Assert.Equal(none, PartVariantsData.VisibleObjects(Entry(), "nonsense", null));

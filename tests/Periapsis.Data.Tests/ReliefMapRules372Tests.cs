@@ -37,10 +37,14 @@ public class ReliefMapRules372Tests
         Assert.All(bake.HorizonA, b => Assert.Equal(0, b));
         Assert.Equal(W * H, bake.SlopeEast.Length);
         Assert.Equal(W / 2 * (H / 2) * 4, bake.HorizonA.Length);
+        // Merged from A_flat_sea_clamps_the_heights_at_zero: a flat sea is clamped at zero.
+        var sea = ReliefMapRules.Compute((_, _) => -2_000.0, Radius, true, W, H, 2);
+        Assert.InRange(sea.MaxSlope, 0.0, 1e-9);
+        Assert.InRange(sea.MaxElevationMetres, 0.0, 1e-9);
     }
 
     [Fact]
-    public void A_mountain_slopes_down_away_from_its_peak_on_every_side()
+    public void A_mountain_slopes_down_away_from_its_peak_on_every_side_and_its_horizon_is_high_toward_it()
     {
         var bake = BakeMountain();
         // Texel centres: column c is longitude (c + 0.5) / W x 2 pi; the peak column is W / 4 (longitude 90 degrees) less half a texel, row H / 2 - 1 is just south of the equator.
@@ -59,12 +63,7 @@ public class ReliefMapRules372Tests
         // The highest point found is the mountain's, and its height is the peak (sampled at the texel centre nearest it, a little under).
         Assert.InRange(bake.MaxElevationMetres, Peak * 0.9, Peak);
         Assert.InRange(bake.MaxElevationLongitudeRadians, PeakLon - 0.05, PeakLon + 0.05);
-    }
-
-    [Fact]
-    public void Horizon_is_high_toward_the_mountain_and_zero_away_from_it()
-    {
-        var bake = BakeMountain();
+        // Merged from Horizon_is_high_toward_the_mountain_and_zero_away_from_it (the same bake).
         var hw = W / 2;
         // 40 km west of the peak on the equator (about 0.2 rad): column of longitude 90 degrees - 0.2 rad, row at the equator (south side of it).
         var col = (int)Math.Round((PeakLon - 0.2) / (2.0 * Math.PI) * hw - 0.5);
@@ -100,11 +99,4 @@ public class ReliefMapRules372Tests
         Assert.InRange(ReliefMapRules.HorizonAt(hz, -Math.PI / 4.0), 0.7 - 1e-9, 0.7 + 1e-9);
     }
 
-    [Fact]
-    public void A_flat_sea_clamps_the_heights_at_zero()
-    {
-        var bake = ReliefMapRules.Compute((_, _) => -2_000.0, Radius, true, W, H, 2);
-        Assert.InRange(bake.MaxSlope, 0.0, 1e-9);
-        Assert.InRange(bake.MaxElevationMetres, 0.0, 1e-9);
-    }
 }

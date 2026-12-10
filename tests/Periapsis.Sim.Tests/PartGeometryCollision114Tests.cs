@@ -61,7 +61,6 @@ public class PartGeometryCollision114Tests
 
     [Theory]
     [InlineData(0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0)]
-    [InlineData(0.3, 0.8, -0.5, 1.2, 0.0, 1.0, 0.0)]
     [InlineData(1.1, -0.4, 2.0, 2.5, 0.6, 0.0, 0.8)]
     public void Lowest_box_corner_along_up_equals_the_resting_clearance(
         double ax, double ay, double az, double angle, double ux, double uy, double uz)
@@ -133,7 +132,7 @@ public class PartGeometryCollision114Tests
     // ---- SAT ----
 
     [Fact]
-    public void Aligned_boxes_overlapping_give_the_depth_and_a_normal_from_A_to_B()
+    public void Aligned_boxes_overlapping_give_the_depth_and_a_normal_from_A_to_B_and_apart_or_touching_boxes_do_not_overlap()
     {
         var a = AxisAligned(Vec3.Zero, new Vec3(0.5, 0.5, 0.5));
         var b = AxisAligned(new Vec3(0.8, 0.0, 0.0), new Vec3(0.5, 0.5, 0.5));
@@ -144,18 +143,13 @@ public class PartGeometryCollision114Tests
         Assert.True(OrientedBoxCollision.TryIntersect(b, a, out var depthBack, out var normalBack));
         Assert.Equal(0.2, depthBack, 9);
         AssertNear(-Vec3.UnitX, normalBack);
-    }
 
-    [Fact]
-    public void Aligned_boxes_apart_do_not_overlap()
-    {
-        var a = AxisAligned(Vec3.Zero, new Vec3(0.5, 0.5, 0.5));
-        var b = AxisAligned(new Vec3(1.1, 0.0, 0.0), new Vec3(0.5, 0.5, 0.5));
-        Assert.False(OrientedBoxCollision.TryIntersect(a, b, out var depth, out var normal));
-        Assert.Equal(0.0, depth, 12);
-        AssertNear(Vec3.Zero, normal);
+        // Apart by 1.1 m: no overlap, zero depth. Touching at 1.0 m is not overlapping either.
+        var apart = AxisAligned(new Vec3(1.1, 0.0, 0.0), new Vec3(0.5, 0.5, 0.5));
+        Assert.False(OrientedBoxCollision.TryIntersect(a, apart, out var depthApart, out var normalApart));
+        Assert.Equal(0.0, depthApart, 12);
+        AssertNear(Vec3.Zero, normalApart);
 
-        // Touching, not overlapping.
         var touching = AxisAligned(new Vec3(1.0, 0.0, 0.0), new Vec3(0.5, 0.5, 0.5));
         Assert.False(OrientedBoxCollision.TryIntersect(a, touching, out _, out _));
     }
@@ -287,7 +281,7 @@ public class PartGeometryCollision114Tests
     }
 
     [Fact]
-    public void Two_parallel_long_craft_one_metre_apart_are_pushed_apart()
+    public void Two_parallel_long_craft_one_metre_apart_are_pushed_apart_and_a_1_5_metre_gap_does_not_touch()
     {
         var a = At(Vec3.Zero, 1000.0);
         var b = At(new Vec3(1.0, 0.0, 0.0), 1000.0);
@@ -295,14 +289,9 @@ public class PartGeometryCollision114Tests
         // Boxes are 1.25 m wide: 0.25 m of overlap, shared equally by equal masses.
         AssertNear(new Vec3(-0.125, 0, 0), pa, 1e-9);
         AssertNear(new Vec3(0.125, 0, 0), pb, 1e-9);
-    }
 
-    [Fact]
-    public void Craft_beside_each_other_with_a_gap_do_not_touch()
-    {
-        var a = At(Vec3.Zero, 1000.0);
-        var b = At(new Vec3(1.5, 0.0, 0.0), 1000.0);
-        Assert.False(Compute(a, Station(), b, Station(), out _, out _, out _, out _));
+        var gapped = At(new Vec3(1.5, 0.0, 0.0), 1000.0);
+        Assert.False(Compute(a, Station(), gapped, Station(), out _, out _, out _, out _));
     }
 
     [Fact]

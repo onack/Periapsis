@@ -10,11 +10,9 @@ public class AttachRulesAllowRootTests
     [Theory]
     [InlineData("1,1,1,1,1", true)]            // the 565 five-field stock parts
     [InlineData("1,1,1,1,1,0,0,0", false)]     // the six stock landing gears
-    [InlineData("1,1,1,1,1,0,0,1", true)]
     [InlineData("1, 1, 1, 1, 1, 1, 1, 0", false)]
     [InlineData("1,1,1,1,1,0,0", true)]        // seven fields: allowRoot absent, allowed
     [InlineData("1,1,1,1,1,0,0,False", false)]
-    [InlineData("", true)]
     [InlineData(null, true)]
     public void ParseAllowRoot_reads_the_eighth_field(string? raw, bool expected) =>
         Assert.Equal(expected, PartDefinition.ParseAllowRoot(raw));

@@ -47,7 +47,7 @@ public sealed class ModelObjectVisibilityTests : IDisposable
         Directory.CreateDirectory(dir);
         var craft = Path.Combine(dir, "corridor.craft");
         File.WriteAllText(craft, CraftText(tankOnFront));
-        var data = BootstrapData.Fresh(root, parallel: false);
+        var data = InstallData.Read(root);
         var s = FlightSessionBootstrap.Create(new FlightSessionRequest { InstallRoot = root, CraftPath = craft, Data = data, SpawnOnPad = true }).Session!;
         for (var i = 0; i < 50; i++)
             s.Step(0.02);
@@ -80,7 +80,7 @@ public sealed class ModelObjectVisibilityTests : IDisposable
         Directory.CreateDirectory(dir);
         var craft = Path.Combine(dir, "corridor-alone.craft");
         File.WriteAllText(craft, "ship = Corridor Alone\nversion = periapsis-test\ntype = VAB\n\nPART\n{\n\tpart = KKAOSS_corridor_6_200\n\tpos = 0,0,0\n\trot = 0,0,0,1\n}\n\n");
-        var data = BootstrapData.Fresh(root, parallel: false);
+        var data = InstallData.Read(root);
         var s = FlightSessionBootstrap.Create(new FlightSessionRequest { InstallRoot = root, CraftPath = craft, Data = data, SpawnOnPad = true }).Session!;
         for (var i = 0; i < 50; i++)
             s.Step(0.02);

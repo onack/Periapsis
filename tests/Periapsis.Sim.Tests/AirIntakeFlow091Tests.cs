@@ -195,7 +195,7 @@ public class AirIntakeFlow091Tests
     // ── Thrust curves ─────────────────────────────────────────────────────────
 
     [Fact]
-    public void Thrust_scale_at_the_cfg_keys_equals_the_cfg_values()
+    public void Thrust_scale_at_the_cfg_keys_equals_the_cfg_values_and_zero_density_gives_zero_jet_thrust()
     {
         var terms = ActiveEngines.BuildThruster(Parts("fan"), Active(), Catalogue().ByName, Densities)!.JetTerms;
         Assert.NotNull(terms);
@@ -206,15 +206,9 @@ public class AirIntakeFlow091Tests
         Assert.True(System.Math.Abs(JetThrust.Scale(terms, new JetConditions(0.72, 0.16)) - 1.716 * 0.5) < Eps);
         // Past the last key the curve holds its last value.
         Assert.True(System.Math.Abs(JetThrust.Scale(terms, new JetConditions(9.0, 1.0)) - 0.6) < Eps);
-    }
 
-    [Fact]
-    public void Zero_density_gives_zero_jet_thrust()
-    {
-        var terms = ActiveEngines.BuildThruster(Parts("fan"), Active(), Catalogue().ByName, Densities)!.JetTerms;
         Assert.True(JetThrust.Scale(terms, new JetConditions(0.0, 0.0)) < Eps);
         Assert.True(JetThrust.Scale(terms, new JetConditions(1.5, 0.0)) < Eps);
-
         // No atmosphere at all.
         var vacuum = JetThrust.ConditionsAt(new Vec3(BodyRadius + 1000, 0, 0), Vec3.Zero, null, null);
         Assert.True(vacuum.DensityRatio < Eps);

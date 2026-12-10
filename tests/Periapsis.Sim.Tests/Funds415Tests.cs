@@ -127,7 +127,7 @@ public class Funds415Tests
     // ---- part and craft cost ------------------------------------------------------------------------------------------------------------
 
     [Fact]
-    public void A_tank_costs_its_cost_full_and_the_cost_less_the_full_content_empty()
+    public void A_tank_costs_its_cost_full_and_the_cost_less_the_full_content_empty_and_half_filled_is_dry_plus_half_the_fuel()
     {
         var tank = Def("test.tank");
         Assert.Equal(101.6, PartCostRules.FullResourceValue(tank, Units), 9);
@@ -136,16 +136,12 @@ public class Funds415Tests
         Assert.Equal(198.4, full.Dry, 9);
         Assert.Equal(101.6, full.Resources, 9);
         Assert.Equal(300.0, full.Total, 9);
-    }
 
-    [Fact]
-    public void A_half_filled_tank_is_the_dry_cost_plus_half_the_fuel()
-    {
         var amounts = new Dictionary<string, double> { ["LiquidFuel"] = 50, ["Oxidizer"] = 60 };
-        var half = CraftCostRules.OfPart(Def("test.tank"), null, amounts, Units);
+        var half = CraftCostRules.OfPart(tank, null, amounts, Units);
         Assert.Equal(50.8, half.Resources, 9);
         Assert.Equal(198.4 + 50.8, half.Total, 9);
-        var empty = CraftCostRules.OfPart(Def("test.tank"), null, new Dictionary<string, double>(), Units);
+        var empty = CraftCostRules.OfPart(tank, null, new Dictionary<string, double>(), Units);
         Assert.Equal(198.4, empty.Total, 9);
     }
 
@@ -251,7 +247,7 @@ public class Funds415Tests
     }
 
     [Fact]
-    public void Revert_to_launch_keeps_the_charge_paid_and_revert_to_the_building_gives_it_back()
+    public void Revert_to_launch_keeps_the_charge_paid_and_revert_to_the_building_gives_it_back_and_a_refused_charge_takes_nothing()
     {
         var account = Account(5000, out var state);
         Assert.True(account.TryCharge(1200));
@@ -262,15 +258,11 @@ public class Funds415Tests
         account.RefundLaunch();
         Assert.Equal(5000.0, state.Funds, 9);
         Assert.False(account.HasLaunchMark);
-    }
 
-    [Fact]
-    public void A_refused_charge_takes_nothing_and_marks_nothing()
-    {
-        var account = Account(100, out var state);
-        Assert.False(account.TryCharge(150));
-        Assert.Equal(100.0, state.Funds, 9);
-        Assert.False(account.HasLaunchMark);
+        var poor = Account(100, out var poorState);
+        Assert.False(poor.TryCharge(150));
+        Assert.Equal(100.0, poorState.Funds, 9);
+        Assert.False(poor.HasLaunchMark);
     }
 
     [Fact]
@@ -351,7 +343,7 @@ public class Funds415Tests
     }
 
     [Fact]
-    public void A_career_launch_is_charged_its_cost_and_the_balance_drops_by_it()
+    public void A_career_launch_is_charged_its_cost_and_a_launch_the_funds_cannot_pay_is_refused_with_the_amounts_and_takes_nothing()
     {
         var s = Session(GameModeRules.Career, 5000, out var state);
         var path = WriteCraft();
@@ -359,33 +351,30 @@ public class Funds415Tests
         Assert.Equal(1000.0, s.ChargeLaunch(path), 9);
         Assert.Equal(4000.0, state.Funds, 9);
         Assert.Contains(s.Messages.NewestFirst(), m => m.Title.StartsWith("Launch cost"));
-    }
 
-    [Fact]
-    public void A_launch_the_funds_cannot_pay_is_refused_with_the_amounts_and_takes_nothing()
-    {
-        var s = Session(GameModeRules.Career, 999, out var state);
-        var refusal = s.LaunchFundsRefusalForCraftFile(WriteCraft());
+        var poor = Session(GameModeRules.Career, 999, out var poorState);
+        var refusal = poor.LaunchFundsRefusalForCraftFile(WriteCraft());
         Assert.NotNull(refusal);
         Assert.Contains("1,000", refusal);
         Assert.Contains("999", refusal);
-        Assert.Equal(999.0, state.Funds, 9);
+        Assert.Equal(999.0, poorState.Funds, 9);
         _out.WriteLine(refusal!);
     }
 
-    [Theory]
-    [InlineData("Sandbox")]
-    [InlineData("Science")]
-    public void Sandbox_and_science_have_no_funds_so_nothing_is_charged_or_refused(string mode)
+    [Fact]
+    public void Sandbox_and_science_have_no_funds_so_nothing_is_charged_or_refused()
     {
-        var s = Session(mode, 0, out var state);
-        Assert.Null(s.Funds);
-        Assert.False(s.FundsActive);
-        var path = WriteCraft();
-        Assert.Null(s.LaunchFundsRefusalForCraftFile(path));
-        Assert.Equal(0.0, s.ChargeLaunch(path), 9);
-        Assert.Equal(0.0, state.Funds, 9);
-        Assert.Null(s.RecoveryPreview(0));
+        foreach (var mode in new[] { GameModeRules.Sandbox, GameModeRules.Science })
+        {
+            var s = Session(mode, 0, out var state);
+            Assert.Null(s.Funds);
+            Assert.False(s.FundsActive);
+            var path = WriteCraft();
+            Assert.Null(s.LaunchFundsRefusalForCraftFile(path));
+            Assert.Equal(0.0, s.ChargeLaunch(path), 9);
+            Assert.Equal(0.0, state.Funds, 9);
+            Assert.Null(s.RecoveryPreview(0));
+        }
     }
 
     [Fact]
@@ -510,7 +499,7 @@ public class Funds415Tests
     }
 
     [Fact]
-    public void Science_mode_shows_the_science_and_crew_but_no_funds()
+    public void Science_mode_shows_the_science_and_crew_but_no_funds_and_sandbox_shows_neither_funds_nor_science()
     {
         var s = PodSession(GameModeRules.Science, 0, out var state);
         Assert.Null(s.RemoveVessel(0, VesselRemoval.Recover));
@@ -521,17 +510,13 @@ public class Funds415Tests
         Assert.DoesNotContain(summary.Lines(), l => l.Contains("Funds"));
         Assert.Contains(summary.Lines(), l => l.StartsWith("Science recovered"));
         Assert.Equal(0.0, state.Funds, 9);
-    }
 
-    [Fact]
-    public void Sandbox_shows_neither_funds_nor_science_lines()
-    {
-        var s = PodSession(GameModeRules.Sandbox, 0, out _);
-        Assert.Null(s.RemoveVessel(0, VesselRemoval.Recover));
-        var summary = s.LastRecovery!;
-        Assert.Null(summary.Funds);
-        Assert.False(summary.ScienceShown);
-        Assert.DoesNotContain(summary.Lines(), l => l.StartsWith("Funds") || l.StartsWith("Science"));
+        var sandbox = PodSession(GameModeRules.Sandbox, 0, out _);
+        Assert.Null(sandbox.RemoveVessel(0, VesselRemoval.Recover));
+        var sandboxSummary = sandbox.LastRecovery!;
+        Assert.Null(sandboxSummary.Funds);
+        Assert.False(sandboxSummary.ScienceShown);
+        Assert.DoesNotContain(sandboxSummary.Lines(), l => l.StartsWith("Funds") || l.StartsWith("Science"));
     }
 
     [Fact]
@@ -557,17 +542,15 @@ public class Funds415Tests
         Assert.True(s.EntryPaid(part));
         Assert.Equal("Nothing to pay for this part.", s.TryPurchaseEntry(part));
         Assert.Equal(300.0, state.Funds, 9);
+
+        // Short of the entry cost the purchase is refused and takes nothing; with the bypass on by default nothing is asked.
+        var poor = PodSession(GameModeRules.Career, 699, out var poorState, d => d.BypassEntryPurchaseAfterResearch = false);
+        Assert.NotNull(poor.TryPurchaseEntry(part));
+        Assert.Equal(699.0, poorState.Funds, 9);
+        var normal = PodSession(GameModeRules.Career, 0, out _);
+        Assert.True(normal.EntryPaid(part));
     }
 
-    [Fact]
-    public void An_entry_purchase_is_refused_when_funds_are_short_and_by_default_nothing_is_asked()
-    {
-        var poor = PodSession(GameModeRules.Career, 699, out var state, d => d.BypassEntryPurchaseAfterResearch = false);
-        Assert.NotNull(poor.TryPurchaseEntry(Def("test.costly")));
-        Assert.Equal(699.0, state.Funds, 9);
-        var normal = PodSession(GameModeRules.Career, 0, out _);
-        Assert.True(normal.EntryPaid(Def("test.costly")));
-    }
 
     // ---- against the install ----------------------------------------------------------------------------------------------------------------
 

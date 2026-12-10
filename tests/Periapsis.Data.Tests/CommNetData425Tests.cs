@@ -70,11 +70,7 @@ public class CommNetData425Tests
         Assert.Null(internalAntenna.CombinableExponent);
         Assert.Null(internalAntenna.PacketFloor);
         Assert.Null(internalAntenna.DeployFxModule);
-    }
-
-    [Fact]
-    public void A_key_the_reader_does_not_consume_is_reported()
-    {
+        // A key the reader does not consume is reported.
         Assert.Equal(new[] { "surprise" }, ScienceStorageModules.UnreadTransmitterKeys(DemoPart()));
     }
 

@@ -33,34 +33,20 @@ public class ConfigParserTests
         Assert.Single(node.Nodes);
     }
 
-    /// <summary>Plan 1757: a key with '//' inside a word (a URL) before the '=' is still a pair.</summary>
     [Fact]
-    public void A_url_key_is_still_a_pair()
-    {
-        var result = ConfigParser.Parse("https://example.com/key = value\n");
-        Assert.True(result.Success);
-        var pair = Assert.IsType<ConfigPair>(Assert.Single(result.File!.Elements));
-        Assert.Equal("https://example.com/key", pair.Key);
-    }
-
-    [Fact]
-    public void Strips_bom()
+    public void Strips_bom_in_text_and_in_utf8_bytes()
     {
         var text = "\uFEFFkey = value\n";
         var result = ConfigParser.Parse(text);
         Assert.True(result.Success);
         Assert.Equal("value", Assert.IsType<ConfigPair>(result.File!.Elements[0]).Value);
-    }
 
-    [Fact]
-    public void Strips_utf8_bom_bytes()
-    {
         var bytes = new byte[] { 0xEF, 0xBB, 0xBF }
             .Concat(System.Text.Encoding.UTF8.GetBytes("a = b\n"))
             .ToArray();
-        var result = ConfigParser.Parse(bytes);
-        Assert.True(result.Success);
-        Assert.Equal("b", Assert.IsType<ConfigPair>(result.File!.Elements[0]).Value);
+        var fromBytes = ConfigParser.Parse(bytes);
+        Assert.True(fromBytes.Success);
+        Assert.Equal("b", Assert.IsType<ConfigPair>(fromBytes.File!.Elements[0]).Value);
     }
 
     [Fact]
@@ -175,27 +161,20 @@ public class ConfigParserTests
         Assert.Equal("@TWEAK:NEEDS[Y]", Assert.Single(result.DroppedBlocks).Header);
     }
 
-    /// <summary>Plan 2108 (owner decision, 2026-11-30; replaces plan 1779's refusal): a nameless block mid-file is skipped, the nodes before and after it are kept, one warning names its line.</summary>
+    /// <summary>
+    /// Plan 2108 (owner decision, 2026-11-30; replaces plan 1779's refusal): a nameless block mid-file is skipped, the nodes before and after it
+    /// are kept, one warning names its line. Braces nested inside the nameless block go with it; what follows is read normally.
+    /// </summary>
     [Fact]
-    public void Orphan_opening_brace_mid_file_skips_only_that_block()
-    {
-        var result = ConfigParser.Parse("GOOD\n{\n\tx = 1\n}\n{\n\ty = 2\n}\nAFTER\n{\n\tz = 3\n}\n");
-        Assert.True(result.Success, string.Join("; ", result.Diagnostics));
-        Assert.Equal(new[] { "GOOD", "AFTER" }, result.File!.Elements.OfType<ConfigNode>().Select(n => n.Name));
-        Assert.Empty(result.DroppedBlocks);
-        var skipped = Assert.Single(result.SkippedNamelessBlocks);
-        Assert.Equal(5, skipped.Line);
-        Assert.Single(result.Diagnostics, d => d.Severity == ConfigDiagnosticSeverity.Warning && d.Line == 5);
-    }
-
-    /// <summary>Plan 2108: braces nested inside the nameless block go with it; what follows is read normally.</summary>
-    [Fact]
-    public void Orphan_block_skips_its_nested_braces_with_it()
+    public void Orphan_opening_brace_mid_file_skips_only_that_block_with_its_nested_braces()
     {
         var result = ConfigParser.Parse("A\n{\n\ta = 1\n}\n{\n\tk = 1\n\tINNER\n\t{\n\t\tq = 2\n\t}\n\t{\n\t\tdeep\n\t}\n}\nB\n{\n\tb = 2\n}\n");
         Assert.True(result.Success, string.Join("; ", result.Diagnostics));
         Assert.Equal(new[] { "A", "B" }, result.File!.Elements.OfType<ConfigNode>().Select(n => n.Name));
-        Assert.Single(result.SkippedNamelessBlocks);
+        Assert.Empty(result.DroppedBlocks);
+        var skipped = Assert.Single(result.SkippedNamelessBlocks);
+        Assert.Equal(5, skipped.Line);
+        Assert.Single(result.Diagnostics, d => d.Severity == ConfigDiagnosticSeverity.Warning && d.Line == 5);
         Assert.Equal("2", result.File.Elements.OfType<ConfigNode>().Last().Pairs.Single().Value);
     }
 
@@ -208,26 +187,24 @@ public class ConfigParserTests
         Assert.Null(result.File);
     }
 
-    /// <summary>Plan 1779: a stray closing brace mid-file stays a surplus-brace warning; the file loads as before, nothing is dropped.</summary>
+    /// <summary>
+    /// Plan 1779: a stray closing brace mid-file stays a surplus-brace warning; the file loads as before, nothing is dropped.
+    /// A surplus closing brace at the end of the file is a warning too, not an error.
+    /// </summary>
     [Fact]
-    public void Stray_closing_brace_mid_file_is_still_only_a_warning()
+    public void Stray_closing_brace_mid_file_and_at_end_are_only_warnings()
     {
         var result = ConfigParser.Parse("GOOD\n{\n\tx = 1\n}\n}\nAFTER\n{\n\tz = 3\n}\n");
         Assert.True(result.Success, string.Join("; ", result.Diagnostics));
         Assert.Equal(new[] { "GOOD", "AFTER" }, result.File!.Elements.OfType<ConfigNode>().Select(n => n.Name));
         Assert.Empty(result.DroppedBlocks);
         Assert.Contains(result.Diagnostics, d => d.Message.Contains("Surplus", StringComparison.Ordinal));
-    }
 
-    [Fact]
-    public void Surplus_closing_brace_at_file_scope_is_warning_not_error()
-    {
-        var text = "GAME\n{\n\tversion = 1\n}\n}\n";
-        var result = ConfigParser.Parse(text);
-        Assert.True(result.Success, string.Join("; ", result.Diagnostics));
-        Assert.True(result.HasWarnings);
-        Assert.Contains(result.Diagnostics, d => d.Severity == ConfigDiagnosticSeverity.Warning && d.Message.Contains("Surplus"));
-        Assert.Single(result.File!.Elements);
+        var atEnd = ConfigParser.Parse("GAME\n{\n\tversion = 1\n}\n}\n");
+        Assert.True(atEnd.Success, string.Join("; ", atEnd.Diagnostics));
+        Assert.True(atEnd.HasWarnings);
+        Assert.Contains(atEnd.Diagnostics, d => d.Severity == ConfigDiagnosticSeverity.Warning && d.Message.Contains("Surplus"));
+        Assert.Single(atEnd.File!.Elements);
     }
 
     [Fact]
@@ -324,6 +301,7 @@ public class ConfigParserTests
         Assert.Equal("B", root.Nodes.Skip(1).First().Name);
     }
 
+    /// <summary>Plan 1757: a key with '//' inside a word (a URL) before the '=' is still a pair.</summary>
     [Fact]
     public void Keys_may_contain_double_slash_url_substrings()
     {
@@ -335,6 +313,11 @@ public class ConfigParserTests
         var pair = Assert.IsType<ConfigPair>(result.File!.Elements[0]);
         Assert.Contains("https://", pair.Key, StringComparison.Ordinal);
         Assert.Equal("True", pair.Value);
+
+        var url = ConfigParser.Parse("https://example.com/key = value\n");
+        Assert.True(url.Success);
+        var urlPair = Assert.IsType<ConfigPair>(Assert.Single(url.File!.Elements));
+        Assert.Equal("https://example.com/key", urlPair.Key);
     }
 
     [Fact]

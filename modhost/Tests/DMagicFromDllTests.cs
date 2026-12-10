@@ -69,7 +69,7 @@ public class DMagicFromDllTests
         Directory.CreateDirectory(dir);
         var craft = Path.Combine(dir, "dm.craft");
         File.WriteAllText(craft, CraftText());
-        var data = BootstrapData.Fresh(root, parallel: false);
+        var data = InstallData.Read(root);
         var s = FlightSessionBootstrap.Create(new FlightSessionRequest { InstallRoot = root, CraftPath = craft, Data = data, SpawnOnPad = true }).Session!;
         Run(s, 2);
         var subject = s.CurrentScienceSubject("magScan")!.Value;

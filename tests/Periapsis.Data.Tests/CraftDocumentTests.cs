@@ -86,27 +86,6 @@ public class CraftDocumentTests
     }
 
     [Fact]
-    public void Empty_stateString_preserved()
-    {
-        var text = """
-            PART
-            {
-            	part = x_1
-            	stateString = 
-            	attN = top,1
-            }
-            """;
-
-        var craft = CraftDocument.Parse(text);
-        Assert.Equal("", craft.Parts[0].GetFirst("stateString"));
-        Assert.Equal(new[] { "top,1" }, craft.Parts[0].AttachmentNodes);
-
-        // Round-trip through writer still has empty value
-        var again = CraftDocument.Parse(craft.ToConfigString());
-        Assert.Equal("", again.Parts[0].GetFirst("stateString"));
-    }
-
-    [Fact]
     public void Zero_parts_yields_empty_list()
     {
         var text = """
@@ -134,17 +113,13 @@ public class CraftDocumentTests
     }
 
     [Fact]
-    public void GetPartName_heuristic()
+    public void GetPartName_heuristic_and_maps_a_retired_part_to_its_replacement()
     {
         Assert.Equal("mk1pod_v2", CraftDocument.GetPartName("mk1pod.v2_4292451412"));
         Assert.Equal("foo", CraftDocument.GetPartName("foo_1"));
         Assert.Equal("no_id_here", CraftDocument.GetPartName("no_id_here")); // last _ not all digits after
         Assert.Equal("plain", CraftDocument.GetPartName("plain"));
-    }
 
-    [Fact]
-    public void GetPartName_maps_a_retired_part_to_its_replacement()
-    {
         // Plan 207: the reference loads a craft's RCSBlock as RCSBlock.v2.
         Assert.Equal("RCSBlock_v2", CraftDocument.GetPartName("RCSBlock_4294809534"));
         Assert.Equal("RCSBlock_v2", CraftDocument.GetPartName("RCSBlock.v2_4294809534"));
@@ -178,9 +153,14 @@ public class CraftDocumentTests
             """;
 
         var craft = CraftDocument.Parse(text);
+        Assert.Equal("", craft.Parts[1].GetFirst("stateString"));
+        Assert.Equal(new[] { "bottom,0" }, craft.Parts[0].AttachmentNodes);
+
         var written = craft.ToConfigString();
         var again = CraftDocument.Parse(written);
 
+        // An empty value survives the writer.
+        Assert.Equal("", again.Parts[1].GetFirst("stateString"));
         Assert.Equal(craft.Parts.Count, again.Parts.Count);
         Assert.Equal(craft.Ship, again.Ship);
         Assert.Equal(craft.Type, again.Type);

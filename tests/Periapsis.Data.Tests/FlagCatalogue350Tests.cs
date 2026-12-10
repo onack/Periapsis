@@ -67,14 +67,11 @@ public class FlagCatalogue350Tests : IDisposable
         Assert.Null(catalogue.Resolve("User/../GameData/Squad/Flags/rings"));
         Assert.Equal("Squad/Flags/rings", catalogue.UrlOrDefault("Squad/Flags/rings"));
         Assert.Equal(FlagCatalogue.DefaultUrl, catalogue.UrlOrDefault("User/missing"));
-    }
 
-    [Fact]
-    public void MissingFolders_GiveAnEmptyCatalogue()
-    {
-        var catalogue = FlagCatalogue.Scan(Path.Combine(_root, "nothing"), null);
-        Assert.Empty(catalogue.Entries);
-        Assert.Null(catalogue.Resolve(FlagCatalogue.DefaultUrl));
+        // Missing folders give an empty catalogue.
+        var empty = FlagCatalogue.Scan(Path.Combine(_root, "nothing"), null);
+        Assert.Empty(empty.Entries);
+        Assert.Null(empty.Resolve(FlagCatalogue.DefaultUrl));
     }
 
     [Trait("Tier", "Install")]
@@ -109,14 +106,8 @@ public class FlagCatalogue350Tests : IDisposable
         Assert.True(unresolved.Count >= 15, $"{unresolved.Count} unresolved");
         _ = unresolved.Distinct().OrderBy(u => u, StringComparer.Ordinal).ToArray();
         Assert.All(unresolved, u => Assert.Equal(FlagCatalogue.DefaultUrl, catalogue.UrlOrDefault(u)));
-    }
 
-    [Trait("Tier", "Install")]
-    [InstallFact]
-    public void Install_EveryFlagImageIs512By256()
-    {
-        var install = KspCorpus.InstallRootRequired;
-        var catalogue = FlagCatalogue.Scan(Path.Combine(install, "GameData"), null);
+        // Every flag image is 512 x 256 (read from the PNG header).
         var wrong = new List<string>();
         var png = 0;
         foreach (var entry in catalogue.Entries.Where(e => e.FilePath.EndsWith(".png", StringComparison.OrdinalIgnoreCase)))

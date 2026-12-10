@@ -28,7 +28,7 @@ public sealed class EditorDllActionTests : IDisposable
     public void A_dll_action_assigned_in_the_editor_is_saved_in_the_craft_and_fires_in_flight()
     {
         var root = DMagicFromDllTests.ModRoot()!;
-        var data = BootstrapData.Fresh(root, parallel: false);
+        var data = InstallData.Read(root);
         var def = data.Parts.Value!.ByName[Part];
         var port = ActionCatalogue.For(def);
         foreach (var a in port)
@@ -91,7 +91,7 @@ public sealed class EditorDllActionTests : IDisposable
     public void Dll_editor_fields_are_the_editor_part_windows_lines()
     {
         var root = DMagicFromDllTests.ModRoot()!;
-        var data = BootstrapData.Fresh(root, parallel: false);
+        var data = InstallData.Read(root);
         var provider = CorpusCopy.Provider(new[] { "NearFutureElectrical" });
         provider.Log = (k, t) =>
         {
@@ -123,7 +123,7 @@ public sealed class EditorDllActionTests : IDisposable
     public void A_dll_field_edited_in_the_editor_is_saved_in_the_craft_and_restored_in_flight()
     {
         var root = DMagicFromDllTests.ModRoot()!;
-        var data = BootstrapData.Fresh(root, parallel: false);
+        var data = InstallData.Read(root);
         var catalogue = data.Parts.Value!;
         var provider = CorpusCopy.Provider(new[] { "NearFutureElectrical" });
         provider.Log = (k, t) =>

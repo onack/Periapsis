@@ -193,15 +193,6 @@ public class ModuleStateVisualsTests
         Assert.False(LookAtRules.TryLookRotation(Vec3.Zero, new Vec3(0, 1, 0), out _, out _, out _));
     }
 
-    [Fact]
-    public void The_deploy_run_takes_the_clips_length_when_it_is_known()
-    {
-        Assert.Equal(0.5, ModuleEngineDeploy.Step(0.0, true, 1.0, 2.0), 9);
-        Assert.Equal(0.1, ModuleEngineDeploy.Step(0.0, true, 1.0, 10.0), 9);
-        Assert.Equal(0.25, ModuleEngineDeploy.Step(0.0, true, 1.0), 9); // the default 4 s
-        Assert.Equal(0.25, ModuleEngineDeploy.Step(0.0, true, 1.0, 0.0), 9); // a clip of no length falls back to the default
-    }
-
     private const string DeployEnginePartsText = """
         PART
         {
@@ -264,5 +255,11 @@ public class ModuleStateVisualsTests
             largest[thrusters[i].PartInstanceId!] = largest.TryGetValue(thrusters[i].PartInstanceId!, out var d) ? System.Math.Max(d, duty[i]) : duty[i];
         Assert.Equal(0.7, largest["a"], 9);
         Assert.Equal(0.4, largest["b"], 9);
+
+        // The deploy run takes the clip's length when it is known, and the default 4 s otherwise.
+        Assert.Equal(0.5, ModuleEngineDeploy.Step(0.0, true, 1.0, 2.0), 9);
+        Assert.Equal(0.1, ModuleEngineDeploy.Step(0.0, true, 1.0, 10.0), 9);
+        Assert.Equal(0.25, ModuleEngineDeploy.Step(0.0, true, 1.0), 9); // the default 4 s
+        Assert.Equal(0.25, ModuleEngineDeploy.Step(0.0, true, 1.0, 0.0), 9); // a clip of no length falls back to the default
     }
 }

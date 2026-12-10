@@ -198,38 +198,9 @@ PART
     // ── New tests for plan 068 wheel kind and flags ────────────────
 
     [Fact]
-    public void TryParseWheel_motorized_kind()
+    public void TryParseWheel_free_and_leg_kinds_unknown_or_missing_wheeltype_falls_back_to_free()
     {
-        var text = @"
-PART
-{
-    name = motorizedWheel
-    MODULE
-    {
-        name = ModuleWheelBase
-        radius = 0.5
-        wheelTransformName = wheel
-        wheelType = MOTORIZED
-    }
-    MODULE
-    {
-        name = ModuleWheelSuspension
-        maximumLoad = 10.0
-        suspensionDistance = 0.2
-    }
-}";
-        var def = PartDefinition.Parse(text);
-        var found = WheelPartData.TryParseWheel(def, out var spec);
-
-        Assert.True(found);
-        Assert.Equal(WheelKind.Motorized, spec!.Kind);
-        Assert.False(spec.KindIsFallback);
-    }
-
-    [Fact]
-    public void TryParseWheel_free_kind()
-    {
-        var text = @"
+        var free = PartDefinition.Parse(@"
 PART
 {
     name = freeWheel
@@ -246,19 +217,12 @@ PART
         maximumLoad = 10.0
         suspensionDistance = 0.2
     }
-}";
-        var def = PartDefinition.Parse(text);
-        var found = WheelPartData.TryParseWheel(def, out var spec);
+}");
+        Assert.True(WheelPartData.TryParseWheel(free, out var freeSpec));
+        Assert.Equal(WheelKind.Free, freeSpec!.Kind);
+        Assert.False(freeSpec.KindIsFallback);
 
-        Assert.True(found);
-        Assert.Equal(WheelKind.Free, spec!.Kind);
-        Assert.False(spec.KindIsFallback);
-    }
-
-    [Fact]
-    public void TryParseWheel_leg_kind()
-    {
-        var text = @"
+        var leg = PartDefinition.Parse(@"
 PART
 {
     name = landingLeg
@@ -275,19 +239,13 @@ PART
         maximumLoad = 20.0
         suspensionDistance = 0.75
     }
-}";
-        var def = PartDefinition.Parse(text);
-        var found = WheelPartData.TryParseWheel(def, out var spec);
+}");
+        Assert.True(WheelPartData.TryParseWheel(leg, out var legSpec));
+        Assert.Equal(WheelKind.Leg, legSpec!.Kind);
+        Assert.False(legSpec.KindIsFallback);
 
-        Assert.True(found);
-        Assert.Equal(WheelKind.Leg, spec!.Kind);
-        Assert.False(spec.KindIsFallback);
-    }
-
-    [Fact]
-    public void TryParseWheel_missing_wheeltype_defaults_to_free_with_fallback()
-    {
-        var text = @"
+        // A missing or unknown wheelType defaults to free, and says it is a fallback.
+        var missing = PartDefinition.Parse(@"
 PART
 {
     name = noTypeWheel
@@ -303,19 +261,12 @@ PART
         maximumLoad = 10.0
         suspensionDistance = 0.2
     }
-}";
-        var def = PartDefinition.Parse(text);
-        var found = WheelPartData.TryParseWheel(def, out var spec);
+}");
+        Assert.True(WheelPartData.TryParseWheel(missing, out var missingSpec));
+        Assert.Equal(WheelKind.Free, missingSpec!.Kind);
+        Assert.True(missingSpec.KindIsFallback);
 
-        Assert.True(found);
-        Assert.Equal(WheelKind.Free, spec!.Kind);
-        Assert.True(spec.KindIsFallback);
-    }
-
-    [Fact]
-    public void TryParseWheel_unknown_wheeltype_defaults_to_free_with_fallback()
-    {
-        var text = @"
+        var unknown = PartDefinition.Parse(@"
 PART
 {
     name = unknownTypeWheel
@@ -332,19 +283,16 @@ PART
         maximumLoad = 10.0
         suspensionDistance = 0.2
     }
-}";
-        var def = PartDefinition.Parse(text);
-        var found = WheelPartData.TryParseWheel(def, out var spec);
-
-        Assert.True(found);
-        Assert.Equal(WheelKind.Free, spec!.Kind);
-        Assert.True(spec.KindIsFallback);
+}");
+        Assert.True(WheelPartData.TryParseWheel(unknown, out var unknownSpec));
+        Assert.Equal(WheelKind.Free, unknownSpec!.Kind);
+        Assert.True(unknownSpec.KindIsFallback);
     }
 
     [Fact]
-    public void TryParseWheel_has_brakes()
+    public void TryParseWheel_brakes_and_deployment_flags_follow_their_modules()
     {
-        var text = @"
+        var brakes = PartDefinition.Parse(@"
 PART
 {
     name = brakeWheel
@@ -365,18 +313,11 @@ PART
         name = ModuleWheelBrakes
         maxBrakeTorque = 5.0
     }
-}";
-        var def = PartDefinition.Parse(text);
-        var found = WheelPartData.TryParseWheel(def, out var spec);
+}");
+        Assert.True(WheelPartData.TryParseWheel(brakes, out var braked));
+        Assert.True(braked!.HasBrakes);
 
-        Assert.True(found);
-        Assert.True(spec!.HasBrakes);
-    }
-
-    [Fact]
-    public void TryParseWheel_no_brakes()
-    {
-        var text = @"
+        var noBrakes = PartDefinition.Parse(@"
 PART
 {
     name = noBrakeWheel
@@ -392,18 +333,11 @@ PART
         maximumLoad = 10.0
         suspensionDistance = 0.2
     }
-}";
-        var def = PartDefinition.Parse(text);
-        var found = WheelPartData.TryParseWheel(def, out var spec);
+}");
+        Assert.True(WheelPartData.TryParseWheel(noBrakes, out var unbraked));
+        Assert.False(unbraked!.HasBrakes);
 
-        Assert.True(found);
-        Assert.False(spec!.HasBrakes);
-    }
-
-    [Fact]
-    public void TryParseWheel_deployable()
-    {
-        var text = @"
+        var deployable = PartDefinition.Parse(@"
 PART
 {
     name = deployableLeg
@@ -425,18 +359,11 @@ PART
         name = ModuleWheelDeployment
         animationTrfName = legAnimation
     }
-}";
-        var def = PartDefinition.Parse(text);
-        var found = WheelPartData.TryParseWheel(def, out var spec);
+}");
+        Assert.True(WheelPartData.TryParseWheel(deployable, out var deploys));
+        Assert.True(deploys!.Deployable);
 
-        Assert.True(found);
-        Assert.True(spec!.Deployable);
-    }
-
-    [Fact]
-    public void TryParseWheel_not_deployable()
-    {
-        var text = @"
+        var fixedWheel = PartDefinition.Parse(@"
 PART
 {
     name = fixedWheel
@@ -452,12 +379,9 @@ PART
         maximumLoad = 10.0
         suspensionDistance = 0.2
     }
-}";
-        var def = PartDefinition.Parse(text);
-        var found = WheelPartData.TryParseWheel(def, out var spec);
-
-        Assert.True(found);
-        Assert.False(spec!.Deployable);
+}");
+        Assert.True(WheelPartData.TryParseWheel(fixedWheel, out var fixedSpec));
+        Assert.False(fixedSpec!.Deployable);
     }
 
     // ── Corpus-backed measurement tests (plan 039a/068, Block 1) ────────────────

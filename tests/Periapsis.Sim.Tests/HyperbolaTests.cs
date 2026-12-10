@@ -38,6 +38,8 @@ public class HyperbolaTests
         Assert.True(recovered.Eccentricity > 1.0);
         Assert.Equal(a, recovered.SemiMajorAxis, precision: 0); // metre-class
         Assert.Equal(e, recovered.Eccentricity, precision: 8);
+
+        AssertRoundTripFromCartesianHyperbolicState();
     }
 
     [Fact]
@@ -84,8 +86,7 @@ public class HyperbolaTests
         Assert.True(radialSpeed > 0, $"expected outbound radial velocity, got {radialSpeed}");
     }
 
-    [Fact]
-    public void Round_trip_from_cartesian_hyperbolic_state()
+    private static void AssertRoundTripFromCartesianHyperbolicState()
     {
         // High speed flyby near 7000 km
         var r = new Vec3(7_000_000.0, 0, 0);

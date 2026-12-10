@@ -402,51 +402,27 @@ public sealed class PatchApply660Tests : IDisposable
 
     // The oracle comparison against the original patcher's cache moved to PatchOracle669Tests (plan 669, docs/40 §11).
 
-    private static (double WithoutMs, double WithMs, PatchReport Report) Time(string gameData)
-    {
-        double without = double.MaxValue, with = double.MaxValue;
-        PatchReport? report = null;
-        ConfigDatabase.Build(gameData, applyPatches: false);
-        for (var i = 0; i < 3; i++)
-        {
-            var sw = System.Diagnostics.Stopwatch.StartNew();
-            ConfigDatabase.Build(gameData, applyPatches: false);
-            without = Math.Min(without, sw.Elapsed.TotalMilliseconds);
-            sw.Restart();
-            var db = ConfigDatabase.Build(gameData);
-            with = Math.Min(with, sw.Elapsed.TotalMilliseconds);
-            report = db.PatchReport;
-        }
-        return (without, with, report!);
-    }
-
-    /// <summary>The cost of the patch step at boot (plan 660), measured on the stock install and on the modded copy; the stock database is untouched.</summary>
+    /// <summary>
+    /// The patch step at boot (plan 660) leaves the stock database untouched. Plan 2218: the cost measurement this test also printed (three timed builds
+    /// of the stock install and of the modded copy, about 110 s) is gone; measure it with the harness.
+    /// </summary>
     [Trait("Tier", "Install")]
     [InstallFact]
-    public void Boot_cost_on_stock_and_modded_install()
+    public void The_patch_step_leaves_the_stock_install_untouched()
     {
         var stock = KspCorpus.InstallRoot;
-        if (stock != null && Directory.Exists(Path.Combine(stock, "GameData")))
-        {
-            var gameData = Path.Combine(stock, "GameData");
-            var (without, with, report) = Time(gameData);
-            _output.WriteLine($"stock: build {without:0} ms without patches, {with:0} ms with (patch step {report.ElapsedMs:0.0} ms), {report.Statements} statements");
-            var plain = ConfigDatabase.Build(gameData, applyPatches: false);
-            var patched = ConfigDatabase.Build(gameData);
-            if (!ModFolderReport.HasModFolders(gameData))
-            {
-                Assert.Equal(0, report.Statements);
-                Assert.Equal(plain.Files.Count, patched.Files.Count);
-                for (var i = 0; i < plain.Files.Count; i++)
-                    Assert.True(ConfigTreeEquality.Equals(plain.Files[i].File, patched.Files[i].File), plain.Files[i].RelativePath);
-            }
-        }
-        var mod = Environment.GetEnvironmentVariable("PERIAPSIS_MOD_CORPUS");
-        if (mod != null && Directory.Exists(Path.Combine(mod, "GameData")))
-        {
-            var (without, with, report) = Time(Path.Combine(mod, "GameData"));
-            _output.WriteLine($"modded: build {without:0} ms without patches, {with:0} ms with (patch step {report.ElapsedMs:0.0} ms), {report.Statements} statements");
-        }
+        if (stock == null || !Directory.Exists(Path.Combine(stock, "GameData")))
+            return;
+        var gameData = Path.Combine(stock, "GameData");
+        if (ModFolderReport.HasModFolders(gameData))
+            return;
+        var plain = ConfigDatabase.Build(gameData, applyPatches: false);
+        var patched = ConfigDatabase.Build(gameData);
+        _output.WriteLine($"stock: patch step {patched.PatchReport.ElapsedMs:0.0} ms, {patched.PatchReport.Statements} statements");
+        Assert.Equal(0, patched.PatchReport.Statements);
+        Assert.Equal(plain.Files.Count, patched.Files.Count);
+        for (var i = 0; i < plain.Files.Count; i++)
+            Assert.True(ConfigTreeEquality.Equals(plain.Files[i].File, patched.Files[i].File), plain.Files[i].RelativePath);
     }
 
     /// <summary>

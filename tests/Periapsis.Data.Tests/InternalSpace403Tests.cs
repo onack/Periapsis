@@ -90,12 +90,9 @@ INTERNAL
         Assert.Equal(0.2204f, prop.Position[1], 1e-6f);
         Assert.Equal(0.7865489f, prop.Rotation[3], 1e-6f);
         Assert.Equal(1.2f, prop.Scale[0], 1e-6f);
-    }
 
-    [Fact]
-    public void A_prop_without_a_rotation_has_the_identity()
-    {
-        var result = ConfigParser.Parse(@"INTERNAL
+        // A prop without a rotation or scale has the identity rotation and unit scale.
+        var bare = ConfigParser.Parse(@"INTERNAL
 {
  name = a
  PROP
@@ -105,9 +102,9 @@ INTERNAL
  }
 }
 ");
-        var space = InternalSpaceDefinition.FromNode(result.File!.Nodes.First(), "/x")!;
-        Assert.Equal(new[] { 0f, 0f, 0f, 1f }, space.Props[0].Rotation);
-        Assert.Equal(new[] { 1f, 1f, 1f }, space.Props[0].Scale);
+        var bareSpace = InternalSpaceDefinition.FromNode(bare.File!.Nodes.First(), "/x")!;
+        Assert.Equal(new[] { 0f, 0f, 0f, 1f }, bareSpace.Props[0].Rotation);
+        Assert.Equal(new[] { 1f, 1f, 1f }, bareSpace.Props[0].Scale);
     }
 
     [Fact]

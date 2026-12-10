@@ -34,21 +34,33 @@ public sealed class BundleSerializedVersion2031Tests
         var failures = new List<string>();
         var v15 = new List<string>();
         long objects = 0;
-        foreach (var f in files)
+        // Plan 2218: the bundles are independent, so they are read four at a time and added up in file order after.
+        var read = new (uint Version, int Objects, string? Unity, string? Failure)[files.Count];
+        Parallel.For(0, files.Count, new ParallelOptions { MaxDegreeOfParallelism = 4 }, i =>
         {
-            var rel = Path.GetRelativePath(gameData, f).Replace('\\', '/');
             try
             {
-                var b = BundleFile.Read(f);
-                objects += b.Objects.Count;
-                byVersion[b.SerializedVersion] = byVersion.GetValueOrDefault(b.SerializedVersion) + 1;
-                if (b.SerializedVersion == 15)
-                    v15.Add($"{rel} ({b.UnityVersion}, {b.Objects.Count} objects)");
+                var b = BundleFile.Read(files[i]);
+                read[i] = (b.SerializedVersion, b.Objects.Count, b.UnityVersion, null);
             }
             catch (Exception e) when (e is InvalidDataException or IndexOutOfRangeException or ArgumentOutOfRangeException)
             {
-                failures.Add($"{rel}: {e.Message} @ {string.Join(" < ", (e.StackTrace ?? "").Split('\n').Take(3).Select(l => l.Trim()))}");
+                read[i] = (0, 0, null, $"{e.Message} @ {string.Join(" < ", (e.StackTrace ?? "").Split('\n').Take(3).Select(l => l.Trim()))}");
             }
+        });
+        for (var i = 0; i < files.Count; i++)
+        {
+            var rel = Path.GetRelativePath(gameData, files[i]).Replace('\\', '/');
+            var r = read[i];
+            if (r.Failure is not null)
+            {
+                failures.Add($"{rel}: {r.Failure}");
+                continue;
+            }
+            objects += r.Objects;
+            byVersion[r.Version] = byVersion.GetValueOrDefault(r.Version) + 1;
+            if (r.Version == 15)
+                v15.Add($"{rel} ({r.Unity}, {r.Objects} objects)");
         }
         _out.WriteLine($"UnityFS bundles {files.Count}; read {files.Count - failures.Count}; objects listed {objects}");
         foreach (var (v, n) in byVersion)

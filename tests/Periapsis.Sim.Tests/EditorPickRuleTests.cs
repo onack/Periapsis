@@ -17,14 +17,9 @@ public class EditorPickRuleTests
     }
 
     [Fact]
-    public void PlainClickOnAnAttachedPartTakesItsBranch()
+    public void PlainClickOnAnAttachedPartTakesItsBranch_and_AltClickOnItTakesTheWholeCraft()
     {
         Assert.Equal(EditorClickPick.Branch, Pick());
-    }
-
-    [Fact]
-    public void AltClickOnAnAttachedPartTakesTheWholeCraft()
-    {
         Assert.Equal(EditorClickPick.WholeCraft, Pick(alt: true));
     }
 
@@ -55,11 +50,7 @@ public class EditorPickRuleTests
     {
         Assert.Equal(EditorClickPick.Branch, Pick(place: false, gizmo: false));
         Assert.Equal(EditorClickPick.WholeCraft, Pick(place: false, gizmo: false, alt: true));
-    }
-
-    [Fact]
-    public void MoveToolPicksAParkedPartAsItsLooseAssembly()
-    {
+        // The move tool picks a parked part as its loose assembly, alt or not.
         Assert.Equal(EditorClickPick.Branch, Pick(place: false, connected: false));
         Assert.Equal(EditorClickPick.Branch, Pick(place: false, connected: false, alt: true));
     }

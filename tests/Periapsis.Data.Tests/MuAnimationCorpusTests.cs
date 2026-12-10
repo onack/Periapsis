@@ -71,18 +71,11 @@ public class MuAnimationCorpusTests
         foreach (var x in failures.Take(20)) _out.WriteLine("  " + x);
         Assert.Empty(failures);
         Assert.True(chunks > 0, "the install has animated models; zero chunks means the decode is not wired");
-    }
 
-    /// <summary>
-    /// Plan 054: shader index 9 decodes as main texture, normal map and cutoff (docs/02 §7.2). The
-    /// install has one such material; its texture indices must be in the file's table.
-    /// </summary>
-    [InstallFact]
-    public void Shader_index_9_decodes_textures_and_cutoff()
-    {
-        var root = KspCorpus.InstallRootRequired;
+        // Plan 054: shader index 9 decodes as main texture, normal map and cutoff (docs/02 §7.2). The
+        // install has one such material; its texture indices must be in the file's table.
         int found = 0;
-        foreach (var f in Directory.GetFiles(Path.Combine(root, "GameData"), "*.mu", SearchOption.AllDirectories))
+        foreach (var f in files)
         {
             if (!MuReader.ReadFile(f).ByteExact) continue;
             var m = InstallCache.MuExtract(f);

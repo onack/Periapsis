@@ -86,7 +86,7 @@ public class BodyRotation341Tests
     }
 
     [Fact]
-    public void A_landed_rover_stays_put_under_time_warp_on_a_spinning_moon()
+    public void A_landed_rover_stays_put_under_time_warp_on_a_spinning_moon_and_the_drawn_moon_turns_by_its_period()
     {
         var dir = Path.Combine(TestTemp.Root, "periapsis-341-" + System.Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(dir);
@@ -102,21 +102,8 @@ public class BodyRotation341Tests
             Assert.True(session.IsLanded);
             Assert.False(session.IsCrashed);
             Assert.True(drift < 1.0, $"drift {drift:F3} m");
-        }
-        finally
-        {
-            Directory.Delete(dir, recursive: true);
-        }
-    }
 
-    [Fact]
-    public void The_drawn_body_turns_by_its_period()
-    {
-        var dir = Path.Combine(TestTemp.Root, "periapsis-341-" + System.Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(dir);
-        try
-        {
-            var session = Landed(3600.0, dir);
+            // Merged from The_drawn_body_turns_by_its_period: the drawn moon turns by its period on the same session.
             double Angle() => session.CaptureFrame().Bodies.First(b => b.Id == 3).RotationAngle;
             var a0 = Angle();
             for (var i = 0; i < 500; i++)

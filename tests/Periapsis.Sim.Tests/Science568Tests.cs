@@ -127,17 +127,8 @@ public class Science568Tests
         var held = s.ScienceStateOf(0, box).Stored.Select(d => d.SubjectId).ToList();
         Assert.Contains(stored.SubjectId, held);
         Assert.Contains(thermoSubject, held);
-    }
 
-    [InstallFact]
-    public void Install_a_pod_does_not_offer_collect_all()
-    {
-        var s = Pad();
-        if (s == null)
-            return;
-        for (var i = 0; i < 50; i++)
-            s.Step(0.02);
-        var pod = PartOf(s, "mk1pod_v2");
+        // A pod does not offer collect all (it has no transfer keys).
         Assert.DoesNotContain(s.GetAvailableActions(0, pod), a => a.ActionId == DemoFreePlaySession.ActionScienceCollectAll);
         Assert.NotNull(s.CollectAllRefusal(0, pod));
     }

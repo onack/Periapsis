@@ -29,7 +29,7 @@ public class BiomeMap210Tests
 
     [Trait("Tier", "Install")]
     [InstallFact]
-    public void Corpus_maps_load_and_every_texel_resolves()
+    public void Corpus_maps_load_every_texel_resolves_and_every_map_is_bound_to_a_body()
     {
         var sf = LoadSharedAssets9();
         Assert.NotNull(sf);
@@ -54,16 +54,10 @@ public class BiomeMap210Tests
         Assert.Equal(145, attributes);
         Assert.Equal(66_060_288L, texels);
         Assert.Equal(texels, resolved);
-    }
 
-    [Trait("Tier", "Install")]
-    [InstallFact]
-    public void Corpus_every_map_is_bound_to_a_body_by_pptr()
-    {
-        var sf = LoadSharedAssets9();
-        Assert.NotNull(sf);
-
-        var catalogue = BiomeCatalogue.Build(sf);
+        // Every map is bound to a body by pptr, and the build calls back once per bound map, in binding order.
+        var seen = new List<(string Body, BiomeMapData Map)>();
+        var catalogue = BiomeCatalogue.Build(sf, (body, map) => seen.Add((body, map)));
         _out.WriteLine($"bindings {catalogue.Bindings.Count} of 15, unbound maps {catalogue.UnboundMapCount}");
         foreach (var b in catalogue.Bindings)
             _out.WriteLine($"  {b.BodyName} (id {b.BodyId}) <- {b.Map.Name} {b.Map.Width}x{b.Map.Height}, {b.Map.Attributes.Count} attrs, pptr {b.PPtrOffsetFromObjectEnd} before end");
@@ -73,18 +67,6 @@ public class BiomeMap210Tests
         Assert.Equal(15, catalogue.Bindings.Select(b => b.Map.PathId).Distinct().Count()); // one referrer each
         Assert.All(catalogue.Bindings, b => Assert.True(b.BodyId > 0));
         Assert.Equal(15, catalogue.Bindings.Select(b => b.BodyId).Distinct().Count());
-    }
-
-    [Trait("Tier", "Install")]
-    [InstallFact]
-    public void Corpus_build_calls_back_once_per_bound_map()
-    {
-        var sf = LoadSharedAssets9();
-        Assert.NotNull(sf);
-
-        var seen = new List<(string Body, BiomeMapData Map)>();
-        var catalogue = BiomeCatalogue.Build(sf, (body, map) => seen.Add((body, map)));
-        _out.WriteLine($"callbacks {seen.Count} of 15");
 
         Assert.Equal(15, seen.Count);
         Assert.Equal(catalogue.Bindings.Count, seen.Count);

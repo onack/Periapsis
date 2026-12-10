@@ -60,18 +60,6 @@ public class DynamicNodes753Tests
     }
 
     [InstallFact]
-    public void Every_engine_plate_mount_points_down()
-    {
-        if (Load(out _) is not { } parts)
-            return;
-        var mounts = parts.Where(p => p.Name.StartsWith("EnginePlate", StringComparison.Ordinal)).SelectMany(p => p.DynamicNodePoints!.Values).ToList();
-        _out.WriteLine("engine plate mounts: " + mounts.Count);
-        Assert.Equal(155, mounts.Count); // 5 plates x (1+2+3+4+5+7+9)
-        Assert.All(mounts, m => Assert.InRange(m.DirY, -1.0001, -0.999));
-        Assert.All(mounts, m => Assert.InRange(m.Y, -2e-3, 2e-3));
-    }
-
-    [InstallFact]
     public void An_engine_plate_draws_only_the_chosen_layout_mesh()
     {
         if (Load(out _) is not { } parts)
@@ -91,10 +79,16 @@ public class DynamicNodes753Tests
     }
 
     [InstallFact]
-    public void Node_positions_agree_with_the_ones_a_stock_craft_saved_for_the_plate()
+    public void Engine_plate_mounts_point_down_and_node_positions_agree_with_the_ones_a_stock_craft_saved_for_the_plate()
     {
         if (Load(out _) is not { } parts)
             return;
+        var mounts = parts.Where(p => p.Name.StartsWith("EnginePlate", StringComparison.Ordinal)).SelectMany(p => p.DynamicNodePoints!.Values).ToList();
+        _out.WriteLine("engine plate mounts: " + mounts.Count);
+        Assert.Equal(155, mounts.Count); // 5 plates x (1+2+3+4+5+7+9)
+        Assert.All(mounts, m => Assert.InRange(m.DirY, -1.0001, -0.999));
+        Assert.All(mounts, m => Assert.InRange(m.Y, -2e-3, 2e-3));
+
         // Acapello.craft: EnginePlate3 (model scale 1.5), attN lines name each node's position in the plate's frame.
         var plate = parts.First(p => p.Name == "EnginePlate3");
         var by = plate.DynamicNodePoints!;

@@ -76,7 +76,7 @@ public class CacheManagerTests
     #region Container+name keying tests
 
     [Fact]
-    public void GenerateCacheKeyForNamedEntry_TwoNamesInSameContainer_YieldDifferentKeys()
+    public void GenerateCacheKeyForNamedEntry_DifferentNamesGiveDifferentKeys_SameNameGivesTheSameKey()
     {
         // Arrange
         var provider = new MockCachePathProvider(_testCacheRoot);
@@ -86,27 +86,13 @@ public class CacheManagerTests
         // Act
         var key1 = manager.GenerateCacheKeyForNamedEntry(containerPath, "texture_a");
         var key2 = manager.GenerateCacheKeyForNamedEntry(containerPath, "texture_b");
+        var key1Again = manager.GenerateCacheKeyForNamedEntry(containerPath, "texture_a");
 
         // Assert
         Assert.NotEmpty(key1);
         Assert.NotEmpty(key2);
         Assert.NotEqual(key1, key2);
-    }
-
-    [Fact]
-    public void GenerateCacheKeyForNamedEntry_SameNameInSameContainer_YieldsSameKey()
-    {
-        // Arrange
-        var provider = new MockCachePathProvider(_testCacheRoot);
-        var manager = new CacheManager(provider);
-        var containerPath = CreateTestContainerFile("textures.ksp");
-
-        // Act
-        var key1 = manager.GenerateCacheKeyForNamedEntry(containerPath, "texture_a");
-        var key2 = manager.GenerateCacheKeyForNamedEntry(containerPath, "texture_a");
-
-        // Assert
-        Assert.Equal(key1, key2);
+        Assert.Equal(key1, key1Again);
     }
 
     [Fact]
@@ -153,7 +139,7 @@ public class CacheManagerTests
     #region Body texture blob cache tests
 
     [Fact]
-    public void IsBodyTextureBlobCached_MissingEntry_ReturnsFalse()
+    public void Body_texture_blob_is_not_cached_until_registered_and_then_is_queryable()
     {
         // Arrange
         var provider = new MockCachePathProvider(_testCacheRoot);
@@ -166,15 +152,7 @@ public class CacheManagerTests
         // Assert
         Assert.False(isCached);
         Assert.Empty(cachePath);
-    }
 
-    [Fact]
-    public void RegisterBodyTextureBlob_RegistersAndCanBeQueried()
-    {
-        // Arrange
-        var provider = new MockCachePathProvider(_testCacheRoot);
-        var manager = new CacheManager(provider);
-        var containerPath = CreateTestContainerFile("bodies.ksp");
         var key = manager.GenerateCacheKeyForNamedEntry(containerPath, "body_texture");
         var blobPath = manager.GetBodyTextureBlobCachePath(key);
 
@@ -187,7 +165,7 @@ public class CacheManagerTests
 
         // Act
         manager.RegisterBodyTextureBlob(containerPath, "body_texture", blobPath);
-        var isCached = manager.IsBodyTextureBlobCached(containerPath, "body_texture", out var returnedPath);
+        isCached = manager.IsBodyTextureBlobCached(containerPath, "body_texture", out var returnedPath);
 
         // Assert
         Assert.True(isCached);
@@ -218,7 +196,7 @@ public class CacheManagerTests
     #region Part texture blob cache tests
 
     [Fact]
-    public void IsPartTextureBlobCached_MissingEntry_ReturnsFalse()
+    public void RegisterPartTextureBlob_RegistersAndCanBeQueried()
     {
         // Arrange
         var provider = new MockCachePathProvider(_testCacheRoot);
@@ -226,20 +204,10 @@ public class CacheManagerTests
         var texturePath = CreateTestSourceFile("texture.png");
 
         // Act
-        var isCached = manager.IsPartTextureBlobCached(texturePath, out var cachePath);
+        var isCachedBefore = manager.IsPartTextureBlobCached(texturePath, out var missingPath);
+        Assert.False(isCachedBefore);
+        Assert.Empty(missingPath);
 
-        // Assert
-        Assert.False(isCached);
-        Assert.Empty(cachePath);
-    }
-
-    [Fact]
-    public void RegisterPartTextureBlob_RegistersAndCanBeQueried()
-    {
-        // Arrange
-        var provider = new MockCachePathProvider(_testCacheRoot);
-        var manager = new CacheManager(provider);
-        var texturePath = CreateTestSourceFile("texture.png");
         var key = manager.GenerateCacheKey(texturePath);
         var blobPath = manager.GetPartTextureBlobCachePath(key);
 
@@ -271,7 +239,7 @@ public class CacheManagerTests
     /// usage, where the name came from the TextureEntry).
     /// </summary>
     [Fact]
-    public void IsFacilityTextureBlobCached_MissingEntry_ReturnsFalse()
+    public void RegisterFacilityTextureBlob_RegistersAndCanBeQueried()
     {
         // Arrange
         var provider = new MockCachePathProvider(_testCacheRoot);
@@ -279,20 +247,10 @@ public class CacheManagerTests
         var containerPath = CreateTestContainerFile("sharedassets9.assets");
 
         // Act
-        var isCached = manager.IsFacilityTextureBlobCached(containerPath, "123456789", out var cachePath);
+        var isCachedBefore = manager.IsFacilityTextureBlobCached(containerPath, "123456789", out var missingPath);
+        Assert.False(isCachedBefore);
+        Assert.Empty(missingPath);
 
-        // Assert
-        Assert.False(isCached);
-        Assert.Empty(cachePath);
-    }
-
-    [Fact]
-    public void RegisterFacilityTextureBlob_RegistersAndCanBeQueried()
-    {
-        // Arrange
-        var provider = new MockCachePathProvider(_testCacheRoot);
-        var manager = new CacheManager(provider);
-        var containerPath = CreateTestContainerFile("sharedassets9.assets");
         var key = manager.GenerateCacheKeyForNamedEntry(containerPath, "123456789");
         var blobPath = manager.GetFacilityTextureBlobCachePath(key);
 
@@ -336,54 +294,27 @@ public class CacheManagerTests
     #region Blob cache path generation tests
 
     [Fact]
-    public void GetBodyTextureBlobCachePath_ReturnsValidPath()
+    public void Body_part_and_facility_texture_blob_cache_paths_are_valid_blobs_in_their_folders()
     {
         // Arrange
         var provider = new MockCachePathProvider(_testCacheRoot);
         var manager = new CacheManager(provider);
-        var hash = "abc123def456";
 
-        // Act
-        var path = manager.GetBodyTextureBlobCachePath(hash);
+        // Act and assert
+        var bodyPath = manager.GetBodyTextureBlobCachePath("abc123def456");
+        Assert.NotEmpty(bodyPath);
+        Assert.Contains("bodies", bodyPath);
+        Assert.EndsWith(".blob", bodyPath);
 
-        // Assert
-        Assert.NotEmpty(path);
-        Assert.Contains("bodies", path);
-        Assert.EndsWith(".blob", path);
-    }
+        var partPath = manager.GetPartTextureBlobCachePath("xyz789abc123");
+        Assert.NotEmpty(partPath);
+        Assert.Contains("parts", partPath);
+        Assert.EndsWith(".blob", partPath);
 
-    [Fact]
-    public void GetPartTextureBlobCachePath_ReturnsValidPath()
-    {
-        // Arrange
-        var provider = new MockCachePathProvider(_testCacheRoot);
-        var manager = new CacheManager(provider);
-        var hash = "xyz789abc123";
-
-        // Act
-        var path = manager.GetPartTextureBlobCachePath(hash);
-
-        // Assert
-        Assert.NotEmpty(path);
-        Assert.Contains("parts", path);
-        Assert.EndsWith(".blob", path);
-    }
-
-    [Fact]
-    public void GetFacilityTextureBlobCachePath_ReturnsValidPath()
-    {
-        // Arrange
-        var provider = new MockCachePathProvider(_testCacheRoot);
-        var manager = new CacheManager(provider);
-        var hash = "def456abc789";
-
-        // Act
-        var path = manager.GetFacilityTextureBlobCachePath(hash);
-
-        // Assert
-        Assert.NotEmpty(path);
-        Assert.Contains("facilities", path);
-        Assert.EndsWith(".blob", path);
+        var facilityPath = manager.GetFacilityTextureBlobCachePath("def456abc789");
+        Assert.NotEmpty(facilityPath);
+        Assert.Contains("facilities", facilityPath);
+        Assert.EndsWith(".blob", facilityPath);
     }
 
     #endregion
@@ -501,25 +432,6 @@ public class CacheManagerTests
     }
 
     [Fact]
-    public void GetStatistics_OnFreshCache_ReportsZeroForEveryCategory()
-    {
-        var provider = new MockCachePathProvider(_testCacheRoot);
-        var manager = new CacheManager(provider);
-
-        var stats = manager.GetStatistics();
-
-        Assert.Equal(0, stats.MeshCount);
-        Assert.Equal(0, stats.MeshSizeBytes);
-        Assert.Equal(0, stats.BodyTextureCount);
-        Assert.Equal(0, stats.PartTextureCount);
-        Assert.Equal(0, stats.LooseTextureCount);
-        Assert.Equal(0, stats.PreviewCount);
-        Assert.Equal(0, stats.IndexCount);
-        Assert.Equal(0, stats.TextureCount);
-        Assert.Equal(0, stats.TextureSizeBytes);
-    }
-
-    [Fact]
     public void GetStatistics_AfterClearCache_ReportsZeroCategoryEntries()
     {
         var provider = new MockCachePathProvider(_testCacheRoot);
@@ -616,18 +528,6 @@ public class CacheManagerTests
 
         var secondManifestModTime = File.GetLastWriteTimeUtc(manifestPath);
         Assert.Equal(firstManifestModTime, secondManifestModTime);
-    }
-
-    [Fact]
-    public void Dispose_WithNoRegistrations_IsHarmless()
-    {
-        // Arrange
-        var provider = new MockCachePathProvider(_testCacheRoot);
-        var manager = new CacheManager(provider);
-
-        // Act & Assert
-        manager.Dispose(); // Should not throw even with no registrations
-        manager.Dispose(); // Multiple calls should be safe
     }
 
     #endregion

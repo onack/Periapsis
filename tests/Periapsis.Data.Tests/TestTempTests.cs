@@ -13,6 +13,9 @@ public class TestTempTests
     [Fact]
     public void Root_is_a_run_folder_under_the_base()
     {
+        // Plan 2218 merge: the missing-path delete (was TryDelete_ignores_missing_paths) runs here.
+        TryDelete_ignores_missing_paths();
+
         string root = TestTemp.Root;
         Assert.True(Directory.Exists(root));
         string parent = Path.GetDirectoryName(root.TrimEnd(Path.DirectorySeparatorChar))!;
@@ -21,8 +24,7 @@ public class TestTempTests
         Assert.StartsWith("run-" + Environment.ProcessId + "-", Path.GetFileName(root.TrimEnd(Path.DirectorySeparatorChar)));
     }
 
-    [Fact]
-    public void TryDelete_ignores_missing_paths()
+    private static void TryDelete_ignores_missing_paths()
     {
         TestTemp.TryDelete(Path.Combine(TestTemp.Root, "never-made-" + Guid.NewGuid().ToString("N")));
         TestTemp.TryDelete(null);

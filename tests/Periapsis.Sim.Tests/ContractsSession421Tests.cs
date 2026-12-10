@@ -81,7 +81,7 @@ public class ContractsSession421Tests
     }
 
     [Fact]
-    public void A_career_game_binds_reputation_and_contracts_and_sandbox_and_science_do_not()
+    public void A_career_game_binds_reputation_and_contracts_and_sandbox_and_science_do_not_and_no_definitions_bind_nothing()
     {
         var (career, _) = CareerSession();
         Assert.True(career.ContractsActive);
@@ -99,16 +99,12 @@ public class ContractsSession421Tests
             Assert.Equal(0.0, state.Reputation, 9);
             Assert.Null(state.Contracts);
         }
-    }
-
-    [Fact]
-    public void Without_the_installs_definitions_nothing_is_bound()
-    {
-        var s = TestCraftHelper.CreateSession();
-        s.GameMode = GameModeRules.Career;
-        s.BindContracts(new CareerState(), 1, null);
-        Assert.Null(s.Contracts);
-        Assert.Null(s.Reputation);
+        // Without the install's definitions nothing is bound.
+        var bare = TestCraftHelper.CreateSession();
+        bare.GameMode = GameModeRules.Career;
+        bare.BindContracts(new CareerState(), 1, null);
+        Assert.Null(bare.Contracts);
+        Assert.Null(bare.Reputation);
     }
 
     [Fact]
@@ -127,29 +123,29 @@ public class ContractsSession421Tests
         Assert.InRange(obs.SpeedMetresPerSecond, 1000.0, 20000.0);
     }
 
+    /// <summary>Plan 507: a craft placed on the pad reads as prelaunch while it settles, one on the runway as landed through the settle; neither fires the launch milestone.</summary>
     [Fact]
-    public void Plan507_a_craft_placed_on_the_pad_reads_as_prelaunch_while_it_settles_and_does_not_fire_the_launch_milestone()
+    public void Plan507_a_craft_placed_on_the_pad_or_the_runway_reads_as_prelaunch_or_landed_and_does_not_fire_the_launch_milestone()
     {
-        var (s, state) = CareerSession();
-        s.RepinPrimaryToPad();
-        var obs = Assert.Single(s.BuildContractObservations(), o => !o.IsPerson);
-        Assert.Equal(ContractSituation.PreLaunch, obs.Situation);
-        s.Contracts!.Observe(s.World.UniversalTime, new[] { obs });
-        Assert.DoesNotContain("Launch", state.Contracts!.Milestones);
-    }
-
-    [Fact]
-    public void Plan507_a_craft_placed_on_the_runway_reads_as_landed_through_the_settle_and_does_not_fire_the_launch_milestone()
-    {
-        var (s, state) = CareerSession();
-        s.RepinPrimaryToPad();
-        // Runway-like: no deck latch, and the settle reads as airborne for a moment.
-        typeof(DemoFreePlaySession).GetField("_standingOnPadDeck", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.SetValue(s, false);
-        typeof(DemoFreePlaySession).GetProperty("IsLanded")!.SetValue(s, false);
-        var obs = Assert.Single(s.BuildContractObservations(), o => !o.IsPerson);
-        Assert.Equal(ContractSituation.Landed, obs.Situation);
-        s.Contracts!.Observe(s.World.UniversalTime, new[] { obs });
-        Assert.DoesNotContain("Launch", state.Contracts!.Milestones);
+        {
+            var (s, state) = CareerSession();
+            s.RepinPrimaryToPad();
+            var obs = Assert.Single(s.BuildContractObservations(), o => !o.IsPerson);
+            Assert.Equal(ContractSituation.PreLaunch, obs.Situation);
+            s.Contracts!.Observe(s.World.UniversalTime, new[] { obs });
+            Assert.DoesNotContain("Launch", state.Contracts!.Milestones);
+        }
+        {
+            var (s, state) = CareerSession();
+            s.RepinPrimaryToPad();
+            // Runway-like: no deck latch, and the settle reads as airborne for a moment.
+            typeof(DemoFreePlaySession).GetField("_standingOnPadDeck", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.SetValue(s, false);
+            typeof(DemoFreePlaySession).GetProperty("IsLanded")!.SetValue(s, false);
+            var obs = Assert.Single(s.BuildContractObservations(), o => !o.IsPerson);
+            Assert.Equal(ContractSituation.Landed, obs.Situation);
+            s.Contracts!.Observe(s.World.UniversalTime, new[] { obs });
+            Assert.DoesNotContain("Launch", state.Contracts!.Milestones);
+        }
     }
 
     [Fact]
@@ -228,20 +224,17 @@ public class ContractsSession421Tests
         Assert.Equal(ContractState.Active, rescue.State);
         s.Contracts.OnRecovered(new[] { person }, "Rescuer", s.UniversalTime);
         Assert.Equal(ContractState.Completed, rescue.State);
-    }
 
-    [Fact]
-    public void A_cancelled_rescue_takes_its_person_away_through_the_session()
-    {
-        var (s, _) = CareerSession();
-        s.Step(1.0);
-        s.Step(1.0);
-        s.RefreshContractOffers();
-        var rescue = s.Contracts!.Offered.First(o => o.TypeName == ContractTypes.Recovery);
-        var vessels = s.World.Vessels.Count;
-        Assert.Null(s.AcceptContract(rescue.Id));
-        Assert.Null(s.CancelContract(rescue.Id));
-        Assert.Equal(vessels, s.World.Vessels.Count);
+        // A cancelled rescue takes its person away through the session.
+        var (c, _) = CareerSession();
+        c.Step(1.0);
+        c.Step(1.0);
+        c.RefreshContractOffers();
+        var cancel = c.Contracts!.Offered.First(o => o.TypeName == ContractTypes.Recovery);
+        var vesselsBefore = c.World.Vessels.Count;
+        Assert.Null(c.AcceptContract(cancel.Id));
+        Assert.Null(c.CancelContract(cancel.Id));
+        Assert.Equal(vesselsBefore, c.World.Vessels.Count);
     }
 
     [Fact]

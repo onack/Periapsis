@@ -87,7 +87,7 @@ public class HeadlessUndockSoiTests
     }
 
     [Fact]
-    public void Circular_leo_no_soi_body_change()
+    public void Circular_leo_no_soi_body_change_and_format_line_includes_body_id()
     {
         var session = HeadlessSession.Create(
             bodiesConfigText: InlineBodies,
@@ -99,6 +99,7 @@ public class HeadlessUndockSoiTests
             session.Step(1.0);
             Assert.Equal(2, session.PrimaryBodyId);
         }
+        Assert.Contains("body=2", session.FormatLine());
     }
 
     [Fact]
@@ -147,12 +148,4 @@ public class HeadlessUndockSoiTests
         Assert.Equal(3, session.PrimaryBodyId);
     }
 
-    [Fact]
-    public void Format_line_includes_body_id()
-    {
-        var session = HeadlessSession.Create(
-            bodiesConfigText: InlineBodies,
-            preferDemoCraft: false);
-        Assert.Contains("body=2", session.FormatLine());
-    }
 }

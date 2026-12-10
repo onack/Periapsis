@@ -30,17 +30,13 @@ public class EditorGizmoRulesTests
     // ---- axis projection ----------------------------------------------------------------------------------------------------
 
     [Fact]
-    public void A_ray_straight_down_the_view_meets_the_x_axis_at_its_own_x()
+    public void A_ray_is_projected_onto_the_axis_and_the_off_axis_part_dropped()
     {
         // Camera looks along +Z; the plane that holds the X axis and faces the camera is z = 0. A ray from (3, 0, -10) along +Z meets it at (3, 0, 0).
         var point = EditorGizmoRules.ProjectOntoAxis(new Vec3(3, 0, -10), Vec3.UnitZ, Vec3.Zero, Vec3.UnitX, Vec3.UnitZ);
         Near(new Vec3(3, 0, 0), point);
         Near(3.0, EditorGizmoRules.AxisParameter(new Vec3(3, 0, -10), Vec3.UnitZ, Vec3.Zero, Vec3.UnitX, Vec3.UnitZ));
-    }
 
-    [Fact]
-    public void An_oblique_ray_is_projected_onto_the_axis_and_the_off_axis_part_dropped()
-    {
         // From (0, 0, -10) along (3, 4, 10): at z = 0 it is at (3, 4, 0), whose X component is 3.
         var direction = new Vec3(3, 4, 10).Normalized;
         Near(3.0, EditorGizmoRules.AxisParameter(new Vec3(0, 0, -10), direction, Vec3.Zero, Vec3.UnitX, Vec3.UnitZ), 1e-9);
@@ -78,11 +74,6 @@ public class EditorGizmoRulesTests
         Near(45.0, EditorGizmoRules.Snap(angle, EditorGizmoRules.RotationSnapDegrees));
         Near(-45.0, EditorGizmoRules.Snap(-47.0, EditorGizmoRules.RotationSnapDegrees));
         Near(15.0, EditorGizmoRules.RotationSnapDegrees);
-    }
-
-    [Fact]
-    public void A_half_step_snaps_to_the_even_multiple()
-    {
         Near(30.0, EditorGizmoRules.Snap(37.5, 15.0)); // 2.5 steps -> 2
         Near(60.0, EditorGizmoRules.Snap(52.5, 15.0)); // 3.5 steps -> 4
     }
@@ -139,17 +130,13 @@ public class EditorGizmoRulesTests
         drag.Update(new Vec3(0.25, -1.5, -10), Vec3.UnitZ, Vec3.UnitZ, Vec3.UnitX, true);
         draft.TryGetEntry(tank, out entry);
         Near(0.25, entry.AssemblyPose.Position.X);
-    }
 
-    [Fact]
-    public void A_cancelled_drag_puts_every_pose_back()
-    {
-        var (draft, _, tank) = PodAndTank();
-        var drag = EditorGizmoDrag.Begin(draft, tank, false, 1, new Vec3(0, -1.5, -10), Vec3.UnitZ, Vec3.UnitZ, Vec3.UnitX, null)!;
-        drag.Update(new Vec3(0, -1.0, -10), Vec3.UnitZ, Vec3.UnitZ, Vec3.UnitX, true);
-        drag.Cancel();
-        draft.TryGetEntry(tank, out var entry);
-        Near(new Vec3(0, -1.5, 0), entry.AssemblyPose.Position);
+        // A cancelled ring drag puts every pose back.
+        var cancelled = EditorGizmoDrag.Begin(draft, tank, false, 1, new Vec3(0, -1.5, -10), Vec3.UnitZ, Vec3.UnitZ, Vec3.UnitX, null)!;
+        cancelled.Update(new Vec3(0, -1.0, -10), Vec3.UnitZ, Vec3.UnitZ, Vec3.UnitX, true);
+        cancelled.Cancel();
+        draft.TryGetEntry(tank, out entry);
+        Near(new Vec3(0.25, -1.5, 0), entry.AssemblyPose.Position);
     }
 
     [Fact]
@@ -168,23 +155,6 @@ public class EditorGizmoRulesTests
         // The node stays where it was; the tank's origin (1 below the node) swings 45 degrees: (0, -0.5, 0) + R(45) (0, -1, 0) = (sin 45, -0.5 - cos 45, 0).
         Near(new Vec3(0, -0.5, 0), after.AssemblyPose.TransformPoint(node.Value));
         Near(new Vec3(System.Math.Sin(System.Math.PI / 4), -0.5 - System.Math.Cos(System.Math.PI / 4), 0), after.AssemblyPose.Position, 1e-9);
-    }
-
-    [Fact]
-    public void A_move_of_one_of_a_mirror_pair_moves_the_other_the_same_amount_in_its_own_frame()
-    {
-        var draft = new EditorAssemblyDraft();
-        var pod = draft.PlaceRoot("podA");
-        // Two tanks either side of the pod, the second turned half a turn about Y: its own +X is the world's -X.
-        var a = draft.AttachAt(pod, Node(Pod, "node_attach"), "tankA", Node(Tank, "node_attach"), new Pose(new Vec3(0.5, 0, 0), Quat.Identity));
-        var b = draft.AttachAt(pod, Node(Pod, "node_attach"), "tankA", Node(Tank, "node_attach"), new Pose(new Vec3(-0.5, 0, 0), Quat.FromAxisAngle(Vec3.UnitY, System.Math.PI)));
-        draft.FormGroup(new[] { a, b });
-        var drag = EditorGizmoDrag.Begin(draft, a, false, 0, new Vec3(0.5, 0, -10), Vec3.UnitZ, Vec3.UnitZ, Vec3.UnitX, null)!;
-        drag.Update(new Vec3(0.8, 0, -10), Vec3.UnitZ, Vec3.UnitZ, Vec3.UnitX, true);
-        draft.TryGetEntry(a, out var ea);
-        draft.TryGetEntry(b, out var eb);
-        Near(0.8, ea.AssemblyPose.Position.X);
-        Near(-0.8, eb.AssemblyPose.Position.X);
     }
 
     // ---- plan 1433: local and absolute axes ----------------------------------------------------------------------------------

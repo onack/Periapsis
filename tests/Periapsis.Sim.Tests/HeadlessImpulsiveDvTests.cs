@@ -39,6 +39,19 @@ public class HeadlessImpulsiveDvTests
         var a1 = session.CurrentElements!.Value.SemiMajorAxis;
         Assert.True(a1 > a0, $"Expected SMA increase: {a0} → {a1}");
         Assert.True(session.CurrentElements.Value.Eccentricity > 0);
+
+        // A second burn at 80 m/s from the start: further rails steps keep its ellipse and stay on rails.
+        var burned = HeadlessSession.Create(
+            bodiesConfigText: TestBodies,
+            preferDemoCraft: true,
+            dvPrograde: 80,
+            dvAt: 0);
+        burned.TryApplyImpulsiveDvIfDue();
+        var burnedA = burned.CurrentElements!.Value.SemiMajorAxis;
+        burned.Step(1.0);
+        burned.Step(1.0);
+        Assert.Equal(burnedA, burned.CurrentElements!.Value.SemiMajorAxis, precision: 3);
+        Assert.Contains("mode=Rails", burned.FormatLine());
     }
 
     [Fact]
@@ -94,20 +107,4 @@ public class HeadlessImpulsiveDvTests
                 dvPrograde: 10));
     }
 
-    [Fact]
-    public void After_dv_further_steps_stay_on_rails_ellipse()
-    {
-        var session = HeadlessSession.Create(
-            bodiesConfigText: TestBodies,
-            preferDemoCraft: true,
-            dvPrograde: 80,
-            dvAt: 0);
-        session.TryApplyImpulsiveDvIfDue();
-        var a = session.CurrentElements!.Value.SemiMajorAxis;
-
-        session.Step(1.0);
-        session.Step(1.0);
-        Assert.Equal(a, session.CurrentElements!.Value.SemiMajorAxis, precision: 3);
-        Assert.Contains("mode=Rails", session.FormatLine());
-    }
 }

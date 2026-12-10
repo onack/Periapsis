@@ -434,18 +434,28 @@ PART
     // -- Label choice tests --
 
     [Fact]
-    public void LabelChoice_DefaultWins()
+    public void LabelChoice_DefaultWins_UnknownSetChoosesFirst_NoCubesIsNull()
     {
-        var cubes = new PartDragCubes("url", new[]
+        var defaultWins = new PartDragCubes("url", new[]
         {
             MakeCube("Default"),
             MakeCube("Clean"),
         });
-        Assert.Equal("Default", DragCubeLabelChoice.ChooseLabel(cubes, "Default"));
+        Assert.Equal("Default", DragCubeLabelChoice.ChooseLabel(defaultWins, "Default"));
+
+        var unknown = new PartDragCubes("url", new[]
+        {
+            MakeCube("A"),
+            MakeCube("B"),
+        });
+        Assert.Equal("A", DragCubeLabelChoice.ChooseLabel(unknown, "Default"));
+
+        var none = new PartDragCubes("url", Array.Empty<DragCube>());
+        Assert.Null(DragCubeLabelChoice.ChooseLabel(none, "Default"));
     }
 
     [Fact]
-    public void LabelChoice_FairingClean_ChoosesClean()
+    public void LabelChoice_FairingClean_ChoosesClean_and_NodeOccupied_ChoosesFairing()
     {
         var cubes = new PartDragCubes("url", new[]
         {
@@ -453,10 +463,11 @@ PART
             MakeCube("Clean"),
         });
         Assert.Equal("Clean", DragCubeLabelChoice.ChooseLabel(cubes, "Default"));
+        Assert.Equal("Fairing", DragCubeLabelChoice.ChooseLabel(cubes, "Default", fairingNodeOccupied: true));
     }
 
     [Fact]
-    public void LabelChoice_RetractedFamily_ChoosesRetracted()
+    public void LabelChoice_RetractedFamily_ChoosesRetracted_and_matching_ignores_case()
     {
         var cubes = new PartDragCubes("url", new[]
         {
@@ -465,38 +476,9 @@ PART
             MakeCube("EXTENDED_B"),
         });
         Assert.Equal("RETRACTED", DragCubeLabelChoice.ChooseLabel(cubes, "Default"));
-    }
 
-    [Fact]
-    public void LabelChoice_FairingClean_NodeOccupied_ChoosesFairing()
-    {
-        var cubes = new PartDragCubes("url", new[] { MakeCube("Fairing"), MakeCube("Clean") });
-        Assert.Equal("Fairing", DragCubeLabelChoice.ChooseLabel(cubes, "Default", fairingNodeOccupied: true));
-    }
-
-    [Fact]
-    public void LabelChoice_RetractedMatchIgnoresCase()
-    {
-        var cubes = new PartDragCubes("url", new[] { MakeCube("Deployed"), MakeCube("Retracted") });
-        Assert.Equal("Retracted", DragCubeLabelChoice.ChooseLabel(cubes, "Default"));
-    }
-
-    [Fact]
-    public void LabelChoice_UnknownSet_ChoosesFirstLabel()
-    {
-        var cubes = new PartDragCubes("url", new[]
-        {
-            MakeCube("A"),
-            MakeCube("B"),
-        });
-        Assert.Equal("A", DragCubeLabelChoice.ChooseLabel(cubes, "Default"));
-    }
-
-    [Fact]
-    public void LabelChoice_NoCubes_ReturnsNull()
-    {
-        var cubes = new PartDragCubes("url", Array.Empty<DragCube>());
-        Assert.Null(DragCubeLabelChoice.ChooseLabel(cubes, "Default"));
+        var mixedCase = new PartDragCubes("url", new[] { MakeCube("Deployed"), MakeCube("Retracted") });
+        Assert.Equal("Retracted", DragCubeLabelChoice.ChooseLabel(mixedCase, "Default"));
     }
 
     // -- DragCubeSampler with occlusion --
@@ -516,22 +498,13 @@ PART
 
         // With +Y fully occluded, the windward face contributing to drag is gone.
         Assert.True(sampleWithReduction.DragArea < sampleNoReduction.DragArea);
-    }
 
-    [Fact]
-    public void Sampler_NullReductions_IdenticalToNoParam()
-    {
-        var cube = MakeCube("Default", area: 1.0);
-        var physics = Physics();
-
-        var sample1 = DragCubeSampler.Sample(
-            cube, new Vec3(0, 1, 0), 100, 0.5, 1.0, physics);
+        // Null reductions give the same sample as no reductions parameter at all.
         var sample2 = DragCubeSampler.Sample(
             cube, new Vec3(0, 1, 0), 100, 0.5, 1.0, physics, null);
-
-        Assert.Equal(sample1.DragArea, sample2.DragArea, 10);
-        Assert.Equal(sample1.Force.X, sample2.Force.X, 10);
-        Assert.Equal(sample1.Force.Y, sample2.Force.Y, 10);
-        Assert.Equal(sample1.Force.Z, sample2.Force.Z, 10);
+        Assert.Equal(sampleNoReduction.DragArea, sample2.DragArea, 10);
+        Assert.Equal(sampleNoReduction.Force.X, sample2.Force.X, 10);
+        Assert.Equal(sampleNoReduction.Force.Y, sample2.Force.Y, 10);
+        Assert.Equal(sampleNoReduction.Force.Z, sample2.Force.Z, 10);
     }
 }

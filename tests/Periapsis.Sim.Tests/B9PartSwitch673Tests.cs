@@ -12,6 +12,7 @@ namespace Periapsis.Sim.Tests;
 /// Plan 673 (phase 7 of plan 623): the B9 part switch module, reimplemented from its configs and documentation. Fixtures are hand-written in the shape the pack's own
 /// configs and a patched tank pack use (a tank type, a tank part whose base mass is cancelled by <c>addedMass</c>, a bay with hatch transforms); no plugin file is read.
 /// </summary>
+[Collection(SerialCollection.Name)] // sets the ambient localization
 public class B9PartSwitch673Tests
 {
     private const string Text = """

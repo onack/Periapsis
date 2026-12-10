@@ -72,10 +72,15 @@ public class EvaHatchDownWater494Tests
         return position.Magnitude - body.EquatorialRadius!.Value;
     }
 
-    [InstallTheory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public void Going_outside_from_a_capsule_floating_hatch_down_leaves_the_capsule_floating_where_it_was(bool ladder)
+    // One session each for the person leaving by the ladder and by the plain hatch exit.
+    [InstallFact]
+    public void Going_outside_from_a_capsule_floating_hatch_down_leaves_the_capsule_floating_where_it_was()
+    {
+        foreach (var ladder in new[] { true, false })
+            LeaveFloating(ladder);
+    }
+
+    private void LeaveFloating(bool ladder)
     {
         var root = Periapsis.Data.Tests.KspCorpus.InstallRootRequired;
         var dir = Path.Combine(TestTemp.Root, "periapsis-hatchdown494-" + Guid.NewGuid().ToString("N"));
@@ -86,7 +91,7 @@ public class EvaHatchDownWater494Tests
             File.WriteAllText(craftPath, PodCraft);
             var result = FlightSessionBootstrap.Create(new FlightSessionRequest
             {
-                InstallRoot = root,
+                InstallRoot = root, Data = Periapsis.Sim.Tests.SharedElevation.Data(root),
                 ElevationCatalog = Shared.Value,
                 CraftPath = craftPath,
                 RequestRunway = false,

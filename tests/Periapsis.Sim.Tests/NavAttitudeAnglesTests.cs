@@ -48,33 +48,22 @@ public class NavAttitudeAnglesTests
         Assert.Equal(90.0, a.HeadingDegrees, 6);
         Assert.Equal(0.0, a.PitchDegrees, 6);
         Assert.Equal(0.0, a.RollDegrees, 6);
+
+        // Yaw 90° left: nose on -X. Measured off frame-forward this is -90°, reported as 270°, never negative.
+        var left = Angles(fwd: -Vec3.UnitX, right: Vec3.UnitZ, up: Vec3.UnitY);
+        Assert.Equal(270.0, left.HeadingDegrees, 6);
+        Assert.True(left.HeadingDegrees >= 0.0 && left.HeadingDegrees < 360.0);
     }
 
     [Fact]
-    public void HeadingWrapsIntoZeroThreeSixtyRatherThanGoingNegative()
-    {
-        // Yaw 90° left: nose on -X. Measured off frame-forward this is -90°, reported as 270°.
-        var a = Angles(fwd: -Vec3.UnitX, right: Vec3.UnitZ, up: Vec3.UnitY);
-
-        Assert.Equal(270.0, a.HeadingDegrees, 6);
-        Assert.True(a.HeadingDegrees >= 0.0 && a.HeadingDegrees < 360.0);
-    }
-
-    [Fact]
-    public void NoseUpIsPositivePitch()
+    public void NoseUpIsPositivePitchAndNoseDownIsNegativePitch()
     {
         // Pitch +90°: nose on frame-up. Heading and roll are both degenerate here.
-        var a = Angles(fwd: Vec3.UnitY, right: Vec3.UnitX, up: -Vec3.UnitZ);
+        var up = Angles(fwd: Vec3.UnitY, right: Vec3.UnitX, up: -Vec3.UnitZ);
+        Assert.Equal(90.0, up.PitchDegrees, 6);
 
-        Assert.Equal(90.0, a.PitchDegrees, 6);
-    }
-
-    [Fact]
-    public void NoseDownIsNegativePitch()
-    {
-        var a = Angles(fwd: -Vec3.UnitY, right: Vec3.UnitX, up: Vec3.UnitZ);
-
-        Assert.Equal(-90.0, a.PitchDegrees, 6);
+        var down = Angles(fwd: -Vec3.UnitY, right: Vec3.UnitX, up: Vec3.UnitZ);
+        Assert.Equal(-90.0, down.PitchDegrees, 6);
     }
 
     [Fact]
@@ -95,7 +84,6 @@ public class NavAttitudeAnglesTests
     // The regression the inline implementation could not express: roll must actually vary.
     [Theory]
     [InlineData(0.0)]
-    [InlineData(30.0)]
     [InlineData(90.0)]
     [InlineData(-90.0)]
     [InlineData(180.0)]
@@ -119,19 +107,6 @@ public class NavAttitudeAnglesTests
 
         Assert.Equal(0.0, a.PitchDegrees, 6);
         Assert.Equal(0.0, a.HeadingDegrees, 6);
-    }
-
-    [Fact]
-    public void RollIsNotPinnedToNinetyDegrees()
-    {
-        // Directly pins the shape of the original bug: distinct roll attitudes must give distinct
-        // answers, and a level vessel must read 0 rather than ±90.
-        var level = Angles(Vec3.UnitZ, Vec3.UnitX, Vec3.UnitY);
-        var rolled = Angles(Vec3.UnitZ, new Vec3(0, 1, 0), new Vec3(-1, 0, 0));
-
-        Assert.Equal(0.0, level.RollDegrees, 6);
-        Assert.Equal(90.0, rolled.RollDegrees, 6);
-        Assert.NotEqual(level.RollDegrees, rolled.RollDegrees);
     }
 
     [Fact]

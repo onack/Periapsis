@@ -88,11 +88,8 @@ public class DeployedDragCubes396Tests
         Assert.Equal(0.0, ServoDragCubes.InitialFraction(d["demoPiston"])!.Value, 9);
         Assert.Equal(0.75, ServoDragCubes.InitialFraction(d["demoPistonOut"])!.Value, 9);
         Assert.Null(ServoDragCubes.InitialFraction(d["demoPlain"]));
-    }
 
-    [Fact]
-    public void Servo_cube_blends_through_the_three_stored_positions()
-    {
+        // The servo cube blends through the three stored positions.
         var set = Set(Cube("0", 2), Cube("50", 6), Cube("100", 4));
         Assert.Equal(2.0, ServoDragCubes.ForFraction(set, 0)!.Faces[0].Area, 9);
         Assert.Equal(4.0, ServoDragCubes.ForFraction(set, 0.25)!.Faces[0].Area, 9);

@@ -65,16 +65,12 @@ public class Fairing378Tests
         Assert.Equal(3, shell.ArcCount);
         Assert.Equal(120.0, shell.EjectionForce, 6);
         Assert.Equal(3.0, shell.MaxHeight, 9);
-    }
-
-    [Fact]
-    public void Module_without_the_fields_takes_the_defaults()
-    {
+        // Without the arc and ejection fields the defaults are taken.
         var text = Module.Replace("nArcs = 3", "").Replace("ejectionForce = 120", "");
-        var shell = FairingShell.FromModule(ConfigParser.Parse(text).File!.Nodes.First());
-        Assert.NotNull(shell);
-        Assert.Equal(FairingShell.DefaultArcCount, shell!.ArcCount);
-        Assert.Equal(FairingShell.DefaultEjectionForce, shell.EjectionForce, 6);
+        var bare = FairingShell.FromModule(ConfigParser.Parse(text).File!.Nodes.First());
+        Assert.NotNull(bare);
+        Assert.Equal(FairingShell.DefaultArcCount, bare!.ArcCount);
+        Assert.Equal(FairingShell.DefaultEjectionForce, bare.EjectionForce, 6);
     }
 
     [Fact]
@@ -212,6 +208,18 @@ public class Fairing378Tests
         _out.WriteLine($"closed: part {before.MassKg:F1} kg, inventory dry {inventoryBefore:F1} kg");
         Assert.InRange(before.MassKg!.Value, catalogueKg + 550.0, catalogueKg + 585.0);
 
+        RenderPartSnapshot Rendered()
+        {
+            var vessel = session.CaptureFrame().Vessels[0];
+            return vessel.Parts!.Single(p => p.PartInstanceId == before.PartInstanceId);
+        }
+
+        // The render snapshot carries the shell and says it is still closed.
+        Assert.NotNull(Rendered().Fairing);
+        Assert.Equal(8, Rendered().Fairing!.Profile.Count);
+        Assert.False(Rendered().FairingDeployed);
+        Assert.Null(Assert.Single(session.CaptureFrame().Vessels[0].Parts!, p => p.PartName == "probeStackSmall").Fairing);
+
         Assert.Null(session.ActivateThisPart(DemoFreePlaySession.PrimaryVesselIndex, before.PartInstanceId));
         session.Step(0.02);
         var after = FairingPart(session);
@@ -219,6 +227,7 @@ public class Fairing378Tests
         _out.WriteLine($"deployed: part {after.MassKg:F1} kg, inventory dry {inventoryAfter:F1} kg");
         Assert.Equal(catalogueKg, after.MassKg!.Value, 1);
         Assert.Equal(before.MassKg.Value - after.MassKg.Value, inventoryBefore - inventoryAfter, 1);
+        Assert.True(Rendered().FairingDeployed);
 
         // A second deploy is refused and takes nothing more.
         var inventoryAgain = session.PrimaryInventory!.DryMassKg;
@@ -226,32 +235,6 @@ public class Fairing378Tests
         session.Step(0.02);
         Assert.Equal(catalogueKg, FairingPart(session).MassKg!.Value, 1);
         Assert.Equal(inventoryAgain, session.PrimaryInventory!.DryMassKg, 1);
-    }
-
-    [Trait("Tier", "Install")]
-    [InstallFact]
-    public void Corpus_session_render_snapshot_carries_the_shell_and_says_when_it_deployed()
-    {
-        var session = FlyingAriane();
-        Assert.NotNull(session);
-        session.Step(0.02);
-        var id = FairingPart(session).PartInstanceId;
-
-        RenderPartSnapshot Rendered()
-        {
-            var vessel = session.CaptureFrame().Vessels[0];
-            return vessel.Parts!.Single(p => p.PartInstanceId == id);
-        }
-
-        var closed = Rendered();
-        Assert.NotNull(closed.Fairing);
-        Assert.Equal(8, closed.Fairing!.Profile.Count);
-        Assert.False(closed.FairingDeployed);
-        Assert.Null(Assert.Single(session.CaptureFrame().Vessels[0].Parts!, p => p.PartName == "probeStackSmall").Fairing);
-
-        Assert.Null(session.ActivateThisPart(DemoFreePlaySession.PrimaryVesselIndex, id));
-        session.Step(0.02);
-        Assert.True(Rendered().FairingDeployed);
     }
 
     [Trait("Tier", "Install")]

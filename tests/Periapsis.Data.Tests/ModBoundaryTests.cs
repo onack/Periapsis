@@ -76,10 +76,10 @@ public class ModBoundaryTests
 
     /// <summary>
     /// The core names no alarm clock in code, except the harness scenario and the files on the ratchet list. Comments and strings do not count (the core may say what the
-    /// clock is in prose).
+    /// clock is in prose). The ratchet is honest too: every file on the open list still names the clock (a file that no longer does must be taken off the list).
     /// </summary>
     [Fact]
-    public void Core_code_names_no_alarm_identifier_outside_the_harness_and_the_open_head_wiring()
+    public void Core_code_names_no_alarm_identifier_outside_the_harness_and_the_open_head_wiring_and_every_open_head_file_still_names_the_clock()
     {
         var root = RepoRoot();
         if (root is null)
@@ -90,15 +90,8 @@ public class ModBoundaryTests
             .Select(source => source.Relative)
             .ToList();
         Assert.Empty(named);
-    }
 
-    /// <summary>The ratchet is honest: every file on the open list still names the clock (a file that no longer does must be taken off the list).</summary>
-    [Fact]
-    public void Every_file_on_the_open_head_list_still_names_the_clock()
-    {
-        var root = RepoRoot();
-        if (root is null)
-            return;
+        // The ratchet is honest: every file on the open list still names the clock (a file that no longer does must be taken off the list).
         var stale = OpenHeadFiles
             .Where(relative => !File.Exists(Path.Combine(root, relative)) ||
                 !AlarmWord.IsMatch(CodeOnly(File.ReadAllText(Path.Combine(root, relative)))))

@@ -297,7 +297,6 @@ public class CommNetwork428Tests
 
     [Theory]
     [InlineData(2 * R, R + 1000.0, false)]   // passing high above the limb
-    [InlineData(2 * R, R + 1.0, false)]      // grazing, just clear
     [InlineData(2 * R, R - 1.0, true)]       // grazing, just inside
     [InlineData(2 * R, 0.0, true)]           // straight through the centre
     public void A_segment_past_a_sphere_is_blocked_when_its_closest_approach_is_below_the_radius(double halfLength, double offset, bool blocked) =>

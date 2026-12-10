@@ -31,11 +31,8 @@ public class CrewInputRulesTests
         // The craft's own flight keys are not the person's.
         var craftKeys = CrewInputRules.EvaInputFor(new CrewKeyFrame { PitchNoseDownHeld = true, YawPositiveHeld = true, ThrottleUpHeld = true, RollPositiveHeld = true }, false, true);
         Assert.Equal(EvaInput.None, craftKeys);
-    }
 
-    [Fact]
-    public void Ground_space_is_the_jump_and_shift_is_the_packs_lift_and_ctrl_does_nothing()
-    {
+        // Space is the jump; shift is the pack's lift; ctrl does nothing on the ground.
         var jump = CrewInputRules.EvaInputFor(new CrewKeyFrame { EvaJumpHeld = true }, false, true);
         Assert.Equal(1.0, jump.Jump, Eps);
         Assert.Equal(0.0, jump.Up, Eps);
@@ -70,14 +67,11 @@ public class CrewInputRulesTests
         Assert.Equal(1.0, fly.Pitch, Eps);
         Assert.Equal(-1.0, fly.Turn, Eps);
         Assert.Equal(-1.0, fly.Roll, Eps);
-    }
 
-    [Fact]
-    public void Opposite_keys_on_one_axis_cancel()
-    {
-        var fly = CrewInputRules.EvaInputFor(new CrewKeyFrame { EvaForwardHeld = true, EvaBackHeld = true, TranslateRightPositiveHeld = true, TranslateRightNegativeHeld = true }, false, false);
-        Assert.Equal(0.0, fly.Forward, Eps);
-        Assert.Equal(0.0, fly.Roll, Eps);
+        // Opposite keys on one axis cancel.
+        var cancel = CrewInputRules.EvaInputFor(new CrewKeyFrame { EvaForwardHeld = true, EvaBackHeld = true, TranslateRightPositiveHeld = true, TranslateRightNegativeHeld = true }, false, false);
+        Assert.Equal(0.0, cancel.Forward, Eps);
+        Assert.Equal(0.0, cancel.Roll, Eps);
     }
 
     [Fact]
@@ -98,13 +92,9 @@ public class CrewInputRulesTests
         var back = CrewInputRules.Apply(session, new CrewKeyFrame { BoardPressed = true }, null);
         Assert.True(back.BlockCraftControls);
         Assert.Equal(VesselKind.Craft, session.PrimaryKind);
-    }
 
-    [Fact]
-    public void Flags_are_numbered_from_the_flags_already_planted()
-    {
-        var session = EvaSessionTests.CreatePodOnTheGround();
-        Assert.Equal("Flag 1", CrewInputRules.NextFlagName(session));
+        // Flags are numbered from the flags already planted.
+        Assert.Equal("Flag 1", CrewInputRules.NextFlagName(EvaSessionTests.CreatePodOnTheGround()));
     }
 
     [Fact]

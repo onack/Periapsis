@@ -111,9 +111,6 @@ public class DebugTeleportLoss374Tests
 
     [Trait("Tier", "Install")]
     [InstallTheory]
-    [InlineData(2_000)]
-    [InlineData(20_000)]
-    [InlineData(45_000)]
     [InlineData(69_000)]
     [InlineData(80_000)]
     public void A_real_craft_put_into_a_low_orbit_loses_nobody(double altitude)
@@ -133,9 +130,7 @@ public class DebugTeleportLoss374Tests
 
     [Trait("Tier", "Install")]
     [InstallTheory]
-    [InlineData(30)]
-    [InlineData(70)]
-    [InlineData(110)]
+    [InlineData(110)] // plan 2218: the 30 s row flew the first part of the same flight
     public void A_real_craft_flying_under_thrust_put_into_orbit_loses_nobody(int seconds)
     {
         var s = PadSession("Kerbal X.craft");

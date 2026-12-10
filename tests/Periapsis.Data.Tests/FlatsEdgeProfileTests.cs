@@ -20,11 +20,8 @@ public class FlatsEdgeProfileTests
             Assert.True(w <= last + 1e-9, "the width never grows with the ruggedness");
             last = w;
         }
-    }
 
-    [Fact]
-    public void Weight_is_zero_at_the_foot_outside_and_one_on_the_floor()
-    {
+        // The weight is zero at the foot outside the biome, one on the floor, and most of the way down at the border.
         const double width = 4000;
         Assert.Equal(0.0, FlatsEdgeProfile.Weight(-FlatsEdgeProfile.FootOutside * width - 1, width), 9);
         Assert.Equal(1.0, FlatsEdgeProfile.Weight(FlatsEdgeProfile.TopInside * width + 1, width), 9);
@@ -52,7 +49,7 @@ public class FlatsEdgeProfileTests
     private static double Disc(double lat, double lon) => Math.Sqrt(lat * lat + lon * lon) * 180.0 / Math.PI < 6.0 ? 1.0 : 0.0;
 
     [Fact]
-    public void SignedDistance_has_no_steps_across_cell_boundaries()
+    public void SignedDistance_has_no_steps_across_cell_boundaries_and_a_unit_gradient()
     {
         var sd = FlatsEdgeProfile.SignedDistance(Disc);
         const double radiusM = 60_000.0, step = 40.0;
@@ -66,14 +63,9 @@ public class FlatsEdgeProfileTests
                 maxJump = Math.Max(maxJump, Math.Abs(sd(lat + step / radiusM, lon) - sd(lat, lon)));
             }
         Assert.True(maxJump <= 1.25 * step, $"{maxJump:F1} m of distance over {step} m");
-    }
 
-    [Fact]
-    public void SignedDistance_gradient_does_not_swing_with_the_cell_pattern()
-    {
         // The gradient of a distance field has length 1; the 0.5 degree raster must not make it swing from cell to cell.
-        var sd = FlatsEdgeProfile.SignedDistance(Disc);
-        const double radiusM = 60_000.0, h = 60.0;
+        const double h = 60.0;
         double worst = 0; var count = 0;
         for (var a = 0.0; a < 2 * Math.PI; a += 0.013)
             foreach (var offset in new[] { -3000.0, -1000.0, 1000.0, 3000.0 })

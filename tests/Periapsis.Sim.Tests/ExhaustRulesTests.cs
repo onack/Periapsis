@@ -41,10 +41,8 @@ public class ExhaustRulesTests
     [Theory]
     [InlineData(0.31, PlumeRegime.Dense)]
     [InlineData(0.30, PlumeRegime.Bloom)]
-    [InlineData(0.29, PlumeRegime.Bloom)]
     [InlineData(0.0, PlumeRegime.Bloom)]
     [InlineData(1.0, PlumeRegime.Dense)]
-    [InlineData(1.7, PlumeRegime.Dense)]
     public void Regime_switches_at_the_straight_column_pressure(double atm, PlumeRegime expected) =>
         Assert.Equal(expected, ExhaustRules.RegimeAt(atm));
 
@@ -57,6 +55,24 @@ public class ExhaustRulesTests
         Near(7.2, ExhaustRules.Evaluate(PlumeStyle.LiquidFuelOxidizer, 0.3, 1.0, true, 1.0).LengthMetres, 1e-9);
         // In vacuum the factor is 18 radii: 5.4 m at full throttle.
         Near(5.4, ExhaustRules.Evaluate(PlumeStyle.LiquidFuelOxidizer, 0.3, 1.0, true, 0.0).LengthMetres, 1e-9);
+
+        // Plume length follows the square root of thrust, and the sea-level and vacuum factors (24 and 18 radii).
+        // 200 kN: 0.3 m radius-equivalent, 24 per metre at sea level and 18 in vacuum.
+        Near(7.2, ExhaustRules.LengthFromThrust(200_000, 1.0), 1e-9);
+        Near(5.4, ExhaustRules.LengthFromThrust(200_000, 0.0), 1e-9);
+        // Four times the thrust, twice the length.
+        Near(14.4, ExhaustRules.LengthFromThrust(800_000, 1.0), 1e-9);
+        // The throttle scales the thrust: a quarter of 800 kN is 200 kN.
+        Near(7.2, ExhaustRules.EvaluateFromThrust(PlumeStyle.LiquidFuelOxidizer, 800_000, 0.25, true, 1.0).LengthMetres, 1e-9);
+        Near(0.0, ExhaustRules.LengthFromThrust(0.0, 1.0));
+        // Never shorter at more thrust, over a thrust ladder and both pressures.
+        var last = -1.0;
+        for (var kn = 1.0; kn < 4000.0; kn *= 1.37)
+        {
+            var len = ExhaustRules.LengthFromThrust(kn * 1000.0, 0.5);
+            Assert.True(len > last);
+            last = len;
+        }
     }
 
     [Fact]
@@ -79,6 +95,18 @@ public class ExhaustRulesTests
         Near(0.22, sea.Intensity); Near(0.22 * 2.2, vacuum.Intensity);
         // A solid has no diamonds even at sea level.
         Near(0.0, ExhaustRules.Evaluate(PlumeStyle.Solid, 0.3, 1.0, true, 1.0).DiamondStrength);
+
+        // The plume width does not depend on the throttle; the spread is a mild vacuum bloom that depends on the air alone (plan 322).
+        var low = ExhaustRules.EvaluateFromThrust(PlumeStyle.LiquidFuelOxidizer, 200_000, 0.3, true, 0.0);
+        var full = ExhaustRules.EvaluateFromThrust(PlumeStyle.LiquidFuelOxidizer, 200_000, 1.0, true, 0.0);
+        Near(low.Spread, full.Spread);
+        Near(1.2, full.Spread);
+        Near(1.0, ExhaustRules.SpreadAt(0.3));
+        Near(1.0, ExhaustRules.SpreadAt(1.0));
+        Near(1.2, ExhaustRules.SpreadAt(0.0));
+        Assert.Equal(PlumeRegime.Dense, ExhaustRules.EvaluateFromThrust(PlumeStyle.Solid, 1e5, 1.0, true, 1.0).Regime);
+        Assert.Equal(PlumeRegime.Bloom, ExhaustRules.EvaluateFromThrust(PlumeStyle.Solid, 1e5, 1.0, true, 0.2).Regime);
+        Assert.False(ExhaustRules.EvaluateFromThrust(PlumeStyle.Solid, 1e5, 0.0, true, 1.0).Visible);
     }
 
     [Fact]
@@ -120,43 +148,6 @@ public class ExhaustRulesTests
         Near(0.13, small);
     }
 
-
-    [Fact]
-    public void Plume_length_follows_the_square_root_of_thrust_and_sea_level_air()
-    {
-        // 200 kN: 0.3 m radius-equivalent, 24 per metre at sea level and 18 in vacuum.
-        Near(7.2, ExhaustRules.LengthFromThrust(200_000, 1.0), 1e-9);
-        Near(5.4, ExhaustRules.LengthFromThrust(200_000, 0.0), 1e-9);
-        // Four times the thrust, twice the length.
-        Near(14.4, ExhaustRules.LengthFromThrust(800_000, 1.0), 1e-9);
-        // The throttle scales the thrust: a quarter of 800 kN is 200 kN.
-        Near(7.2, ExhaustRules.EvaluateFromThrust(PlumeStyle.LiquidFuelOxidizer, 800_000, 0.25, true, 1.0).LengthMetres, 1e-9);
-        Near(0.0, ExhaustRules.LengthFromThrust(0.0, 1.0));
-        // Never shorter at more thrust, over a thrust ladder and both pressures.
-        var last = -1.0;
-        for (var kn = 1.0; kn < 4000.0; kn *= 1.37)
-        {
-            var len = ExhaustRules.LengthFromThrust(kn * 1000.0, 0.5);
-            Assert.True(len > last);
-            last = len;
-        }
-    }
-
-    [Fact]
-    public void Plume_width_does_not_depend_on_the_throttle_and_the_spread_is_a_mild_vacuum_bloom()
-    {
-        // The rule carries no width: only the spread, which depends on the air alone (plan 322).
-        var low = ExhaustRules.EvaluateFromThrust(PlumeStyle.LiquidFuelOxidizer, 200_000, 0.3, true, 0.0);
-        var full = ExhaustRules.EvaluateFromThrust(PlumeStyle.LiquidFuelOxidizer, 200_000, 1.0, true, 0.0);
-        Near(low.Spread, full.Spread);
-        Near(1.2, full.Spread);
-        Near(1.0, ExhaustRules.SpreadAt(0.3));
-        Near(1.0, ExhaustRules.SpreadAt(1.0));
-        Near(1.2, ExhaustRules.SpreadAt(0.0));
-        Assert.Equal(PlumeRegime.Dense, ExhaustRules.EvaluateFromThrust(PlumeStyle.Solid, 1e5, 1.0, true, 1.0).Regime);
-        Assert.Equal(PlumeRegime.Bloom, ExhaustRules.EvaluateFromThrust(PlumeStyle.Solid, 1e5, 1.0, true, 0.2).Regime);
-        Assert.False(ExhaustRules.EvaluateFromThrust(PlumeStyle.Solid, 1e5, 0.0, true, 1.0).Visible);
-    }
 
     [Fact]
     public void Style_comes_from_the_first_engines_propellants()

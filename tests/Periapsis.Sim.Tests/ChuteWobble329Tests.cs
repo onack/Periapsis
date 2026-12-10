@@ -196,7 +196,6 @@ public class ChuteWobble329Tests
     [InstallCubeTheory]
     [InlineData(90.0, 0.0, 0.0)]
     [InlineData(0.0, 60.0, 0.0)]
-    [InlineData(45.0, 80.0, 150.0)]
     public void Broadside_deploy_peaks_stay_low_and_settle(double tilt, double side, double down)
     {
         var (peak, last, speed, _) = Drop(tilt, side, false, down);

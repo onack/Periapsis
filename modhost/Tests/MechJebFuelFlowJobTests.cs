@@ -47,7 +47,7 @@ public sealed class MechJebFuelFlowJobTests : IDisposable
         {
             InstallRoot = root,
             CraftPath = Path.Combine(root, "Ships", "VAB", "Kerbal X.craft"),
-            Data = BootstrapData.Fresh(root, parallel: false),
+            Data = InstallData.Read(root),
             SpawnOnPad = true,
         }).Session!;
         for (var i = 0; i < 10; i++)

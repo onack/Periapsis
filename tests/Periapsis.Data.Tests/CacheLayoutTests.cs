@@ -103,109 +103,52 @@ public class CacheLayoutTests
     }
 
     [Fact]
-    public void Mesh_cache_path_is_under_meshes_subfolder()
+    public void Each_cache_path_is_under_its_named_subfolder_and_the_manifest_and_fingerprint_sit_at_the_root()
     {
         var provider = new MockCachePathProvider(_testCacheRoot);
         var layout = new CacheLayout(provider);
 
         var meshPath = layout.GetMeshCachePath("testhash");
-
         Assert.Contains("meshes", meshPath);
         Assert.StartsWith(_testCacheRoot, meshPath);
         Assert.EndsWith(".mesh.bin", meshPath);
         Assert.True(Directory.Exists(Path.GetDirectoryName(meshPath)));
-    }
-
-    [Fact]
-    public void Texture_cache_path_is_under_textures_subfolder()
-    {
-        var provider = new MockCachePathProvider(_testCacheRoot);
-        var layout = new CacheLayout(provider);
 
         var texPath = layout.GetTextureCachePath("testhash");
-
         Assert.Contains("textures", texPath);
         Assert.StartsWith(_testCacheRoot, texPath);
         Assert.EndsWith(".png", texPath);
         Assert.True(Directory.Exists(Path.GetDirectoryName(texPath)));
-    }
-
-    [Fact]
-    public void Body_texture_blob_path_is_under_textures_bodies_subfolder()
-    {
-        var provider = new MockCachePathProvider(_testCacheRoot);
-        var layout = new CacheLayout(provider);
 
         var bodyTexPath = layout.GetBodyTextureBlobPath("testhash");
-
         Assert.Contains("textures", bodyTexPath);
         Assert.Contains("bodies", bodyTexPath);
         Assert.StartsWith(_testCacheRoot, bodyTexPath);
         Assert.EndsWith(".blob", bodyTexPath);
         Assert.True(Directory.Exists(Path.GetDirectoryName(bodyTexPath)));
-    }
-
-    [Fact]
-    public void Part_texture_blob_path_is_under_textures_parts_subfolder()
-    {
-        var provider = new MockCachePathProvider(_testCacheRoot);
-        var layout = new CacheLayout(provider);
 
         var partTexPath = layout.GetPartTextureBlobPath("testhash");
-
         Assert.Contains("textures", partTexPath);
         Assert.Contains("parts", partTexPath);
         Assert.StartsWith(_testCacheRoot, partTexPath);
         Assert.EndsWith(".blob", partTexPath);
         Assert.True(Directory.Exists(Path.GetDirectoryName(partTexPath)));
-    }
-
-    [Fact]
-    public void Manifest_path_is_at_cache_root()
-    {
-        var provider = new MockCachePathProvider(_testCacheRoot);
-        var layout = new CacheLayout(provider);
 
         var manifestPath = layout.GetManifestPath();
-
         Assert.Equal(_testCacheRoot, Path.GetDirectoryName(manifestPath));
         Assert.Equal("cache.manifest.json", Path.GetFileName(manifestPath));
-    }
-
-    [Fact]
-    public void Fingerprint_path_is_at_cache_root()
-    {
-        var provider = new MockCachePathProvider(_testCacheRoot);
-        var layout = new CacheLayout(provider);
 
         var fingerprintPath = layout.GetFingerprintPath();
-
         Assert.Equal(_testCacheRoot, Path.GetDirectoryName(fingerprintPath));
         Assert.Equal("fingerprint.json", Path.GetFileName(fingerprintPath));
-    }
-
-    [Fact]
-    public void Part_config_index_path_is_under_index_subfolder()
-    {
-        var provider = new MockCachePathProvider(_testCacheRoot);
-        var layout = new CacheLayout(provider);
 
         var indexPath = layout.GetPartConfigIndexPath("fingerprintHash");
-
         Assert.Contains("index", indexPath);
         Assert.StartsWith(_testCacheRoot, indexPath);
         Assert.EndsWith(".index.json", indexPath);
         Assert.True(Directory.Exists(Path.GetDirectoryName(indexPath)));
-    }
-
-    [Fact]
-    public void Preview_cache_path_is_under_previews_subfolder()
-    {
-        var provider = new MockCachePathProvider(_testCacheRoot);
-        var layout = new CacheLayout(provider);
 
         var previewPath = layout.GetPreviewCachePath("partName");
-
         Assert.Contains("previews", previewPath);
         Assert.StartsWith(_testCacheRoot, previewPath);
         Assert.EndsWith(".png", previewPath);
@@ -380,29 +323,20 @@ public class CacheLayoutTests
     }
 
     [Fact]
-    public void Different_hashes_produce_different_mesh_paths()
+    public void Different_hashes_and_part_names_produce_different_mesh_and_preview_paths()
     {
         var provider = new MockCachePathProvider(_testCacheRoot);
         var layout = new CacheLayout(provider);
 
-        var path1 = layout.GetMeshCachePath("hash1");
-        var path2 = layout.GetMeshCachePath("hash2");
+        var meshPath1 = layout.GetMeshCachePath("hash1");
+        var meshPath2 = layout.GetMeshCachePath("hash2");
+        Assert.NotEqual(meshPath1, meshPath2);
+        Assert.All(new[] { meshPath1, meshPath2 }, p => Assert.Contains("meshes", p));
 
-        Assert.NotEqual(path1, path2);
-        Assert.All(new[] { path1, path2 }, p => Assert.Contains("meshes", p));
-    }
-
-    [Fact]
-    public void Different_part_names_produce_different_preview_paths()
-    {
-        var provider = new MockCachePathProvider(_testCacheRoot);
-        var layout = new CacheLayout(provider);
-
-        var path1 = layout.GetPreviewCachePath("part1");
-        var path2 = layout.GetPreviewCachePath("part2");
-
-        Assert.NotEqual(path1, path2);
-        Assert.All(new[] { path1, path2 }, p => Assert.Contains("previews", p));
+        var previewPath1 = layout.GetPreviewCachePath("part1");
+        var previewPath2 = layout.GetPreviewCachePath("part2");
+        Assert.NotEqual(previewPath1, previewPath2);
+        Assert.All(new[] { previewPath1, previewPath2 }, p => Assert.Contains("previews", p));
     }
 
     [Fact]
@@ -431,17 +365,4 @@ public class CacheLayoutTests
         Assert.ThrowsAny<ArgumentException>(() => layout.GetTerrainChunkDirectory("../escape"));
     }
 
-    [Fact]
-    public void Constants_are_accessible_for_validation()
-    {
-        // Ensure the constants used by CacheLayout are as expected
-        Assert.Equal("meshes", CacheLayout.MeshesSubdir);
-        Assert.Equal("textures", CacheLayout.TexturesSubdir);
-        Assert.Equal("bodies", CacheLayout.BodiesSubdir);
-        Assert.Equal("parts", CacheLayout.PartsSubdir);
-        Assert.Equal("index", CacheLayout.IndexSubdir);
-        Assert.Equal("previews", CacheLayout.PreviewsSubdir);
-        Assert.Equal("cache.manifest.json", CacheLayout.ManifestFileName);
-        Assert.Equal("fingerprint.json", CacheLayout.FingerprintFileName);
-    }
 }

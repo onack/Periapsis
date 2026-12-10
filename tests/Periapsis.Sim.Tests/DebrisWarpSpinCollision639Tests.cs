@@ -86,15 +86,11 @@ public sealed class DebrisWarpSpinCollision639Tests
         Assert.Equal(1, session.DestroyDoomedUnloadedVessels(leavingFlight: true));
         Assert.Equal(0, session.VesselCount);
         Assert.Equal(10_000.0, session.ClampWarpRate(10_000.0));
-    }
 
-    [Fact]
-    public void The_controlled_vessels_own_rule_stays_in_the_hub()
-    {
         // A craft (not debris) in the air still refuses a rails rate: the plan 631 rule for the active vessel is untouched.
-        var session = TestCraftHelper.CreateSession(spawnOnPad: false, bodyId: 2, altitudeAboveSurface: 50_000, bodiesConfigText: BodiesText);
-        session.Frozen = true;
-        Assert.Equal(1.0, session.ClampWarpRate(100.0));
+        var craft = TestCraftHelper.CreateSession(spawnOnPad: false, bodyId: 2, altitudeAboveSurface: 50_000, bodiesConfigText: BodiesText);
+        craft.Frozen = true;
+        Assert.Equal(1.0, craft.ClampWarpRate(100.0));
     }
 
     // ---- install-backed fixtures ---------------------------------------------------------------------------------------------

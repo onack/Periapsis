@@ -145,17 +145,14 @@ STRATEGY
     // ---- the format -------------------------------------------------------------------------------------------------------------
 
     [Fact]
-    public void A_balance_is_written_the_same_everywhere()
+    public void A_balance_and_a_change_are_written_the_same_everywhere_and_a_tone_is_its_sign()
     {
         Assert.Equal("1,234,568", CareerFormat.Value(CareerCurrency.Funds, 1234567.8));
         Assert.Equal("7.5", CareerFormat.Value(CareerCurrency.Science, 7.5));
         Assert.Equal("1,234.0", CareerFormat.Value(CareerCurrency.Science, 1234.0));
         Assert.Equal("50", CareerFormat.Value(CareerCurrency.Reputation, 49.6));
-    }
 
-    [Fact]
-    public void A_change_keeps_its_sign_and_a_negligible_one_reads_zero()
-    {
+        // A change keeps its sign and a negligible one reads zero (merged from A_change_keeps_its_sign_and_a_negligible_one_reads_zero).
         Assert.Equal("+1,200", CareerFormat.Delta(CareerCurrency.Funds, 1200.0));
         Assert.Equal("-300", CareerFormat.Delta(CareerCurrency.Funds, -300.0));
         Assert.Equal("+2.5", CareerFormat.Delta(CareerCurrency.Science, 2.5));
@@ -164,11 +161,8 @@ STRATEGY
         Assert.Equal("0", CareerFormat.Delta(CareerCurrency.Funds, 0.3));
         Assert.Equal("0", CareerFormat.Delta(CareerCurrency.Reputation, 0.01));
         Assert.Equal("+1,200 funds", CareerFormat.Amount(CareerCurrency.Funds, 1200.0));
-    }
 
-    [Fact]
-    public void The_tone_of_a_change_is_its_sign()
-    {
+        // The tone of a change is its sign (merged from The_tone_of_a_change_is_its_sign).
         Assert.Equal(CareerTone.Gain, CareerFormat.ToneOf(0.5));
         Assert.Equal(CareerTone.Loss, CareerFormat.ToneOf(-0.5));
         Assert.Equal(CareerTone.Neutral, CareerFormat.ToneOf(0.0));
@@ -178,7 +172,7 @@ STRATEGY
     // ---- what the bar shows by mode -----------------------------------------------------------------------------------------------
 
     [Fact]
-    public void Sandbox_shows_no_career_element_at_all()
+    public void Sandbox_shows_no_career_element_and_science_shows_science_only_while_career_shows_all_three()
     {
         var state = new CareerState { Funds = 5, Science = 6, Reputation = 7 };
         var summary = CareerSummary.Build(GameModeRules.Sandbox, state, null);
@@ -187,25 +181,22 @@ STRATEGY
         Assert.Equal(CareerTrend.Flat, summary.Trend);
         Assert.Equal("", summary.ReputationTip);
         Assert.Same(CareerSummary.None, CareerSummary.Build(GameModeRules.Career, null, null));
-    }
 
-    [Fact]
-    public void Science_shows_science_only_and_career_shows_all_three()
-    {
-        var state = new CareerState { Funds = 25_000, Science = 3.5, Reputation = 12 };
-        var science = CareerSummary.Build(GameModeRules.Science, state, null);
+        // Merged from Science_shows_science_only_and_career_shows_all_three.
+        var science0 = new CareerState { Funds = 25_000, Science = 3.5, Reputation = 12 };
+        var science = CareerSummary.Build(GameModeRules.Science, science0, null);
         Assert.True(science.ShowScience);
         Assert.False(science.ShowFunds);
         Assert.False(science.ShowReputation);
         Assert.Equal(3.5, science.Of(CareerCurrency.Science), 9);
-        var career = CareerSummary.Build(GameModeRules.Career, state, null);
+        var career = CareerSummary.Build(GameModeRules.Career, science0, null);
         Assert.True(career.ShowScience && career.ShowFunds && career.ShowReputation);
         Assert.Equal(25_000.0, career.Of(CareerCurrency.Funds), 9);
         Assert.Equal(12.0, career.Of(CareerCurrency.Reputation), 9);
     }
 
     [Fact]
-    public void Reputation_trend_follows_the_last_change_and_the_tip_lists_the_latest_first()
+    public void Reputation_trend_follows_the_last_change_and_the_tip_lists_the_latest_first_and_is_capped_at_the_latest_lines_of_plan_426()
     {
         var state = new CareerState { Reputation = 10 };
         Assert.Equal(CareerTrend.Flat, CareerSummary.Build(GameModeRules.Career, state, null).Trend);
@@ -219,23 +210,20 @@ STRATEGY
         Assert.Equal("+3  Contract completed  Plant a flag", lines[2]);
         state.ReputationLog.Add(new ReputationLogEntry { Delta = 1.0, Reason = "Progression", Label = "First orbit" });
         Assert.Equal(CareerTrend.Up, CareerSummary.Build(GameModeRules.Career, state, null).Trend);
-    }
 
-    [Fact]
-    public void The_tip_is_capped_at_the_latest_lines_of_plan_426()
-    {
-        var state = new CareerState { Reputation = 0 };
+        // Merged from The_tip_is_capped_at_the_latest_lines_of_plan_426.
+        var capped = new CareerState { Reputation = 0 };
         for (var i = 1; i <= 12; i++)
-            state.ReputationLog.Add(new ReputationLogEntry { Delta = i, Reason = "Cheat", Label = "n" + i });
-        var lines = CareerSummary.Build(GameModeRules.Career, state, null).ReputationTip.Split('\n');
-        Assert.Equal(1 + ReputationTrend.TooltipLines, lines.Length);
-        Assert.Equal("+12  Debug  n12", lines[1]);
+            capped.ReputationLog.Add(new ReputationLogEntry { Delta = i, Reason = "Cheat", Label = "n" + i });
+        var cappedLines = CareerSummary.Build(GameModeRules.Career, capped, null).ReputationTip.Split('\n');
+        Assert.Equal(1 + ReputationTrend.TooltipLines, cappedLines.Length);
+        Assert.Equal("+12  Debug  n12", cappedLines[1]);
     }
 
     // ---- the strategy marker ------------------------------------------------------------------------------------------------------
 
     [Fact]
-    public void The_marker_says_converting_for_a_converter_and_strategy_otherwise()
+    public void The_marker_says_converting_for_a_converter_and_strategy_otherwise_and_no_marker_shows_in_a_mode_without_strategies()
     {
         var (session, state) = Session();
         var none = CareerSummary.Build(GameModeRules.Career, state, session.Strategies);
@@ -251,13 +239,8 @@ STRATEGY
         Assert.True(both.Converting);
         Assert.Equal("CONVERTING x2", both.StrategyCaption);
         Assert.Contains("Conv (50 %)", both.StrategyTip);
-    }
 
-    [Fact]
-    public void A_mode_without_strategies_shows_no_marker_even_with_an_engine_in_force()
-    {
-        var (session, state) = Session();
-        Assert.Null(session.Strategies!.Activate("Plain", 1.0));
+        // Merged from A_mode_without_strategies_shows_no_marker_even_with_an_engine_in_force.
         Assert.False(CareerSummary.Build(GameModeRules.Science, state, session.Strategies).ShowStrategies);
         Assert.False(CareerSummary.Build(GameModeRules.Sandbox, state, session.Strategies).Any);
     }
@@ -268,7 +251,7 @@ STRATEGY
         CareerSummary.Build(GameModeRules.Career, new CareerState { Funds = funds, Science = science, Reputation = reputation }, null);
 
     [Fact]
-    public void The_first_reading_is_no_change_and_a_change_shows_then_fades_then_goes()
+    public void The_first_reading_is_no_change_and_a_change_shows_then_fades_then_goes_and_a_second_change_adds_to_it()
     {
         var tracker = new CareerDeltaTracker();
         tracker.Update(Summary(1000), 0.0);
@@ -283,22 +266,19 @@ STRATEGY
         Assert.NotNull(tracker.Delta(CareerCurrency.Funds));
         tracker.Update(Summary(1500), CareerDeltaTracker.FadeSeconds);
         Assert.Null(tracker.Delta(CareerCurrency.Funds));
-    }
 
-    [Fact]
-    public void A_second_change_while_one_shows_adds_to_it_and_restarts_the_hold()
-    {
-        var tracker = new CareerDeltaTracker();
-        tracker.Update(Summary(1000), 0.0);
-        tracker.Update(Summary(2200), 0.1);
-        tracker.Update(Summary(1900), 3.0);
-        Assert.Equal(900.0, tracker.Delta(CareerCurrency.Funds)!.Value, 9);
-        tracker.Update(Summary(1900), 3.0);
-        Assert.Equal(1.0, tracker.Strength(CareerCurrency.Funds), 9);
+        // Merged from A_second_change_while_one_shows_adds_to_it_and_restarts_the_hold.
+        var second = new CareerDeltaTracker();
+        second.Update(Summary(1000), 0.0);
+        second.Update(Summary(2200), 0.1);
+        second.Update(Summary(1900), 3.0);
+        Assert.Equal(900.0, second.Delta(CareerCurrency.Funds)!.Value, 9);
+        second.Update(Summary(1900), 3.0);
+        Assert.Equal(1.0, second.Strength(CareerCurrency.Funds), 9);
         // A change after the first has expired starts again from zero.
-        tracker.Update(Summary(1900), 3.0);
-        tracker.Update(Summary(1800), 0.1);
-        Assert.Equal(-100.0, tracker.Delta(CareerCurrency.Funds)!.Value, 9);
+        second.Update(Summary(1900), 3.0);
+        second.Update(Summary(1800), 0.1);
+        Assert.Equal(-100.0, second.Delta(CareerCurrency.Funds)!.Value, 9);
     }
 
     [Fact]
@@ -334,7 +314,7 @@ STRATEGY
     // ---- the toasts ---------------------------------------------------------------------------------------------------------------
 
     [Fact]
-    public void A_toast_qualifies_by_mode_category_and_request()
+    public void A_toast_qualifies_by_mode_category_and_request_and_is_the_title_and_the_first_line_of_the_body_cut_to_length()
     {
         Assert.False(CareerToasts.Qualifies(GameModeRules.Sandbox, MessageCategory.Contract, MessageSeverity.Good, true));
         Assert.True(CareerToasts.Qualifies(GameModeRules.Career, MessageCategory.Contract, MessageSeverity.Info, false));
@@ -343,11 +323,8 @@ STRATEGY
         Assert.False(CareerToasts.Qualifies(GameModeRules.Career, MessageCategory.Vessel, MessageSeverity.Good, false));
         Assert.True(CareerToasts.Qualifies(GameModeRules.Career, MessageCategory.Vessel, MessageSeverity.Good, true));
         Assert.True(CareerToasts.Qualifies(GameModeRules.Science, MessageCategory.Science, MessageSeverity.Good, false));
-    }
 
-    [Fact]
-    public void A_toast_is_the_title_and_the_first_line_of_the_body_cut_to_length()
-    {
+        // Merged from A_toast_is_the_title_and_the_first_line_of_the_body_cut_to_length.
         Assert.Equal("Contract Complete - Reach 70 km.", CareerToasts.Make(MessageSeverity.Good, "Contract Complete", "Reach 70 km.\nSecond line.").Text);
         Assert.Equal("Funds recovered", CareerToasts.Make(MessageSeverity.Good, "Funds recovered", "").Text);
         var cut = CareerToasts.Make(MessageSeverity.Warning, "T", new string('x', 300)).Text;
@@ -373,18 +350,15 @@ STRATEGY
         sandbox.PostMessage(MessageCategory.Contract, MessageSeverity.Good, "Contract Complete", "Paid.", toast: true);
         Assert.Empty(sandbox.TakeCareerToasts());
         Assert.Equal(1, sandbox.Messages.Count);
-    }
 
-    [Fact]
-    public void An_unread_queue_keeps_the_latest_few_toasts()
-    {
-        var (career, _) = Session();
+        // An unread queue keeps the latest few toasts (merged from An_unread_queue_keeps_the_latest_few_toasts).
+        var (queue, _) = Session();
         for (var i = 0; i < 20; i++)
-            career.PostMessage(MessageCategory.Contract, MessageSeverity.Info, "Offer " + i);
-        var toasts = career.TakeCareerToasts();
-        Assert.Equal(8, toasts.Count);
-        Assert.Equal("Offer 19", toasts[^1].Text);
-        Assert.Equal("Offer 12", toasts[0].Text);
+            queue.PostMessage(MessageCategory.Contract, MessageSeverity.Info, "Offer " + i);
+        var kept = queue.TakeCareerToasts();
+        Assert.Equal(8, kept.Count);
+        Assert.Equal("Offer 19", kept[^1].Text);
+        Assert.Equal("Offer 12", kept[0].Text);
     }
 
     [Fact]

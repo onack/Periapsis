@@ -355,59 +355,58 @@ public class Contracts426Tests
         }
     }
 
+    /// <summary>A station's request row (a resource, a crew trait or a part) is met only by that thing aboard the same station: the fuel of another vessel does not help, liquid fuel alone is not enough (plan 752), a person of the trait and the part on the station are.</summary>
     [Fact]
-    public void A_resource_request_needs_the_amount_aboard_the_same_vessel_as_the_station()
+    public void A_station_request_is_met_only_by_its_resource_crew_or_part_aboard_the_same_station()
     {
-        var f = Fixture(7, t => t.BuildRequestChance = 1.0, Reached);
-        var c = f.Offer(ContractTypes.Station, x => x.Prestige == ContractPrestige.Trivial && x.Parameters[1].Kind == ParameterKind.HasResource);
-        Assert.NotNull(c);
-        f.Accept(c!);
-        var build = c!.Parameters[0];
-        var capabilities = build.Capabilities.ToArray();
-        VesselObservation Station(double fuel, double oxidizer = 1100.0, string name = "Alpha") =>
-            Obs(name, "Home", ContractSituation.Orbiting, 200_000, "Station", build.Count!.Value, capabilities, resources: new Dictionary<string, double> { ["LiquidFuel"] = fuel, ["Oxidizer"] = oxidizer });
-        f.Engine.Observe(f.Ut, new[] { Station(899.0) });
-        Assert.Equal(ContractState.Active, c.State);
-        // The fuel on another vessel does not help.
-        f.Engine.Observe(f.Ut, new[] { Station(0.0), Obs("Tanker", "Home", ContractSituation.Orbiting, 200_000, resources: new Dictionary<string, double> { ["LiquidFuel"] = 9000.0 }) });
-        Assert.Equal(ContractState.Active, c.State);
-        f.Engine.Observe(f.Ut, new[] { Station(900.0, 0.0) });
-        Assert.Equal(ContractState.Active, c.State); // liquid fuel alone is not enough (plan 752)
-        f.Engine.Observe(f.Ut, new[] { Station(900.0, 1099.0) });
-        Assert.Equal(ContractState.Active, c.State);
-        f.Engine.Observe(f.Ut, new[] { Station(900.0, 1100.0) });
-        Assert.Equal(ContractState.Completed, c.State);
-        Assert.All(c.Parameters, p => Assert.Equal(ParameterState.Complete, p.State));
-    }
+        {
+            var f = Fixture(7, t => t.BuildRequestChance = 1.0, Reached);
+            var c = f.Offer(ContractTypes.Station, x => x.Prestige == ContractPrestige.Trivial && x.Parameters[1].Kind == ParameterKind.HasResource);
+            Assert.NotNull(c);
+            f.Accept(c!);
+            var build = c!.Parameters[0];
+            var capabilities = build.Capabilities.ToArray();
+            VesselObservation Station(double fuel, double oxidizer = 1100.0, string name = "Alpha") =>
+                Obs(name, "Home", ContractSituation.Orbiting, 200_000, "Station", build.Count!.Value, capabilities, resources: new Dictionary<string, double> { ["LiquidFuel"] = fuel, ["Oxidizer"] = oxidizer });
+            f.Engine.Observe(f.Ut, new[] { Station(899.0) });
+            Assert.Equal(ContractState.Active, c.State);
+            // The fuel on another vessel does not help.
+            f.Engine.Observe(f.Ut, new[] { Station(0.0), Obs("Tanker", "Home", ContractSituation.Orbiting, 200_000, resources: new Dictionary<string, double> { ["LiquidFuel"] = 9000.0 }) });
+            Assert.Equal(ContractState.Active, c.State);
+            f.Engine.Observe(f.Ut, new[] { Station(900.0, 0.0) });
+            Assert.Equal(ContractState.Active, c.State); // liquid fuel alone is not enough (plan 752)
+            f.Engine.Observe(f.Ut, new[] { Station(900.0, 1099.0) });
+            Assert.Equal(ContractState.Active, c.State);
+            f.Engine.Observe(f.Ut, new[] { Station(900.0, 1100.0) });
+            Assert.Equal(ContractState.Completed, c.State);
+            Assert.All(c.Parameters, p => Assert.Equal(ParameterState.Complete, p.State));
+        }
 
-    [Fact]
-    public void A_crew_request_needs_a_person_of_the_trait_aboard()
-    {
-        var f = Fixture(7, t => t.BuildRequestChance = 1.0, Reached);
-        var c = f.Offer(ContractTypes.Station, x => x.Prestige == ContractPrestige.Trivial && x.Parameters[1].Kind == ParameterKind.HasCrewTrait);
-        Assert.NotNull(c);
-        f.Accept(c!);
-        var build = c!.Parameters[0];
-        var capabilities = build.Capabilities.ToArray();
-        f.Engine.Observe(f.Ut, new[] { Obs("Alpha", "Home", ContractSituation.Orbiting, 200_000, "Station", build.Count!.Value, capabilities, crew: new[] { "A" }, traits: new[] { "Engineer" }) });
-        Assert.Equal(ContractState.Active, c.State);
-        f.Engine.Observe(f.Ut, new[] { Obs("Alpha", "Home", ContractSituation.Orbiting, 200_000, "Station", build.Count.Value, capabilities, crew: new[] { "A", "B" }, traits: new[] { "Engineer", "Pilot" }) });
-        Assert.Equal(ContractState.Completed, c.State);
-    }
+        {
+            var f = Fixture(7, t => t.BuildRequestChance = 1.0, Reached);
+            var c = f.Offer(ContractTypes.Station, x => x.Prestige == ContractPrestige.Trivial && x.Parameters[1].Kind == ParameterKind.HasCrewTrait);
+            Assert.NotNull(c);
+            f.Accept(c!);
+            var build = c!.Parameters[0];
+            var capabilities = build.Capabilities.ToArray();
+            f.Engine.Observe(f.Ut, new[] { Obs("Alpha", "Home", ContractSituation.Orbiting, 200_000, "Station", build.Count!.Value, capabilities, crew: new[] { "A" }, traits: new[] { "Engineer" }) });
+            Assert.Equal(ContractState.Active, c.State);
+            f.Engine.Observe(f.Ut, new[] { Obs("Alpha", "Home", ContractSituation.Orbiting, 200_000, "Station", build.Count.Value, capabilities, crew: new[] { "A", "B" }, traits: new[] { "Engineer", "Pilot" }) });
+            Assert.Equal(ContractState.Completed, c.State);
+        }
 
-    [Fact]
-    public void A_part_request_needs_the_part_on_the_station()
-    {
-        var f = Fixture(7, t => t.BuildRequestChance = 1.0, Reached);
-        var c = f.Offer(ContractTypes.Station, x => x.Prestige == ContractPrestige.Trivial && x.Parameters[1].Kind == ParameterKind.HasPart);
-        Assert.NotNull(c);
-        f.Accept(c!);
-        var build = c!.Parameters[0];
-        var capabilities = build.Capabilities.ToArray();
-        f.Engine.Observe(f.Ut, new[] { Obs("Alpha", "Home", ContractSituation.Orbiting, 200_000, "Station", build.Count!.Value, capabilities) });
-        Assert.Equal(ContractState.Active, c.State);
-        f.Engine.Observe(f.Ut, new[] { Obs("Alpha", "Home", ContractSituation.Orbiting, 200_000, "Station", build.Count.Value, capabilities, parts: new[] { new PartRef("p1", "cupola") }) });
-        Assert.Equal(ContractState.Completed, c.State);
+        {
+            var f = Fixture(7, t => t.BuildRequestChance = 1.0, Reached);
+            var c = f.Offer(ContractTypes.Station, x => x.Prestige == ContractPrestige.Trivial && x.Parameters[1].Kind == ParameterKind.HasPart);
+            Assert.NotNull(c);
+            f.Accept(c!);
+            var build = c!.Parameters[0];
+            var capabilities = build.Capabilities.ToArray();
+            f.Engine.Observe(f.Ut, new[] { Obs("Alpha", "Home", ContractSituation.Orbiting, 200_000, "Station", build.Count!.Value, capabilities) });
+            Assert.Equal(ContractState.Active, c.State);
+            f.Engine.Observe(f.Ut, new[] { Obs("Alpha", "Home", ContractSituation.Orbiting, 200_000, "Station", build.Count.Value, capabilities, parts: new[] { new PartRef("p1", "cupola") }) });
+            Assert.Equal(ContractState.Completed, c.State);
+        }
     }
 
     // ---- tour -------------------------------------------------------------------------------------------------------------------------

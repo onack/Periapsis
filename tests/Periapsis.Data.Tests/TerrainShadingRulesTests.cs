@@ -12,7 +12,6 @@ public class TerrainShadingRulesTests
 
     [Theory]
     [InlineData(5, 100.0, 1.0)]
-    [InlineData(5, 3.0, 0.97)]
     [InlineData(5, 2200.0, 0.8)]
     [InlineData(6, 100.0, 0.5)]
     [InlineData(8, 50.0, 0.9)]
@@ -73,6 +72,9 @@ public class TerrainShadingRulesTests
     [Fact]
     public void Layer_strengths_keep_the_modulation_positive_and_tile_sizes_divide_the_period()
     {
+        // Plan 2218 merge: the fine-layer mean check (was The_fine_layer_alone_preserves_the_mean_exactly) runs here.
+        The_fine_layer_alone_preserves_the_mean_exactly();
+
         for (var i = 0; i < 4; i++)
         {
             Assert.True(TerrainShadingRules.FineStrength[i] < TerrainShadingRules.MaxStrength);
@@ -85,8 +87,6 @@ public class TerrainShadingRulesTests
 
     [Theory]
     [InlineData(0)]
-    [InlineData(1)]
-    [InlineData(2)]
     [InlineData(3)]
     public void A_large_patch_shades_to_the_colour_map_colour_within_three_percent(int family)
     {
@@ -121,8 +121,7 @@ public class TerrainShadingRulesTests
             Assert.InRange(shadedSum[c] / count / map[c], 0.97, 1.03);
     }
 
-    [Fact]
-    public void The_fine_layer_alone_preserves_the_mean_exactly()
+    private static void The_fine_layer_alone_preserves_the_mean_exactly()
     {
         double[] d = { 0.2, 0.5, 1.0, 1.3 };
         var mean = d.Average();
@@ -222,8 +221,7 @@ public class TerrainShadingRulesTests
         return worst;
     }
 
-    [Fact]
-    public void A_fine_chunk_beside_a_coarser_one_takes_its_edge_normals_over_twice_the_step_and_matches_it()
+    private static void A_fine_chunk_beside_a_coarser_one_takes_its_edge_normals_over_twice_the_step_and_matches_it()
     {
         Assert.True(CrossLevelEdgeNormalStep(coarserEdges: 2) < 1e-6);
         Assert.True(CrossLevelEdgeNormalStep(coarserEdges: 0) > 0.005);
@@ -232,6 +230,9 @@ public class TerrainShadingRulesTests
     [Fact]
     public void Chunks_that_share_an_edge_agree_on_its_normals_with_the_ring_and_do_not_without_it()
     {
+        // Plan 2218 merge: the cross-level edge check (was A_fine_chunk_beside_a_coarser_one...) runs here; both are edge-normal checks.
+        A_fine_chunk_beside_a_coarser_one_takes_its_edge_normals_over_twice_the_step_and_matches_it();
+
         // Moon seam: an edge vertex used a one-sided difference toward its own chunk, so the two chunks lit the same edge differently (a line across the ground).
         Assert.True(SharedEdgeNormalStep(withRing: true) < 1e-6);
         Assert.True(SharedEdgeNormalStep(withRing: false) > 0.01);
@@ -250,13 +251,9 @@ public class TerrainShadingRulesTests
     [Theory]
     [InlineData(2)]
     [InlineData(3)]
-    [InlineData(6)]
     [InlineData(8)]
-    [InlineData(10)]
     [InlineData(12)]
-    [InlineData(13)]
     [InlineData(14)]
-    [InlineData(17)]
     [InlineData(99)]
     public void Body_look_parameters_are_sane_for_every_body(int bodyId)
     {

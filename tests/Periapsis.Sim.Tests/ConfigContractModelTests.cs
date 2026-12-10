@@ -127,17 +127,14 @@ CONTRACT_TYPE
         var reach = set.Find("Tours_Moons")!.Parameters.Single().Of(ConfigNodeKind.Parameter).Single();
         Assert.Equal(body.Radius / 2.0, Assert.IsType<double>(results.Single(r => r.Node == reach && r.Entry.Key == "maxAltitude").Value));
         Assert.Equal(7.0, Assert.IsType<double>(results.Single(r => r.Node == reach && r.Entry.Key == "maxSpeed").Value), 3);
-    }
 
-    [Fact]
-    public void Expression_behaviours_and_requirements_read_the_store_by_bare_name()
-    {
-        var set = Load(Text);
-        var world = ConfigWorld.Fake();
-        world.Store["TouristCount"] = 5.0;
-        var results = Evaluator(set, "Tours_Moons", world).EvaluateAll();
-        Assert.Equal(true, results.Single(r => r.Entry.Key == "expression").Value);
-        Assert.Equal(8.0, Assert.IsType<double>(results.Single(r => r.Entry.Key == "TouristCount").Value));
+        // Expression behaviours and requirements read the store by bare name (merged from
+        // Expression_behaviours_and_requirements_read_the_store_by_bare_name).
+        var storeWorld = ConfigWorld.Fake();
+        storeWorld.Store["TouristCount"] = 5.0;
+        var withStore = Evaluator(set, "Tours_Moons", storeWorld).EvaluateAll();
+        Assert.Equal(true, withStore.Single(r => r.Entry.Key == "expression").Value);
+        Assert.Equal(8.0, Assert.IsType<double>(withStore.Single(r => r.Entry.Key == "TouristCount").Value));
     }
 
     [Fact]

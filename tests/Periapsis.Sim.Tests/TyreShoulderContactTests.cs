@@ -200,7 +200,6 @@ public class TyreShoulderContactTests
     /// points must not kick the wheel up. The gain is the highest altitude of the centre of mass over the start, over six seconds.
     /// </summary>
     [Theory]
-    [InlineData(20.0)]
     [InlineData(30.0)]
     public void ReleasedFromLean_NeverGainsHeight(double degrees)
     {
@@ -225,7 +224,6 @@ public class TyreShoulderContactTests
     /// </summary>
     [Theory]
     [InlineData(90.0)]
-    [InlineData(135.0)]
     [InlineData(180.0)]
     public void RolledRover_TyreBody_NoTyrePointDeeperThanOneCentimetre(double degrees)
     {

@@ -29,6 +29,11 @@ public class WheelColliderSpecTests
         Assert.Equal(0.055, spec.SuspensionDistanceMetres, 6);
         Assert.Equal(WheelKind.Motorized, spec.Kind);
         Assert.Equal((0.0, -1.0, 0.0), spec.SuspensionAxisLocal);
+
+        // A missing radius or travel takes the fallbacks.
+        var fallback = WheelColliderSpec.Build("w", Collider(radius: 0f, travel: 0f), (0, -1, 0));
+        Assert.Equal(0.5, fallback.RadiusMetres, 6);
+        Assert.Equal(WheelColliderSpec.FallbackTravelMetres, fallback.SuspensionDistanceMetres, 6);
     }
 
     [Fact]
@@ -48,13 +53,5 @@ public class WheelColliderSpecTests
     {
         var plain = Node("plain", Identity, new[] { Node("child", Identity, Array.Empty<ObjectNode>()) });
         Assert.False(WheelColliderSpec.TryFind(new[] { plain }, out _, out _, out _));
-    }
-
-    [Fact]
-    public void A_missing_radius_or_travel_takes_the_fallbacks()
-    {
-        var spec = WheelColliderSpec.Build("w", Collider(radius: 0f, travel: 0f), (0, -1, 0));
-        Assert.Equal(0.5, spec.RadiusMetres, 6);
-        Assert.Equal(WheelColliderSpec.FallbackTravelMetres, spec.SuspensionDistanceMetres, 6);
     }
 }

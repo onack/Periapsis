@@ -89,13 +89,10 @@ public class MuParticleTailTests
         Assert.True(res.ByteExact, res.Error);
         Assert.Equal(1, res.ParticleEmitterCount);
         Assert.Equal(1, res.MaterialCount);
-    }
 
-    [Fact]
-    public void Emitter_followed_by_close_marker_is_byte_exact()
-    {
-        using var ms = new MemoryStream();
-        using (var w = new BinaryWriter(ms, Encoding.ASCII, leaveOpen: true))
+        // The same emitter followed by a close marker is byte-exact too.
+        using var closed = new MemoryStream();
+        using (var w = new BinaryWriter(closed, Encoding.ASCII, leaveOpen: true))
         {
             Header(w);
             ObjectStart(w, "root");
@@ -104,9 +101,9 @@ public class MuParticleTailTests
             Tables(w);
         }
 
-        var res = MuReader.Read(ms.ToArray());
-        Assert.True(res.ByteExact, res.Error);
-        Assert.Equal(1, res.ParticleEmitterCount);
+        var closedRes = MuReader.Read(closed.ToArray());
+        Assert.True(closedRes.ByteExact, closedRes.Error);
+        Assert.Equal(1, closedRes.ParticleEmitterCount);
     }
 
     [Fact]
@@ -211,13 +208,10 @@ public class MuParticleTailTests
         var res = MuReader.Read(ms.ToArray());
         Assert.True(res.ByteExact, res.Error);
         Assert.Equal(401, res.ObjectCount);
-    }
 
-    [Fact]
-    public void A_genuinely_deep_tree_still_reads_within_the_limit()
-    {
-        using var ms = new MemoryStream();
-        using (var w = new BinaryWriter(ms, Encoding.ASCII, leaveOpen: true))
+        // A genuinely deep tree (100 nested objects) still reads within the limit.
+        using var deep = new MemoryStream();
+        using (var w = new BinaryWriter(deep, Encoding.ASCII, leaveOpen: true))
         {
             Header(w);
             ObjectStart(w, "root");
@@ -231,8 +225,8 @@ public class MuParticleTailTests
             Tables(w);
         }
 
-        var res = MuReader.Read(ms.ToArray());
-        Assert.True(res.ByteExact, res.Error);
-        Assert.Equal(101, res.ObjectCount);
+        var deepRes = MuReader.Read(deep.ToArray());
+        Assert.True(deepRes.ByteExact, deepRes.Error);
+        Assert.Equal(101, deepRes.ObjectCount);
     }
 }

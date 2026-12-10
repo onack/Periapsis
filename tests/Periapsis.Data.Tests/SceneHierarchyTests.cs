@@ -52,13 +52,21 @@ public class SceneHierarchyTests
     /// Exact figures (48,861 of 48,884, 23 exceptions) are corpus-specific.
     /// </summary>
     [InstallFact]
-    public void Reciprocity_H1()
+    public void Hierarchy_reciprocity_tier_roots_and_oracles()
     {
+        // Plan 2218 merge: the three checks below share one open file and one hierarchy (each used to build its own).
         var path = SharedAssets9Path();
         Assert.NotNull(path);
 
         using var sf = SerializedFile.Open(path);
         var hierarchy = SceneHierarchy.Build(sf);
+        AssertReciprocity(hierarchy);
+        AssertTierPrefabRoots(hierarchy);
+        AssertOracles(hierarchy);
+    }
+
+    private static void AssertReciprocity(SceneHierarchy hierarchy)
+    {
 
         int checked_ = 0;
         int agreed = 0;
@@ -97,14 +105,8 @@ public class SceneHierarchyTests
     /// Tier-prefab roots found by name pattern (docs/17 §5.2).
     /// Exact count (33) is corpus-specific.
     /// </summary>
-    [InstallFact]
-    public void TierPrefabRoots_ByNamePattern()
+    private static void AssertTierPrefabRoots(SceneHierarchy hierarchy)
     {
-        var path = SharedAssets9Path();
-        Assert.NotNull(path);
-
-        using var sf = SerializedFile.Open(path);
-        var hierarchy = SceneHierarchy.Build(sf);
 
         var tierPattern = new Regex(@"(Level[0-9]+$|_lvl[0-9]+$)", RegexOptions.Compiled);
 
@@ -128,14 +130,8 @@ public class SceneHierarchyTests
     /// H3: Invertibility — composed world position inverted through parent's world TRS returns stored local TRS.
     /// H4: Scale is actually applied.
     /// </summary>
-    [InstallFact]
-    public void HierarchyOracles_H2H3H4()
+    private static void AssertOracles(SceneHierarchy hierarchy)
     {
-        var path = SharedAssets9Path();
-        Assert.NotNull(path);
-
-        using var sf = SerializedFile.Open(path);
-        var hierarchy = SceneHierarchy.Build(sf);
 
         var tierPattern = new Regex(@"(Level[0-9]+$|_lvl[0-9]+$)", RegexOptions.Compiled);
 

@@ -326,47 +326,23 @@ public class GrappleCapture606Tests
     // ── In a flight ──
 
     [Fact]
-    public void An_armed_claw_that_touches_another_vessel_latches_onto_it()
+    public void A_shielded_claw_does_not_latch_and_a_claw_hit_faster_than_its_capture_speed_bounces_instead()
     {
-        var s = CreateSession("1");
-        var claw = ClawId(s);
-        Assert.True(AnimateGenericDeploy.IsArmed(s.DeployStateOf(s.World.Vessels[P], claw)));
-        AddProbe(s, AheadOfClaw, Vec3.Zero);
+        var shielded = CreateSession("0");
+        var shieldedClaw = ClawId(shielded);
+        Assert.False(AnimateGenericDeploy.IsArmed(shielded.DeployStateOf(shielded.World.Vessels[P], shieldedClaw)));
+        AddProbe(shielded, AheadOfClaw, Vec3.Zero);
+        Run(shielded, 40);
+        Assert.Equal(2, shielded.World.Vessels.Count);
+        Assert.Equal(0, shielded.GrappleLatchCount);
+        Assert.False(shielded.IsGrappleLatched(P, shieldedClaw));
 
-        Run(s, 40);
-
-        var v = Assert.Single(s.World.Vessels);
-        Assert.Equal(1, s.GrappleLatchCount);
-        Assert.NotNull(GrappleCapture.LatchCutId(v.AssemblyParts, v.DockedNames, claw));
-        Assert.True(s.IsGrappleLatched(P, claw));
-        Assert.Contains(v.AssemblyParts!, p => p.PartInstanceId == "probe_root");
-    }
-
-    [Fact]
-    public void A_shielded_claw_does_not_latch()
-    {
-        var s = CreateSession("0");
-        var claw = ClawId(s);
-        Assert.False(AnimateGenericDeploy.IsArmed(s.DeployStateOf(s.World.Vessels[P], claw)));
-        AddProbe(s, AheadOfClaw, Vec3.Zero);
-
-        Run(s, 40);
-
-        Assert.Equal(2, s.World.Vessels.Count);
-        Assert.Equal(0, s.GrappleLatchCount);
-        Assert.False(s.IsGrappleLatched(P, claw));
-    }
-
-    [Fact]
-    public void A_claw_hit_faster_than_its_capture_speed_bounces_instead_of_latching()
-    {
-        var s = CreateSession("1");
-        AddProbe(s, AheadOfClaw, new Vec3(0, 0, -3.0)); // 3 m/s into the claw; the stock limit is 1 m/s
-
-        Run(s, 40);
-
-        Assert.Equal(2, s.World.Vessels.Count);
-        Assert.Equal(0, s.GrappleLatchCount);
+        // Armed, but the probe comes in at 3 m/s; the stock limit is 1 m/s, so it bounces.
+        var fast = CreateSession("1");
+        AddProbe(fast, AheadOfClaw, new Vec3(0, 0, -3.0));
+        Run(fast, 40);
+        Assert.Equal(2, fast.World.Vessels.Count);
+        Assert.Equal(0, fast.GrappleLatchCount);
     }
 
     [Fact]
@@ -379,8 +355,13 @@ public class GrappleCapture606Tests
         Assert.True(before.Single(a => a.ActionId == DemoFreePlaySession.ActionGrappleDecouple).Enabled);
         Assert.Equal("Free pivot", before.Single(a => a.ActionId == DemoFreePlaySession.ActionGrappleFreePivot).Label);
 
+        Assert.True(AnimateGenericDeploy.IsArmed(s.DeployStateOf(s.World.Vessels[P], claw)));
         AddProbe(s, AheadOfClaw, Vec3.Zero);
         Run(s, 40);
+        var joined = Assert.Single(s.World.Vessels);
+        Assert.Equal(1, s.GrappleLatchCount);
+        Assert.NotNull(GrappleCapture.LatchCutId(joined.AssemblyParts, joined.DockedNames, claw));
+        Assert.Contains(joined.AssemblyParts!, p => p.PartInstanceId == "probe_root");
         Assert.True(s.IsGrappleLatched(P, claw));
         Assert.True(s.GetAvailableActions(P, claw).Single(a => a.ActionId == DemoFreePlaySession.ActionGrappleRelease).Enabled);
 

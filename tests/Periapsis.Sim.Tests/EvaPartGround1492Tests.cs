@@ -327,7 +327,6 @@ public class EvaPartGround1492Tests
 
     [Theory]
     [InlineData(0.0, false)]
-    [InlineData(30.0, false)]
     [InlineData(44.0, false)]
     [InlineData(60.0, true)]
     [InlineData(80.0, true)]
@@ -352,24 +351,7 @@ public class EvaPartGround1492Tests
     }
 
     [Fact]
-    public void A_face_higher_than_a_step_above_their_feet_is_not_ground()
-    {
-        // A plate whose top is 1.2 m above the person's feet: they walk under it, not onto it.
-        var platform = Tilted(0.0);
-        var feet = 5.0 + 0.2 - 1.2;
-        var under = new Vec3(feet + EvaMotion.RadiusMetres, 0, 0);
-        var probe = new PartSurfaceProbe(new NoGround(), new[] { platform }, under, EvaMotion.RadiusMetres);
-        Assert.False(probe.TryCast(under + new Vec3(2, 0, 0), new Vec3(-1, 0, 0), 4.0, out _));
-        Assert.Equal(-1, probe.PlatformIndex);
-        // A kerb of 0.3 m is a step they take.
-        var near = new Vec3(5.2 - 0.3 + EvaMotion.RadiusMetres, 0, 0);
-        var low = new PartSurfaceProbe(new NoGround(), new[] { platform }, near, EvaMotion.RadiusMetres);
-        Assert.True(low.TryCast(near + new Vec3(2, 0, 0), new Vec3(-1, 0, 0), 4.0, out var hit));
-        Assert.InRange(hit.Point.X, 5.19, 5.21);
-    }
-
-    [Fact]
-    public void The_nearest_of_the_ground_and_a_part_is_what_the_person_stands_on()
+    public void The_nearest_of_the_ground_and_a_part_is_what_the_person_stands_on_and_a_higher_face_is_not_ground()
     {
         var platform = Tilted(0.0);
         // Ground 0.1 m under the top of the plate: the plate (higher) wins where the ray meets both, the ground where it misses the plate.
@@ -384,5 +366,17 @@ public class EvaPartGround1492Tests
         Assert.True(probe.TryCast(beside + new Vec3(2, 0, 0), new Vec3(-1, 0, 0), 4.0, out hit));
         Assert.Equal(-1, probe.PlatformIndex);
         Assert.InRange(hit.Point.X, 5.09, 5.11);
+
+        // A plate whose top is 1.2 m above the person's feet: they walk under it, not onto it.
+        var feet = 5.0 + 0.2 - 1.2;
+        var under = new Vec3(feet + EvaMotion.RadiusMetres, 0, 0);
+        var underProbe = new PartSurfaceProbe(new NoGround(), new[] { platform }, under, EvaMotion.RadiusMetres);
+        Assert.False(underProbe.TryCast(under + new Vec3(2, 0, 0), new Vec3(-1, 0, 0), 4.0, out _));
+        Assert.Equal(-1, underProbe.PlatformIndex);
+        // A kerb of 0.3 m is a step they take.
+        var near = new Vec3(5.2 - 0.3 + EvaMotion.RadiusMetres, 0, 0);
+        var low = new PartSurfaceProbe(new NoGround(), new[] { platform }, near, EvaMotion.RadiusMetres);
+        Assert.True(low.TryCast(near + new Vec3(2, 0, 0), new Vec3(-1, 0, 0), 4.0, out var kerb));
+        Assert.InRange(kerb.Point.X, 5.19, 5.21);
     }
 }

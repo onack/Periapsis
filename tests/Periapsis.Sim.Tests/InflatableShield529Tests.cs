@@ -31,13 +31,8 @@ public class InflatableShield529Tests
         var id = draft.PlaceRoot(def.Name);
         var model = PartWindowModel.BuildEditor(draft, id, def, "Shield");
         Assert.Equal("Closed at launch", model.Deploy!.Value.Label);
-    }
 
-    [InstallFact]
-    public void A_craft_with_no_saved_animTime_launches_the_shield_deflated()
-    {
-        var cat = Catalogue();
-        Assert.NotNull(cat);
+        // A craft with no saved animTime launches the shield deflated.
         var craft = CraftDocument.Parse("ship = S\nversion = t\ntype = VAB\nPART\n{\n    part = InflatableHeatShield_1\n    pos = 0,0,0\n    rot = 0,0,0,1\n}\n");
         var assembly = CraftAssembly.Build(craft, cat);
         var states = CraftDeployStates.ForLaunch(craft, assembly.Parts, cat.ByName);

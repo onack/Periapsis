@@ -19,6 +19,9 @@ public class ConfigWriterRoundTripTests
         Assert.True(reparsed.Success, string.Join("; ", reparsed.Diagnostics));
         Assert.True(ConfigTreeEquality.Equals(original, reparsed.File),
             "Structural tree equality failed after write → parse.");
+        // The writer emits balanced braces only.
+        Assert.Equal(written.Count(c => c == '{'), written.Count(c => c == '}'));
+        Assert.True(written.Count(c => c == '{') > 0);
     }
 
     [Fact]
@@ -40,6 +43,10 @@ public class ConfigWriterRoundTripTests
 
         var bytes = Encoding.UTF8.GetBytes(text);
         Assert.False(bytes.Length >= 3 && bytes[0] == 0xEF && bytes[1] == 0xBB && bytes[2] == 0xBF);
+
+        // Booleans are written in title case, as the install's files are.
+        Assert.Equal("True", ConfigWriter.FormatBool(true));
+        Assert.Equal("False", ConfigWriter.FormatBool(false));
     }
 
     [Fact]
@@ -130,24 +137,6 @@ public class ConfigWriterRoundTripTests
         var reparsed = ConfigParser.Parse(written);
         Assert.True(reparsed.Success, string.Join("; ", reparsed.Diagnostics));
         Assert.True(ConfigTreeEquality.Equals(file, reparsed.File));
-    }
-
-    [Fact]
-    public void W7_writer_emits_balanced_braces_only()
-    {
-        var file = BuildSampleTree();
-        var written = ConfigWriter.WriteToString(file);
-        var open = written.Count(c => c == '{');
-        var close = written.Count(c => c == '}');
-        Assert.Equal(open, close);
-        Assert.True(open > 0);
-    }
-
-    [Fact]
-    public void FormatBool_is_title_case()
-    {
-        Assert.Equal("True", ConfigWriter.FormatBool(true));
-        Assert.Equal("False", ConfigWriter.FormatBool(false));
     }
 
     private static ConfigFile BuildSampleTree()

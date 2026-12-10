@@ -64,21 +64,30 @@ public class PlaneAssistEnvelopeTests
     [InstallFact, Trait("Tier", "Slow")]
     public void Envelope_table_our_aero()
     {
-        var s = Plane355.Make();
-        if (s is null) return;
-        s.StabilityAssistEnabled = true;
-        s.SetControls(new Periapsis.Sim.Physics.FlightControls(0.5, s.CurrentControls.Attitude, 0, 0, 0, StageRequested: true));
-        s.Step(1.0 / 60);
-        var worst = 0.0;
-        foreach (var alt in Altitudes)
+        if (Plane355.Make() is null) return;
+        // Plan 2218: one plane per altitude, the four flown side by side (a point sets its own state, so the rows do not depend on each other).
+        var rows = new List<string>[Altitudes.Length];
+        var worstByAltitude = new double[Altitudes.Length];
+        Parallel.For(0, Altitudes.Length, new ParallelOptions { MaxDegreeOfParallelism = 4 }, a =>
+        {
+            var s = Plane355.Make()!;
+            s.StabilityAssistEnabled = true;
+            s.SetControls(new Periapsis.Sim.Physics.FlightControls(0.5, s.CurrentControls.Attitude, 0, 0, 0, StageRequested: true));
+            s.Step(1.0 / 60);
+            var alt = Altitudes[a];
+            rows[a] = new List<string>();
             foreach (var v in Speeds)
                 foreach (var taps in new[] { 3, 0 })
                 {
                     var late = FlyPoint(s, alt, v, taps, 20 + (taps == 0 ? 6 : 0), out var during, out var early);
-                    _out.WriteLine(string.Format(Ci, "alt {0,5} v {1,3} taps {2}: during {3,6:F1} | 0-3 s after p{4,6:F1} r{5,6:F1} y{6,6:F1} | late p{7,6:F1} r{8,6:F1} y{9,6:F1}",
+                    rows[a].Add(string.Format(Ci, "alt {0,5} v {1,3} taps {2}: during {3,6:F1} | 0-3 s after p{4,6:F1} r{5,6:F1} y{6,6:F1} | late p{7,6:F1} r{8,6:F1} y{9,6:F1}",
                         alt, v, taps, during, early.Pitch, early.Roll, early.Yaw, late.Pitch, late.Roll, late.Yaw));
-                    worst = System.Math.Max(worst, late.Max);
+                    worstByAltitude[a] = System.Math.Max(worstByAltitude[a], late.Max);
                 }
+        });
+        foreach (var line in rows.SelectMany(r => r))
+            _out.WriteLine(line);
+        var worst = worstByAltitude.Max();
         // Plan 2105: the bound is 1 deg/s (plan 2104 had 3; our aero was under 0.3 there).
         Assert.True(worst < 1.0, $"worst late rate {worst:F1} deg/s");
     }

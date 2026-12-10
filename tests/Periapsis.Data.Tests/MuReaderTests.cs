@@ -138,13 +138,10 @@ public class MuReaderTests
         var result = MuReader.Read(ms.ToArray());
         Assert.True(result.ByteExact, result.Error);
         Assert.Equal(0, result.TextureCount);
-    }
 
-    [Fact]
-    public void Absent_texture_table_is_not_an_error()
-    {
-        using var ms = new MemoryStream();
-        using (var w = new BinaryWriter(ms, Encoding.ASCII, leaveOpen: true))
+        // An absent texture table (the file ends after the object) is not an error either.
+        using var absent = new MemoryStream();
+        using (var w = new BinaryWriter(absent, Encoding.ASCII, leaveOpen: true))
         {
             w.Write(MuReader.Magic);
             w.Write((uint)5);
@@ -157,9 +154,9 @@ public class MuReaderTests
             // end of file — no tag 10, no tag 12
         }
 
-        var result = MuReader.Read(ms.ToArray());
-        Assert.True(result.ByteExact, result.Error);
-        Assert.Equal(0, result.TextureCount);
+        var absentResult = MuReader.Read(absent.ToArray());
+        Assert.True(absentResult.ByteExact, absentResult.Error);
+        Assert.Equal(0, absentResult.TextureCount);
     }
 
     [Fact]

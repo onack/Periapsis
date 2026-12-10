@@ -42,10 +42,12 @@ public class CoastalWallTests
 
     [Trait("Tier", "Install")]
     [InstallFact]
-    public void The_reported_coast_is_not_steeper_than_its_map()
+    public void Coasts_keep_the_slope_of_their_map_and_the_reported_coast_is_not_steeper_than_its_map()
     {
         if (Periapsis.Data.Tests.KspCorpus.InstallRoot is not { } root) return;
         var (plain, relief) = Samplers(root);
+
+        // Merged from The_reported_coast_is_not_steeper_than_its_map.
         var (lat0, lon0, _) = BodyFixedFrame.ToElevationSpherical(BodyFixedFrame.ToCartesian(-0.054 * D, 176.588 * D, 1.0));
         _o.WriteLine($"spot in the map convention: lat {lat0 / D:F4}, lon {lon0 / D:F4}; 1.5 km east of the shore: lon {(lon0 + 100.0 / R / System.Math.Cos(lat0)) / D:F4}");
         foreach (var (name, dLat, dLon) in new[] { ("E-W", 0.0, 1.0), ("N-S", 1.0, 0.0), ("diag", 0.7, 0.7) })
@@ -55,14 +57,7 @@ public class CoastalWallTests
             _o.WriteLine($"{name}: map {a:F2}, drawn {b:F2}");
             Assert.True(b <= a * 1.7 + 0.1, $"{name}: map slope {a:F2}, drawn {b:F2}");
         }
-    }
 
-    [Trait("Tier", "Install")]
-    [InstallFact]
-    public void Coasts_keep_the_slope_of_their_map()
-    {
-        if (Periapsis.Data.Tests.KspCorpus.InstallRoot is not { } root) return;
-        var (plain, relief) = Samplers(root);
         int coasts = 0, worstLines = 0;
         double worst = 0, worstLat = 0, worstLon = 0;
         for (double lat = -60; lat <= 60; lat += 0.5)

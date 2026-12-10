@@ -10,7 +10,7 @@ namespace Periapsis.Data.Tests;
 public class KerbalG668Tests
 {
     [InstallFact]
-    public void The_install_physics_file_carries_the_values_the_defaults_repeat()
+    public void The_install_physics_file_carries_the_defaults_and_a_changed_copy_reads_its_new_values()
     {
         var root = KspCorpus.InstallRoot;
         if (root is null)
@@ -20,20 +20,13 @@ public class KerbalG668Tests
         Assert.Equal(900.0, g.Offset, 9);
         Assert.Equal(60000.0, g.LossThreshold, 9);
         Assert.True(g.ClampGExperienced);
-    }
 
-    [InstallFact]
-    public void A_file_with_other_values_and_a_false_clamp_reads_them()
-    {
-        var text = System.IO.File.Exists(System.IO.Path.Combine(KspCorpus.InstallRoot ?? "", "Physics.cfg"))
-            ? System.IO.File.ReadAllText(System.IO.Path.Combine(KspCorpus.InstallRoot!, "Physics.cfg"))
-            : null;
-        if (text is null)
-            return;
+        // A file with other values and a false clamp reads them.
+        var text = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Physics.cfg"));
         var changed = text.Replace("kerbalGOffset = 900", "kerbalGOffset = 1200").Replace("kerbalGClampGExperienced = True", "kerbalGClampGExperienced = False");
-        var g = PhysicsConfig.Parse(changed).KerbalG;
-        Assert.Equal(1200.0, g.Offset, 9);
-        Assert.False(g.ClampGExperienced);
-        Assert.Equal(60000.0, g.LossThreshold, 9);
+        var edited = PhysicsConfig.Parse(changed).KerbalG;
+        Assert.Equal(1200.0, edited.Offset, 9);
+        Assert.False(edited.ClampGExperienced);
+        Assert.Equal(60000.0, edited.LossThreshold, 9);
     }
 }

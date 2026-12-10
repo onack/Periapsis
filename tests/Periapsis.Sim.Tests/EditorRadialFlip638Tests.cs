@@ -160,6 +160,13 @@ public class EditorRadialFlip638Tests
         var parts = draft.Snapshot().Parts;
         Assert.Equal(-1, parts.First(p => p.PartInstanceId == primary.EntryId).MirrorAxis);
         Assert.Equal(twin.MirrorAxis, parts.First(p => p.PartInstanceId == twin.EntryId).MirrorAxis);
+
+        // A flipped part negates its own axis in the points the physics reads (the mass point), and an unflipped one does not.
+        var part = new CraftAssemblyPart("a", "x", new Pose(new Vec3(1, 2, 3), Quat.Identity), 100.0, CoMOffset: new Vec3(0.2, 0.3, 0.4), MirrorAxis: 2);
+        Assert.Equal(new Vec3(0.2, 0.3, -0.4), part.Flipped(new Vec3(0.2, 0.3, 0.4)));
+        Assert.Equal(new Vec3(1.2, 2.3, 2.6), part.MassPoint);
+        var plain = part with { MirrorAxis = -1 };
+        Assert.Equal(new Vec3(1.2, 2.3, 3.4), plain.MassPoint);
     }
 
     [Fact]
@@ -226,13 +233,4 @@ public class EditorRadialFlip638Tests
         Assert.Equal(twin.MirrorAxis, assembly.Parts[2].MirrorAxis);
     }
 
-    [Fact]
-    public void A_flipped_part_negates_its_own_axis_in_the_points_the_physics_reads()
-    {
-        var part = new CraftAssemblyPart("a", "x", new Pose(new Vec3(1, 2, 3), Quat.Identity), 100.0, CoMOffset: new Vec3(0.2, 0.3, 0.4), MirrorAxis: 2);
-        Assert.Equal(new Vec3(0.2, 0.3, -0.4), part.Flipped(new Vec3(0.2, 0.3, 0.4)));
-        Assert.Equal(new Vec3(1.2, 2.3, 2.6), part.MassPoint);
-        var plain = part with { MirrorAxis = -1 };
-        Assert.Equal(new Vec3(1.2, 2.3, 3.4), plain.MassPoint);
-    }
 }

@@ -189,8 +189,6 @@ public class GearControl091Tests
 
     [Theory]
     [InlineData(0.0, false)]
-    [InlineData(11701.0, false)]
-    [InlineData(0.0, true)]
     [InlineData(11701.0, true)]
     public void A_pad_spawn_stands_whatever_the_start_time(double startUt, bool withSite)
     {

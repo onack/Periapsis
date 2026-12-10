@@ -216,25 +216,6 @@ public class EditorAssemblyDraftTests
     }
 
     [Fact]
-    public void Detach_removes_whole_subtree_not_just_one_entry()
-    {
-        var draft = new EditorAssemblyDraft();
-        var rootId = draft.PlaceRoot("core");
-        var top = Node("node_stack_top", 0, 1, 0, 0, 1, 0);
-        var bottom = Node("node_stack_bottom", 0, -1, 0, 0, -1, 0);
-
-        var aId = draft.Attach(rootId!, top, "a", bottom);
-        var bId = draft.Attach(aId, top, "b", bottom);
-
-        draft.Detach(aId);
-
-        Assert.Single(draft.Entries);
-        Assert.Equal(rootId, draft.Entries[0].EntryId);
-        Assert.DoesNotContain(draft.Entries, e => e.EntryId == aId);
-        Assert.DoesNotContain(draft.Entries, e => e.EntryId == bId);
-    }
-
-    [Fact]
     public void Detach_root_clears_entire_draft()
     {
         var draft = new EditorAssemblyDraft();
@@ -256,6 +237,13 @@ public class EditorAssemblyDraftTests
         draft.PlaceRoot("core");
         draft.Detach("does-not-exist");
         Assert.Single(draft.Entries);
+
+        // A free part on an empty draft: detaching it is a no-op too.
+        var empty = new EditorAssemblyDraft();
+        var lonelyId = empty.PlaceFree("lonely", new Pose(new Vec3(3, 1, 2), Quat.Identity));
+        empty.Detach(lonelyId);
+        Assert.Empty(empty.Entries);
+        Assert.Null(empty.RootEntryId);
     }
 
     [Fact]
@@ -301,19 +289,6 @@ public class EditorAssemblyDraftTests
     }
 
     [Fact]
-    public void Detach_free_placed_part_on_empty_draft_is_a_no_op()
-    {
-        var draft = new EditorAssemblyDraft();
-        var freePose = new Pose(new Vec3(3, 1, 2), Quat.Identity);
-        var freeId = draft.PlaceFree("lonely", freePose);
-
-        draft.Detach(freeId);
-
-        Assert.Empty(draft.Entries);
-        Assert.Null(draft.RootEntryId);
-    }
-
-    [Fact]
     public void IsNodeOccupied_parent_and_child_nodes_of_an_attach()
     {
         var draft = new EditorAssemblyDraft();
@@ -330,7 +305,7 @@ public class EditorAssemblyDraftTests
     }
 
     [Fact]
-    public void Attach_to_occupied_parent_node_throws()
+    public void Attach_and_AttachAt_to_occupied_parent_node_throw()
     {
         var draft = new EditorAssemblyDraft();
         var rootId = draft.PlaceRoot("core");
@@ -340,18 +315,6 @@ public class EditorAssemblyDraftTests
 
         Assert.Throws<InvalidOperationException>(() =>
             draft.Attach(rootId!, top, "tank2", bottom));
-        Assert.Equal(2, draft.Entries.Count);
-    }
-
-    [Fact]
-    public void AttachAt_to_occupied_parent_node_throws()
-    {
-        var draft = new EditorAssemblyDraft();
-        var rootId = draft.PlaceRoot("core");
-        var top = Node("node_stack_top", 0, 1, 0, 0, 1, 0);
-        var bottom = Node("node_stack_bottom", 0, -1, 0, 0, -1, 0);
-        draft.Attach(rootId!, top, "tank1", bottom);
-
         Assert.Throws<InvalidOperationException>(() =>
             draft.AttachAt(rootId!, top, "tank2", bottom, Pose.Identity));
         Assert.Equal(2, draft.Entries.Count);
@@ -802,15 +765,6 @@ public class EditorAssemblyDraftTests
         Assert.Equal(3, draft.RadialCount);
         draft.ToggleMethod();
         Assert.Equal(EditorSymmetryMethod.Radial, draft.ToolMethod);
-        Assert.Equal(2, draft.RadialCount);
-    }
-
-    [Fact]
-    public void Setting_radial_count_above_2_while_on_radial_clamps_to_2()
-    {
-        var draft = new EditorAssemblyDraft(EditorFacility.SPH);
-        Assert.Equal(EditorSymmetryMethod.Radial, draft.ToolMethod);
-        draft.RadialCount = 4;
         Assert.Equal(2, draft.RadialCount);
     }
 
@@ -1308,15 +1262,11 @@ public class EditorAssemblyDraftTests
         Assert.Equal(1, draft.Entries.Single(e => e.EntryId == root).Stage);
         Assert.Equal(1, draft.Entries.Single(e => e.EntryId == upper).Stage);
         Assert.Empty(draft.GetStages().Single(r => r.Index == 0).Members);
-    }
 
-    [Fact]
-    public void InsertStageAtBottom_on_empty_draft_leaves_no_entries_to_shift()
-    {
-        var draft = new EditorAssemblyDraft();
-        var newIndex = draft.InsertStageAtBottom();
-        Assert.Equal(0, newIndex);
-        Assert.Equal(1, draft.StageCount);
+        // On an empty draft there are no entries to shift; the new stage is still index 0.
+        var empty = new EditorAssemblyDraft();
+        Assert.Equal(0, empty.InsertStageAtBottom());
+        Assert.Equal(1, empty.StageCount);
     }
 
     /// <summary>root(pod) - tank1 - decoupler - tank2 - engine, only engine and decoupler staged.</summary>
@@ -1526,23 +1476,10 @@ public class EditorAssemblyDraftTests
     // 038c: Facility-specific symmetry defaults
 
     [Fact]
-    public void VAB_defaults_to_Mirror_symmetry()
+    public void VAB_defaults_to_Mirror_and_reset_restores_Mirror_symmetry()
     {
         var draft = new EditorAssemblyDraft(EditorFacility.VAB);
         Assert.Equal(EditorSymmetryMethod.Mirror, draft.ToolMethod);
-    }
-
-    [Fact]
-    public void SPH_defaults_to_Radial_symmetry()
-    {
-        var draft = new EditorAssemblyDraft(EditorFacility.SPH);
-        Assert.Equal(EditorSymmetryMethod.Radial, draft.ToolMethod);
-    }
-
-    [Fact]
-    public void VAB_reset_restores_Mirror_symmetry()
-    {
-        var draft = new EditorAssemblyDraft(EditorFacility.VAB);
         draft.PlaceRoot("core");
         draft.ToolMethod = EditorSymmetryMethod.Radial;
         Assert.Equal(EditorSymmetryMethod.Radial, draft.ToolMethod);
@@ -1553,9 +1490,10 @@ public class EditorAssemblyDraftTests
     }
 
     [Fact]
-    public void SPH_reset_restores_Radial_symmetry()
+    public void SPH_defaults_to_Radial_and_reset_restores_Radial_symmetry()
     {
         var draft = new EditorAssemblyDraft(EditorFacility.SPH);
+        Assert.Equal(EditorSymmetryMethod.Radial, draft.ToolMethod);
         draft.PlaceRoot("core");
         draft.ToolMethod = EditorSymmetryMethod.Mirror;
         Assert.Equal(EditorSymmetryMethod.Mirror, draft.ToolMethod);

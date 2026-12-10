@@ -110,6 +110,8 @@ public sealed class Robotics432Tests
             Assert.Equal(200.0, p.Robotics!.BreakingForce);
             Assert.Equal(200.0, p.Robotics.BreakingTorque);
         });
+        AssertLimitsOrdered(catalogue);
+        AssertAttachNodesResolve(catalogue);
         // Rotor engines carry the intake and the robotic-mode alternator; plain rotors do not.
         var engines = servos.Where(p => p.Robotics!.RotorEngine is not null).Select(p => p.Name).OrderBy(n => n, StringComparer.Ordinal).ToList();
         Assert.Equal(new[] { "RotorEngine_02", "RotorEngine_03" }, engines);
@@ -125,13 +127,9 @@ public sealed class Robotics432Tests
         });
     }
 
-    [Trait("Tier", "Install")]
-    [InstallFact]
-    public void Limits_speeds_and_targets_are_ordered_on_all_21_parts()
+    // Folded into Every_servo_rotor_and_the_controller_of_the_install_reads_with_no_unknown_key (plan 2218 merge).
+    private static void AssertLimitsOrdered(PartCatalogue catalogue)
     {
-        var catalogue = Install();
-        if (catalogue == null)
-            return;
         var checkedParts = 0;
         foreach (var part in ServoParts(catalogue))
         {
@@ -154,13 +152,9 @@ public sealed class Robotics432Tests
         Assert.Equal(21, checkedParts);
     }
 
-    [Trait("Tier", "Install")]
-    [InstallFact]
-    public void Every_servo_attach_node_name_resolves_to_a_node_of_the_part()
+    // Folded into Every_servo_rotor_and_the_controller_of_the_install_reads_with_no_unknown_key (plan 2218 merge).
+    private static void AssertAttachNodesResolve(PartCatalogue catalogue)
     {
-        var catalogue = Install();
-        if (catalogue == null)
-            return;
         var names = 0;
         var unresolved = new List<string>();
         foreach (var part in ServoParts(catalogue))

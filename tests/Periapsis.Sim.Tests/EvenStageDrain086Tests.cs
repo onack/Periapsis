@@ -16,24 +16,22 @@ public class EvenStageDrain086Tests
     private static HashSet<int> All(int count) => new(Enumerable.Range(0, count));
 
     [Fact]
-    public void Two_equal_tanks_of_one_stage_drain_equally()
+    public void Two_tanks_of_one_stage_drain_in_proportion_to_what_each_holds_and_empty_together()
     {
-        var inv = new ResourceInventory(1000, new[]
+        // Equal tanks drain equally.
+        var equal = new ResourceInventory(1000, new[]
         {
             ResourceTank.Create(Lf, 400, 400, stage: 6),
             ResourceTank.Create(Lf, 400, 400, stage: 6),
         });
 
-        var (after, drained) = inv.Drain("LiquidFuel", 200, All(2));
+        var (equalAfter, equalDrained) = equal.Drain("LiquidFuel", 200, All(2));
 
-        Assert.True(Near(drained, 200));
-        Assert.True(Near(after.Tanks[0].Amount, 300));
-        Assert.True(Near(after.Tanks[1].Amount, 300));
-    }
+        Assert.True(Near(equalDrained, 200));
+        Assert.True(Near(equalAfter.Tanks[0].Amount, 300));
+        Assert.True(Near(equalAfter.Tanks[1].Amount, 300));
 
-    [Fact]
-    public void Unequal_tanks_drain_proportionally_and_empty_together()
-    {
+        // Unequal tanks drain proportionally and empty together.
         var inv = new ResourceInventory(1000, new[]
         {
             ResourceTank.Create(Lf, 300, 400, stage: 6),

@@ -74,7 +74,7 @@ public class AttitudeEc370Tests
         if (craft is null || !File.Exists(craft)) return;
         var s = FlightSessionBootstrap.Create(new FlightSessionRequest
         {
-            InstallRoot = root!, ElevationCatalog = Plane355.SharedElevation.Value, CraftPath = craft, AltitudeMetres = 100_000,
+            InstallRoot = root!, Data = Periapsis.Sim.Tests.SharedElevation.Data(root!), ElevationCatalog = Plane355.SharedElevation.Value, CraftPath = craft, AltitudeMetres = 100_000,
         }).Session;
         for (var i = 0; i < 30; i++) s.Step(1.0 / 60);
         s.StabilityAssistEnabled = true;
@@ -94,7 +94,7 @@ public class AttitudeEc370Tests
         if (craft is null || !File.Exists(craft)) return null;
         var s = FlightSessionBootstrap.Create(new FlightSessionRequest
         {
-            InstallRoot = root!, ElevationCatalog = Plane355.SharedElevation.Value, CraftPath = craft, AltitudeMetres = 100_000,
+            InstallRoot = root!, Data = Periapsis.Sim.Tests.SharedElevation.Data(root!), ElevationCatalog = Plane355.SharedElevation.Value, CraftPath = craft, AltitudeMetres = 100_000,
         }).Session;
         for (var i = 0; i < 30; i++) s.Step(1.0 / 60);
         s.StabilityAssistEnabled = true;

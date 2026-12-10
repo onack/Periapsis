@@ -78,8 +78,9 @@ public class PartModelPathResolverTests : IDisposable
     }
 
     [Fact]
-    public void Mesh_key_is_relative_to_the_config_folder()
+    public void Mesh_key_is_relative_to_the_config_folder_and_gets_mu_appended_without_an_extension()
     {
+        // Merged from Mesh_key_is_relative_to_the_config_folder and Mesh_key_without_extension_gets_mu_appended.
         var expected = Touch("GameData", "Mod", "Part", "shape.mu");
         var part = Part("name = a\nmesh = shape.mu");
 
@@ -87,17 +88,8 @@ public class PartModelPathResolverTests : IDisposable
 
         Assert.Equal(expected, r!.Value.Path);
         Assert.Equal(PartModelSource.Named, r.Value.Source);
-    }
-
-    [Fact]
-    public void Mesh_key_without_extension_gets_mu_appended()
-    {
-        var expected = Touch("GameData", "Mod", "Part", "shape.mu");
-        var part = Part("name = a\nmesh = shape");
-
-        var r = PartModelPathResolver.Resolve(part, Path.Combine(GameData, "Mod", "Part"), GameData);
-
-        Assert.Equal(expected, r!.Value.Path);
+        var bare = Part("name = a\nmesh = shape");
+        Assert.Equal(expected, PartModelPathResolver.Resolve(bare, Path.Combine(GameData, "Mod", "Part"), GameData)!.Value.Path);
     }
 
     [Fact]
@@ -125,7 +117,7 @@ public class PartModelPathResolverTests : IDisposable
     }
 
     [Fact]
-    public void Mesh_key_falls_back_to_the_single_mu_in_the_config_folder()
+    public void Mesh_key_falls_back_to_the_single_mu_in_the_config_folder_and_with_two_mu_files_keeps_the_named_path()
     {
         var expected = Touch("GameData", "Mod", "Part", "only.mu");
         Touch("GameData", "Mod", "Part", "texture.dds");
@@ -135,23 +127,16 @@ public class PartModelPathResolverTests : IDisposable
 
         Assert.Equal(expected, r!.Value.Path);
         Assert.Equal(PartModelSource.SingleMuFallback, r.Value.Source);
+        // Merged from Mesh_key_with_two_mu_files_and_no_match_returns_the_named_path (in its own folder).
+        Touch("GameData", "Mod", "Part2", "one.mu");
+        Touch("GameData", "Mod", "Part2", "two.mu");
+        var two = PartModelPathResolver.Resolve(part, Path.Combine(GameData, "Mod", "Part2"), GameData);
+        Assert.Equal(Path.Combine(GameData, "Mod", "Part2", "missing.mu"), two!.Value.Path);
+        Assert.Equal(PartModelSource.Named, two.Value.Source);
     }
 
     [Fact]
-    public void Mesh_key_with_two_mu_files_and_no_match_returns_the_named_path()
-    {
-        Touch("GameData", "Mod", "Part", "one.mu");
-        Touch("GameData", "Mod", "Part", "two.mu");
-        var part = Part("name = a\nmesh = missing.mu");
-
-        var r = PartModelPathResolver.Resolve(part, Path.Combine(GameData, "Mod", "Part"), GameData);
-
-        Assert.Equal(Path.Combine(GameData, "Mod", "Part", "missing.mu"), r!.Value.Path);
-        Assert.Equal(PartModelSource.Named, r.Value.Source);
-    }
-
-    [Fact]
-    public void Model_key_with_nothing_on_disk_returns_the_named_path()
+    public void Model_key_with_nothing_on_disk_returns_the_named_path_and_a_part_without_a_model_reference_resolves_to_null()
     {
         Directory.CreateDirectory(GameData);
         var part = Part("name = a\nmodel = Mod/Gone");
@@ -160,11 +145,7 @@ public class PartModelPathResolverTests : IDisposable
 
         Assert.Equal(Path.Combine(GameData, "Mod", "Gone.mu"), r!.Value.Path);
         Assert.Equal(PartModelSource.Named, r.Value.Source);
-    }
-
-    [Fact]
-    public void Part_without_a_model_reference_resolves_to_null()
-    {
+        // Merged from Part_without_a_model_reference_resolves_to_null.
         Assert.Null(PartModelPathResolver.Resolve(Part("name = a\nMODEL\n{\nscale = 1,1,1\n}"), GameData, GameData));
     }
 
@@ -193,7 +174,7 @@ public class PartModelPathResolverTests : IDisposable
 
     [Trait("Tier", "Install")]
     [InstallFact]
-    public void Stock_MODEL_node_part_resolves_to_the_listed_file()
+    public void Stock_MODEL_node_parts_resolve_to_the_listed_file_including_a_shared_assets_folder()
     {
         var root = KspCorpus.InstallRootRequired;
         var gd = Path.Combine(root, "GameData");
@@ -204,25 +185,17 @@ public class PartModelPathResolverTests : IDisposable
         Assert.Equal(Path.Combine(gd, "Squad", "Parts", "Command", "mk1pod_v2", "Mk1Pod_v2.mu"), r!.Value.Path);
         Assert.Equal(PartModelSource.Named, r.Value.Source);
         Assert.True(File.Exists(r.Value.Path));
-    }
-
-    [Trait("Tier", "Install")]
-    [InstallFact]
-    public void Stock_MODEL_node_part_with_a_shared_assets_folder_resolves_there()
-    {
-        var root = KspCorpus.InstallRootRequired;
-        var gd = Path.Combine(root, "GameData");
-
+        // Merged from Stock_MODEL_node_part_with_a_shared_assets_folder_resolves_there.
         // Squad/Parts/Coupling/Decoupler_0.cfg: MODEL { model = Squad/Parts/Coupling/Assets/Decoupler_0 }
-        var r = ResolveStock(gd, Path.Combine("Squad", "Parts", "Coupling", "Decoupler_0.cfg"), "Decoupler_0");
+        var shared = ResolveStock(gd, Path.Combine("Squad", "Parts", "Coupling", "Decoupler_0.cfg"), "Decoupler_0");
 
-        Assert.Equal(Path.Combine(gd, "Squad", "Parts", "Coupling", "Assets", "Decoupler_0.mu"), r!.Value.Path);
-        Assert.True(File.Exists(r.Value.Path));
+        Assert.Equal(Path.Combine(gd, "Squad", "Parts", "Coupling", "Assets", "Decoupler_0.mu"), shared!.Value.Path);
+        Assert.True(File.Exists(shared.Value.Path));
     }
 
     [Trait("Tier", "Install")]
     [InstallFact]
-    public void Stock_mesh_key_part_resolves_beside_its_config()
+    public void Stock_mesh_key_parts_resolve_beside_their_config_or_to_the_single_mu_in_their_folder()
     {
         var root = KspCorpus.InstallRootRequired;
         var gd = Path.Combine(root, "GameData");
@@ -232,21 +205,13 @@ public class PartModelPathResolverTests : IDisposable
 
         Assert.Equal(Path.Combine(gd, "Squad", "Parts", "Aero", "aerodynamicNoseCone", "aerodynamicNoseCone.mu"), r!.Value.Path);
         Assert.Equal(PartModelSource.Named, r.Value.Source);
-    }
-
-    [Trait("Tier", "Install")]
-    [InstallFact]
-    public void Stock_mesh_key_that_does_not_resolve_uses_the_single_mu_in_its_folder()
-    {
-        var root = KspCorpus.InstallRootRequired;
-        var gd = Path.Combine(root, "GameData");
-
+        // Merged from Stock_mesh_key_that_does_not_resolve_uses_the_single_mu_in_its_folder.
         // Squad/Parts/Command/MpoProbe/MpoProbe.cfg: mesh = MPO_Probe.mu, but the folder holds only MpoProbe.mu
-        var r = ResolveStock(gd, Path.Combine("Squad", "Parts", "Command", "MpoProbe", "MpoProbe.cfg"), "MpoProbe");
+        var single = ResolveStock(gd, Path.Combine("Squad", "Parts", "Command", "MpoProbe", "MpoProbe.cfg"), "MpoProbe");
 
-        Assert.Equal(Path.Combine(gd, "Squad", "Parts", "Command", "MpoProbe", "MpoProbe.mu"), r!.Value.Path);
-        Assert.Equal(PartModelSource.SingleMuFallback, r.Value.Source);
-        Assert.Equal("MPO_Probe.mu", r.Value.Reference);
+        Assert.Equal(Path.Combine(gd, "Squad", "Parts", "Command", "MpoProbe", "MpoProbe.mu"), single!.Value.Path);
+        Assert.Equal(PartModelSource.SingleMuFallback, single.Value.Source);
+        Assert.Equal("MPO_Probe.mu", single.Value.Reference);
     }
 
     [Trait("Tier", "Install")]
@@ -316,36 +281,26 @@ public class PartModelPathResolverTests : IDisposable
         + "VARIANT\n{\nname = Orange\nGAMEOBJECTS\n{\nfoamCone = true\nnose = false\n}\n}\n}";
 
     [Fact]
-    public void Base_variant_objects_in_the_second_MODEL_select_it()
+    public void Base_variant_objects_pick_the_MODEL_that_holds_them_and_the_first_wins_when_both_or_neither_is_listed()
     {
+        // Merged from Base_variant_objects_in_the_second_MODEL_select_it, Base_variant_objects_in_the_first_MODEL_keep_the_first and
+        // A_first_MODEL_that_names_no_listed_object_is_kept_when_later_models_hold_the_shown_ones. Each step rewrites the two files.
+        // The second MODEL holds the base variant's objects: it is the one picked.
         WriteModel("foam", "foamCone", "foamCol");
         var cover = WriteModel("cover", "nose", "collider");
-
         var r = PartModelPathResolver.Resolve(Part(TwoModelsWithVariants), Path.Combine(GameData, "Mod"), GameData);
-
         Assert.Equal(cover, r!.Value.Path);
-    }
 
-    [Fact]
-    public void Base_variant_objects_in_the_first_MODEL_keep_the_first()
-    {
+        // The first MODEL holds them too: the first is kept.
         var first = WriteModel("foam", "nose", "foamCone");
         WriteModel("cover", "nose", "collider");
-
-        var r = PartModelPathResolver.Resolve(Part(TwoModelsWithVariants), Path.Combine(GameData, "Mod"), GameData);
-
+        r = PartModelPathResolver.Resolve(Part(TwoModelsWithVariants), Path.Combine(GameData, "Mod"), GameData);
         Assert.Equal(first, r!.Value.Path);
-    }
 
-    [Fact]
-    public void A_first_MODEL_that_names_no_listed_object_is_kept_when_later_models_hold_the_shown_ones()
-    {
         // An engine plate: the plate is the first model, the shrouds the variants switch are the later ones.
         var plate = WriteModel("foam", "plateMesh");
         WriteModel("cover", "nose");
-
-        var r = PartModelPathResolver.Resolve(Part(TwoModelsWithVariants), Path.Combine(GameData, "Mod"), GameData);
-
+        r = PartModelPathResolver.Resolve(Part(TwoModelsWithVariants), Path.Combine(GameData, "Mod"), GameData);
         Assert.Equal(plate, r!.Value.Path);
     }
 

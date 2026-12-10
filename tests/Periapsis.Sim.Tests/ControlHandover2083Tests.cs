@@ -114,6 +114,18 @@ public class ControlHandover2083Tests
             previous = fraction;
         }
         Assert.Equal(1.0, previous, 9);
+
+        // The gimbal slew rate is the slowest nozzle with a speed, and zero when none has one.
+        var none = new[] { new FlightControls.GimbalMount(Vec3.Zero, 0.1, 1.0) };
+        Assert.Equal(0.0, FlightControls.GimbalSlewRate(none));
+        Assert.Equal(0.0, FlightControls.GimbalSlewRate(null));
+        var mixed = new[]
+        {
+            new FlightControls.GimbalMount(Vec3.Zero, 0.1, 1.0, 0.3),
+            new FlightControls.GimbalMount(Vec3.Zero, 0.1, 1.0, 0.2),
+            new FlightControls.GimbalMount(Vec3.Zero, 0.1, 1.0),
+        };
+        Assert.Equal(0.2, FlightControls.GimbalSlewRate(mixed));
     }
 
     /// <summary>Plan 2105: the hold's demand, one tick and thirty ticks into a steady state (the craft turning at 0.05 rad/s with the hold at the attitude).</summary>
@@ -146,20 +158,5 @@ public class ControlHandover2083Tests
         var wheels = HoldDemandOverTime(new ReactionWheelData.TorquePerAxis(5_000, 5_000, 5_000), Vec3.Zero, surfaceCommand: false);
         Assert.True(System.Math.Abs(wheels.Last) > 1e-6);
         Assert.True(System.Math.Abs(wheels.First) < 0.7 * System.Math.Abs(wheels.Last), $"wheel torque {wheels.First} on the first tick, {wheels.Last} at the end");
-    }
-
-    [Fact]
-    public void The_gimbal_slew_rate_is_the_slowest_nozzle_with_a_speed_and_zero_when_none_has_one()
-    {
-        var none = new[] { new FlightControls.GimbalMount(Vec3.Zero, 0.1, 1.0) };
-        Assert.Equal(0.0, FlightControls.GimbalSlewRate(none));
-        Assert.Equal(0.0, FlightControls.GimbalSlewRate(null));
-        var mixed = new[]
-        {
-            new FlightControls.GimbalMount(Vec3.Zero, 0.1, 1.0, 0.3),
-            new FlightControls.GimbalMount(Vec3.Zero, 0.1, 1.0, 0.2),
-            new FlightControls.GimbalMount(Vec3.Zero, 0.1, 1.0),
-        };
-        Assert.Equal(0.2, FlightControls.GimbalSlewRate(mixed));
     }
 }

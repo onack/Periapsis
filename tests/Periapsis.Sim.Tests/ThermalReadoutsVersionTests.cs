@@ -13,22 +13,16 @@ namespace Periapsis.Sim.Tests;
 public class ThermalReadoutsVersionTests
 {
     [Fact]
-    public void Version_StandsStill_WhileNothingStepsTheSession()
+    public void Version_StandsStill_WhileNothingStepsTheSession_and_MovesWithEveryStepThatWritesTheReadouts_AndTheMapRebuiltOnIt_EqualsAFreshOne()
     {
         var session = AblationTests.CreateSession();
         session.Step(0.05);
-        var version = session.ThermalReadoutsVersion;
+        var startVersion = session.ThermalReadoutsVersion;
         var readouts = session.ThermalReadouts;
 
-        Assert.Equal(version, session.ThermalReadoutsVersion);
+        Assert.Equal(startVersion, session.ThermalReadoutsVersion);
         Assert.Same(readouts, session.ThermalReadouts);
-    }
 
-    [Fact]
-    public void Version_MovesWithEveryStepThatWritesTheReadouts_AndTheMapRebuiltOnIt_EqualsAFreshOne()
-    {
-        var session = AblationTests.CreateSession();
-        session.Step(0.05);
         Assert.True(session.SetPartTemperature("test.shield_2", 2500));
 
         var cachedVersion = session.ThermalReadoutsVersion;

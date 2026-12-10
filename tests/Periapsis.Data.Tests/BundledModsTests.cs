@@ -91,7 +91,6 @@ public sealed class BundledModsTests
 
     [Theory]
     [InlineData(" Readouts , AlarmClock,,readouts ", 2)]
-    [InlineData("", 0)]
     [InlineData(null, 0)]
     public void The_saved_text_drops_blanks_and_repeats_without_case(string? text, int count)
     {

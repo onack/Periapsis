@@ -58,7 +58,7 @@ public sealed class AeroFrameConversionTests
     }
 
     [Fact]
-    public void Converted_parts_are_measured_from_the_centre_of_mass_not_the_root_part()
+    public void Converted_parts_are_measured_from_the_centre_of_mass_and_run_along_the_body_thruster_axis_not_the_assembly_stack_axis()
     {
         // Mass-weighted centroid of the converted poses must be the origin. Asserted against zero —
         // a property of "CoM-relative" itself, independent of the conversion's algebra.
@@ -79,17 +79,11 @@ public sealed class AeroFrameConversionTests
             $"the converted parts' centre of mass sits at {centroid}, not the origin. Aerodynamic " +
             "lever arms are being measured from the wrong point, which inflates every aero moment " +
             "by the root-to-CoM distance.");
-    }
 
-    [Fact]
-    public void Converted_parts_run_along_the_body_thruster_axis_not_the_assembly_stack_axis()
-    {
         // Assembly stacks run along Y; the body frame's thruster axis is +Z (FlightControls'
         // convention, and the frame PhysicsIntegrator rotates the airstream into). After conversion
         // the spread must be along Z with nothing left on Y — the Y-dominant application point seen
         // in flight was this exact confusion.
-        var converted = DemoFreePlaySession.ToBodyFrameAboutCom(AssemblyParts(), CentreOfMassOf(AssemblyParts()));
-
         double spreadY = 0, spreadZ = 0;
         foreach (var p in converted)
         {

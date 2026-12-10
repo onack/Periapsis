@@ -82,6 +82,10 @@ public class Contracts756Tests
         Assert.True(shown[4].Met);   // in orbit
         // Nothing is read without a vessel.
         Assert.All(Model().ParameterOf(Build()).ConditionRows, r => Assert.False(r.Met));
+        // A completed build keeps every line ticked.
+        var done = Build();
+        done.State = ParameterState.Complete;
+        Assert.All(Model().ParameterOf(done).ConditionRows, r => Assert.True(r.Met));
     }
 
     [Fact]
@@ -102,7 +106,7 @@ public class Contracts756Tests
     }
 
     [Fact]
-    public void A_resource_line_ticks_from_what_is_aboard_whatever_the_vessel_type()
+    public void A_resource_part_and_crew_trait_lines_tick_from_what_is_aboard_whatever_the_vessel_type()
     {
         var fuel = new ContractParameter { Id = 2, Kind = ParameterKind.HasResource, ResourceName = "LiquidFuel", Amount = 4000.0, TitleKey = ContractTextKeys.ResourceParameter, TitleArgs = new List<string> { "4,000", "Liquid fuel", "station" } };
         var ship = ContractFixture426.Obs("Hub", "Home", ContractSituation.Orbiting, 0.0, "Ship", 2, null, resources: new Dictionary<string, double> { ["LiquidFuel"] = 4200.0 });
@@ -116,12 +120,7 @@ public class Contracts756Tests
         var dry = ContractFixture426.Obs("Hub", "Home", ContractSituation.Orbiting, 0.0, "Station", 2, null, resources: new Dictionary<string, double> { ["LiquidFuel"] = 3999.0 });
         Assert.False(model.ParameterOf(fuel, dry).LiveMet);
         Assert.Equal("[ ]", model.ParameterOf(fuel, dry).Mark);
-    }
-
-    [Fact]
-    public void A_part_line_and_a_crew_trait_line_tick_live_as_well()
-    {
-        var model = Model();
+        // A part line and a crew trait line tick live as well.
         var part = new ContractParameter { Id = 2, Kind = ParameterKind.HasPart, PartName = "dockingPort2", TitleKey = ContractTextKeys.SatellitePartParameter, TitleArgs = new List<string> { "Port", "station" } };
         var with = ContractFixture426.Obs("Hub", "Home", ContractSituation.PreLaunch, 0.0, "Ship", parts: new[] { new PartRef("a", "dockingPort2") });
         Assert.True(model.ParameterOf(part, with).LiveMet);
@@ -130,13 +129,6 @@ public class Contracts756Tests
         Assert.True(model.ParameterOf(trait, ContractFixture426.Obs("Hub", "Home", ContractSituation.PreLaunch, crew: new[] { "A" }, traits: new[] { "Engineer" })).LiveMet);
     }
 
-    [Fact]
-    public void A_completed_build_keeps_every_line_ticked()
-    {
-        var p = Build();
-        p.State = ParameterState.Complete;
-        Assert.All(Model().ParameterOf(p).ConditionRows, r => Assert.True(r.Met));
-    }
 
     [Fact]
     public void Renaming_and_retyping_in_flight_saves_and_completes_the_contract()

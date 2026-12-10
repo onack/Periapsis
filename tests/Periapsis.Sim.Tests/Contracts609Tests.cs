@@ -97,18 +97,13 @@ public class Contracts609Tests
     }
 
     [Fact]
-    public void Without_parts_to_strand_only_the_rescue_is_offered()
+    public void Plan636_without_parts_to_strand_or_a_grappling_unit_unlocked_only_the_rescue_is_offered_and_with_one_the_part_recoveries_come_back()
     {
-        var fx = new ContractFixture(5, tune: t => t.OfferTarget = 40);
-        fx.WithProgress(Orbited);
-        fx.Engine.RefreshOffers(fx.Ut, true);
-        foreach (var o in fx.Engine.Offered.Where(c => c.TypeName == ContractTypes.Recovery))
+        var fx0 = new ContractFixture(5, tune: t => t.OfferTarget = 40);
+        fx0.WithProgress(Orbited);
+        fx0.Engine.RefreshOffers(fx0.Ut, true);
+        foreach (var o in fx0.Engine.Offered.Where(c => c.TypeName == ContractTypes.Recovery))
             Assert.Equal(ParameterKind.RescuePerson, Assert.Single(o.Parameters).Kind);
-    }
-
-    [Fact]
-    public void Plan636_without_a_grappling_unit_unlocked_only_the_rescue_is_offered_and_with_one_the_part_recoveries_come_back()
-    {
         for (var seed = 1; seed <= 40; seed++)
         {
             var fx = new ContractFixture(seed, tune: t => t.OfferTarget = 40);
@@ -264,13 +259,17 @@ public class Contracts609Tests
     };
 
     [Fact]
-    public void The_chain_skips_the_landing_of_a_body_with_no_surface()
+    public void The_chain_skips_the_landing_of_a_body_with_no_surface_and_ends_when_the_last_body_has_none()
     {
         var fx = new ContractFixture(3);
         fx.WithProgress("Launch", "Space", "Orbit:Home", "Flyby:Gas", "Orbit:Gas");
         Assert.Equal("Flyby:Moon", ContractEngine.NextProgressStep(fx.State.Contracts!, ChainWorld(fx, false)));
         // With a surface the same state asks for the landing.
         Assert.Equal("Land:Gas", ContractEngine.NextProgressStep(fx.State.Contracts!, ChainWorld(fx, true)));
+        // The chain ends when the last body has no surface and its orbit is done.
+        var end = new ContractFixture(3);
+        end.WithProgress("Launch", "Space", "Orbit:Home", "Flyby:Moon", "Orbit:Moon", "Land:Moon", "Flyby:Gas", "Orbit:Gas");
+        Assert.Null(ContractEngine.NextProgressStep(end.State.Contracts!, ChainWorld(end, false)));
     }
 
     [Fact]
@@ -284,13 +283,5 @@ public class Contracts609Tests
         Assert.Equal("Orbit:Gas", fx.Engine.Offered.Single(c => c.TypeName == ContractTypes.Explore).Milestone);
         Assert.True(fx.Engine.ReachMilestone("Orbit:Gas", "Gas", fx.Ut));
         Assert.Equal("Flyby:Moon", fx.Engine.Offered.Single(c => c.TypeName == ContractTypes.Explore).Milestone);
-    }
-
-    [Fact]
-    public void The_chain_ends_when_the_last_body_has_no_surface_and_its_orbit_is_done()
-    {
-        var fx = new ContractFixture(3);
-        fx.WithProgress("Launch", "Space", "Orbit:Home", "Flyby:Moon", "Orbit:Moon", "Land:Moon", "Flyby:Gas", "Orbit:Gas");
-        Assert.Null(ContractEngine.NextProgressStep(fx.State.Contracts!, ChainWorld(fx, false)));
     }
 }

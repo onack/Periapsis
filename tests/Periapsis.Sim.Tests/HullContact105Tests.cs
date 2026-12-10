@@ -82,6 +82,10 @@ public sealed class HullContact105Tests
             Assert.Equal(1.0, mags[1], 9);
             Assert.Equal(1.5, mags[2], 9);
         }
+
+        // No parts at all: no support points.
+        Assert.Empty(VesselCollisionShape.SupportPoints(null, null));
+        Assert.Empty(VesselCollisionShape.SupportPoints(Array.Empty<CraftAssemblyPart>(), null));
     }
 
     [Fact]
@@ -122,13 +126,6 @@ public sealed class HullContact105Tests
         Assert.Contains(all, p => (p - bodyCentre).Magnitude > 5.0);
         foreach (var p in kept)
             Assert.Equal(System.Math.Sqrt(0.75), (p - bodyCentre).Magnitude, 9);
-    }
-
-    [Fact]
-    public void SupportPoints_of_no_parts_is_empty()
-    {
-        Assert.Empty(VesselCollisionShape.SupportPoints(null, null));
-        Assert.Empty(VesselCollisionShape.SupportPoints(Array.Empty<CraftAssemblyPart>(), null));
     }
 
     // ── solver ────────────────────────────────────────────────────────────────────────────
@@ -228,10 +225,11 @@ public sealed class HullContact105Tests
         Assert.Equal(4, rig.HullContacts);
         // Free fall from 0.5 m reaches sqrt(2 g h) = 3.13 m/s; the solver saw about that.
         Assert.InRange(rig.PeakHullClosing, 2.5, 3.5);
+
+        AssertTiltedDropGainsNoEnergy();
     }
 
-    [Fact]
-    public void Tilted_drop_gains_no_energy()
+    private void AssertTiltedDropGainsNoEnergy()
     {
         // Tilted about two axes so the first contact is one corner and the box tumbles through several contacts.
         var tilt = Quat.FromAxisAngle(Vec3.UnitZ, 0.35) * Quat.FromAxisAngle(Vec3.UnitX, 0.25);
@@ -281,6 +279,8 @@ public sealed class HullContact105Tests
         Assert.InRange(rig.LowestCorner(), -0.01, 0.01);
         Assert.True(minCorner > -0.05, $"sank {-minCorner} m through the plane");
         Assert.True(rig.State.Velocity.Magnitude < 0.01 && rig.State.AngularVelocity.Magnitude < 0.01, "not at rest");
+
+        AssertBoxOnTenDegreeSlopeDoesNotSlide();
     }
 
     [Fact]
@@ -325,8 +325,7 @@ public sealed class HullContact105Tests
         Assert.True(rig.State.Velocity.Magnitude < 0.001);
     }
 
-    [Fact]
-    public void Box_on_a_ten_degree_slope_does_not_slide()
+    private void AssertBoxOnTenDegreeSlopeDoesNotSlide()
     {
         // Plane normal tilted 10 degrees about Z; gravity stays -Y, so friction (mu 0.5 > tan 10 = 0.176) must hold.
         var slope = 10.0 * System.Math.PI / 180.0;

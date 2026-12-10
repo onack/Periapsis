@@ -124,17 +124,12 @@ public class HatchLadder420Tests
         Assert.InRange(System.Math.Abs(hold.AxisPosition), 0.0, 0.05);
         // They hang at the ladder's axis (1.1 m out of the craft's middle in the drawn frame) plus the hold offset, on the side the hatch faces: about 1.15 m, not 1.75.
         Assert.InRange(Flat(offset).Magnitude, 1.05, 1.3);
-    }
 
-    [Fact]
-    public void The_person_stays_on_the_ladder_as_the_craft_moves()
-    {
-        var (session, _) = GoOut(Ladder(1.1));
+        // They stay on the ladder as the craft moves: still held, still at the hold point relative to the craft.
         session.TryPrimaryPhys(out var before, out _);
         for (var i = 0; i < 100; i++)
             session.Step(0.02);
         Assert.True(session.EvaHeld);
-        // Still held, and still at the hold point: the position relative to the craft did not change.
         var host = Enumerable.Range(0, session.World.Vessels.Count).First(i => session.World.Vessels[i].Kind == Periapsis.Sim.World.VesselKind.Craft);
         Assert.True(session.TryHostPose(host, out var hostPosition, out _, out _, out _));
         session.TryPrimaryPhys(out var after, out _);
@@ -143,35 +138,27 @@ public class HatchLadder420Tests
     }
 
     [Fact]
-    public void A_part_with_no_ladder_keeps_the_hatch_exit()
+    public void A_part_with_no_ladder_or_no_hatch_keeps_the_hatch_exit_and_does_not_start_on_a_ladder()
     {
         var (session, offset) = GoOut(null);
         Assert.False(session.EvaHeld);
         // The hatch exit of plan 362: out of the hatch and clear of the part, about a metre from the craft's middle.
         Assert.InRange(Flat(offset).Magnitude, 0.8, 1.6);
+
+        var (noHatch, _) = GoOut(Ladder(1.1), hatch: false);
+        Assert.False(noHatch.EvaHeld);
     }
 
     [Fact]
-    public void A_ladder_far_from_the_hatch_is_not_used()
+    public void A_ladder_far_from_the_hatch_or_retracted_is_not_used()
     {
         // 2 m along the craft from the hatch (z = 0.3): its box ends 1 m short of the hatch, beyond the reach.
         var far = new LadderBoxSpec("ladder", LadderShape.Capsule, new LadderVector(1.1, 0, 2.3), new LadderVector(0, 0, 1), new LadderVector(0, 1, 0), new LadderVector(-1, 0, 0), 0.5, 0.25, 0.25, false);
-        var (session, _) = GoOut(far);
-        Assert.False(session.EvaHeld);
-    }
+        var (farSession, _) = GoOut(far);
+        Assert.False(farSession.EvaHeld);
 
-    [Fact]
-    public void A_retracted_ladder_is_not_used()
-    {
-        var (session, _) = GoOut(Ladder(1.1, retractable: true));
-        Assert.False(session.EvaHeld);
-    }
-
-    [Fact]
-    public void A_part_with_no_hatch_does_not_start_on_a_ladder()
-    {
-        var (session, _) = GoOut(Ladder(1.1), hatch: false);
-        Assert.False(session.EvaHeld);
+        var (retractedSession, _) = GoOut(Ladder(1.1, retractable: true));
+        Assert.False(retractedSession.EvaHeld);
     }
 
     [Fact]

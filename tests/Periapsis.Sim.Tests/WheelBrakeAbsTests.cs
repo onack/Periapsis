@@ -126,7 +126,7 @@ public class WheelBrakeAbsTests
         if (!File.Exists(craft)) return null;
         var r = FlightSessionBootstrap.Create(new FlightSessionRequest
         {
-            InstallRoot = root, ElevationCatalog = Plane355.SharedElevation.Value, CraftPath = craft,
+            InstallRoot = root, Data = Periapsis.Sim.Tests.SharedElevation.Data(root), ElevationCatalog = Plane355.SharedElevation.Value, CraftPath = craft,
             RequestRunway = true, SpawnOnPad = true,
         });
         var s = r.Session;

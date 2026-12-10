@@ -21,11 +21,7 @@ public class ExplosionRules480Tests
         Assert.InRange(small, ExplosionRules.MinScale, ExplosionRules.MaxScale);
         Assert.Equal(ExplosionRules.MaxScale, ExplosionRules.Scale(1e9, 1e9, 100.0), 9);
         Assert.Equal(ExplosionRules.MinScale, ExplosionRules.Scale(0.0, 0.0, 0.0), 9);
-    }
-
-    [Fact]
-    public void Scale_HasASizeFloor_ForABigLightPart()
-    {
+        // A size floor: a big light part is not smaller than a small one would be at its size.
         Assert.True(ExplosionRules.Scale(10.0, 0.0, 12.0) > ExplosionRules.Scale(10.0, 0.0, 1.0));
     }
 
@@ -50,13 +46,10 @@ public class ExplosionRules480Tests
         Assert.Equal(500.0, one.MassKg, 6);
         Assert.Equal(250.0, one.FuelKg, 6);
         Assert.InRange(one.BodyFixedPosition.X, 0.0, 10.0);
-    }
 
-    [Fact]
-    public void Merge_KeepsFarApartAndOtherBodyDestructionsSeparate()
-    {
-        var merged = ExplosionRules.Merge(new[] { At(0, 100), At(5_000, 100), At(0, 100, body: 6) });
-        Assert.Equal(3, merged.Count);
+        // Far apart, and on another body, destructions stay separate.
+        var apart = ExplosionRules.Merge(new[] { At(0, 100), At(5_000, 100), At(0, 100, body: 6) });
+        Assert.Equal(3, apart.Count);
     }
 
     [Fact]

@@ -40,7 +40,7 @@ public sealed class FlightHookTests : IDisposable
         Directory.CreateDirectory(dir);
         var craft = Path.Combine(dir, "dm.craft");
         File.WriteAllText(craft, CraftText(part));
-        var data = _data ??= BootstrapData.Fresh(root, parallel: false);
+        var data = _data ??= InstallData.Read(root);
         var s = FlightSessionBootstrap.Create(new FlightSessionRequest { InstallRoot = root, CraftPath = craft, Data = data, SpawnOnPad = onPad, AltitudeMetres = 100_000 }).Session!;
         Run(s, 1);
         return (s, s.World.Vessels[0].AssemblyParts!.First(p => p.PartName == part).PartInstanceId);

@@ -6,7 +6,7 @@ using Xunit;
 namespace Periapsis.Sim.Tests;
 
 /// <summary>A profiler window restarted once a scene's loading is over holds the steady frames only.</summary>
-[Collection("FrameProfilerStatics")]
+[Collection(SerialCollection.Name)] // the frame profiler's statics
 public sealed class FrameProfilerWindowTests
 {
     [Fact]

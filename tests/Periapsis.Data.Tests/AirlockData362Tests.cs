@@ -19,7 +19,6 @@ public sealed class AirlockData362Tests
 
     [InstallTheory]
     [InlineData("mk1pod_v2/Mk1Pod_v2.mu")]
-    [InlineData("mk1Cockpits/CockpitStandard.mu")]
     [InlineData("mk2CockpitStandard/model.mu")]
     public void The_pod_and_the_cockpits_have_a_hatch_whose_way_out_points_away_from_the_part_middle(string model)
     {

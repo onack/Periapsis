@@ -44,14 +44,8 @@ public class EvaUncontrolledTumble462Tests
         Assert.False(s.IsPersonThrown(1));
         Assert.False(s.CrewMotionOf(1).Limp);
         Assert.NotNull(s.World.Vessels[1].LandedBodyFixed);
-    }
 
-    [Fact]
-    public void A_person_who_has_stood_up_holds_their_position_and_stands_upright()
-    {
-        var (s, personBf, direction) = EvaVesselHit454Tests.PodControlledPersonStanding();
-        EvaVesselHit454Tests.DriveAtThePerson(s, personBf, direction, 7.0);
-        Assert.True(LimpSeconds(s, 60) > 0);
+        // Once they have stood up they hold their position, and stand upright.
         var held = s.World.Vessels[1].LandedBodyFixed!.Value;
         for (var i = 0; i < 500; i++)
             s.Step(0.02);

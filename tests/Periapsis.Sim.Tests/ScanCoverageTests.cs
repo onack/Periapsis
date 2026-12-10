@@ -88,12 +88,9 @@ public class ScanCoverageTests
         _out.WriteLine($"coverage after 5 orbits: 1 s steps {fine:F3}%, 600 s steps {medium:F3}%, one jump {whole:F3}%");
         Assert.InRange(System.Math.Abs(fine - medium), 0.0, 0.5);
         Assert.InRange(System.Math.Abs(fine - whole), 0.0, 0.5);
-    }
 
-    [Fact]
-    public void A_jump_over_many_orbits_is_not_mistaken_for_no_movement()
-    {
-        // 12 orbits in one call: the aliasing guard splits the span by the orbit fraction, so the coverage is what stepping through it gives, not that of a track that "returned" to its start.
+        // A jump over many orbits is not mistaken for no movement: 12 orbits in one call, the aliasing guard splits the span by the orbit fraction,
+        // so the coverage is what stepping through it gives, not that of a track that "returned" to its start.
         var jump = RunOrbits(100_000.0, 90.0, 12, Radar, 12 * Period(100_000.0) + 1.0).Percent("Earth", ScanTypes.AltimetryLoRes);
         var steps = RunOrbits(100_000.0, 90.0, 12, Radar, 30.0).Percent("Earth", ScanTypes.AltimetryLoRes);
         _out.WriteLine($"12 orbits: one jump {jump:F2}%, 30 s steps {steps:F2}%");
@@ -102,18 +99,14 @@ public class ScanCoverageTests
     }
 
     [Fact]
-    public void Nothing_is_sensed_above_the_maximum_altitude_or_below_the_minimum()
+    public void Nothing_is_sensed_outside_the_altitude_band_and_a_light_scanner_scans_the_day_side_only()
     {
         var capped = Radar with { MaxAlt = 250_000.0 };
         Assert.Equal(0.0, RunOrbits(300_000.0, 90.0, 3, capped, 60.0).Percent("Earth", ScanTypes.AltimetryLoRes), 9);
         Assert.True(RunOrbits(200_000.0, 90.0, 3, capped, 60.0).Percent("Earth", ScanTypes.AltimetryLoRes) > 5.0);
         var floored = Radar with { MinAlt = 150_000.0 };
         Assert.Equal(0.0, RunOrbits(100_000.0, 90.0, 3, floored, 60.0).Percent("Earth", ScanTypes.AltimetryLoRes), 9);
-    }
 
-    [Fact]
-    public void A_light_scanner_scans_the_day_side_only()
-    {
         var light = Radar with { RequireLight = true };
         var never = RunOrbits(100_000.0, 90.0, 5, light, 60.0, _ => false).Percent("Earth", ScanTypes.AltimetryLoRes);
         var always = RunOrbits(100_000.0, 90.0, 5, light, 60.0, _ => true).Percent("Earth", ScanTypes.AltimetryLoRes);
@@ -125,7 +118,7 @@ public class ScanCoverageTests
     }
 
     [Fact]
-    public void Below_the_best_altitude_the_swath_shrinks_in_proportion()
+    public void Below_the_best_altitude_the_swath_shrinks_in_proportion_and_a_small_body_is_covered_faster()
     {
         // 50 km under a best altitude of 100 km: fov 2.5, so 5 cells across instead of 11 (1 + 2 x 2, the rounded half cell of 0.5 goes down).
         var low = RunOrbits(50_000.0, 90.0, 5, Radar, 60.0);
@@ -136,6 +129,12 @@ public class ScanCoverageTests
         Assert.InRange(row, expected * 0.88, expected * 1.15);
         Assert.True(row < EquatorRow(RunOrbits(100_000.0, 90.0, 5, Radar, 60.0), ScanTypes.AltimetryLoRes) * 0.65);
         Assert.Equal(2.5, Radar.FovAt(50_000.0), 9);
+        // A small body is covered faster by the root of its radius ratio (the fov is held to 20 degrees).
+        var small = new ScanBody("Pebble", 200_000.0, 2_000_000.0);
+        Assert.Equal(5.0 * System.Math.Sqrt(3.0), ScanPass.EffectiveFov(Radar, small, 100_000.0, true), 6);
+        Assert.Equal(5.0, ScanPass.EffectiveFov(Radar, Earth, 100_000.0, true), 6);
+        Assert.Equal(20.0, ScanPass.EffectiveFov(Radar with { Fov = 15.0 }, small, 100_000.0, true), 6);
+        Assert.Equal(0.0, ScanPass.EffectiveFov(Radar, Earth, 2_000_000.0, true), 6);
     }
 
     [Fact]
@@ -154,17 +153,6 @@ public class ScanCoverageTests
     }
 
     [Fact]
-    public void A_small_body_is_covered_faster_by_the_root_of_its_radius_ratio()
-    {
-        var small = new ScanBody("Pebble", 200_000.0, 2_000_000.0);
-        var fov = ScanPass.EffectiveFov(Radar, small, 100_000.0, true);
-        Assert.Equal(5.0 * System.Math.Sqrt(3.0), fov, 6);
-        Assert.Equal(5.0, ScanPass.EffectiveFov(Radar, Earth, 100_000.0, true), 6);
-        Assert.Equal(20.0, ScanPass.EffectiveFov(Radar with { Fov = 15.0 }, small, 100_000.0, true), 6); // held to 20 degrees
-        Assert.Equal(0.0, ScanPass.EffectiveFov(Radar, Earth, 2_000_000.0, true), 6);
-    }
-
-    [Fact]
     public void A_scanner_of_several_bits_marks_all_of_them_and_percent_is_their_mean()
     {
         var store = new ScanCoverageStore();
@@ -180,20 +168,16 @@ public class ScanCoverageTests
         Assert.Equal(ScanTypes.AltimetryLoRes | ScanTypes.AltimetryHiRes, ScanTypes.Parse("altimetry"));
         Assert.Equal(ScanTypes.ResourceHiRes, ScanTypes.Parse("ResourceHiRes"));
         Assert.Equal(0, ScanTypes.Parse("nonsense"));
-    }
-
-    [Fact]
-    public void Coverage_round_trips_through_the_scenario_text()
-    {
-        var store = RunOrbits(100_000.0, 90.0, 3, Radar, 60.0);
+        // Coverage round-trips through the scenario text; writing twice replaces, never duplicates.
+        var saved = RunOrbits(100_000.0, 90.0, 3, Radar, 60.0);
         var scenario = new Periapsis.Data.Config.ConfigNode("SCENARIO");
-        store.WriteTo(scenario);
-        store.WriteTo(scenario); // writing twice replaces, never duplicates
+        saved.WriteTo(scenario);
+        saved.WriteTo(scenario);
         Assert.Single(scenario.Nodes);
         var back = ScanCoverageStore.ReadFrom(scenario);
-        Assert.Equal(store.Percent("Earth", ScanTypes.AltimetryLoRes), back.Percent("Earth", ScanTypes.AltimetryLoRes), 9);
-        Assert.Equal(store.Map("Earth", 1).Count, back.Map("Earth", 1).Count);
-        Assert.True(back.IsScanned("Earth", ScanTypes.AltimetryLoRes, 0.0, 0.0) == store.IsScanned("Earth", ScanTypes.AltimetryLoRes, 0.0, 0.0));
+        Assert.Equal(saved.Percent("Earth", ScanTypes.AltimetryLoRes), back.Percent("Earth", ScanTypes.AltimetryLoRes), 9);
+        Assert.Equal(saved.Map("Earth", 1).Count, back.Map("Earth", 1).Count);
+        Assert.True(back.IsScanned("Earth", ScanTypes.AltimetryLoRes, 0.0, 0.0) == saved.IsScanned("Earth", ScanTypes.AltimetryLoRes, 0.0, 0.0));
         Assert.Null(ScanCoverage.Decode("not base64!"));
     }
 

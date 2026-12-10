@@ -13,19 +13,6 @@ public class DockingProximityTests
     private const double MaxV = 1.0;
 
     [Fact]
-    public void Far_apart_cannot_dock()
-    {
-        var r = DockingProximity.Evaluate(
-            Vec3.Zero, Vec3.Zero,
-            new Vec3(100, 0, 0), Vec3.Zero,
-            MaxD, MaxV);
-        Assert.False(r.WithinDistance);
-        Assert.True(r.WithinSpeed);
-        Assert.False(r.CanDock);
-        Assert.Equal(100, r.Distance, precision: 12);
-    }
-
-    [Fact]
     public void Close_low_speed_can_dock()
     {
         var r = DockingProximity.Evaluate(
@@ -71,6 +58,16 @@ public class DockingProximityTests
             MaxD, MaxV);
         Assert.False(r2.WithinDistance);
         Assert.False(r2.CanDock);
+
+        // Far apart cannot dock, though the speed is fine.
+        var far = DockingProximity.Evaluate(
+            Vec3.Zero, Vec3.Zero,
+            new Vec3(100, 0, 0), Vec3.Zero,
+            MaxD, MaxV);
+        Assert.False(far.WithinDistance);
+        Assert.True(far.WithinSpeed);
+        Assert.False(far.CanDock);
+        Assert.Equal(100, far.Distance, precision: 12);
     }
 
     [Fact]

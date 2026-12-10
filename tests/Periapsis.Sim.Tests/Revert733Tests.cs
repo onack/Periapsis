@@ -38,22 +38,6 @@ public class Revert733Tests
     }
 
     [Fact]
-    public void A_revert_to_launch_keeps_the_tourists_of_the_tour_in_the_roster_available()
-    {
-        var (s, _, tour) = TourSession();
-        Seat(s);
-        var record = s.RecordLaunch("Craft", "path", "text", "VAB", SpawnSite.Pad, null);
-        s.Step(1.0);
-        s.RestoreLaunchClock(record);
-        s.RestoreLaunchCrew(record);
-        Assert.Equal(ContractState.Active, tour.State);
-        Assert.NotNull(s.Roster.Find("Tina Tourist"));
-        Assert.NotNull(s.Roster.Find("Tom Tourist"));
-        Assert.Equal(CrewRole.Tourist, s.Roster.Find("Tina Tourist")!.Role);
-        Assert.Contains(s.Contracts!.Active, c => c.SpawnedPeople.Count == 2);
-    }
-
-    [Fact]
     public void A_launch_from_a_roster_saved_before_the_tour_was_accepted_still_has_the_tourists_and_so_does_the_revert_record()
     {
         var (s, _, tour) = TourSession();
@@ -66,11 +50,14 @@ public class Revert733Tests
         Assert.NotNull(s.Roster.Find("Tom Tourist"));
         Seat(s);
         var record = s.RecordLaunch("Craft", "path", "text", "VAB", SpawnSite.Pad, null);
+        s.Step(1.0);
         s.RestoreLaunchClock(record);
         s.RestoreLaunchCrew(record);
         Assert.Equal(ContractState.Active, tour.State);
         Assert.NotNull(s.Roster.Find("Tina Tourist"));
         Assert.NotNull(s.Roster.Find("Tom Tourist"));
+        Assert.Equal(CrewRole.Tourist, s.Roster.Find("Tina Tourist")!.Role);
+        Assert.Contains(s.Contracts!.Active, c => c.SpawnedPeople.Count == 2);
     }
 
     [Fact]

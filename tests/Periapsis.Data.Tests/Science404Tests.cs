@@ -94,6 +94,9 @@ public class Science404Tests
             Assert.True(e.DataScale > 0, e.Id);
         });
 
+        // Plan 2218 merge: the named experiments' values (was Install_experiment_values_read_from_the_file) run in this test.
+        Install_experiment_values_read_from_the_file();
+
         // Census with denominators (docs/33 section 2).
         foreach (var bit in new[] { 1, 2, 4, 8, 16, 32 })
         {
@@ -116,9 +119,7 @@ public class Science404Tests
         Assert.Equal(0, catalogue.All.Take(18).Count(e => e.RequireNoAtmosphere)); // the base file's 18: False on each
     }
 
-    [Trait("Tier", "Install")]
-    [InstallFact]
-    public void Install_experiment_values_read_from_the_file()
+    private static void Install_experiment_values_read_from_the_file()
     {
         var root = KspCorpus.InstallRootRequired;
         var catalogue = ExperimentCatalogue.FromInstall(root, Dictionary(root));

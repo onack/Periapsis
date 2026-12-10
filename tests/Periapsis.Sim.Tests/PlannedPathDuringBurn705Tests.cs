@@ -243,17 +243,13 @@ public class PlannedPathDuringBurn705Tests
     }
 
     [Fact]
-    public void The_planned_landing_stays_where_it_was_planned_while_the_node_is_burned()
+    public void The_planned_landing_and_closest_approach_stay_where_they_were_planned_while_the_node_is_burned()
     {
         var times = BurnAndSample(-820, _ => { }, s => s.LandingAids.Nodes.Count > 0 && s.LandingAids.Nodes[0] is { } spot ? spot.UniversalTime : null);
         _out.WriteLine($"{times.Count} readings, {times.Min():F1}..{times.Max():F1}");
         Assert.True(times.Count > 500, "the node's landing was predicted through the burn");
         Assert.True(times.Max() - times.Min() < 2.0,$"the planned impact moved {times.Max() - times.Min():F1} s");
-    }
 
-    [Fact]
-    public void The_planned_closest_approach_stays_where_it_was_planned_while_the_node_is_burned()
-    {
         var distances = BurnAndSample(780, s => Assert.Null(s.SetTargetBody(30)), // plan 1591: 820 sits on the edge of the crossing threshold (plan 1585), 780 is a clear case
             s => s.MapTargetApproaches.Count > 0 ? s.MapTargetApproaches[0].DistanceMetres : null);
         _out.WriteLine($"{distances.Count} readings, {distances.Min():F0}..{distances.Max():F0}");

@@ -33,7 +33,7 @@ public class LeftPlane632Tests
             return null;
         return FlightSessionBootstrap.Create(new FlightSessionRequest
         {
-            InstallRoot = root, ElevationCatalog = Plane355.SharedElevation.Value, CraftPath = craftPath, RequestRunway = true, SpawnOnPad = true,
+            InstallRoot = root, Data = Periapsis.Sim.Tests.SharedElevation.Data(root), ElevationCatalog = Plane355.SharedElevation.Value, CraftPath = craftPath, RequestRunway = true, SpawnOnPad = true,
         }).Session;
     }
 

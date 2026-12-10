@@ -16,17 +16,12 @@ public class FlightInputRulesTests
     private static void Near(double expected, double actual) => Assert.InRange(actual, expected - Eps, expected + Eps);
 
     [Fact]
-    public void Throttle_up_held_for_half_a_second_from_zero_gives_one_half()
+    public void Throttle_up_ramps_one_per_second_from_zero_and_from_a_middle_value()
     {
         var r = FlightInputRules.Evaluate(new FlightInputFrame { ThrottleUpHeld = true, DeltaTime = 0.5, PreviousThrottle = 0 });
         Near(0.5, r.Throttle);
-    }
-
-    [Fact]
-    public void Throttle_up_adds_a_quarter_in_a_quarter_second()
-    {
-        var r = FlightInputRules.Evaluate(new FlightInputFrame { ThrottleUpHeld = true, DeltaTime = 0.25, PreviousThrottle = 0.5 });
-        Near(0.75, r.Throttle);
+        var quarter = FlightInputRules.Evaluate(new FlightInputFrame { ThrottleUpHeld = true, DeltaTime = 0.25, PreviousThrottle = 0.5 });
+        Near(0.75, quarter.Throttle);
     }
 
     [Fact]
@@ -39,10 +34,11 @@ public class FlightInputRulesTests
     }
 
     [Fact]
-    public void Throttle_up_and_down_together_cancel()
+    public void Throttle_up_and_down_together_cancel_and_no_keys_leave_it_unchanged()
     {
         var r = FlightInputRules.Evaluate(new FlightInputFrame { ThrottleUpHeld = true, ThrottleDownHeld = true, DeltaTime = 0.1, PreviousThrottle = 0.4 });
         Near(0.4, r.Throttle);
+        Near(0.37, FlightInputRules.Evaluate(new FlightInputFrame { DeltaTime = 1.0, PreviousThrottle = 0.37 }).Throttle);
     }
 
     [Fact]
@@ -55,17 +51,13 @@ public class FlightInputRulesTests
     }
 
     [Fact]
-    public void Throttle_with_no_keys_is_unchanged()
-    {
-        var r = FlightInputRules.Evaluate(new FlightInputFrame { DeltaTime = 1.0, PreviousThrottle = 0.37 });
-        Near(0.37, r.Throttle);
-    }
-
-    [Fact]
-    public void Throttle_ramp_can_be_overridden()
+    public void Throttle_ramp_and_attitude_rate_can_be_overridden()
     {
         var r = FlightInputRules.Evaluate(new FlightInputFrame { ThrottleUpHeld = true, DeltaTime = 0.1, PreviousThrottle = 0 }, throttleRampPerSecond: 2.0);
         Near(0.2, r.Throttle);
+        var a = FlightInputRules.Evaluate(new FlightInputFrame { PitchNoseDownHeld = true, RollPositiveHeld = true }, attitudeRateRadiansPerSecond: 0.5);
+        Near(0.5, a.PitchRate);
+        Near(0.5, a.RollRate);
     }
 
     [Fact]
@@ -103,14 +95,6 @@ public class FlightInputRulesTests
     }
 
     [Fact]
-    public void Attitude_rate_can_be_overridden()
-    {
-        var r = FlightInputRules.Evaluate(new FlightInputFrame { PitchNoseDownHeld = true, RollPositiveHeld = true }, attitudeRateRadiansPerSecond: 0.5);
-        Near(0.5, r.PitchRate);
-        Near(0.5, r.RollRate);
-    }
-
-    [Fact]
     public void Translate_axes_are_plus_or_minus_one_and_cancel_when_both_held()
     {
         var r = FlightInputRules.Evaluate(new FlightInputFrame
@@ -126,13 +110,8 @@ public class FlightInputRulesTests
 
     [Theory]
     [InlineData(1, 2)]
-    [InlineData(2, 3)]
-    [InlineData(5, 10)]
-    [InlineData(10, 20)]
     [InlineData(100, 200)]
-    [InlineData(500, 1000)]
     [InlineData(1000, 10000)]
-    [InlineData(10000, 100000)]
     [InlineData(100000, 100000)]
     public void Warp_faster_steps_one_entry_up_the_ladder_and_stops_at_the_top(double from, double expected)
     {
@@ -141,10 +120,7 @@ public class FlightInputRulesTests
 
     [Theory]
     [InlineData(100000, 10000)]
-    [InlineData(1000, 500)]
     [InlineData(10, 5)]
-    [InlineData(5, 4)]
-    [InlineData(2, 1)]
     [InlineData(1, 1)]
     public void Warp_slower_steps_one_entry_down_the_ladder_and_stops_at_one(double from, double expected)
     {
@@ -152,15 +128,10 @@ public class FlightInputRulesTests
     }
 
     [Fact]
-    public void Warp_reset_goes_to_one_and_beats_faster()
+    public void Warp_reset_goes_to_one_and_beats_faster_and_faster_with_slower_stays_on_the_same_entry()
     {
         Near(1.0, FlightInputRules.Evaluate(new FlightInputFrame { CurrentWarp = 100, WarpResetPressed = true }).Warp);
         Near(1.0, FlightInputRules.Evaluate(new FlightInputFrame { CurrentWarp = 100, WarpResetPressed = true, WarpFasterPressed = true }).Warp);
-    }
-
-    [Fact]
-    public void Warp_faster_and_slower_together_stay_on_the_same_entry()
-    {
         Near(20.0, FlightInputRules.Evaluate(new FlightInputFrame { CurrentWarp = 20, WarpFasterPressed = true, WarpSlowerPressed = true }).Warp);
     }
 

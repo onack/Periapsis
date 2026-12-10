@@ -49,7 +49,7 @@ public sealed class FirespitterPartsFromDllTests : IDisposable
             + "PART\n{\n\tpart = fuelTank_200\n\tpos = 0,-1.4,0\n\trot = 0,0,0,1\n\tlink = " + Engine + "_300\n\tattN = top,mk1pod.v2_100_0|0|0\n\tattN = bottom," + Engine + "_300_0|0|0\n}\n\n"
             + "PART\n{\n\tpart = " + Engine + "_300\n\tpos = 0,-3.0,0\n\trot = 0,0,0,1\n\tistg = 0\n\tattN = top,fuelTank_200_0|0|0\n}\n\n");
         using var _mods = ModSelectionScope.Set(ModSet.ParseArgument("Firespitter"));
-        _data = BootstrapData.Fresh(root, parallel: false);
+        _data = InstallData.Read(root);
         var s = FlightSessionBootstrap.Create(new FlightSessionRequest { InstallRoot = root, CraftPath = craft, Data = _data, SpawnOnPad = true }).Session!;
         for (var i = 0; i < 25; i++)
             s.Step(0.02);
@@ -99,7 +99,7 @@ public sealed class FirespitterPartsFromDllTests : IDisposable
             + "PART\n{\n\tpart = fuelTank_200\n\tpos = 0,-1.4,0\n\trot = 0,0,0,1\n\tlink = FSfighterTailGear_300\n\tattN = top,mk1pod.v2_100_0|0|0\n\tattN = bottom,FSfighterTailGear_300_0|0|0\n}\n\n"
             + "PART\n{\n\tpart = FSfighterTailGear_300\n\tpos = 0,-2.6,0\n\trot = 0,0,0,1\n\tistg = 0\n\tattN = top,fuelTank_200_0|0|0\n}\n\n");
         using var _mods = ModSelectionScope.Set(ModSet.ParseArgument("Firespitter"));
-        _data = BootstrapData.Fresh(root, parallel: false);
+        _data = InstallData.Read(root);
         var s = FlightSessionBootstrap.Create(new FlightSessionRequest { InstallRoot = root, CraftPath = craft, Data = _data, SpawnOnPad = true }).Session!;
         for (var i = 0; i < 25; i++)
             s.Step(0.02);

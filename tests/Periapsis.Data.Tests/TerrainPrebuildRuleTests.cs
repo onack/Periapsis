@@ -29,12 +29,14 @@ public sealed class TerrainPrebuildRuleTests
     [Fact]
     public void ClimbingOrHoveringAboveTheBandIsNotWanted()
     {
+        // Plan 2218 merge: the zero-lead case (was ZeroLeadIsTheFixedBandOnly) is the same not-wanted rule; run here.
+        ZeroLeadIsTheFixedBandOnly();
+
         Assert.False(TerrainDisplayRule.WantsPrebuild(Show + 30_000, Show, Band, 0));
         Assert.False(TerrainDisplayRule.WantsPrebuild(Show + 30_000, Show, Band, -2_000));
     }
 
-    [Fact]
-    public void ZeroLeadIsTheFixedBandOnly()
+    private static void ZeroLeadIsTheFixedBandOnly()
     {
         Assert.False(TerrainDisplayRule.WantsPrebuild(Show + 20_000, Show, Band, 50_000, leadSeconds: 0));
     }

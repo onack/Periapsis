@@ -9,17 +9,13 @@ namespace Periapsis.Sim.Tests;
 public class ScanMapProbeTests
 {
     [Fact]
-    public void Unscanned_point_reads_only_its_position()
+    public void Unscanned_point_reads_only_its_position_and_a_scanned_point_adds_biome_then_altitude()
     {
-        var lines = ScanMapProbeText.Lines(new ScanMapProbeInfo(-12.34, 45.67, null, null));
-        Assert.Single(lines);
-        Assert.Contains("-12.3", lines[0]);
-        Assert.Contains("45.7", lines[0]);
-    }
+        var unscanned = ScanMapProbeText.Lines(new ScanMapProbeInfo(-12.34, 45.67, null, null));
+        Assert.Single(unscanned);
+        Assert.Contains("-12.3", unscanned[0]);
+        Assert.Contains("45.7", unscanned[0]);
 
-    [Fact]
-    public void Scanned_point_adds_biome_then_altitude()
-    {
         var lines = ScanMapProbeText.Lines(new ScanMapProbeInfo(0.0, 0.0, "Highlands", 1234.0));
         Assert.Equal(3, lines.Count);
         Assert.Contains("Highlands", lines[1]);

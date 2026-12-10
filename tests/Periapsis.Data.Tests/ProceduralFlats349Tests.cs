@@ -39,8 +39,16 @@ public class ProceduralFlats349Tests
         return max - min;
     }
 
+    // The three checks below were separate facts; one fact runs them over one term (merged, Slow class).
     [Fact]
-    public void LevelFloor_IsFlatToCentimetresOverHundredsOfMetres_AndMeetsItsSlopesSmoothly()
+    public void Level_floor_is_flat_its_slopes_meet_it_smoothly_and_the_widest_flats_are_kilometres_across()
+    {
+        LevelFloor_IsFlatToCentimetresOverHundredsOfMetres_AndMeetsItsSlopesSmoothly();
+        Slopes_StillReachTheStoredAmplitude_WithoutAStepAtTheFloor();
+        WidestFlats_AreKilometresAcross();
+    }
+
+    private void LevelFloor_IsFlatToCentimetresOverHundredsOfMetres_AndMeetsItsSlopesSmoothly()
     {
         var t = Term();
         var devs = new List<double>();
@@ -66,8 +74,7 @@ public class ProceduralFlats349Tests
         Assert.True(p90 < 0.2, $"90th percentile deviation {p90} m");
     }
 
-    [Fact]
-    public void Slopes_StillReachTheStoredAmplitude_WithoutAStepAtTheFloor()
+    private void Slopes_StillReachTheStoredAmplitude_WithoutAStepAtTheFloor()
     {
         var t = Term();
         double max = 0, maxStep = 0;
@@ -85,8 +92,7 @@ public class ProceduralFlats349Tests
         Assert.True(maxStep < 40, $"{maxStep} m in 100 m");
     }
 
-    [Fact]
-    public void WidestFlats_AreKilometresAcross()
+    private void WidestFlats_AreKilometresAcross()
     {
         var t = Term();
         var best = new List<(double Radius, int La, int Lo)>();

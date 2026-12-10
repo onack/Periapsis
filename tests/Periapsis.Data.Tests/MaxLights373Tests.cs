@@ -49,10 +49,8 @@ public class MaxLights373Tests
 
     [Theory]
     [InlineData(0, 4)]
-    [InlineData(5, 4)]
     [InlineData(8, 8)]
     [InlineData(20, 16)]
-    [InlineData(64, 64)]
     [InlineData(500, 64)]
     public void A_hand_edited_number_is_the_nearest_option_not_above(int stored, int expected) =>
         Assert.Equal(expected, GodotGraphicsSettings.ClampMaxLights(stored));

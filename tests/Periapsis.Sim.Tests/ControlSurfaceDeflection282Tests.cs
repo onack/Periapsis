@@ -45,23 +45,18 @@ public class ControlSurfaceDeflection282Tests
     }
 
     [Fact]
-    public void The_hinge_axis_is_the_transforms_local_x_and_the_normal_is_carried_into_its_frame()
+    public void A_positive_deflection_moves_the_trailing_edge_toward_minus_the_lift_normal()
     {
+        // The hinge axis is the transform's local X, and the normal is carried into its frame: the hinge frame is the part frame
+        // turned -90 degrees about X, so the part's +Z normal is the hinge's -Y.
         var (model, entry) = ElevonModel();
         Assert.True(ControlSurfaceHinges.TryResolve(entry, model, out var hinge));
         Assert.Equal("Elevon", hinge.TransformName);
         Near(Vec3.UnitX, hinge.AxisLocal);
-        // The hinge frame is the part frame turned -90 degrees about X, so the part's +Z normal is the hinge's -Y.
         Near(new Vec3(0, -1, 0), hinge.NormalLocal);
-    }
 
-    [Fact]
-    public void A_positive_deflection_moves_the_trailing_edge_toward_minus_the_lift_normal()
-    {
         // The elevon's trailing edge is the hinge frame's -Z (the stock models) = the part's -Y; forward flight along +Y, normal +Z.
         // Positive deflection raises the angle of attack, which adds lift along +n, so the trailing edge must move toward -Z (a flap down adds lift up).
-        var (model, entry) = ElevonModel();
-        Assert.True(ControlSurfaceHinges.TryResolve(entry, model, out var hinge));
         var forwardPart = Vec3.UnitY;
         var delta = PartPoseRules.ControlSurface(hinge, 10 * Deg, forwardPart);
 

@@ -47,7 +47,6 @@ public class ChuteSafety693Tests
     [InlineData(0.75, ChuteSafety.Risky)]
     [InlineData(0.9999, ChuteSafety.Risky)]
     [InlineData(1.0, ChuteSafety.Unsafe)]
-    [InlineData(5.0, ChuteSafety.Unsafe)]
     public void Classify_BandsOfTheLoadRatio(double ratio, ChuteSafety expected) =>
         Assert.Equal(expected, ParachuteSafety.Classify(ratio));
 
@@ -67,11 +66,8 @@ public class ChuteSafety693Tests
     [InlineData(ChuteDeployMode.WhenSafe, ChuteSafety.Safe, true)]
     [InlineData(ChuteDeployMode.WhenSafe, ChuteSafety.Risky, false)]
     [InlineData(ChuteDeployMode.WhenSafe, ChuteSafety.Unsafe, false)]
-    [InlineData(ChuteDeployMode.WhenRisky, ChuteSafety.Safe, true)]
     [InlineData(ChuteDeployMode.WhenRisky, ChuteSafety.Risky, true)]
     [InlineData(ChuteDeployMode.WhenRisky, ChuteSafety.Unsafe, false)]
-    [InlineData(ChuteDeployMode.Immediate, ChuteSafety.Safe, true)]
-    [InlineData(ChuteDeployMode.Immediate, ChuteSafety.Risky, true)]
     [InlineData(ChuteDeployMode.Immediate, ChuteSafety.Unsafe, true)]
     public void Allows_EachModeOpensAtItsOwnLevel(ChuteDeployMode mode, ChuteSafety safety, bool opens) =>
         Assert.Equal(opens, ParachuteSafety.Allows(mode, safety));

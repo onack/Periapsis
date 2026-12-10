@@ -44,22 +44,6 @@ public sealed class OriginalDefaultKeys323Tests
         ("ui.toggle_pause", "PAUSE"),
     };
 
-    [Trait("Tier", "Install")]
-    [InstallFact]
-    public void Eva_turn_and_strafe_pairs_are_swapped_against_the_original_on_purpose()
-    {
-        Assert.Equal("A", InputActionCatalog.DefaultKeyNameFor("crew.eva_yaw_left"));
-        Assert.Equal("D", InputActionCatalog.DefaultKeyNameFor("crew.eva_yaw_right"));
-        Assert.Equal("Q", InputActionCatalog.DefaultKeyNameFor("crew.eva_left"));
-        Assert.Equal("E", InputActionCatalog.DefaultKeyNameFor("crew.eva_right"));
-        var original = ReadOriginal();
-        if (original == null)
-            return; // no install on this machine
-        // The swap is a departure from the original's file: its A/D strafe and Q/E turn.
-        Assert.Equal("A", original["EVA_left"]);
-        Assert.Equal("Q", original["EVA_yaw_left"]);
-    }
-
     private static string Neutral(string original) => original switch
     {
         "LeftControl" => "LeftCtrl",
@@ -86,9 +70,17 @@ public sealed class OriginalDefaultKeys323Tests
     [InstallFact]
     public void Every_action_with_an_original_counterpart_defaults_to_the_original_key()
     {
+        // Merged from Eva_turn_and_strafe_pairs_are_swapped_against_the_original_on_purpose (same file, same gating).
+        Assert.Equal("A", InputActionCatalog.DefaultKeyNameFor("crew.eva_yaw_left"));
+        Assert.Equal("D", InputActionCatalog.DefaultKeyNameFor("crew.eva_yaw_right"));
+        Assert.Equal("Q", InputActionCatalog.DefaultKeyNameFor("crew.eva_left"));
+        Assert.Equal("E", InputActionCatalog.DefaultKeyNameFor("crew.eva_right"));
         var original = ReadOriginal();
         if (original == null)
             return; // no install on this machine
+        // The swap is a departure from the original's file: its A/D strafe and Q/E turn.
+        Assert.Equal("A", original["EVA_left"]);
+        Assert.Equal("Q", original["EVA_yaw_left"]);
         var wrong = new List<string>();
         foreach (var (action, name) in FromOriginal)
         {
@@ -119,11 +111,7 @@ public sealed class OriginalDefaultKeys323Tests
             var punctuation = name is "Semicolon" or "Quote" or "LeftBracket" or "RightBracket" or "Backslash" or "Backquote" or "Minus" or "Equals" or "Slash";
             Assert.True(!punctuation || NordicCapOfPosition.ContainsKey(name), $"{action.Id} default {name} has no known Nordic key cap");
         }
-    }
-
-    [Fact]
-    public void The_warp_reset_default_is_the_Slash_position_which_is_the_minus_key_on_a_Nordic_layout()
-    {
+        // Merged from The_warp_reset_default_is_the_Slash_position_which_is_the_minus_key_on_a_Nordic_layout.
         Assert.Equal("Slash", InputActionCatalog.DefaultKeyNameFor("flight.warp_reset"));
         Assert.Equal("- _", NordicCapOfPosition["Slash"]);
     }

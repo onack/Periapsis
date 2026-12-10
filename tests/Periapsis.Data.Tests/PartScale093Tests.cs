@@ -38,51 +38,37 @@ PART
         Assert.Equal(0.9018, n.PosY, 4);
         Assert.Equal(1.0, n.DirY, 9);
         Assert.Equal(2, n.SizeClass);
+        // Merged from Neither_key_means_1_25_and_junk_falls_back_to_the_absent_value.
+        var neither = Part("", "node_stack_top = 0, 1, 0, 0, 1, 0");
+        Assert.Equal(1.25, neither.NodeScale, 9);
+        Assert.Equal(1.25, Assert.Single(neither.GetAttachmentNodes()).PosY, 9);
+        var junk = Part("    scale = banana\n    rescaleFactor = ", "node_stack_top = 0, 1, 0, 0, 1, 0");
+        Assert.Equal(1.0, junk.ScaleKey, 9);
+        Assert.Equal(1.25, junk.RescaleFactor, 9);
     }
 
     [Fact]
-    public void Unit_keys_leave_positions_unchanged()
+    public void Unit_keys_leave_positions_unchanged_and_the_other_scale_keys_multiply_them()
     {
+        // Merged from Both_keys_multiply_the_chute_node and RescaleFactor_half_scales_the_node_by_half.
         var p = Part("    scale = 1\n    rescaleFactor = 1", "node_stack_top = 0.1, 0.5, -0.2, 0, 1, 0, 1");
         Assert.Equal(1.0, p.NodeScale, 9);
         var n = Assert.Single(p.GetAttachmentNodes());
         Assert.Equal(0.1, n.PosX, 9);
         Assert.Equal(0.5, n.PosY, 9);
         Assert.Equal(-0.2, n.PosZ, 9);
-    }
-
-    [Fact]
-    public void Both_keys_multiply_the_chute_node()
-    {
         // scale = 0.1, rescaleFactor = 1: -0.020649 -> -0.0020649; the model is scaled by rescaleFactor alone.
-        var p = Part("    scale = 0.1\n    rescaleFactor = 1", "node_stack_bottom = 0, -0.020649, 0, 0, -1, 0, 0");
-        Assert.Equal(0.1, p.NodeScale, 9);
-        Assert.Equal(1.0, p.ModelScale, 9);
-        Assert.Equal(-0.0020649, Assert.Single(p.GetAttachmentNodes()).PosY, 9);
-    }
-
-    [Fact]
-    public void RescaleFactor_half_scales_the_node_by_half()
-    {
-        var p = Part("    rescaleFactor = 0.5", "node_attach = 1, 2, 3, 1, 0, 0, 0");
-        Assert.Equal(0.5, p.NodeScale, 9);
-        var n = Assert.Single(p.GetAttachmentNodes());
-        Assert.Equal(0.5, n.PosX, 9);
-        Assert.Equal(1.0, n.PosY, 9);
-        Assert.Equal(1.5, n.PosZ, 9);
-        Assert.Equal(1.0, n.DirX, 9);
-    }
-
-    [Fact]
-    public void Neither_key_means_1_25_and_junk_falls_back_to_the_absent_value()
-    {
-        var p = Part("", "node_stack_top = 0, 1, 0, 0, 1, 0");
-        Assert.Equal(1.25, p.NodeScale, 9);
-        Assert.Equal(1.25, Assert.Single(p.GetAttachmentNodes()).PosY, 9);
-
-        var junk = Part("    scale = banana\n    rescaleFactor = ", "node_stack_top = 0, 1, 0, 0, 1, 0");
-        Assert.Equal(1.0, junk.ScaleKey, 9);
-        Assert.Equal(1.25, junk.RescaleFactor, 9);
+        var chute = Part("    scale = 0.1\n    rescaleFactor = 1", "node_stack_bottom = 0, -0.020649, 0, 0, -1, 0, 0");
+        Assert.Equal(0.1, chute.NodeScale, 9);
+        Assert.Equal(1.0, chute.ModelScale, 9);
+        Assert.Equal(-0.0020649, Assert.Single(chute.GetAttachmentNodes()).PosY, 9);
+        var half = Part("    rescaleFactor = 0.5", "node_attach = 1, 2, 3, 1, 0, 0, 0");
+        Assert.Equal(0.5, half.NodeScale, 9);
+        var h = Assert.Single(half.GetAttachmentNodes());
+        Assert.Equal(0.5, h.PosX, 9);
+        Assert.Equal(1.0, h.PosY, 9);
+        Assert.Equal(1.5, h.PosZ, 9);
+        Assert.Equal(1.0, h.DirX, 9);
     }
 
     /// <summary>

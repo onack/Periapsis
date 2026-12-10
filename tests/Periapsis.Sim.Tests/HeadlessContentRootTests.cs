@@ -6,6 +6,7 @@ using Periapsis.Headless;
 namespace Periapsis.Sim.Tests;
 
 /// <summary>CLI wiring for content roots (U1). Uses temp settings path so AppData is never touched.</summary>
+[Collection(SerialCollection.Name)] // redirects Console.Out / Console.Error
 public class HeadlessContentRootTests
 {
     private static readonly object ConsoleLock = new();

@@ -17,7 +17,7 @@ public class AeroFx610Tests
     }
 
     [Fact]
-    public void Transonic_in_thick_air_is_white_condensation_peaking_at_mach_one()
+    public void Transonic_in_thick_air_is_white_condensation_peaking_at_mach_one_and_fading_with_the_density_the_config_names()
     {
         var at1 = AeroFxRules.Levels(null, 0.9, 340, 1.0);
         var at14 = AeroFxRules.Levels(null, 0.9, 480, 1.4);
@@ -27,11 +27,6 @@ public class AeroFx610Tests
         Assert.Equal(0.0, at1.Orange, 6);
         Assert.True(at1.Condensation > at14.Condensation);
         Assert.True(at1.Condensation > at08.Condensation);
-    }
-
-    [Fact]
-    public void Condensation_fades_with_the_density_the_config_names()
-    {
         var thick = AeroFxRules.Levels(null, 0.30, 340, 1.0).Condensation;
         var mid = AeroFxRules.Levels(null, 0.15, 340, 1.0).Condensation;
         var thin = AeroFxRules.Levels(null, 0.0875, 340, 1.0).Condensation;

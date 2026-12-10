@@ -31,6 +31,12 @@ public static class LandingPrediction
     /// <summary>Height over the contact radius at which a suicide burn is meant to have stopped the craft (m) when no <see cref="LandingMargins"/> is given.</summary>
     public const double StopMarginMetres = 5.0;
 
+    [ThreadStatic]
+    private static long _walkStates;
+
+    /// <summary>How many states the ground walks of <see cref="FindImpact"/> have evaluated on this thread: a count of work for tests (a skipped walk adds none).</summary>
+    public static long WalkStatesOnThisThread => _walkStates;
+
     /// <summary>
     /// Plan 1551: what the suicide-burn cue leaves for what the model does not know. <see cref="StopMarginMetres"/>: the height over the ground at which the burn is to have stopped the craft.
     /// <see cref="ReactionSeconds"/>: how long after the cue the thrust is taken to begin (the player's reaction; the cue is that much earlier). <see cref="SpoolRatePerSecond"/>:
@@ -174,6 +180,7 @@ public static class LandingPrediction
         out double radius, out double ground, out double speed)
     {
         radius = ground = speed = 0;
+        _walkStates++;
         StateVector state;
         try
         {

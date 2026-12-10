@@ -29,12 +29,14 @@ public class RevertLostAfterLeavingTests
     }
 
     [Fact]
-    public void The_launch_is_revertible_until_the_player_leaves_it()
+    public void The_launch_is_revertible_until_the_player_leaves_it_and_a_refused_switch_keeps_the_revert()
     {
         var s = Launched();
         Assert.NotNull(s.Revert);
         s.Step(1.0);
         Assert.NotNull(s.Revert); // flying on keeps it
+        Assert.NotNull(s.SwitchControlTo(99));
+        Assert.NotNull(s.Revert);
     }
 
     [Fact]
@@ -48,14 +50,6 @@ public class RevertLostAfterLeavingTests
         var launched = s.World.Vessels.ToList().FindIndex(v => v.Vessel.Name != "Station");
         Assert.Null(s.SwitchControlTo(launched));
         Assert.Null(s.Revert);
-    }
-
-    [Fact]
-    public void A_refused_switch_keeps_the_revert()
-    {
-        var s = Launched();
-        Assert.NotNull(s.SwitchControlTo(99));
-        Assert.NotNull(s.Revert);
     }
 
     [Fact]

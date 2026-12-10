@@ -26,7 +26,6 @@ public class NamedSave532Tests : IDisposable
     [InlineData("con", "_con")]
     [InlineData("NUL.txt", "_NUL.txt")]
     [InlineData("", "")]
-    [InlineData("   ", "")]
     [InlineData("///", "")]
     public void Sanitize_gives_a_safe_file_name(string typed, string expected) => Assert.Equal(expected, SavePointNames.Sanitize(typed));
 
@@ -51,14 +50,8 @@ public class NamedSave532Tests : IDisposable
         Assert.True(SavePointNames.Exists(folder, slug, "Before_ burn"));
         Assert.Contains("Before_ burn", folder.ListSavePoints(slug).Select(p => p.Name));
         Assert.False(File.Exists(Path.Combine(_root, slug, "persistent.sfs")));
-    }
 
-    [Fact]
-    public void A_named_save_round_trips_the_flight_state()
-    {
-        var folder = new GameFolder(_root);
-        var slug = folder.CreateGame("Round");
-        var session = TestCraftHelper.CreateSession(spawnOnPad: false);
+        // A named save after the flight has run round-trips the flight state.
         for (var i = 0; i < 3; i++)
             session.Step(1.0);
         Assert.True(FlightSaveService.NamedSave(folder, slug, "trip", session, null).Saved);
@@ -79,13 +72,8 @@ public class NamedSave532Tests : IDisposable
         Assert.Equal(FlightSaveOutcome.Failed, FlightSaveService.NamedSave(folder, slug, "persistent", session, null).Outcome);
         Assert.Equal(FlightSaveOutcome.Failed, FlightSaveService.NamedSave(folder, slug, "  ", session, null).Outcome);
         Assert.Empty(folder.ListSavePoints(slug));
-    }
 
-    [Fact]
-    public void A_named_save_with_no_game_or_no_session_is_skipped()
-    {
-        var folder = new GameFolder(_root);
-        var session = TestCraftHelper.CreateSession(spawnOnPad: false);
+        // With no game or no session a named save is skipped.
         Assert.Equal(FlightSaveOutcome.Skipped, FlightSaveService.NamedSave(folder, null, "x", session, null).Outcome);
         Assert.Equal(FlightSaveOutcome.Skipped, FlightSaveService.NamedSave(folder, "g", "x", null, null).Outcome);
     }

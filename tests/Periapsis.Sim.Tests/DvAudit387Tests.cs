@@ -150,12 +150,14 @@ public class DvAudit387Tests
     }
 
     [InstallFact]
-    public void Munsplorer_long_warp_coast_drains_nothing()
+    public void Munsplorer_physics_warp_burn_keeps_dv_and_mass_consistent_and_a_long_warp_coast_drains_nothing()
     {
         var root = Periapsis.Data.Tests.KspCorpus.InstallRootRequired;
         var craftPath = Path.Combine(root, "Ships", "VAB", "PT Series Munsplorer.craft");
         Assert.True(File.Exists(craftPath), "missing in the install: " + craftPath);
-        var result = FlightSessionBootstrap.Create(new FlightSessionRequest
+
+        // A long warp coast drains nothing.
+        var coastResult = FlightSessionBootstrap.Create(new FlightSessionRequest
         {
             InstallRoot = root,
             Data = SharedElevation.Data(root), ElevationCatalog = SharedElevation.Get(root),
@@ -165,25 +167,18 @@ public class DvAudit387Tests
             BodyId = FlightSessionBootstrap.HomeBodyId,
             AltitudeMetres = 100_000,
         });
-        var s = result.Session;
-        for (var i = 0; i < 50; i++) s.Step(0.02);
-        var before = s.DescribeTankLevels().ToDictionary(t => t.OwnerPartInstanceId + t.Resource, t => t.Amount);
-        var m0 = s.PrimaryInventory!.TotalMassKg;
-        for (var i = 0; i < 400; i++) s.Step(30.0, 100.0);
-        var m1 = s.PrimaryInventory!.TotalMassKg;
-        W($"WARP coast: UT advanced, mass {m0:F3} -> {m1:F3}");
-        foreach (var tl in s.DescribeTankLevels())
+        var coast = coastResult.Session;
+        for (var i = 0; i < 50; i++) coast.Step(0.02);
+        var before = coast.DescribeTankLevels().ToDictionary(t => t.OwnerPartInstanceId + t.Resource, t => t.Amount);
+        var coastM0 = coast.PrimaryInventory!.TotalMassKg;
+        for (var i = 0; i < 400; i++) coast.Step(30.0, 100.0);
+        var coastM1 = coast.PrimaryInventory!.TotalMassKg;
+        W($"WARP coast: UT advanced, mass {coastM0:F3} -> {coastM1:F3}");
+        foreach (var tl in coast.DescribeTankLevels())
             if (System.Math.Abs(before[tl.OwnerPartInstanceId + tl.Resource] - tl.Amount) > 1e-6)
                 W($"WARP drained {tl.PartName} {tl.Resource} {before[tl.OwnerPartInstanceId + tl.Resource]:F3} -> {tl.Amount:F3}");
-        Assert.InRange(m1, m0 - 1e-6, m0 + 1e-6);
-    }
+        Assert.InRange(coastM1, coastM0 - 1e-6, coastM0 + 1e-6);
 
-    [InstallFact]
-    public void Munsplorer_physics_warp_burn_keeps_dv_and_mass_consistent()
-    {
-        var root = Periapsis.Data.Tests.KspCorpus.InstallRootRequired;
-        var craftPath = Path.Combine(root, "Ships", "VAB", "PT Series Munsplorer.craft");
-        Assert.True(File.Exists(craftPath), "missing in the install: " + craftPath);
         foreach (var warp in new[] { 1.0, 2.0, 3.0, 4.0, 5.0 })
         {
             var result = FlightSessionBootstrap.Create(new FlightSessionRequest

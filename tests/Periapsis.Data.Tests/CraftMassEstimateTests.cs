@@ -73,20 +73,16 @@ public class CraftMassEstimateTests
         Assert.Equal(2, est.PartsWithMass);
         Assert.Equal(2, est.PartCount);
         Assert.Empty(est.MissingNames);
-    }
 
-    [Fact]
-    public void Unknown_part_listed_in_missing()
-    {
-        var catalogue = PartCatalogue.FromText("""
+        // A part the catalogue does not know adds no mass and is listed as missing, by its base name.
+        var known = PartCatalogue.FromText("""
             PART
             {
             	name = known
             	mass = 2
             }
             """);
-
-        var craft = CraftDocument.Parse("""
+        var withMystery = CraftDocument.Parse("""
             PART
             {
             	part = known_1
@@ -100,10 +96,9 @@ public class CraftMassEstimateTests
             	part = mystery_10
             }
             """);
-
-        var est = CraftMassEstimate.EstimateDryMass(craft, catalogue);
-        Assert.Equal(2.0, est.TotalMassTonnes, precision: 12);
-        Assert.Equal(new[] { "mystery" }, est.MissingNames);
-        Assert.True(est.HasMissing);
+        var missing = CraftMassEstimate.EstimateDryMass(withMystery, known);
+        Assert.Equal(2.0, missing.TotalMassTonnes, precision: 12);
+        Assert.Equal(new[] { "mystery" }, missing.MissingNames);
+        Assert.True(missing.HasMissing);
     }
 }

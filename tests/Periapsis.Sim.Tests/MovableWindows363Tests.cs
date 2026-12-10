@@ -12,12 +12,17 @@ namespace Periapsis.Sim.Tests;
 public sealed class MovableWindows363Tests
 {
     [Fact]
-    public void Anchor_is_the_fraction_of_the_room_the_window_can_move_in()
+    public void Anchor_is_the_fraction_of_the_room_the_window_can_move_in_and_is_clamped_into_the_range()
     {
         // 1000 x 600 screen, 200 x 100 window: room 800 x 500. At (400, 100) the anchor is 0.5, 0.2.
         var (x, y) = WindowLayout.AnchorOf(400, 100, 200, 100, 1000, 600);
         Assert.Equal(0.5, x, 9);
         Assert.Equal(0.2, y, 9);
+
+        // An off-screen position is clamped into the anchor range.
+        var (cx, cy) = WindowLayout.AnchorOf(-50, 5000, 200, 100, 1000, 600);
+        Assert.Equal(0.0, cx, 9);
+        Assert.Equal(1.0, cy, 9);
     }
 
     [Fact]
@@ -34,15 +39,7 @@ public sealed class MovableWindows363Tests
     }
 
     [Fact]
-    public void An_off_screen_position_is_clamped_into_the_anchor_range()
-    {
-        var (x, y) = WindowLayout.AnchorOf(-50, 5000, 200, 100, 1000, 600);
-        Assert.Equal(0.0, x, 9);
-        Assert.Equal(1.0, y, 9);
-    }
-
-    [Fact]
-    public void The_cfg_text_round_trips_and_bad_lines_are_skipped()
+    public void The_cfg_text_round_trips_and_bad_lines_are_skipped_and_the_oldest_entries_go_past_the_cap()
     {
         var layout = new WindowLayout();
         layout.Set("crew", 0.25, 0.75);
@@ -53,19 +50,15 @@ public sealed class MovableWindows363Tests
         Assert.Equal((1.0, 0.0), back.Get("part:p1"));
         Assert.Null(back.Get("bad"));
         Assert.Empty(WindowLayout.Parse(null).Keys);
-    }
 
-    [Fact]
-    public void The_oldest_entries_go_past_the_cap_and_clear_forgets_all()
-    {
-        var layout = new WindowLayout();
+        var capped = new WindowLayout();
         for (var i = 0; i < WindowLayout.MaxEntries + 3; i++)
-            layout.Set("w" + i, 0.5, 0.5);
-        Assert.Equal(WindowLayout.MaxEntries, layout.Count);
-        Assert.Null(layout.Get("w0"));
-        Assert.NotNull(layout.Get("w" + (WindowLayout.MaxEntries + 2)));
-        layout.Clear();
-        Assert.Equal(0, layout.Count);
+            capped.Set("w" + i, 0.5, 0.5);
+        Assert.Equal(WindowLayout.MaxEntries, capped.Count);
+        Assert.Null(capped.Get("w0"));
+        Assert.NotNull(capped.Get("w" + (WindowLayout.MaxEntries + 2)));
+        capped.Clear();
+        Assert.Equal(0, capped.Count);
     }
 
     [Fact]
@@ -99,7 +92,6 @@ public sealed class MovableWindows363Tests
     [InlineData(0.0, true)]
     [InlineData(0.5, true)]
     [InlineData(0.6, false)]
-    [InlineData(40.0, false)]
     public void Recover_in_flight_needs_the_vessel_nearly_stationary(double speed, bool offered)
     {
         var refusal = TrackingStationRules.RecoverInFlight(Row(VesselSituation.Landed), 2, speed);

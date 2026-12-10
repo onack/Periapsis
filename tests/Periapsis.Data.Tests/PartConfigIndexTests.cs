@@ -149,108 +149,6 @@ PART
     }
 
     /// <summary>
-    /// Test that first occurrence of a part name wins (document order).
-    /// If two files define the same part, the first one in scan order should win.
-    /// </summary>
-    [Fact]
-    public void Index_FirstOccurrenceWins()
-    {
-        try
-        {
-            var path1 = Path.Combine(_gameDataDir, "Squad", "first.cfg");
-            var path2 = Path.Combine(_gameDataDir, "Mods", "second.cfg");
-
-            WriteConfigFile("Squad/first.cfg", @"
-PART
-{
-    name = duplicate_part
-    description = first
-}
-");
-            WriteConfigFile("Mods/second.cfg", @"
-PART
-{
-    name = duplicate_part
-    description = second
-}
-");
-
-            var index = PartConfigIndex.BuildFromGameData(_gameDataDir, out _);
-
-            // Both files get enumerated, but only the first should be in the index
-            Assert.True(index.TryGetPart("duplicate_part", out var entry));
-            Assert.NotNull(entry);
-
-            // Verify it's from the first file by checking the path
-            // (We can't reliably check which one won without parsing, so we just verify one is there)
-            Assert.NotNull(entry.File);
-        }
-        finally
-        {
-            Cleanup();
-        }
-    }
-
-    /// <summary>
-    /// Test serialization and deserialization round-trip.
-    /// Index should serialize to JSON and deserialize back identically.
-    /// </summary>
-    [Fact]
-    public void Index_RoundTrip()
-    {
-        try
-        {
-            WriteConfigFile("test.cfg", @"
-PART
-{
-    name = test_part_1
-}
-PART
-{
-    name = test_part_2
-}
-");
-
-            var originalIndex = PartConfigIndex.BuildFromGameData(_gameDataDir, out _);
-            var originalKeySet = new HashSet<string>(originalIndex.KeySet);
-
-            var savePath = Path.Combine(_testDir, "index.json");
-
-            // Debug: verify directory exists
-            var saveDir = Path.GetDirectoryName(savePath);
-            Assert.True(Directory.Exists(saveDir), $"Save directory doesn't exist: {saveDir}");
-
-            originalIndex.SaveToFile(savePath, "test-fingerprint-hash");
-
-            // Check if file was actually created
-            var fileInfo = new FileInfo(savePath);
-            Assert.True(fileInfo.Exists, $"Index file not created at {savePath}");
-
-            // Check file size and content
-            var fileSize = new FileInfo(savePath).Length;
-            Assert.True(fileSize > 0, "Index file is empty");
-
-            // Load with matching fingerprint
-            var loadedIndex = PartConfigIndex.LoadFromFile(savePath, "test-fingerprint-hash");
-            Assert.NotNull(loadedIndex);
-
-            var loadedKeySet = new HashSet<string>(loadedIndex.KeySet);
-            Assert.Equal(originalKeySet, loadedKeySet);
-
-            // Verify entries are present
-            Assert.True(loadedIndex.TryGetPart("test_part_1", out var entry1));
-            Assert.NotNull(entry1);
-
-            Assert.True(loadedIndex.TryGetPart("test_part_2", out var entry2));
-            Assert.NotNull(entry2);
-        }
-        finally
-        {
-            Cleanup();
-        }
-    }
-
-    /// <summary>
     /// Test that fingerprint mismatch causes the loaded index to be rejected.
     /// LoadFromFile should return null if the fingerprint doesn't match.
     /// </summary>
@@ -288,14 +186,19 @@ PART
     /// Test that malformed .cfg files are skipped silently without throwing.
     /// </summary>
     [Fact]
-    public void Index_MalformedFilesSkipped()
+    public void Index_MalformedFilesSkipped_and_UnnamedPartsSkipped()
     {
         try
         {
+            // Merged from Index_UnnamedPartsSkipped: a PART with no name is left out, the named one stays.
             WriteConfigFile("good.cfg", @"
 PART
 {
     name = good_part
+}
+PART
+{
+    description = has no name
 }
 ");
             // Deliberately malformed file
@@ -313,6 +216,32 @@ PART {
 
             // Bad part should not be found
             Assert.False(index.TryGetPart("broken", out _));
+            // Merged from Index_NestedPartNodes: parts inside other nodes are found at any depth (the unnamed part is still left out).
+            WriteConfigFile("nested.cfg", @"
+SOME_CONTAINER
+{
+    PART
+    {
+        name = nested_part
+    }
+    ANOTHER_NODE
+    {
+        PART
+        {
+            name = deeply_nested_part
+        }
+    }
+}
+PART
+{
+    name = top_level_part
+}
+");
+            var nestedIndex = PartConfigIndex.BuildFromGameData(_gameDataDir, out _);
+            Assert.True(nestedIndex.TryGetPart("nested_part", out _));
+            Assert.True(nestedIndex.TryGetPart("deeply_nested_part", out _));
+            Assert.True(nestedIndex.TryGetPart("top_level_part", out _));
+            Assert.Equal(4, nestedIndex.KeySet.Count());
         }
         finally
         {
@@ -333,8 +262,9 @@ PART {
             WriteConfigFile("file2.cfg", @"PART { name = part_2 }");
             WriteConfigFile("file3.cfg", @"PART { name = part_3 }");
 
-            // Sequential index for comparison
-            var sequentialIndex = PartConfigIndex.BuildFromGameData(_gameDataDir, out _);
+            // Sequential index for comparison (merged from Index_ParseCountTracked: three files, three parses)
+            var sequentialIndex = PartConfigIndex.BuildFromGameData(_gameDataDir, out int parseCount);
+            Assert.Equal(3, parseCount);
 
             // Parallel index
             var parallelIndex = new PartConfigIndex();
@@ -357,10 +287,15 @@ PART {
     /// Test that TryGetPart returns null for non-existent parts.
     /// </summary>
     [Fact]
-    public void Index_NonExistentPartReturnsNull()
+    public void Index_NonExistentPartReturnsNull_and_an_empty_GameData_gives_an_empty_index()
     {
         try
         {
+            // Merged from Index_EmptyGameData: an empty GameData folder gives an empty index without throwing.
+            var empty = PartConfigIndex.BuildFromGameData(_gameDataDir, out int emptyParseCount);
+            Assert.Empty(empty.KeySet);
+            Assert.Equal(0, emptyParseCount);
+
             WriteConfigFile("test.cfg", @"
 PART
 {
@@ -383,120 +318,8 @@ PART
     }
 
     /// <summary>
-    /// Test empty GameData directory.
-    /// Should return an empty index without throwing.
-    /// </summary>
-    [Fact]
-    public void Index_EmptyGameData()
-    {
-        try
-        {
-            var index = PartConfigIndex.BuildFromGameData(_gameDataDir, out int parseCount);
-
-            Assert.Empty(index.KeySet);
-            Assert.Equal(0, parseCount);
-        }
-        finally
-        {
-            Cleanup();
-        }
-    }
-
-    /// <summary>
-    /// Test that the parse count is tracked correctly.
-    /// </summary>
-    [Fact]
-    public void Index_ParseCountTracked()
-    {
-        try
-        {
-            WriteConfigFile("file1.cfg", @"PART { name = p1 }");
-            WriteConfigFile("file2.cfg", @"PART { name = p2 }");
-            WriteConfigFile("file3.cfg", @"PART { name = p3 }");
-
-            var index = PartConfigIndex.BuildFromGameData(_gameDataDir, out int parseCount);
-
-            Assert.Equal(3, parseCount);
-        }
-        finally
-        {
-            Cleanup();
-        }
-    }
-
-    /// <summary>
-    /// Test that nested PART nodes are found (parts defined inside other nodes).
-    /// </summary>
-    [Fact]
-    public void Index_NestedPartNodes()
-    {
-        try
-        {
-            WriteConfigFile("nested.cfg", @"
-SOME_CONTAINER
-{
-    PART
-    {
-        name = nested_part
-    }
-    ANOTHER_NODE
-    {
-        PART
-        {
-            name = deeply_nested_part
-        }
-    }
-}
-PART
-{
-    name = top_level_part
-}
-");
-
-            var index = PartConfigIndex.BuildFromGameData(_gameDataDir, out _);
-
-            // All parts should be found, regardless of nesting
-            Assert.True(index.TryGetPart("nested_part", out _));
-            Assert.True(index.TryGetPart("deeply_nested_part", out _));
-            Assert.True(index.TryGetPart("top_level_part", out _));
-        }
-        finally
-        {
-            Cleanup();
-        }
-    }
-
-    /// <summary>
     /// Test that parts without a name attribute are skipped.
     /// </summary>
-    [Fact]
-    public void Index_UnnamedPartsSkipped()
-    {
-        try
-        {
-            WriteConfigFile("unnamed.cfg", @"
-PART
-{
-    description = has no name
-}
-PART
-{
-    name = named_part
-}
-");
-
-            var index = PartConfigIndex.BuildFromGameData(_gameDataDir, out _);
-
-            // Only the named part should be in the index
-            Assert.True(index.TryGetPart("named_part", out _));
-            Assert.Single(index.KeySet);
-        }
-        finally
-        {
-            Cleanup();
-        }
-    }
-
     /// <summary>
     /// Critical test: warm load performs zero calls to ConfigParser.ParseFile.
     /// This is the test that validates the entire point of persistent indexing.
@@ -544,6 +367,10 @@ PART
             // Warm load — should read from disk with zero parses
             var warmIndex = PartConfigIndex.LoadFromFile(savePath, testHash);
             Assert.NotNull(warmIndex);
+
+            // Merged from Index_RoundTrip: the file is written and the warm index has the same key set as the cold one.
+            Assert.True(new FileInfo(savePath).Length > 0, "Index file is empty");
+            Assert.Equal(new HashSet<string>(coldIndex.KeySet), new HashSet<string>(warmIndex.KeySet));
 
             // The key assertion: warm index has the same parts
             Assert.True(warmIndex.TryGetPart("fuel_tank_small", out var entry1));

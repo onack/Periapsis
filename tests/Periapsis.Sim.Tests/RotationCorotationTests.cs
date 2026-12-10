@@ -38,7 +38,7 @@ public class RotationCorotationTests
     /// Without the correction it would report the pad's own rotation speed as if it were wind.
     /// </summary>
     [Fact]
-    public void Stationary_pad_on_rotating_body_reports_zero_airspeed()
+    public void Stationary_pad_reports_zero_airspeed_and_faster_east_drag_exceeds_slower_east_drag()
     {
         var mass = 1000.0;
         var surfaceState = CraftSpawn.SurfacePhysicsState(RotatingBody, 0, mass);
@@ -52,15 +52,9 @@ public class RotationCorotationTests
         // DragForce gets the corrected velocity (zero speed) — returns zero acceleration.
         var dragAccel = DragForce.Acceleration(surfaceState.Position, vAtm, mass, Atm, Aero);
         Assert.True(dragAccel.SqrMagnitude < 1e-20, $"drag at zero airspeed should be zero, got {dragAccel}");
-    }
 
-    /// <summary>
-    /// Prograde (with-spin) vs slow ascent (against effective wind) at the same altitude
-    /// yields measurably different drag in the correct direction.
-    /// </summary>
-    [Fact]
-    public void Fast_vs_slow_ascent_different_drag_after_co_rotation()
-    {
+        // Prograde (with-spin) vs slow ascent (against effective wind) at the same altitude
+        // yields measurably different drag in the correct direction.
         const double R = 6_000_000;
         const double alt = 10_000;
         var pos = new Vec3(R + alt, 0, 0);

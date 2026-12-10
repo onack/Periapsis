@@ -12,19 +12,15 @@ public class ConvectionLaw578Tests
     private static readonly ConvectionLaw Law = new();
 
     [Fact]
-    public void High_mach_form_is_the_configs_with_the_fitted_unit()
+    public void High_and_low_mach_forms_are_the_configs_with_the_fitted_unit()
     {
-        const double rho = 0.0027, v = 1770;
-        var expected = ConvectionLaw.DefaultUnitScale * 7.0 * System.Math.Sqrt(rho) * System.Math.Pow(v / 1000.0, 3);
-        Assert.Equal(expected, Law.Coefficient(rho, v, 6.0), 6);
-    }
+        const double rhoHigh = 0.0027, vHigh = 1770;
+        var high = ConvectionLaw.DefaultUnitScale * 7.0 * System.Math.Sqrt(rhoHigh) * System.Math.Pow(vHigh / 1000.0, 3);
+        Assert.Equal(high, Law.Coefficient(rhoHigh, vHigh, 6.0), 6);
 
-    [Fact]
-    public void Low_mach_form_is_the_configs_with_the_same_unit()
-    {
-        const double rho = 0.4, v = 250;
-        var expected = ConvectionLaw.DefaultUnitScale * 8.14 * 4.0 * System.Math.Sqrt(rho) * (v / 1000.0);
-        Assert.Equal(expected, Law.Coefficient(rho, v, 0.7), 6);
+        const double rhoLow = 0.4, vLow = 250;
+        var low = ConvectionLaw.DefaultUnitScale * 8.14 * 4.0 * System.Math.Sqrt(rhoLow) * (vLow / 1000.0);
+        Assert.Equal(low, Law.Coefficient(rhoLow, vLow, 0.7), 6);
     }
 
     [Fact]

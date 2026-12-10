@@ -372,26 +372,21 @@ public class GroundContactSessionTests
     }
 
     [Fact]
-    public void NothingThere_ClearsThePreviousPlane()
+    public void NothingThere_ClearsThePreviousPlane_and_hits_not_reported_age_out_back_to_terrain()
     {
         var baseline = CreateLander();
         Run(baseline, 3.0);
+
+        // A plane reported, then an empty report: back on the terrain.
         var session = CreateLander(heightAboveSurface: 0.8);
         RunReporting(session, 3.0, 0.3);
         RunReporting(session, 3.0, null);
-
         Assert.InRange(Altitude(session) - Altitude(baseline), -0.01, 0.01);
-    }
 
-    [Fact]
-    public void NotReported_HitsAgeOut_BackToTerrain()
-    {
-        var baseline = CreateLander();
-        Run(baseline, 3.0);
-        var session = CreateLander(heightAboveSurface: 0.8);
-        RunReporting(session, 3.0, 0.3);
-        Run(session, 3.0);
-
-        Assert.InRange(Altitude(session) - Altitude(baseline), -0.01, 0.01);
+        // A plane reported, then nothing reported at all: the hits age out back to the terrain.
+        var aged = CreateLander(heightAboveSurface: 0.8);
+        RunReporting(aged, 3.0, 0.3);
+        Run(aged, 3.0);
+        Assert.InRange(Altitude(aged) - Altitude(baseline), -0.01, 0.01);
     }
 }

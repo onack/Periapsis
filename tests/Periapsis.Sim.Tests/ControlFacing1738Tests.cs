@@ -39,24 +39,10 @@ public class ControlFacing1738Tests
         // A facing along the axis (vertical) has no horizontal direction: the caller keeps the old rule.
         Assert.Null(DriveFacing.HorizontalAlong(Vec3.UnitZ, axis));
         Assert.Null(DriveFacing.HorizontalAlong(null, axis));
-    }
 
-    [Fact]
-    public void A_command_part_faces_its_own_plus_Z_and_a_part_with_no_control_declares_no_facing()
-    {
+        // A command part faces its own plus Z; a part with no control declares no facing.
         Assert.Equal(Vec3.UnitZ, DriveFacing.PartFacingAxis(CommandPart()) ?? Vec3.Zero);
         Assert.Null(DriveFacing.PartFacingAxis(PlainPart()));
-    }
-
-    [Fact]
-    public void A_wheel_in_a_facing_fallback_keeps_the_old_rule_when_the_facing_is_vertical()
-    {
-        // The wheel's suspension runs along body Z and the facing is body +Z too: the old rule's -Y applies.
-        var axis = Vec3.UnitZ;
-        var facing = DriveFacing.HorizontalAlong(Vec3.UnitZ, axis);
-        Assert.Null(facing);
-        var oldRule = Vec3.UnitZ - axis * Vec3.Dot(Vec3.UnitZ, axis);
-        Assert.True(oldRule.SqrMagnitude < 0.01);
     }
 
     // ---- stock Crater Crawler ----

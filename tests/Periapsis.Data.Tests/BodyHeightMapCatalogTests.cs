@@ -225,7 +225,7 @@ public class BodyHeightMapCatalogTests
     }
 
     [Fact]
-    public void ReadAll_SkipsCrossFilePPtr()
+    public void ReadAll_SkipsCrossFilePPtr_and_an_unresolved_map_PPtr()
     {
         // docs/14 §8 item 8: the externals table is undecoded, so a non-zero fileId can't resolve yet.
         var heightObjectBytes = BuildMonoBehaviourPrefix("")
@@ -237,21 +237,14 @@ public class BodyHeightMapCatalogTests
 
         var sf = BuildSerializedFile(types, objects);
         Assert.Empty(BodyHeightMapCatalog.ReadAll(sf));
-    }
 
-    [Fact]
-    public void ReadAll_SkipsWhenMapPPtrUnresolved()
-    {
         // No object carries pathId 42 at all — the binding can't resolve, and this must not throw.
-        var heightObjectBytes = BuildMonoBehaviourPrefix("")
+        var unresolvedBytes = BuildMonoBehaviourPrefix("")
             .Concat(BuildHeightOwnData(mapFileId: 0, mapPathId: 42, a: 5000.0, b: -1500.0))
             .ToArray();
-
-        var types = new List<(int, byte[]?)> { (114, BodyHeightMapCatalog.HeightComponentScriptId) };
-        var objects = new List<(long, int, byte[])> { (1, 0, heightObjectBytes) };
-
-        var sf = BuildSerializedFile(types, objects);
-        Assert.Empty(BodyHeightMapCatalog.ReadAll(sf));
+        var unresolvedObjects = new List<(long, int, byte[])> { (1, 0, unresolvedBytes) };
+        var unresolvedFile = BuildSerializedFile(types, unresolvedObjects);
+        Assert.Empty(BodyHeightMapCatalog.ReadAll(unresolvedFile));
     }
 
     [Fact]

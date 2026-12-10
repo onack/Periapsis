@@ -46,7 +46,7 @@ public class AttachmentNodeTests
     }
 
     [Fact]
-    public void Six_field_form_without_size()
+    public void Six_field_form_without_size_and_whitespace_after_commas_tolerated()
     {
         Assert.True(AttachmentNode.TryParse(
             "node_attach",
@@ -55,18 +55,14 @@ public class AttachmentNodeTests
         Assert.Equal(-0.5, n.PosX, precision: 12);
         Assert.Equal(-1, n.DirX, precision: 12);
         Assert.Null(n.SizeClass);
-    }
 
-    [Fact]
-    public void Whitespace_after_commas_tolerated()
-    {
         Assert.True(AttachmentNode.TryParse(
             "node_stack_bottom",
             "0,  -0.0275,  0,  0,  -1,  0,  0",
-            out var n));
-        Assert.Equal(-0.0275, n.PosY, precision: 12);
-        Assert.Equal(-1, n.DirY, precision: 12);
-        Assert.Equal(0, n.SizeClass);
+            out var b));
+        Assert.Equal(-0.0275, b.PosY, precision: 12);
+        Assert.Equal(-1, b.DirY, precision: 12);
+        Assert.Equal(0, b.SizeClass);
     }
 
     [Fact]

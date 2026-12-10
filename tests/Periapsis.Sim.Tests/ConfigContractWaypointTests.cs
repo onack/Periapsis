@@ -130,18 +130,8 @@ CONTRACT_TYPE
             Assert.InRange(metres, 990.0, 5010.0);
         }
         Assert.Equal((-30.0, 100.0), (all[5].Latitude, all[5].Longitude));
-    }
 
-    [Fact]
-    public void A_city_the_game_does_not_know_makes_the_contract_unmakeable()
-    {
-        Assert.Null(new Rig(Fixed, city: false).Offered());
-    }
-
-    [Fact]
-    public void The_waypoints_are_made_once_and_survive_a_save()
-    {
-        var rig = new Rig(Fixed);
+        // The waypoints are made once and survive a save (merged from The_waypoints_are_made_once_and_survive_a_save).
         var offer = rig.Offered()!;
         var first = new ConfigContractEvaluator(rig.Set.Find("Visit")!, rig.Set, rig.World());
         first.ImportMemo(offer.Config!.Values);
@@ -150,6 +140,12 @@ CONTRACT_TYPE
         second.ImportMemo(saved.Config!.Values);
         Assert.Equal(first.AllWaypoints(), second.AllWaypoints());
         Assert.Equal(6, second.AllWaypoints().Count);
+    }
+
+    [Fact]
+    public void A_city_the_game_does_not_know_makes_the_contract_unmakeable()
+    {
+        Assert.Null(new Rig(Fixed, city: false).Offered());
     }
 
     [Fact]

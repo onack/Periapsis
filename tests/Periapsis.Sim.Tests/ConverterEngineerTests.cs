@@ -85,18 +85,15 @@ public class ConverterEngineerTests
 
     private static double Amount(ConverterStepResult r, string name) => r.Inventory.Tanks.Single(t => t.Definition.Name == name).Amount;
 
+    /// <summary>The recipe's rate follows the best engineer: with none it runs at five percent; a level-five engineer gives the wiki's maximum rate for three recipes.</summary>
     [Fact]
-    public void With_no_crew_the_recipe_runs_at_five_percent()
+    public void With_no_crew_the_recipe_runs_at_five_percent_and_a_level_five_engineer_gives_the_wiki_maximum_rate()
     {
-        var r = ThreeRecipes(StockSpecialist.Multiplier(null));
-        Assert.Equal(3 * 30 * 0.05, r.ElectricChargeUsed, 9);
-        Assert.Equal(3 * 0.45 * 0.05, Amount(r, "LiquidFuel"), 9);
-        Assert.Equal(1000 - 3 * 0.5 * 0.05, Amount(r, "Ore"), 9);
-    }
+        var none = ThreeRecipes(StockSpecialist.Multiplier(null));
+        Assert.Equal(3 * 30 * 0.05, none.ElectricChargeUsed, 9);
+        Assert.Equal(3 * 0.45 * 0.05, Amount(none, "LiquidFuel"), 9);
+        Assert.Equal(1000 - 3 * 0.5 * 0.05, Amount(none, "Ore"), 9);
 
-    [Fact]
-    public void A_level_five_engineer_gives_the_wiki_maximum_rate_for_three_recipes()
-    {
         var r = ThreeRecipes(StockSpecialist.Multiplier(5));
         Assert.Equal(112.5, r.ElectricChargeUsed, 9);
         Assert.Equal(1.6875, Amount(r, "LiquidFuel"), 9);

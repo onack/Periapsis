@@ -124,7 +124,7 @@ public class HohmannPlannerSessionTests
     // ── GetEligibleHohmannTargets ────────────────────────────────────
 
     [Fact]
-    public void EligibleTargets_from_planet_orbiting_chaser_returns_moons_and_other_planets()
+    public void EligibleTargets_from_planet_and_from_star_return_their_own_children_only()
     {
         // Vessel orbits Planet A (id=20). Eligible targets should be:
         // - Planet A's moons with ephemerides: Moon α (30) and Moon β (31)
@@ -150,33 +150,24 @@ public class HohmannPlannerSessionTests
         Assert.DoesNotContain(MoonGammaId, targetIds); // no ephemeris
         Assert.DoesNotContain(PlanetAId, targetIds);   // is the dominant body
         Assert.DoesNotContain(StarId, targetIds);      // grandparent
-    }
 
-    [Fact]
-    public void EligibleTargets_from_star_orbiting_chaser_returns_other_planets_only()
-    {
-        // Vessel orbits the Star (id=10). Eligible targets should be bodies
-        // with ParentId == 10 (the star): Planet A (20) and Planet B (21).
+        // Vessel orbits the Star (id=10): its eligible targets are the bodies whose ParentId == 10, Planet A (20) and Planet B (21).
         // NOT the star itself (10), NOT any moons (their parent is 20, not 10).
-        var session = TestCraftHelper.CreateSession(
+        var starSession = TestCraftHelper.CreateSession(
             bodyId: StarId,
             altitudeAboveSurface: 1e8,
             bodiesConfigText: MultiBodyBodiesText,
             spawnOnPad: false);
+        var starTargets = starSession.GetEligibleHohmannTargets();
+        var starTargetIds = starTargets.Select(b => b.Id).OrderBy(id => id).ToList();
 
-        var targets = session.GetEligibleHohmannTargets();
-
-        var targetIds = targets.Select(b => b.Id).OrderBy(id => id).ToList();
-
-        Assert.Equal(2, targets.Count);
-        Assert.Contains(PlanetAId, targetIds);
-        Assert.Contains(PlanetBId, targetIds);
-
-        // Must NOT contain:
-        Assert.DoesNotContain(StarId, targetIds);      // is the dominant body
-        Assert.DoesNotContain(MoonAlphaId, targetIds); // different parent (20, not 10)
-        Assert.DoesNotContain(MoonBetaId, targetIds);
-        Assert.DoesNotContain(MoonGammaId, targetIds);
+        Assert.Equal(2, starTargets.Count);
+        Assert.Contains(PlanetAId, starTargetIds);
+        Assert.Contains(PlanetBId, starTargetIds);
+        Assert.DoesNotContain(StarId, starTargetIds);      // is the dominant body
+        Assert.DoesNotContain(MoonAlphaId, starTargetIds); // different parent (20, not 10)
+        Assert.DoesNotContain(MoonBetaId, starTargetIds);
+        Assert.DoesNotContain(MoonGammaId, starTargetIds);
     }
 
     [Fact]
@@ -195,7 +186,7 @@ public class HohmannPlannerSessionTests
     // ── TryPlanHohmannTo ─────────────────────────────────────────────
 
     [Fact]
-    public void TryPlanHohmannTo_valid_target_adds_only_the_transfer_burn()
+    public void TryPlanHohmannTo_valid_target_adds_only_the_transfer_burn_and_tracks_departure()
     {
         // Vessel orbits Planet A. Plan a Hohmann transfer to Moon β (id=31).
         // Adds one node — the transfer burn — whose Δv is the one reported.
@@ -206,6 +197,7 @@ public class HohmannPlannerSessionTests
             spawnOnPad: false);
 
         var initialCount = session.ManoeuvrePlan.Count;
+        Assert.Null(session.PlannedTransferDepartureUt);
 
         var ok = session.TryPlanHohmannTo(MoonBetaId, out var failureReason,
             out var waitTime, out var totalDeltaV);
@@ -218,48 +210,26 @@ public class HohmannPlannerSessionTests
         // The first node (departure burn) should be selected.
         Assert.NotNull(session.ManoeuvrePlan.SelectedNode);
         Assert.Equal(totalDeltaV, System.Math.Abs(session.ManoeuvrePlan.SelectedNode!.Value.DeltaVPrograde), 6);
-    }
 
-    [Fact]
-    public void TryPlanHohmannTo_invalid_target_returns_false()
-    {
-        // Vessel orbits Planet A. Try to plan to a non-existent body id.
-        // The planner should fail because the target body doesn't exist.
-        var session = TestCraftHelper.CreateSession(
-            bodyId: PlanetAId,
-            altitudeAboveSurface: 200_000,
-            bodiesConfigText: MultiBodyBodiesText,
-            spawnOnPad: false);
-
-        var ok = session.TryPlanHohmannTo(targetBodyId: 999, out var failureReason,
-            out var waitTime, out var totalDeltaV);
-
-        Assert.False(ok);
-        Assert.NotNull(failureReason);
-        Assert.Equal(0, waitTime);
-        Assert.Equal(0, totalDeltaV);
-    }
-
-    [Fact]
-    public void PlannedTransferDepartureUt_tracks_the_departure_node_until_it_is_deleted()
-    {
-        // Plan 077: the transfer tool's badge counts down to this.
-        var session = TestCraftHelper.CreateSession(
-            bodyId: PlanetAId,
-            altitudeAboveSurface: 200_000,
-            bodiesConfigText: MultiBodyBodiesText,
-            spawnOnPad: false);
-        Assert.Null(session.PlannedTransferDepartureUt);
-
-        var ok = session.TryPlanHohmannTo(MoonBetaId, out var failureReason, out var waitTime, out _);
-        Assert.True(ok, failureReason ?? "TryPlanHohmannTo should succeed.");
-
+        // Plan 077: the transfer tool's badge counts down to the departure node, until it is deleted.
         var departure = session.PlannedTransferDepartureUt;
         Assert.NotNull(departure);
         Assert.Equal(session.ManoeuvrePlan.SelectedNode!.Value.UniversalTime, departure!.Value, 6);
         Assert.True(departure.Value >= session.UniversalTime);
-
         session.RemoveSelectedManoeuvre();
         Assert.Null(session.PlannedTransferDepartureUt);
+
+        // Vessel orbits Planet A. Try to plan to a non-existent body id: the target body doesn't exist, so the planner fails.
+        var invalidSession = TestCraftHelper.CreateSession(
+            bodyId: PlanetAId,
+            altitudeAboveSurface: 200_000,
+            bodiesConfigText: MultiBodyBodiesText,
+            spawnOnPad: false);
+        var invalidOk = invalidSession.TryPlanHohmannTo(targetBodyId: 999, out var invalidFailure,
+            out var invalidWait, out var invalidDeltaV);
+        Assert.False(invalidOk);
+        Assert.NotNull(invalidFailure);
+        Assert.Equal(0, invalidWait);
+        Assert.Equal(0, invalidDeltaV);
     }
 }

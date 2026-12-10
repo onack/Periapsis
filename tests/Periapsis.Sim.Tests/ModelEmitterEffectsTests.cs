@@ -98,21 +98,18 @@ public class ModelEmitterEffectsTests
         Assert.Equal((0.0, 1.0, 2.0), e.LocalPosition);
         Assert.Equal((-90.0, 0.0, 0.0), e.LocalRotationDegrees);
         Assert.Equal((1.0, 1.0, 1.0), e.LocalScale);
-    }
 
-    [Fact]
-    public void An_rcs_blocks_entry_is_read_from_its_running_effect()
-    {
-        var entry = Assert.Single(ModelEmitterEffects.ForRcs(PartDefinition.Parse(RcsPart)));
-        Assert.Equal("TestPack/FX/rcs-1", entry.ModelName);
-        Assert.Equal("thrustVector", entry.TransformName);
+        // An RCS block's entry is read from its running effect, and only there.
+        var rcs = Assert.Single(ModelEmitterEffects.ForRcs(PartDefinition.Parse(RcsPart)));
+        Assert.Equal("TestPack/FX/rcs-1", rcs.ModelName);
+        Assert.Equal("thrustVector", rcs.TransformName);
         Assert.Empty(ModelEmitterEffects.ForEngine(PartDefinition.Parse(RcsPart), false));
         Assert.Empty(ModelEmitterEffects.ForRcs(PartDefinition.Parse(EnginePart)));
         Assert.Empty(ModelEmitterEffects.ForRcs(null));
     }
 
     [Fact]
-    public void Emission_ratio_follows_the_curve_and_is_zero_when_not_firing()
+    public void Emission_ratio_follows_the_curve_and_is_zero_when_not_firing_and_the_ratio_is_quantised()
     {
         var entry = Assert.Single(ModelEmitterEffects.ForEngine(PartDefinition.Parse(EnginePart), false));
         Assert.Equal(0.0, ParticleEmitterMapping.EmissionRatio(entry, 0.0, true), 9);
@@ -125,11 +122,8 @@ public class ModelEmitterEffectsTests
         Assert.Equal(0.8125, ParticleEmitterMapping.SpeedScale(entry, 0.0), 9);
         Assert.Equal(0.9, ParticleEmitterMapping.SpeedScale(entry, 0.5), 1);
         Assert.Equal(1.0, ParticleEmitterMapping.SpeedScale(entry, 1.0), 9);
-    }
 
-    [Fact]
-    public void The_ratio_is_quantised_so_a_head_writes_only_a_visible_change()
-    {
+        // The ratio is quantised so a head writes only a visible change.
         Assert.Equal(ParticleEmitterMapping.Quantise(0.5), ParticleEmitterMapping.Quantise(0.5 + 1.0 / 64.0 - 1e-9), 12);
         Assert.NotEqual(ParticleEmitterMapping.Quantise(0.5), ParticleEmitterMapping.Quantise(0.5 + 1.0 / 16.0), 6);
     }
@@ -181,23 +175,8 @@ public class ModelEmitterEffectsTests
         Assert.True(p.Additive);
         Assert.Equal(2, p.Colour.Length); // no colour animation: its one colour
         Assert.Equal(0.6, p.Colour[0].A, 6);
-    }
 
-    [Fact]
-    public void Colour_animation_gives_five_keys_in_order()
-    {
-        var keys = ParticleEmitterMapping.Map(Emitter(animate: true), false).Colour;
-        Assert.Equal(5, keys.Length);
-        Assert.Equal(0.0, keys[0].T, 9);
-        Assert.Equal(1.0, keys[4].T, 9);
-        Assert.Equal(1.0, keys[0].A, 9);
-        Assert.Equal(0.0, keys[4].A, 9);
-        Assert.Equal(0.5, keys[2].G, 9);
-    }
-
-    [Fact]
-    public void Damping_below_one_decays_and_size_growth_is_capped()
-    {
+        // Damping below one decays, and size growth is capped.
         var damped = ParticleEmitterMapping.Map(Emitter(damping: 0.001f), true);
         Assert.Equal(System.Math.Log(1000.0), damped.DampingPerSecond, 4);
         // The stored growth reaches 5e5 on a small puff; the end size is at most the start size times (1 + the cap).
@@ -205,6 +184,15 @@ public class ModelEmitterEffectsTests
         Assert.Equal(grown.SizeStart * (1.0 + ParticleEmitterMapping.MaxGrowthFactor), grown.SizeEnd, 6);
         var mild = ParticleEmitterMapping.Map(Emitter(grow: 1f), true);
         Assert.Equal(mild.SizeStart + 0.5, mild.SizeEnd, 6); // 1 per second for 0.5 s
+
+        // Colour animation gives five keys in order.
+        var keys = ParticleEmitterMapping.Map(Emitter(animate: true), false).Colour;
+        Assert.Equal(5, keys.Length);
+        Assert.Equal(0.0, keys[0].T, 9);
+        Assert.Equal(1.0, keys[4].T, 9);
+        Assert.Equal(1.0, keys[0].A, 9);
+        Assert.Equal(0.0, keys[4].A, 9);
+        Assert.Equal(0.5, keys[2].G, 9);
     }
 
     [Fact]

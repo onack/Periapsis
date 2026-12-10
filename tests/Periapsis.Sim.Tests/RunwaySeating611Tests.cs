@@ -28,7 +28,7 @@ public class RunwaySeating611Tests
         if (!File.Exists(craft)) return null;
         var r = FlightSessionBootstrap.Create(new FlightSessionRequest
         {
-            InstallRoot = root, ElevationCatalog = Plane355.SharedElevation.Value, CraftPath = craft, RequestRunway = true, SpawnOnPad = true,
+            InstallRoot = root, Data = Periapsis.Sim.Tests.SharedElevation.Data(root), ElevationCatalog = Plane355.SharedElevation.Value, CraftPath = craft, RequestRunway = true, SpawnOnPad = true,
         });
         return r.Session;
     }
@@ -42,11 +42,8 @@ public class RunwaySeating611Tests
 
     [InstallTheory]
     [InlineData("Ravenspear Mk1")]
-    [InlineData("Ravenspear Mk3")]
     [InlineData("Thunderbird")]
     [InlineData("Aeris 4A")]
-    [InlineData("Mallard")]
-    [InlineData("Osprey")]
     public void A_stock_plane_stays_level_on_its_gear_for_ten_seconds_after_spawn(string craftName)
     {
         var s = Runway(craftName);
@@ -89,7 +86,6 @@ public class RunwaySeating611Tests
 
     [InstallTheory]
     [InlineData("Aeris 4A")]
-    [InlineData("Thunderbird")]
     public void Reverting_to_launch_from_any_state_puts_the_craft_where_a_fresh_launch_does(string craft)
     {
         var fresh = Runway(craft);

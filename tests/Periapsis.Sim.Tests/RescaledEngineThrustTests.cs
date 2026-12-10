@@ -19,6 +19,7 @@ namespace Periapsis.Sim.Tests;
 /// fuel flow follow <see cref="CraftAssemblyPart.EngineThrustFactor"/>, and a factor of one leaves the stock engine as it was.
 /// Plan 2184: a resumed flight (read with no catalogue) burns it at the same factor.
 /// </summary>
+[Collection(SerialCollection.Name)] // sets the static ExternalModules.Provider
 public class RescaledEngineThrustTests : IDisposable
 {
     public void Dispose() => ExternalModules.Provider = null; // a test puts back the process-wide value it changed

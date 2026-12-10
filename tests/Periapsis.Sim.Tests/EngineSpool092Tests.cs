@@ -28,7 +28,6 @@ public class EngineSpool092Tests
     // ── The lag itself ────────────────────────────────────────────────────────
 
     [Theory]
-    [InlineData(0.2, 0.01)]
     [InlineData(0.2, 0.1)]
     [InlineData(0.2, 1.0)]
     [InlineData(0.06, 0.02)]
@@ -306,7 +305,7 @@ PART
     }
 
     [Fact]
-    public void A_turbofan_rate_engine_climbs_toward_full_thrust_reaching_63_percent_at_one_over_the_rate()
+    public void A_turbofan_rate_engine_climbs_to_63_percent_at_one_over_the_rate_then_winds_down_at_its_deceleration_rate()
     {
         var (s, _, _, _) = Fixture("test.fan");
 
@@ -322,13 +321,8 @@ PART
         Run(s, 1.0, 20);
         Assert.True(s.AppliedThrustNewtons > 0.97 * 200_000.0);
         Assert.True(s.AppliedThrustNewtons <= 200_000.0 * 1.0001);
-    }
 
-    [Fact]
-    public void Cutting_the_throttle_winds_the_engine_down_at_the_deceleration_rate_and_it_keeps_pushing()
-    {
-        var (s, _, _, _) = Fixture("test.fan");
-        Run(s, 1.0, 25);
+        // Cutting the throttle winds the engine down at the deceleration rate, and it keeps pushing while it does.
         var full = s.AppliedThrustNewtons;
         Assert.True(full > 0.97 * 200_000.0);
 

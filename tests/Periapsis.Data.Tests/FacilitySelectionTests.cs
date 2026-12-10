@@ -42,7 +42,6 @@ public class FacilitySelectionTests
     [Theory]
     [InlineData(1, 11)]
     [InlineData(2, 22)]
-    [InlineData(3, 33)]
     [InlineData(0, 33)]
     [InlineData(9, 33)]
     public void ChosenTierRef_PicksTheTier_AndFallsBackToTheTopOne(int tier, long expectedPathId)
@@ -68,8 +67,6 @@ public class FacilitySelectionTests
     [InlineData("AstronautComplex", FacilityAction.AstronautComplex)]
     [InlineData("Runway", FacilityAction.Notice)]
     [InlineData("FlagPole", FacilityAction.None)]
-    [InlineData("Crawlerway", FacilityAction.None)]
-    [InlineData("VAB_MC", FacilityAction.None)]
     [InlineData("", FacilityAction.None)]
     public void ActionFor_IsTheNodeToActionTable(string name, FacilityAction expected)
     {

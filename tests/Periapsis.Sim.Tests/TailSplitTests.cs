@@ -38,32 +38,6 @@ public class TailSplitTests
     }
 
     [Fact]
-    public void TailSplit_two_parts_produces_two_vessels()
-    {
-        var world = MakeWorld();
-        var parts = new[]
-        {
-            new CraftAssemblyPart("core_1", "demo.probeCore", new Pose(Vec3.Zero, Quat.Identity), 1.0),
-            new CraftAssemblyPart("tank_2", "demo.fuelTank", new Pose(new Vec3(0, 2, 0), Quat.Identity), 2.0),
-        };
-        world.AddVessel(MakeRails(),
-            partNames: new[] { "demo.probeCore", "demo.fuelTank" },
-            assemblyParts: parts);
-
-        var result = world.TailSplit(0, tailCount: 1);
-        Assert.True(result.Success);
-        Assert.Equal(2, world.Vessels.Count);
-
-        // Primary keeps first part
-        Assert.Single(world.Vessels[0].AssemblyParts!);
-        Assert.Equal("demo.probeCore", world.Vessels[0].AssemblyParts![0].PartName);
-
-        // Debris gets last part
-        Assert.Single(world.Vessels[1].AssemblyParts!);
-        Assert.Equal("demo.fuelTank", world.Vessels[1].AssemblyParts![0].PartName);
-    }
-
-    [Fact]
     public void TailSplit_preserves_original_assembly_poses()
     {
         var world = MakeWorld();
@@ -77,6 +51,13 @@ public class TailSplitTests
             assemblyParts: parts);
 
         world.TailSplit(0, tailCount: 1);
+        Assert.Equal(2, world.Vessels.Count);
+
+        // Primary keeps the first part, debris gets the last one
+        Assert.Single(world.Vessels[0].AssemblyParts!);
+        Assert.Equal("demo.probeCore", world.Vessels[0].AssemblyParts![0].PartName);
+        Assert.Single(world.Vessels[1].AssemblyParts!);
+        Assert.Equal("demo.fuelTank", world.Vessels[1].AssemblyParts![0].PartName);
 
         // Poses preserved exactly (not rebased to origin)
         var primaryPos = world.Vessels[0].AssemblyParts![0].LocalPose.Position;

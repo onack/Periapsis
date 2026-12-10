@@ -52,7 +52,7 @@ public class Crew408Tests
     [Fact]
     public void Sas_service_level_reads_the_module_key_and_defaults_to_zero()
     {
-        var catalogue = PartCatalogue.FromText("""
+        var sasCatalogue = PartCatalogue.FromText("""
             PART
             {
                 name = coreA
@@ -82,7 +82,7 @@ public class Crew408Tests
                 }
             }
             """);
-        var levels = SasServiceData.BuildByPartName(catalogue.Parts);
+        var levels = SasServiceData.BuildByPartName(sasCatalogue.Parts);
         Assert.Equal(3, levels["coreA"]);
         Assert.Equal(0, levels["coreB"]);
         Assert.DoesNotContain("plain", levels.Keys);

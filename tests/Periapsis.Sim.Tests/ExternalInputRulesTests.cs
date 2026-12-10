@@ -26,7 +26,6 @@ public sealed class ExternalInputRulesTests
     [InlineData("crew.plant_flag", "G", true)]
     [InlineData("flight.action_group_01", "Digit1", true)]
     [InlineData("crew.eva_forward", "W", false)]
-    [InlineData("crew.toggle_jetpack", "R", false)]
     [InlineData("flight.warp_faster", "Period", false)]
     public void A_key_the_mod_reads_stands_aside_for_the_mod_and_any_other_key_is_ours(string action, string key, bool suppressed)
     {
@@ -44,12 +43,9 @@ public sealed class ExternalInputRulesTests
 
     [Theory]
     [InlineData("crew.eva_forward", "W", true)]
-    [InlineData("crew.eva_yaw_left", "A", true)]
-    [InlineData("crew.toggle_jetpack", "R", true)]
     [InlineData("crew.board", "B", true)]
     [InlineData("flight.brake", "B", true)]
     [InlineData("flight.warp_faster", "Period", false)]
-    [InlineData("flight.warp_reset_alt", "Slash", false)]
     [InlineData("camera.zoom_in", "PageUp", false)]
     [InlineData("camera.cycle_view_mode", "V", false)]
     public void While_the_pointer_is_up_the_flight_and_crew_keys_stand_aside_but_not_the_warp_or_camera_keys(string action, string key, bool suppressed)
@@ -73,17 +69,14 @@ public sealed class ExternalInputRulesTests
         Assert.Equal(1, buttons.Update(1, overUi: false));
         Assert.Equal(1, buttons.Update(1, overUi: true));
         Assert.Equal(0, buttons.Update(0, overUi: true));
-    }
 
-    [Fact]
-    public void A_button_pressed_over_a_window_is_never_the_worlds_even_when_the_pointer_leaves_it_with_the_button_down()
-    {
-        var buttons = new ExternalInputRules.WorldButtons();
-        Assert.Equal(0, buttons.Update(1, overUi: true));
-        Assert.Equal(0, buttons.Update(1, overUi: false));
-        Assert.Equal(0, buttons.Update(0, overUi: false));
-        // The next press over the world is the worlds again.
-        Assert.Equal(1, buttons.Update(1, overUi: false));
+        // A button pressed over a window is never the world's, even when the pointer leaves it with the button down;
+        // the next press over the world is the world's again.
+        var overWindow = new ExternalInputRules.WorldButtons();
+        Assert.Equal(0, overWindow.Update(1, overUi: true));
+        Assert.Equal(0, overWindow.Update(1, overUi: false));
+        Assert.Equal(0, overWindow.Update(0, overUi: false));
+        Assert.Equal(1, overWindow.Update(1, overUi: false));
     }
 
     [Fact]

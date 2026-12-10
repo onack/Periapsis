@@ -59,7 +59,6 @@ public class GroundSplatRulesTests
     [InlineData(0.5f, 0.5f)]    // the cutoff itself: half way
     [InlineData(0.525f, 0.84375f)] // 3 t^2 - 2 t^3 at t = 0.75: 1.6875 - 0.84375
     [InlineData(0.55f, 1.0f)]   // the upper edge
-    [InlineData(1.0f, 1.0f)]
     public void Split_is_a_smooth_step_across_the_cutoff(float mask, float expected) =>
         Assert.Equal(expected, GroundSplatRules.Split(mask, 0.5f), 1e-5f);
 

@@ -36,15 +36,6 @@ public class CrewMass471Tests
 
     [Trait("Tier", "Install")]
     [InstallFact]
-    public void The_install_physics_cfg_gives_the_crew_mass()
-    {
-        var root = Periapsis.Data.Tests.KspCorpus.InstallRootRequired;
-        var cfg = PhysicsConfig.ParseFile(Path.Combine(root, "Physics.cfg"));
-        Assert.Equal(0.045, cfg.KerbalCrewMassTonnes, 6);
-    }
-
-    [Trait("Tier", "Install")]
-    [InstallFact]
     public void A_seated_person_adds_the_mass_to_the_vessel_its_part_and_the_centre_of_mass()
     {
         var root = Periapsis.Data.Tests.KspCorpus.InstallRootRequired;

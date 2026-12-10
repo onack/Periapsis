@@ -10,46 +10,33 @@ public class AssemblyToBodyTests
     // --- Position mapping: assembly +Y → body +Z ---
 
     [Fact]
-    public void Demo_tank_2m_along_assembly_Y_maps_to_2m_along_body_Z()
+    public void Position_maps_assembly_Y_to_body_Z_and_assembly_X_to_body_minus_X_and_keeps_the_origin()
     {
         var body = CraftAssembly.AssemblyToBodyPosition(new Vec3(0, 2, 0));
         Assert.Equal(0, body.X, precision: 9);
         Assert.Equal(0, body.Y, precision: 9);
         Assert.Equal(2, body.Z, precision: 9);
-    }
 
-    [Fact]
-    public void Origin_stays_origin()
-    {
-        var body = CraftAssembly.AssemblyToBodyPosition(Vec3.Zero);
-        Assert.Equal(Vec3.Zero, body);
-    }
+        Assert.Equal(Vec3.Zero, CraftAssembly.AssemblyToBodyPosition(Vec3.Zero));
 
-    [Fact]
-    public void Assembly_X_maps_to_body_minus_X()
-    {
         // Plan 281: the file's +X is the craft's right as built; the sim's right is nose x up, the body's -X.
-        var body = CraftAssembly.AssemblyToBodyPosition(new Vec3(3, 0, 0));
-        Assert.Equal(-3, body.X, precision: 9);
-        Assert.Equal(0, body.Y, precision: 9);
-        Assert.Equal(0, body.Z, precision: 9);
+        var right = CraftAssembly.AssemblyToBodyPosition(new Vec3(3, 0, 0));
+        Assert.Equal(-3, right.X, precision: 9);
+        Assert.Equal(0, right.Y, precision: 9);
+        Assert.Equal(0, right.Z, precision: 9);
     }
 
     // --- Orientation mapping: conjugation, not composition ---
 
     [Fact]
-    public void Identity_orientation_stays_identity()
+    public void Conjugation_not_composition_non_identity_rotation_and_identity_stays_identity()
     {
-        var body = CraftAssembly.AssemblyToBodyOrientation(Quat.Identity);
-        Assert.Equal(0, body.X, precision: 9);
-        Assert.Equal(0, body.Y, precision: 9);
-        Assert.Equal(0, body.Z, precision: 9);
-        Assert.Equal(1, body.W, precision: 9);
-    }
+        var identity = CraftAssembly.AssemblyToBodyOrientation(Quat.Identity);
+        Assert.Equal(0, identity.X, precision: 9);
+        Assert.Equal(0, identity.Y, precision: 9);
+        Assert.Equal(0, identity.Z, precision: 9);
+        Assert.Equal(1, identity.W, precision: 9);
 
-    [Fact]
-    public void Conjugation_not_composition_non_identity_rotation()
-    {
         // 45° about assembly +Y — a non-identity, non-180° rotation that
         // distinguishes conjugation (q' = B*q*B⁻¹) from composition (q' = B*q).
         // Composition would return B*q ≠ identity when q = identity, and for
@@ -197,32 +184,26 @@ public class AssemblyToBodyTests
 public class QuatUnityHandednessTests
 {
     [Fact]
-    public void Sim_90_about_Z_maps_to_Unity_90_about_Y()
+    public void Sim_90_about_Z_maps_to_Unity_90_about_Y_and_Y_to_Z()
     {
         // Sim: 90° about +Z (up in sim) → Unity: 90° about +Y (up in Unity)
-        var sim = Quat.FromAxisAngle(Vec3.UnitZ, System.Math.PI / 2.0);
-        var unity = sim.ToUnityHandedness();
-        var expected = Quat.FromAxisAngle(Vec3.UnitY, System.Math.PI / 2.0);
-        Assert.Equal(expected.X, unity.X, precision: 6);
-        Assert.Equal(expected.Y, unity.Y, precision: 6);
-        Assert.Equal(expected.Z, unity.Z, precision: 6);
-        Assert.Equal(expected.W, unity.W, precision: 6);
+        var up = Quat.FromAxisAngle(Vec3.UnitZ, System.Math.PI / 2.0).ToUnityHandedness();
+        var expectedUp = Quat.FromAxisAngle(Vec3.UnitY, System.Math.PI / 2.0);
+        Assert.Equal(expectedUp.X, up.X, precision: 6);
+        Assert.Equal(expectedUp.Y, up.Y, precision: 6);
+        Assert.Equal(expectedUp.Z, up.Z, precision: 6);
+        Assert.Equal(expectedUp.W, up.W, precision: 6);
+
+        var sideways = Quat.FromAxisAngle(Vec3.UnitY, System.Math.PI / 2.0).ToUnityHandedness();
+        var expectedSideways = Quat.FromAxisAngle(Vec3.UnitZ, System.Math.PI / 2.0);
+        Assert.Equal(expectedSideways.X, sideways.X, precision: 6);
+        Assert.Equal(expectedSideways.Y, sideways.Y, precision: 6);
+        Assert.Equal(expectedSideways.Z, sideways.Z, precision: 6);
+        Assert.Equal(expectedSideways.W, sideways.W, precision: 6);
     }
 
     [Fact]
-    public void Sim_90_about_Y_maps_to_Unity_90_about_Z()
-    {
-        var sim = Quat.FromAxisAngle(Vec3.UnitY, System.Math.PI / 2.0);
-        var unity = sim.ToUnityHandedness();
-        var expected = Quat.FromAxisAngle(Vec3.UnitZ, System.Math.PI / 2.0);
-        Assert.Equal(expected.X, unity.X, precision: 6);
-        Assert.Equal(expected.Y, unity.Y, precision: 6);
-        Assert.Equal(expected.Z, unity.Z, precision: 6);
-        Assert.Equal(expected.W, unity.W, precision: 6);
-    }
-
-    [Fact]
-    public void Sim_90_about_X_negates_in_Unity_handedness()
+    public void Sim_90_about_X_negates_in_Unity_handedness_and_identity_stays_identity()
     {
         // X is unchanged by the Y↔Z swap, but handedness flips rotation direction
         var sim = Quat.FromAxisAngle(Vec3.UnitX, System.Math.PI / 2.0);
@@ -232,15 +213,11 @@ public class QuatUnityHandednessTests
         Assert.Equal(expected.Y, unity.Y, precision: 6);
         Assert.Equal(expected.Z, unity.Z, precision: 6);
         Assert.Equal(expected.W, unity.W, precision: 6);
-    }
 
-    [Fact]
-    public void Identity_stays_identity()
-    {
-        var unity = Quat.Identity.ToUnityHandedness();
-        Assert.Equal(0, unity.X, precision: 12);
-        Assert.Equal(0, unity.Y, precision: 12);
-        Assert.Equal(0, unity.Z, precision: 12);
-        Assert.Equal(1, unity.W, precision: 12);
+        var identity = Quat.Identity.ToUnityHandedness();
+        Assert.Equal(0, identity.X, precision: 12);
+        Assert.Equal(0, identity.Y, precision: 12);
+        Assert.Equal(0, identity.Z, precision: 12);
+        Assert.Equal(1, identity.W, precision: 12);
     }
 }

@@ -13,22 +13,10 @@ namespace Periapsis.Sim.Tests;
 /// Plan 1959: a person outside is a vessel of one <c>kerbalEVA</c> part, and the external module provider is offered that part like a craft's part
 /// (<c>EnsureExternalHosts</c> runs for the vessel), so a mod that adds a module to the kerbal (KIS's inventory) gets a stand-in part to run on.
 /// </summary>
+[Collection(SerialCollection.Name)] // sets the static ExternalModules.Provider
 public sealed class EvaStandInPartTests : IDisposable
 {
     public void Dispose() => ExternalModules.Provider = null;
-
-    [Fact]
-    public void A_person_outside_is_offered_to_the_provider_as_a_kerbal_part()
-    {
-        // The person's part is in the catalogue the session loads (the install's kerbalEVA in the game; a stand-in definition here).
-        var s = EvaSessionTests.CreatePodOnTheGround(extraParts: "\nPART\n{\n    name = kerbalEVA\n    mass = 0.1\n}\n");
-        var name = s.PrimaryCrew.Values.Single().Single();
-        Assert.Null(s.GoEva(name));
-        var provider = new RecordingProvider();
-        ExternalModules.Provider = provider;
-        s.Step(0.02);
-        Assert.Contains(provider.Requested, r => r.Definition.Name == "kerbalEVA" && r.PartId.StartsWith("kerbalEVA_", StringComparison.Ordinal));
-    }
 
     private const string KerbalPart = "\nPART\n{\n    name = kerbalEVA\n    mass = 0.1\n}\n";
 
@@ -63,6 +51,8 @@ public sealed class EvaStandInPartTests : IDisposable
         var relative = view.BodyRelativePosition;
         var viewRadius = System.Math.Sqrt(relative.X * relative.X + relative.Y * relative.Y + relative.Z * relative.Z);
         Assert.InRange(viewRadius - phys.Position.Magnitude, -0.5, 0.5);
+        // The person's part is offered to the provider as a kerbal part of the vessel (the install's kerbalEVA in the game).
+        Assert.Contains(provider.Requested, r => r.Definition.Name == "kerbalEVA" && r.PartId.StartsWith("kerbalEVA_", StringComparison.Ordinal));
     }
 
     [Fact]

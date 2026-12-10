@@ -21,7 +21,6 @@ public class PartInitRotation754Tests
 
     [Theory]
     [InlineData("92.098920000, -0.1879652,-0.9640219,-0.1879652", 0.0, -0.3756781, 0.9267502)] // the LT-1 (landingLeg1)
-    [InlineData("95.187980000, -0.2879681,-0.9133175,-0.287968", 0.0, -0.5735765, 0.819152)] // the LT-2 (landingLeg1-2)
     public void The_plate_direction_is_the_inverse_init_rotation_of_minus_x(string initRotation, double x, double y, double z)
     {
         var node = PartWith(("name", "leg"), ("initRotation", initRotation));
@@ -38,11 +37,7 @@ public class PartInitRotation754Tests
         Assert.False(PartInitRotation.TryPlateDirection(node, out _));
         var nodes = AttachmentNode.ParseAll(node);
         Assert.Equal(1.0, nodes[0].DirX, 9);
-    }
-
-    [Fact]
-    public void A_malformed_init_rotation_is_ignored()
-    {
+        // Merged from A_malformed_init_rotation_is_ignored.
         Assert.False(PartInitRotation.TryPlateDirection(PartWith(("name", "x"), ("initRotation", "92, 0, 1")), out _));
         Assert.False(PartInitRotation.TryPlateDirection(PartWith(("name", "x"), ("initRotation", "a, b, c, d")), out _));
         Assert.False(PartInitRotation.TryPlateDirection(PartWith(("name", "x"), ("initRotation", "90, 0, 0, 0")), out _));

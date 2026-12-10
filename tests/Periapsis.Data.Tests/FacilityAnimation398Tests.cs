@@ -282,19 +282,14 @@ public class FacilityAnimation398Tests
         Assert.Equal(0f, v[0], 1e-5);
         curve.Curve.Evaluate(6f, v);
         Assert.Equal(1f, v[0], 1e-5);
-    }
 
-    /// <summary>Across every placed surface object only the island's beacon carries a float curve; the other animations in the scenery have no clips (docs/17 section 8.5).</summary>
-    [InstallFact]
-    public void Only_the_island_beacon_has_a_float_curve_among_the_placed_objects()
-    {
-        if (KspCorpus.InstallRoot is not { } root || SurfaceObjectSource.Open(root) is not { } source) { _out.WriteLine("no install"); return; }
+        // Across every placed surface object only the island's beacon carries a float curve; the other animations in the scenery have no clips (docs/17 section 8.5).
         int floatClips = 0, components = 0, withClip = 0;
-        foreach (var record in source.Records)
+        foreach (var placed in source.Records)
         {
-            if (source.Extract(record).RootNode is not { } tree)
+            if (source.Extract(placed).RootNode is not { } placedTree)
                 continue;
-            void Visit(ObjectNode node)
+            void VisitPlaced(ObjectNode node)
             {
                 if (node.Animation is { } animation)
                 {
@@ -305,9 +300,9 @@ public class FacilityAnimation398Tests
                         floatClips++;
                 }
                 foreach (var child in node.Children)
-                    Visit(child);
+                    VisitPlaced(child);
             }
-            Visit(tree);
+            VisitPlaced(placedTree);
         }
         _out.WriteLine($"Animation components in the placed objects {components}, with a clip {withClip}, with a float curve {floatClips}");
         Assert.True(floatClips >= 1);

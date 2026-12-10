@@ -74,7 +74,8 @@ public class SurfaceSites346Tests
     [InstallFact]
     public void WithTheFlattensOn_TheGroundUnderTheIslandDeckIsTheDeckPlane_AndFarAwayItIsUntouched()
     {
-        if (KspCorpus.InstallRoot is not { } root || SharedElevation.Get(root) is not { } catalogue)
+        // Plan 2218: its own catalogue, because it registers flattens on the sampler; on the shared one every session of the run read them being added.
+        if (KspCorpus.InstallRoot is not { } root || Periapsis.Data.Scene.BodyElevationCatalog.Load(root) is not { } catalogue)
             return;
         var sampler = catalogue.Sampler;
         var records = SurfaceObjectCatalogue.ReadInstall(root)!;

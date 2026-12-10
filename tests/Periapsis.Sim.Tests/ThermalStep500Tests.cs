@@ -18,6 +18,7 @@ namespace Periapsis.Sim.Tests;
 /// <c>VesselAeroSampler.SampleExposureInto</c>) agree to the bit with the ones they replace in the flight step; the allocation is read on the
 /// 600-part benchmark craft (<c>PERIAPSIS_BENCH_CRAFT</c>, never in the repository).
 /// </summary>
+[Collection(SerialCollection.Name)] // the frame profiler's statics
 public class ThermalStep500Tests
 {
     private readonly ITestOutputHelper _out;
@@ -114,7 +115,7 @@ public class ThermalStep500Tests
         var root = Periapsis.Data.Tests.KspCorpus.InstallRoot;
         var bench = Environment.GetEnvironmentVariable("PERIAPSIS_BENCH_CRAFT");
         if (root is null || string.IsNullOrEmpty(bench) || !File.Exists(bench)) { _out.WriteLine("no install or no PERIAPSIS_BENCH_CRAFT"); return; }
-        var request = new FlightSessionRequest { InstallRoot = root, ElevationCatalog = Plane355.SharedElevation.Value, CraftPath = bench, SpawnOnPad = true, AltitudeMetres = 5_000 };
+        var request = new FlightSessionRequest { InstallRoot = root, Data = Periapsis.Sim.Tests.SharedElevation.Data(root), ElevationCatalog = Plane355.SharedElevation.Value, CraftPath = bench, SpawnOnPad = true, AltitudeMetres = 5_000 };
         var s = FlightSessionBootstrap.Create(request).Session;
         for (var i = 0; i < 60; i++)
             s.Step(1.0 / 60);

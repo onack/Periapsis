@@ -29,14 +29,10 @@ public class MapPatchCamera298Tests
         Assert.Equal(1120.0, centre.X, 1e-9);
         Assert.Equal(20.0, centre.Y, 1e-9);
         Assert.Equal(0.0, centre.Z, 1e-9);
-    }
 
-    [Fact]
-    public void Focusing_the_star_from_a_close_camera_clamps_to_2_5_radii()
-    {
+        // Focusing the star from a close camera clamps to 2.5 radii; a far camera is held to 40 radii.
         // 2.6e8 m star, camera 1.5e6 m out (framed on a moon): left there it is inside the star.
         Assert.Equal(6.5e8, MapCameraRules.FocusBodyOrbitMetres(1.5e6, 2.6e8), 1.0);
-        // A far camera is held to 40 radii.
         Assert.Equal(1.04e10, MapCameraRules.FocusBodyOrbitMetres(1e12, 2.6e8), 1.0);
     }
 }

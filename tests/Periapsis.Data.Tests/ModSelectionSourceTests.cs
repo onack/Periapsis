@@ -47,22 +47,25 @@ public sealed class ModSelectionSourceTests
     }
 
     [Fact]
-    public void Neither_given_uses_the_enabled_set()
+    public void Neither_given_or_a_blank_native_list_uses_the_enabled_set()
     {
         var choice = ModSelectionSource.Choose(null, null, Enabled);
         Assert.Null(choice.Error);
         Assert.Equal(new[] { "EnabledMod" }, choice.Set.Folders);
         Assert.Equal("the enabled set in the settings", choice.Source);
-    }
 
-    [Fact]
-    public void A_blank_native_list_is_the_same_as_unset()
-    {
-        var choice = ModSelectionSource.Choose(null, "   ", Enabled);
+        // A blank native list is the same as unset.
+        choice = ModSelectionSource.Choose(null, "   ", Enabled);
         Assert.Equal("the enabled set in the settings", choice.Source);
         var withMods = ModSelectionSource.Choose("ModA", "", Enabled);
         Assert.Null(withMods.Error);
         Assert.Equal("-mods", withMods.Source);
+
+        // The enabled set is not read at all when a list is given.
+        var read = false;
+        ModSelectionSource.Choose("ModA", null, () => { read = true; return ModSet.NoneOf; });
+        ModSelectionSource.Choose(null, "ModA", () => { read = true; return ModSet.NoneOf; });
+        Assert.False(read);
     }
 
     [Fact]
@@ -73,14 +76,5 @@ public sealed class ModSelectionSourceTests
         Assert.Null(alone.Error);
         Assert.Empty(alone.Set.Folders);
         Assert.NotNull(ModSelectionSource.Choose("", "ModA", Enabled).Error);
-    }
-
-    [Fact]
-    public void The_enabled_set_is_not_read_when_a_list_is_given()
-    {
-        var read = false;
-        ModSelectionSource.Choose("ModA", null, () => { read = true; return ModSet.NoneOf; });
-        ModSelectionSource.Choose(null, "ModA", () => { read = true; return ModSet.NoneOf; });
-        Assert.False(read);
     }
 }

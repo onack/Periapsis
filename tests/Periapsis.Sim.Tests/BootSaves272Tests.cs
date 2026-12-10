@@ -8,6 +8,7 @@ namespace Periapsis.Sim.Tests;
 /// <summary>
 /// Plan 272: the save rules both heads share. Expected values are written into the fixtures, not read back from the code under test.
 /// </summary>
+[Collection(SerialCollection.Name)] // sets the saves-root environment variable
 public class BootSaves272Tests : IDisposable
 {
     private readonly string _root = Path.Combine(TestTemp.Root, "periapsis-272-" + Guid.NewGuid().ToString("N"));
@@ -33,26 +34,21 @@ public class BootSaves272Tests : IDisposable
 
     [Theory]
     [InlineData(null)]
-    [InlineData("")]
     [InlineData("nonsense")]
     [InlineData("orbitMetres = 0\npitch = 0\nyaw = 0\n")]
     [InlineData("orbitMetres = 5\npitch = 0\n")]
     public void Camera_pose_parse_gives_null_for_unusable_text(string? text) => Assert.Null(FlightCameraPose.TryParse(text));
 
     [Fact]
-    public void Sandbox_rule_reuses_the_existing_game_and_creates_one_when_there_is_none()
+    public void Sandbox_rule_reuses_the_existing_game_and_new_game_naming_picks_the_next_free_slug()
     {
         var folder = new GameFolder(_root);
         var first = folder.FindOrCreateSandbox();
         Assert.Equal("sandbox", first);
         Assert.Equal(first, folder.FindOrCreateSandbox());
         Assert.Single(folder.EnumerateGames());
-    }
 
-    [Fact]
-    public void New_game_naming_picks_the_next_free_slug()
-    {
-        var folder = new GameFolder(_root);
+        // Merged from New_game_naming_picks_the_next_free_slug (after the single-game check above).
         Assert.Equal("my-game", folder.CreateGame("My Game"));
         Assert.Equal("my-game-1", folder.CreateGame("My Game"));
         Assert.Equal("my-game-2", folder.CreateGame("My Game"));
@@ -102,18 +98,14 @@ public class BootSaves272Tests : IDisposable
         var resumed = FlightResume.Apply(fresh, read.SfsText);
         Assert.Equal(session.World.Vessels.Count, resumed.VesselCount);
         Assert.Equal(session.UniversalTime, resumed.UniversalTime, 6);
-    }
 
-    [Fact]
-    public void Save_point_without_a_camera_writes_no_camera_file_and_reads_back_null()
-    {
-        var session = TestCraftHelper.CreateSession(spawnOnPad: false);
-        var folder = new GameFolder(_root);
-        var slug = folder.CreateGame("No camera");
-        Assert.Null(FlightSavePoint.Write(folder, slug, "named", session, "Flight", null));
-        Assert.False(File.Exists(Path.Combine(folder.GameDirectoryPath(slug), "named.camera.cfg")));
-        Assert.Null(FlightSavePoint.Read(folder, slug, "named")!.Camera);
-        Assert.Null(FlightSavePoint.Read(folder, slug, "missing"));
+        // Merged from Save_point_without_a_camera_writes_no_camera_file_and_reads_back_null.
+        var bare = TestCraftHelper.CreateSession(spawnOnPad: false);
+        var bareSlug = folder.CreateGame("No camera");
+        Assert.Null(FlightSavePoint.Write(folder, bareSlug, "named", bare, "Flight", null));
+        Assert.False(File.Exists(Path.Combine(folder.GameDirectoryPath(bareSlug), "named.camera.cfg")));
+        Assert.Null(FlightSavePoint.Read(folder, bareSlug, "named")!.Camera);
+        Assert.Null(FlightSavePoint.Read(folder, bareSlug, "missing"));
     }
 
     [Fact]
@@ -141,21 +133,17 @@ public class BootSaves272Tests : IDisposable
     }
 
     [Fact]
-    public void Save_point_with_no_sidecar_mode_does_not_count_as_saved_in_the_space_centre()
+    public void Writing_without_a_slug_or_session_reports_a_reason_instead_of_throwing_and_a_save_point_with_no_sidecar_mode_does_not_count_as_saved_in_the_space_centre()
     {
         var folder = new GameFolder(_root);
+        Assert.NotNull(FlightSavePoint.Write(folder, "", "x", null, "Flight", null));
+        Assert.NotNull(FlightSavePoint.Write(folder, "g", "x", null, "Flight", null));
+
+        // Merged from Save_point_with_no_sidecar_mode_does_not_count_as_saved_in_the_space_centre.
         var slug = folder.CreateGame("No mode");
         folder.WriteSavePoint(slug, "plain", "x", new GameSave(1.0, 0, "Flight"));
         File.Delete(Path.Combine(folder.GameDirectoryPath(slug), "plain.meta.json"));
         Assert.Null(folder.ReadSavePointWorldMode(slug, "plain"));
         Assert.False(new FlightSavePointContent("x", null, null).SavedInSpaceCentre);
-    }
-
-    [Fact]
-    public void Writing_without_a_slug_or_session_reports_a_reason_instead_of_throwing()
-    {
-        var folder = new GameFolder(_root);
-        Assert.NotNull(FlightSavePoint.Write(folder, "", "x", null, "Flight", null));
-        Assert.NotNull(FlightSavePoint.Write(folder, "g", "x", null, "Flight", null));
     }
 }

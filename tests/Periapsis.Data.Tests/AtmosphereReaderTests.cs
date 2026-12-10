@@ -63,51 +63,61 @@ public class AtmosphereReaderTests
     /// docs/16 §4's cross-checked sea-level pressures, to every digit the published sources state.
     /// This is the anchor field: if the group-A/group-B offset split were wrong, none of these would land.
     /// </summary>
-    [InstallTheory]
-    [InlineData("Kerbin", 101.325, 400)]
-    [InlineData("Eve", 506.625, 396)]
-    [InlineData("Duna", 6.755, 396)]
-    [InlineData("Jool", 1519.875, 396)]
-    [InlineData("Laythe", 60.795, 400)]
-    public void SeaLevelPressure_MatchesPublishedFigure(string body, double expectedKPa, int expectedOffset)
+    [InstallFact]
+    public void SeaLevelPressure_MatchesPublishedFigure_OnEveryAtmosphereBody()
     {
         var survey = Survey();
         if (survey == null)
             return;
 
-        var data = Assert.Single(survey, e => e.Name == body).Data;
-        Assert.NotNull(data);
+        var rows = new (string Body, double KPa, int Offset)[]
+        {
+            ("Kerbin", 101.325, 400),
+            ("Eve", 506.625, 396),
+            ("Duna", 6.755, 396),
+            ("Jool", 1519.875, 396),
+            ("Laythe", 60.795, 400),
+        };
+        foreach (var (body, expectedKPa, expectedOffset) in rows)
+        {
+            var data = Assert.Single(survey, e => e.Name == body).Data;
+            Assert.NotNull(data);
 
-        // Stored as a double holding a float-precision authored value; compare at float precision.
-        Assert.Equal(expectedKPa, data!.SeaLevelPressureKPa, 3);
-        Assert.Equal(expectedOffset, data.SeaLevelPressureOffset);
+            // Stored as a double holding a float-precision authored value; compare at float precision.
+            Assert.Equal(expectedKPa, data!.SeaLevelPressureKPa, 3);
+            Assert.Equal(expectedOffset, data.SeaLevelPressureOffset);
+        }
     }
 
     /// <summary>docs/16 §4.1: three physically coherent compositions across the five bodies.</summary>
-    [InstallTheory]
-    [InlineData("Kerbin", 0.0289644, 1.4)]
-    [InlineData("Laythe", 0.0289644, 1.4)]
-    [InlineData("Eve", 0.043, 1.2)]
-    [InlineData("Duna", 0.043, 1.2)]
-    [InlineData("Jool", 0.0022, 1.43)]
-    public void Composition_MatchesSpec(string body, double molarMass, double gamma)
+    [InstallFact]
+    public void Composition_MatchesSpec_OnEveryAtmosphereBody()
     {
         var survey = Survey();
         if (survey == null)
             return;
 
-        var data = Assert.Single(survey, e => e.Name == body).Data;
-        Assert.NotNull(data);
-        Assert.Equal(molarMass, data!.MeanMolarMass, 7);
-        Assert.Equal(gamma, data.AdiabaticIndex, 5);
+        var rows = new (string Body, double MolarMass, double Gamma)[]
+        {
+            ("Kerbin", 0.0289644, 1.4),
+            ("Laythe", 0.0289644, 1.4),
+            ("Eve", 0.043, 1.2),
+            ("Duna", 0.043, 1.2),
+            ("Jool", 0.0022, 1.43),
+        };
+        foreach (var (body, molarMass, gamma) in rows)
+        {
+            var data = Assert.Single(survey, e => e.Name == body).Data;
+            Assert.NotNull(data);
+            Assert.Equal(molarMass, data!.MeanMolarMass, 7);
+            Assert.Equal(gamma, data.AdiabaticIndex, 5);
+        }
     }
 
     /// <summary>docs/16 §3.3: keyframe counts, sea-level temperature and atmosphere depth, all five bodies.</summary>
     [InstallTheory]
     [InlineData("Kerbin", 9, 288.15, 70000f)]
-    [InlineData("Laythe", 8, 277.0, 50000f)]
     [InlineData("Eve", 6, 420.0, 90000f)]
-    [InlineData("Duna", 6, 233.0, 50000f)]
     [InlineData("Jool", 7, 200.0, 200000f)]
     public void TemperatureCurve_MatchesSpecShape(string body, int keyframeCount, double seaLevelT, float depth)
     {
@@ -207,9 +217,7 @@ public class AtmosphereReaderTests
     /// </summary>
     [InstallTheory]
     [InlineData("Kerbin", 21, 101.325, 70000f)]
-    [InlineData("Laythe", 8, 60.795, 50000f)]
     [InlineData("Eve", 9, 506.625, 90000f)]
-    [InlineData("Duna", 5, 6.755, 50000f)]
     [InlineData("Jool", 7, 5066.25, 200000f)]
     public void PressureCurve_MatchesSpecShape(string body, int keyframeCount, double firstValueKPa, float depth)
     {

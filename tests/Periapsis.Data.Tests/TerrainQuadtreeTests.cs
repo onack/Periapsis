@@ -7,8 +7,11 @@ namespace Periapsis.Data.Tests;
 public class TerrainQuadtreeKeyTests
 {
     [Fact]
-    public void Children_AreFourAtLevelPlusOne()
+    public void Children_AreFourAtLevelPlusOne_and_the_parent_checks()
     {
+        // Plan 2218 merge: the parent and root-parent checks (were Parent_IsHalfCoordinates, RootParent_HasNegativeLevel) run here.
+        Parent_IsHalfCoordinates();
+        RootParent_HasNegativeLevel();
         var key = new TerrainQuadtreeKey(2, 3, 5, 7);
         var children = key.Children;
 
@@ -19,8 +22,7 @@ public class TerrainQuadtreeKeyTests
         Assert.Equal(new TerrainQuadtreeKey(2, 4, 11, 15), children[3]);
     }
 
-    [Fact]
-    public void Parent_IsHalfCoordinates()
+    private static void Parent_IsHalfCoordinates()
     {
         var key = new TerrainQuadtreeKey(0, 5, 17, 23);
         var parent = key.Parent;
@@ -28,8 +30,7 @@ public class TerrainQuadtreeKeyTests
         Assert.Equal(new TerrainQuadtreeKey(0, 4, 8, 11), parent);
     }
 
-    [Fact]
-    public void RootParent_HasNegativeLevel()
+    private static void RootParent_HasNegativeLevel()
     {
         var root = new TerrainQuadtreeKey(3, 0, 0, 0);
         Assert.True(root.IsRoot);
@@ -92,8 +93,7 @@ public class TerrainQuadtreeTests
         Assert.Throws<ArgumentOutOfRangeException>(() => new TerrainQuadtree(-1));
     }
 
-    [Fact]
-    public void Update_CameraVeryFar_StaysAtSixRoots()
+    private static void Update_CameraVeryFar_StaysAtSixRoots()
     {
         var qt = new TerrainQuadtree(600_000);
         qt.Update(new Vec3d(0, 10_000_000, 0));
@@ -104,8 +104,11 @@ public class TerrainQuadtreeTests
     }
 
     [Fact]
-    public void Update_CameraClose_SplitsMultipleLevels()
+    public void Update_CameraClose_SplitsMultipleLevels_and_focused_face_and_balance()
     {
+        // Plan 2218 merge: the focused-face and balance checks (were separate facts) use the same close camera; run here.
+        Update_FocusedFace_HasMoreLeavesThanOthers();
+        Balance_NoSameFaceNeighbourDiffersByMoreThanOne();
         var qt = new TerrainQuadtree(600_000);
         // Camera 100 m above the surface — should split to level 2+ at the sub-camera point.
         qt.Update(new Vec3d(0, 600_100, 0));
@@ -114,8 +117,7 @@ public class TerrainQuadtreeTests
         Assert.True(maxLevel >= 2, $"expected at least level 2, got {maxLevel}");
     }
 
-    [Fact]
-    public void Update_FocusedFace_HasMoreLeavesThanOthers()
+    private static void Update_FocusedFace_HasMoreLeavesThanOthers()
     {
         var qt = new TerrainQuadtree(600_000);
         qt.Update(new Vec3d(0, 600_100, 0));
@@ -125,8 +127,7 @@ public class TerrainQuadtreeTests
         Assert.True(face2Count > 1, "expected multiple leaves on the focused face");
     }
 
-    [Fact]
-    public void Balance_NoSameFaceNeighbourDiffersByMoreThanOne()
+    private static void Balance_NoSameFaceNeighbourDiffersByMoreThanOne()
     {
         var qt = new TerrainQuadtree(600_000);
         qt.Update(new Vec3d(0, 600_100, 0));
@@ -159,10 +160,11 @@ public class TerrainQuadtreeTests
             var centre = qt.NodeCentre(key);
             Assert.Equal(radius, centre.Length, 3);
         }
+        // Plan 2218 merge: the face-0 centre (was NodeCentre_MatchesQuadsphereProjection) runs here.
+        NodeCentre_MatchesQuadsphereProjection();
     }
 
-    [Fact]
-    public void NodeCentre_MatchesQuadsphereProjection()
+    private static void NodeCentre_MatchesQuadsphereProjection()
     {
         const double radius = 0.5;
         var qt = new TerrainQuadtree(radius);
@@ -193,6 +195,8 @@ public class TerrainQuadtreeTests
     [Fact]
     public void Merge_ReturnsToRootWhenCameraMovesFar()
     {
+        // Plan 2218 merge: the far-camera roots check (was Update_CameraVeryFar_StaysAtSixRoots) runs first.
+        Update_CameraVeryFar_StaysAtSixRoots();
         var qt = new TerrainQuadtree(600_000, maxLevel: 3);
 
         // Start close — should split.

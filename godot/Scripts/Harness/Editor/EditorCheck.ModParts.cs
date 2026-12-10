@@ -55,6 +55,7 @@ public sealed partial class EditorCheck
     private const string KisEvaPod = "mk1pod_v2";
 
     /// <summary>
+    /// Report-only since plan 2218 (a reading over the target is listed in the report's <c>kisFpsOverTarget</c>; no time figure fails a run).
     /// Plan 2210: the backpack window's frame cost is held to a ratio of the closed baseline measured in the same run, not to an absolute number of milliseconds. The
     /// state frames (median of 90 frames, each state) must not be more than this times the baseline (the mean of the frames before the first open and after the last
     /// close). Load slows both sides alike, so the ratio holds on a busy machine where the absolute "+8 ms" did not (plan 2202: 47 against 34 ms, 79 against 55 ms).
@@ -835,7 +836,7 @@ public sealed partial class EditorCheck
             var stockPackCheck = FlowCheckInput.Arg(OS.GetCmdlineUserArgs(), "-mods-kis-stock-pack") is not null; // plan 2119 slice 8
             const string stockItem = "strutCube";
             string? guiRefused = null;
-            // Plan 2210: the fps bounds fail the run but do not stop the GUI flow after them (the drag, the drop, the pick-back). Kept apart from guiRefused.
+            // Plans 2210, 2218: the fps targets are report-only (the readings over them are listed in the report) and do not stop the GUI flow. Kept apart from guiRefused.
             var kisFpsRefusals = new List<string>();
             string? guiItemName = null;
             var guiInfo = new List<string>();
@@ -1115,7 +1116,7 @@ public sealed partial class EditorCheck
                     Do(() =>
                     {
                         _report["kisFps"] = _perf;
-                        _report["kisFpsRefusals"] = kisFpsRefusals;
+                        _report["kisFpsOverTarget"] = kisFpsRefusals;
                         // Plan 2210: frames are timed with vsync off (cost, not the refresh interval), as the fps checks of the other scenarios are.
                         DisplayServer.WindowSetVsyncMode(DisplayServer.VSyncMode.Disabled);
                     });
@@ -1301,12 +1302,12 @@ public sealed partial class EditorCheck
                             medianDeltaMs = Math.Round(deltas[1], 2),
                             bound = new { ratio = KisFpsRatio, minDeltaMs = KisFpsMinDeltaMs },
                         };
-                        if (double.IsNaN(b) || ratios.Any(double.IsNaN))
-                            kisFpsRefusals.Add("the fps phases were not measured (a state has no median)");
-                        else if (ratios[1] > KisFpsRatio && deltas[1] > KisFpsMinDeltaMs)
+                        var notMeasured = double.IsNaN(b) || ratios.Any(double.IsNaN);
+                        if (!notMeasured && ratios[1] > KisFpsRatio && deltas[1] > KisFpsMinDeltaMs)
                             kisFpsRefusals.Add($"the states' median frame is {ratios[1]:0.00} times the closed baseline ({deltas[1]:0.0} ms more; bound {KisFpsRatio} times and {KisFpsMinDeltaMs} ms); states {string.Join(", ", states.Select(n => $"{n} {Ms(n):0.0} ms"))} against {b:0.0} ms");
-                        // Reported as a failure of the run, after the GUI flow (the drag and the drop run regardless).
-                        Check(kisFpsRefusals.Count == 0, "KIS fps: " + string.Join("; ", kisFpsRefusals));
+                        // Plan 2218: the time figures over their targets are written to the report ("kisFpsOverTarget") and fail nothing; a run fails only
+                        // when the phases were not measured at all.
+                        Check(!notMeasured, "KIS fps: the fps phases were not measured (a state has no median)");
                     });
                 }
                 Do(() =>

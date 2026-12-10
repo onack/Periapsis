@@ -55,7 +55,7 @@ public sealed class ScansatFlightTests : IDisposable
         File.WriteAllText(craft, "ship = Scan Test\nversion = periapsis-test\ntype = VAB\n\n"
             + "PART\n{\n\tpart = mk1pod.v2_100\n\tpos = 0,0,0\n\trot = 0,0,0,1\n\tlink = " + Scanner + "_200\n\tattN = top," + Scanner + "_200_0|0|0\n}\n\n"
             + "PART\n{\n\tpart = " + Scanner + "_200\n\tpos = 0,0.84,0\n\trot = 0,0,0,1\n\tlink = mk1pod.v2_100\n\tattN = bottom,mk1pod.v2_100_0|0|0\n}\n");
-        data ??= BootstrapData.Fresh(root, parallel: false);
+        data ??= InstallData.Read(root);
         var s = FlightSessionBootstrap.Create(new FlightSessionRequest { InstallRoot = root, CraftPath = craft, Data = data, AltitudeMetres = 100_000 }).Session!;
         return (s, provider, exceptions);
     }
@@ -273,45 +273,6 @@ public sealed class ScansatFlightTests : IDisposable
         _out.WriteLine($"big map brightness against our height over the scanned strip: Spearman {top:F3} (rows top first), {bottom:F3} (bottom first)");
         // Measured 2026-11-13: 0.951 with rows top first, 0.522 bottom first (the published picture is top row first).
         Assert.True(top > 0.9, "the painted strip follows our terrain");
-    }
-
-    /// <summary>
-    /// Plan 1814: what one stand-in terrain height costs. SCANsat's height-map build asks for 360 heights a row (<c>SCANUtil.getElevation</c>); each of
-    /// the three layers is timed over the same grid: our hook, the stand-in PQS, and SCANsat's own helper. Prints the means in microseconds.
-    /// </summary>
-    [ModCorpusFact]
-    public void Terrain_height_query_cost_is_measured()
-    {
-        var root = DMagicFromDllTests.ModRoot()!;
-        UnityEngine.Time.PeriapsisRealtime = () => Periapsis.ModHost.Native.Engine.EngineRuntime.Current.FrameCount * 0.02f;
-        var (s, p, exceptions) = FlyInOrbit(root, ref _data);
-        for (var i = 0; i < 10; i++)
-            s.Step(0.02, 1.0);
-        var body = p.World!.Vessel.mainBody!;
-        var scansat = AppDomain.CurrentDomain.GetAssemblies().Last(a => a.GetName().Name == "SCANsat");
-        var util = scansat.GetType("SCANsat.SCANUtil")!;
-        var get = util.GetMethods(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static).First(m => m.Name == "getElevation" && m.GetParameters().Select(x => x.ParameterType).SequenceEqual(new[] { typeof(CelestialBody), typeof(double), typeof(double) }));
-        var hook = Periapsis.ModHost.Native.Game.GameHooks.TerrainHeight!;
-        var pqs = body.pqsController;
-        var grid = new List<(double Lat, double Lon)>();
-        for (var i = 0; i < 360; i++)
-            grid.Add((-89.5 + (i % 180), -179.5 + i));
-        double Time(Action<(double Lat, double Lon)> one)
-        {
-            foreach (var g in grid)
-                one(g);
-            var sw = System.Diagnostics.Stopwatch.StartNew();
-            const int rows = 20;
-            for (var r = 0; r < rows; r++)
-                foreach (var g in grid)
-                    one(g);
-            return sw.Elapsed.TotalMilliseconds * 1000.0 / (rows * grid.Count);
-        }
-        var hookUs = Time(g => hook(body.bodyName, g.Lat, g.Lon));
-        var pqsUs = Time(g => pqs.GetSurfaceHeight(body.GetRelSurfaceNVector(g.Lat, g.Lon)));
-        var utilUs = Time(g => get.Invoke(null, new object[] { body, g.Lon, g.Lat }));
-        _out.WriteLine($"per call, microseconds: our hook {hookUs:F2}; PQS.GetSurfaceHeight {pqsUs:F2}; SCANUtil.getElevation {utilUs:F2}");
-        Assert.Empty(exceptions);
     }
 
     /// <summary>

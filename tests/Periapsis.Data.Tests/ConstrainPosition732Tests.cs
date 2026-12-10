@@ -8,7 +8,7 @@ namespace Periapsis.Data.Tests;
 public class ConstrainPosition732Tests
 {
     [Fact]
-    public void Position_only_block_gives_one_pair()
+    public void Position_only_block_gives_one_pair_and_a_rotation_block_gives_its_own_flags_while_parts_without_one_give_none()
     {
         var def = PartDefinition.Parse(@"
 PART
@@ -32,11 +32,7 @@ PART
         Assert.Equal("Nozzle", spec.MoverName);
         Assert.True(spec.MatchPosition);
         Assert.False(spec.MatchRotation);
-    }
 
-    [Fact]
-    public void Rotation_block_and_parts_without_one()
-    {
         var gear = PartDefinition.Parse(@"
 PART
 {
@@ -53,9 +49,9 @@ PART
         }
     }
 }");
-        Assert.True(ConstrainPositionData.TryParse(gear, out var specs));
-        Assert.False(specs[0].MatchPosition);
-        Assert.True(specs[0].MatchRotation);
+        Assert.True(ConstrainPositionData.TryParse(gear, out var gearSpecs));
+        Assert.False(gearSpecs[0].MatchPosition);
+        Assert.True(gearSpecs[0].MatchRotation);
         var none = PartDefinition.Parse("PART\n{\n    name = x\n    MODULE\n    {\n        name = ModuleGimbal\n    }\n}");
         Assert.False(ConstrainPositionData.TryParse(none, out _));
     }

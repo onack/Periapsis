@@ -186,23 +186,19 @@ CONTRACT_TYPE
     }
 
     [Fact]
-    public void A_cancelled_contract_takes_its_people_out_of_the_roster_again()
-    {
-        var rig = new Rig(Tour);
-        var offer = rig.Offer("Tour");
-        rig.F.Engine.Accept(offer.Id, rig.F.Ut, Array.Empty<VesselObservation>());
-        Assert.Null(rig.F.Engine.Cancel(offer.Id, rig.F.Ut + 10));
-        Assert.Equal(2, rig.F.Host.PeopleRemoved.Count);
-    }
-
-    [Fact]
-    public void An_accept_is_refused_when_the_people_cannot_join_the_roster()
+    public void An_accept_is_refused_when_the_people_cannot_join_the_roster_and_a_cancelled_contract_takes_its_people_out_again()
     {
         var rig = new Rig(Tour);
         var offer = rig.Offer("Tour");
         rig.F.Host.Succeeds = false;
         Assert.NotNull(rig.F.Engine.Accept(offer.Id, rig.F.Ut, Array.Empty<VesselObservation>()));
         Assert.Equal(ContractState.Offered, offer.State);
+
+        // Merged from A_cancelled_contract_takes_its_people_out_of_the_roster_again.
+        rig.F.Host.Succeeds = true;
+        Assert.Null(rig.F.Engine.Accept(offer.Id, rig.F.Ut, Array.Empty<VesselObservation>()));
+        Assert.Null(rig.F.Engine.Cancel(offer.Id, rig.F.Ut + 10));
+        Assert.Equal(2, rig.F.Host.PeopleRemoved.Count);
     }
 
     [Fact]

@@ -44,6 +44,12 @@ public class SavePointCareerSnapshotTests
             Assert.Equal(ContractState.Active, restored.Contracts!.Contracts.Single().State);
             Assert.True(System.Math.Abs(restored.Funds - 100_000) < 1e-6);
             Assert.Equal(1, folder.ReadMessages(slug).Count);
+
+            // Deleting a save point deletes its career copies.
+            folder.WriteSavePoint(slug, "mine", "GAME\n{\n}\n", new GameSave(1.0, 0, "Flight"));
+            Assert.True(folder.RestoreSavePointCareer(slug, "mine"));
+            folder.DeleteSavePoint(slug, "mine");
+            Assert.False(folder.RestoreSavePointCareer(slug, "mine"));
         }
         finally
         {
@@ -71,24 +77,4 @@ public class SavePointCareerSnapshotTests
         }
     }
 
-    [Fact]
-    public void Deleting_a_save_point_deletes_its_career_copies()
-    {
-        var root = Path.Combine(TestTemp.Root, "periapsis-814-" + Guid.NewGuid().ToString("N"));
-        try
-        {
-            var folder = new GameFolder(root);
-            var slug = folder.CreateGame("Del", "Career");
-            Assert.True(folder.WriteCareer(slug, StateWith(ContractState.Active, 1)));
-            folder.WriteSavePoint(slug, "mine", "GAME\n{\n}\n", new GameSave(1.0, 0, "Flight"));
-            Assert.True(folder.RestoreSavePointCareer(slug, "mine"));
-            folder.DeleteSavePoint(slug, "mine");
-            Assert.False(folder.RestoreSavePointCareer(slug, "mine"));
-        }
-        finally
-        {
-            if (Directory.Exists(root))
-                Directory.Delete(root, true);
-        }
-    }
 }

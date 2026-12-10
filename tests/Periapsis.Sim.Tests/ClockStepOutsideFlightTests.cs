@@ -10,6 +10,7 @@ namespace Periapsis.Sim.Tests;
 /// Plan 2080: a space centre or station clock step (the hub's warp with a craft kept behind it) is not a flight. The external modules' flight step must not
 /// run for it, because that step enters the flight scene and the mods' flight windows come back in the hub.
 /// </summary>
+[Collection(SerialCollection.Name)] // sets the static ExternalModules.Provider
 public sealed class ClockStepOutsideFlightTests : System.IDisposable
 {
     public void Dispose() => ExternalModules.Provider = null;

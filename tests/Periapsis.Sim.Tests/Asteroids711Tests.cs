@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 Onack and the Periapsis contributors
-using System.Diagnostics;
 using Periapsis.Sim.Math;
 using Periapsis.Sim.Physics;
 using Periapsis.Sim.SpaceObjects;
@@ -97,26 +96,8 @@ public class Asteroids711Tests
     }
 
     [Fact]
-    public void The_hull_test_costs_microseconds_per_part_box()
-    {
-        var collider = RockCollider.For(7);
-        var box = new OrientedBox(new Vec3(0, 0, 9.0), Vec3.UnitX, Vec3.UnitY, Vec3.UnitZ, new Vec3(0.5, 0.5, 1.0));
-        collider.TryBox(box, 10, out _, out _); // warm
-        var sw = Stopwatch.StartNew();
-        const int n = 20000;
-        for (var i = 0; i < n; i++)
-            collider.TryBox(box, 10, out _, out _);
-        var micro = sw.Elapsed.TotalMilliseconds * 1000.0 / n;
-        _out.WriteLine($"TryBox: {micro:F1} us per box (seed 7, {collider.Normals.Length} faces, {collider.Vertices.Length} vertices)");
-        Assert.True(micro < 200.0, $"{micro} us");
-    }
-
-    [Fact]
     public void The_hull_is_built_once_per_seed()
     {
         Assert.Same(RockCollider.For(99), RockCollider.For(99));
-        var sw = Stopwatch.StartNew();
-        RockCollider.Build(123456);
-        _out.WriteLine($"one hull build: {sw.Elapsed.TotalMilliseconds:F1} ms");
     }
 }

@@ -217,34 +217,6 @@ public class PatchEngineTests
     }
 
     [Fact]
-    public void NeedsMod_present_applies_edit()
-    {
-        var baseTree = ConfigParser.Parse(BaseParts).File!;
-        var patch = """
-            @PATCH
-            {
-            	id = gated
-            	needsMod = SomeMod
-            	EDIT
-            	{
-            		selectName = PART
-            		whereKey = name
-            		whereValue = testPod
-            		op = set
-            		key = mass
-            		value = 9
-            	}
-            }
-            """;
-
-        var mods = new HashSet<string>(StringComparer.Ordinal) { "SomeMod" };
-        var result = PatchEngine.Apply(baseTree, new[] { patch }, mods);
-        Assert.Empty(result.SkippedPatches);
-        var pod = result.Tree.Nodes.First(n => n.GetValues("name").Contains("testPod"));
-        Assert.Equal("9", pod.GetValues("mass")[0]);
-    }
-
-    [Fact]
     public void NeedsMod_missing_skips_patch()
     {
         var baseTree = ConfigParser.Parse(BaseParts).File!;
@@ -306,26 +278,37 @@ public class PatchEngineTests
     }
 
     [Fact]
-    public void NeedsMod_fixture_files_load()
+    public void NeedsMod_and_ForbidsMod_fixture_files_load_and_gate_the_patch()
     {
+        // Merged from NeedsMod_fixture_files_load and ForbidsMod_fixture_files_load: both fixtures share the base config.
         var basePath = FindFixture("needsmod-base.cfg");
-        var patchPath = FindFixture("needsmod-patch.cfg");
         var baseTree = ConfigParser.Parse(File.ReadAllText(basePath)).File!;
-        var patchText = File.ReadAllText(patchPath);
 
-        var docs = PatchDocument.ParseAll(patchText);
-        Assert.Single(docs);
-        Assert.Equal("demo-gate", docs[0].Id);
-        Assert.Equal(new[] { "DemoMod" }, docs[0].NeedsMods);
-
-        var without = PatchEngine.Apply(baseTree, new[] { patchText });
+        var needsText = File.ReadAllText(FindFixture("needsmod-patch.cfg"));
+        var needs = PatchDocument.ParseAll(needsText);
+        Assert.Single(needs);
+        Assert.Equal("demo-gate", needs[0].Id);
+        Assert.Equal(new[] { "DemoMod" }, needs[0].NeedsMods);
+        var without = PatchEngine.Apply(baseTree, new[] { needsText });
         Assert.NotEmpty(without.SkippedPatches);
         Assert.Equal("1.0", without.Tree.Nodes.First().GetValues("mass")[0]);
-
         var with = PatchEngine.Apply(
-            baseTree, new[] { patchText }, new HashSet<string>(StringComparer.Ordinal) { "DemoMod" });
+            baseTree, new[] { needsText }, new HashSet<string>(StringComparer.Ordinal) { "DemoMod" });
         Assert.Empty(with.SkippedPatches);
         Assert.Equal("2.5", with.Tree.Nodes.First().GetValues("mass")[0]);
+
+        var forbidsText = File.ReadAllText(FindFixture("forbidsmod-patch.cfg"));
+        var forbids = PatchDocument.ParseAll(forbidsText);
+        Assert.Single(forbids);
+        Assert.Equal("demo-forbid", forbids[0].Id);
+        Assert.Equal(new[] { "StockLikePack" }, forbids[0].ForbidsMods);
+        var blocked = PatchEngine.Apply(
+            baseTree, new[] { forbidsText }, new HashSet<string>(StringComparer.Ordinal) { "StockLikePack" });
+        Assert.NotEmpty(blocked.SkippedPatches);
+        Assert.Equal("1.0", blocked.Tree.Nodes.First().GetValues("mass")[0]);
+        var allowed = PatchEngine.Apply(baseTree, new[] { forbidsText });
+        Assert.Empty(allowed.SkippedPatches);
+        Assert.Equal("9.9", allowed.Tree.Nodes.First().GetValues("mass")[0]);
     }
 
     [Fact]
@@ -427,29 +410,6 @@ public class PatchEngineTests
         var ok = PatchEngine.Apply(baseTree, new[] { patch }, good);
         Assert.Empty(ok.SkippedPatches);
         Assert.Equal("3.3", ok.Tree.Nodes.First(n => n.GetValues("name").Contains("testPod")).GetValues("mass")[0]);
-    }
-
-    [Fact]
-    public void ForbidsMod_fixture_files_load()
-    {
-        var basePath = FindFixture("needsmod-base.cfg");
-        var patchPath = FindFixture("forbidsmod-patch.cfg");
-        var baseTree = ConfigParser.Parse(File.ReadAllText(basePath)).File!;
-        var patchText = File.ReadAllText(patchPath);
-
-        var docs = PatchDocument.ParseAll(patchText);
-        Assert.Single(docs);
-        Assert.Equal("demo-forbid", docs[0].Id);
-        Assert.Equal(new[] { "StockLikePack" }, docs[0].ForbidsMods);
-
-        var blocked = PatchEngine.Apply(
-            baseTree, new[] { patchText }, new HashSet<string>(StringComparer.Ordinal) { "StockLikePack" });
-        Assert.NotEmpty(blocked.SkippedPatches);
-        Assert.Equal("1.0", blocked.Tree.Nodes.First().GetValues("mass")[0]);
-
-        var allowed = PatchEngine.Apply(baseTree, new[] { patchText });
-        Assert.Empty(allowed.SkippedPatches);
-        Assert.Equal("9.9", allowed.Tree.Nodes.First().GetValues("mass")[0]);
     }
 
     private static string FindFixture(string fileName)

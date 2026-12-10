@@ -90,7 +90,7 @@ public class Water333Tests
         File.WriteAllText(craftPath, craftText);
         var result = FlightSessionBootstrap.Create(new FlightSessionRequest
         {
-            InstallRoot = root,
+            InstallRoot = root, Data = Periapsis.Sim.Tests.SharedElevation.Data(root),
             ElevationCatalog = Shared.Value,
             CraftPath = craftPath,
             RequestRunway = false,

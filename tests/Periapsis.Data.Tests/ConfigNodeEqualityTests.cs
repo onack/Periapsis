@@ -28,20 +28,15 @@ public class ConfigNodeEqualityTests
     }
 
     [Fact]
-    public void A_changed_value_key_or_order_is_a_change()
+    public void A_changed_value_key_order_or_count_is_a_change_and_no_previous_set_is_one()
     {
         var before = new List<ConfigNode> { Module("A", ("x", "1")), Module("B", ("y", "2")) };
         Assert.False(ConfigNodeEquality.SameNodes(before, new List<ConfigNode> { Module("A", ("x", "9")), Module("B", ("y", "2")) }));
         Assert.False(ConfigNodeEquality.SameNodes(before, new List<ConfigNode> { Module("A", ("z", "1")), Module("B", ("y", "2")) }));
         Assert.False(ConfigNodeEquality.SameNodes(before, new List<ConfigNode> { Module("B", ("y", "2")), Module("A", ("x", "1")) }));
-    }
 
-    [Fact]
-    public void A_count_difference_or_no_previous_set_is_a_change()
-    {
         var one = new List<ConfigNode> { Module("A", ("x", "1")) };
-        var two = new List<ConfigNode> { Module("A", ("x", "1")), Module("B", ("y", "2")) };
-        Assert.False(ConfigNodeEquality.SameNodes(one, two));
+        Assert.False(ConfigNodeEquality.SameNodes(one, before));
         Assert.False(ConfigNodeEquality.SameNodes(one, null));
         Assert.True(ConfigNodeEquality.SameNodes(new List<ConfigNode>(), new List<ConfigNode>()));
     }

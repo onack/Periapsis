@@ -149,27 +149,18 @@ public class EditorFixes353Tests
         Near(new Vec3(-1, 0, 0), twin.Rotation.Rotate(Vec3.UnitX)); // outward is the reflected outward
         Near(new Vec3(0, 0, 1), twin.Rotation.Rotate(Vec3.UnitY)); // the chord (forward) is kept
         Near(new Vec3(0, 1, 0), twin.Rotation.Rotate(Vec3.UnitZ)); // up and down swap
-    }
 
-    [Fact]
-    public void A_mirrored_plate_mounted_at_an_angle_has_its_mount_axis_reflected_not_turned()
-    {
-        var tube = new Pose(Vec3.Zero, Quat.FromAxisAngle(Vec3.UnitX, System.Math.PI / 2.0));
         // A fin on the upper right: its mount axis (local X) points out at 45 degrees up and to the right. The reflection across the centre plane (X -> -X) keeps the height.
         var outward = new Vec3(1, 1, 0).Normalized;
         var chord = Vec3.UnitZ;
         var thin = Vec3.Cross(outward, chord).Normalized;
-        var rotation = EditorSymmetry.FromBasis(outward, chord, thin);
-        var primary = new Pose(new Vec3(0.5, 0.5, 0.2), rotation);
-        var twin = EditorSymmetry.MirrorTwin(tube, primary, Vec3.UnitY, keepForward: true, nodeDirLocal: new Vec3(1, 0, 0));
-        Near(new Vec3(-0.5, 0.5, 0.2), twin.Position);
-        Near(new Vec3(-outward.X, outward.Y, outward.Z), twin.Rotation.Rotate(Vec3.UnitX));
-        Near(chord, twin.Rotation.Rotate(Vec3.UnitY));
+        var angled = new Pose(new Vec3(0.5, 0.5, 0.2), EditorSymmetry.FromBasis(outward, chord, thin));
+        var angledTwin = EditorSymmetry.MirrorTwin(tube, angled, Vec3.UnitY, keepForward: true, nodeDirLocal: new Vec3(1, 0, 0));
+        Near(new Vec3(-0.5, 0.5, 0.2), angledTwin.Position);
+        Near(new Vec3(-outward.X, outward.Y, outward.Z), angledTwin.Rotation.Rotate(Vec3.UnitX));
+        Near(chord, angledTwin.Rotation.Rotate(Vec3.UnitY));
         // A proper rotation: the basis is right-handed.
-        var x = twin.Rotation.Rotate(Vec3.UnitX);
-        var y = twin.Rotation.Rotate(Vec3.UnitY);
-        var z = twin.Rotation.Rotate(Vec3.UnitZ);
-        Near(z, Vec3.Cross(x, y));
+        Near(angledTwin.Rotation.Rotate(Vec3.UnitZ), Vec3.Cross(angledTwin.Rotation.Rotate(Vec3.UnitX), angledTwin.Rotation.Rotate(Vec3.UnitY)));
     }
 
     [Fact]

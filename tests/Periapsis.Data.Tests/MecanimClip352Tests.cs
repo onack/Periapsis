@@ -18,13 +18,6 @@ public class MecanimClip352Tests
 
     public MecanimClip352Tests(ITestOutputHelper o) => _out = o;
 
-    [Fact]
-    public void The_path_hash_is_the_standard_crc32()
-    {
-        Assert.Equal(0xCBF43926u, PathHash.Crc32("123456789"));
-        Assert.Equal(0u, PathHash.Crc32(""));
-    }
-
     private static void String(BinaryWriter w, string s)
     {
         w.Write(s.Length);
@@ -136,8 +129,10 @@ public class MecanimClip352Tests
     }
 
     [Fact]
-    public void A_hand_built_clip_reads_its_blocks_and_bindings()
+    public void A_hand_built_clip_reads_its_blocks_and_bindings_and_the_path_hash_is_the_standard_crc32()
     {
+        Assert.Equal(0xCBF43926u, PathHash.Crc32("123456789"));
+        Assert.Equal(0u, PathHash.Crc32(""));
         var clip = FigureClipParser.ParseNonLegacy(BuildClip());
         Assert.NotNull(clip);
         Assert.Equal("test_clip", clip!.Name);

@@ -62,11 +62,8 @@ public class FlagModelReaderTests
         Assert.Equal(0.1, capsule.Radius, 3);
         Assert.Equal(1.0, capsule.Height, 3);
         Assert.False(nodes.Single(n => n.BoxCollider is not null).BoxCollider!.Value.Common.Enabled);
-    }
 
-    [InstallFact]
-    public void Install_the_flag_part_names_its_cloth_object_and_a_one_second_visibility_delay()
-    {
+        // The flag part names its cloth object and a one-second visibility delay.
         var catalogue = InstallCache.PartCatalogueFrom(Path.Combine(KspCorpus.InstallRootRequired, "GameData")).Catalogue;
         var site = FlagSiteData.Read(catalogue);
         Assert.NotNull(site);

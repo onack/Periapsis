@@ -26,11 +26,8 @@ public sealed class DockingSoundTests
             seen.Add(clip);
         }
         Assert.Equal(8, seen.Count);
-    }
 
-    [Fact]
-    public void PickCouple_is_repeatable_for_a_seed()
-    {
+        // Repeatable for a seed.
         var a = new System.Random(7);
         var b = new System.Random(7);
         for (var i = 0; i < 20; i++)
@@ -38,7 +35,7 @@ public sealed class DockingSoundTests
     }
 
     [Fact]
-    public void Director_shot_is_a_couple_clip_on_latch_and_the_release_clip_on_undock_at_the_effects_level()
+    public void Director_shot_is_a_couple_clip_on_latch_and_the_release_clip_on_undock_and_silent_at_effects_zero()
     {
         var director = new FlightSoundDirector();
         var latch = director.DockingShot(DockingSoundKind.Latch, "dock:p1", new System.Random(3));
@@ -48,15 +45,11 @@ public sealed class DockingSoundTests
         Assert.Equal("dock:p1", latch.PartKey);
         var undock = director.DockingShot(DockingSoundKind.Undock);
         Assert.Equal(DockingSoundRules.UndockClip, undock!.Clip);
-    }
 
-    [Fact]
-    public void Director_shot_is_silent_when_the_effects_slider_is_zero()
-    {
         var mix = SoundSettings.CreateDefault();
         mix.Effects = 0.0;
-        var director = new FlightSoundDirector { Mix = mix };
-        Assert.Null(director.DockingShot(DockingSoundKind.Latch));
+        var silent = new FlightSoundDirector { Mix = mix };
+        Assert.Null(silent.DockingShot(DockingSoundKind.Latch));
     }
 
     [Fact]

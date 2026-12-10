@@ -33,7 +33,7 @@ public sealed class NearFutureSolarFromDllTests : IDisposable
         File.WriteAllText(craft, "ship = Solar Test\nversion = periapsis-test\ntype = VAB\n\n"
             + "PART\n{\n\tpart = mk1pod.v2_100\n\tpos = 0,0,0\n\trot = 0,0,0,1\n\tlink = " + Panel + "_200\n}\n\n"
             + "PART\n{\n\tpart = " + Panel + "_200\n\tpos = 0.65,0,0\n\trot = 0,0,0,1\n\tsrfN = srfAttach,mk1pod.v2_100\n}\n\n");
-        var data = _data ??= BootstrapData.Fresh(root, parallel: false);
+        var data = _data ??= InstallData.Read(root);
         var s = FlightSessionBootstrap.Create(new FlightSessionRequest
         {
             InstallRoot = root, CraftPath = craft, Data = data, SpawnOnPad = true, StartSunElevationDegrees = sunElevation,

@@ -6,6 +6,7 @@ using Periapsis.Sim.Config;
 
 namespace Periapsis.Sim.Tests;
 
+[Collection(SerialCollection.Name)] // redirects Console.Out / Console.Error
 public class HeadlessAtmosphereTests
 {
     private static readonly object ConsoleLock = new();
@@ -118,10 +119,10 @@ public class HeadlessAtmosphereTests
     }
 
     [Fact]
-    public void Low_alt_atmosphere_coast_slower_than_vacuum()
+    public void Atmosphere_is_configured_only_with_the_flag_and_is_zero_above_its_top()
     {
-        const double alt = 15_000;
-
+        // 15 km, inside the atmosphere: the flag configures it, the vacuum run has none.
+        const double lowAlt = 15_000;
         var vacuum = HeadlessSession.Create(
             bodiesConfigText: InlineBodiesWithAtmosphere,
             preferDemoCraft: false,
@@ -129,8 +130,7 @@ public class HeadlessAtmosphereTests
             burnSeconds: 0,
             enableHandoff: false,
             useAtmosphere: false,
-            altitudeAboveSurface: alt);
-
+            altitudeAboveSurface: lowAlt);
         var aero = HeadlessSession.Create(
             bodiesConfigText: InlineBodiesWithAtmosphere,
             preferDemoCraft: false,
@@ -138,36 +138,27 @@ public class HeadlessAtmosphereTests
             burnSeconds: 0,
             enableHandoff: false,
             useAtmosphere: true,
-            altitudeAboveSurface: alt);
-
+            altitudeAboveSurface: lowAlt);
         Assert.NotNull(aero.Atmosphere);
         Assert.Null(vacuum.Atmosphere);
         Assert.NotNull(aero.Aero);
-
-        // In rails mode without physics, verify atmosphere is set up correctly
-        // (the original test compared physics velocities, but without demo craft
-        // we can only verify the atmosphere configuration)
-        Assert.True(aero.Atmosphere.HasValue);
         Assert.True(aero.Atmosphere!.Value.SeaLevelDensity > 0);
-    }
 
-    [Fact]
-    public void High_alt_atmosphere_matches_vacuum_speed()
-    {
-        const double alt = 200_000;
-        var vacuum = HeadlessSession.Create(
+        // Without the flag and no atmosphere asked for, a physics session is vacuum too.
+        var defaultFlag = HeadlessSession.Create(
+            bodiesConfigText: InlineBodiesWithAtmosphere,
+            preferDemoCraft: false, physicsMode: false, burnSeconds: 0, enableHandoff: false);
+        Assert.Null(defaultFlag.Atmosphere);
+
+        // At 200 km (above atmTop=70 km) the density is zero.
+        const double highAlt = 200_000;
+        var high = HeadlessSession.Create(
             bodiesConfigText: InlineBodiesWithAtmosphere,
             preferDemoCraft: false, physicsMode: false, burnSeconds: 0,
-            enableHandoff: false, useAtmosphere: false, altitudeAboveSurface: alt);
-        var aero = HeadlessSession.Create(
-            bodiesConfigText: InlineBodiesWithAtmosphere,
-            preferDemoCraft: false, physicsMode: false, burnSeconds: 0,
-            enableHandoff: false, useAtmosphere: true, altitudeAboveSurface: alt);
-
-        // At 200 km altitude (above atmTop=70 km), atmosphere density should be 0
-        Assert.True(aero.Atmosphere.HasValue);
-        var sampleAlt = aero.Atmosphere!.Value.SampleRadialDistance(
-            aero.Atmosphere.Value.BodyRadius + alt);
+            enableHandoff: false, useAtmosphere: true, altitudeAboveSurface: highAlt);
+        Assert.True(high.Atmosphere.HasValue);
+        var sampleAlt = high.Atmosphere!.Value.SampleRadialDistance(
+            high.Atmosphere.Value.BodyRadius + highAlt);
         Assert.Equal(0, sampleAlt.Density, precision: 12);
     }
 
@@ -185,52 +176,29 @@ public class HeadlessAtmosphereTests
         Assert.Contains("atmosphere", ex.Message, StringComparison.OrdinalIgnoreCase);
     }
 
-    [Fact]
-    public void Default_physics_without_atmosphere_flag_is_vacuum()
-    {
-        var session = HeadlessSession.Create(
-            bodiesConfigText: InlineBodiesWithAtmosphere,
-            preferDemoCraft: false, physicsMode: false, burnSeconds: 0, enableHandoff: false);
-        Assert.Null(session.Atmosphere);
-    }
-
     // --- Block 6: --drag-cube-probe / --lift-surface-probe standalone diagnostics ------------------
 
     [Fact]
-    public void DragCubeProbe_without_install_fails_with_usage_error()
+    public void DragCubeAndLiftSurfaceProbes_without_install_fail_with_usage_error()
     {
         var settings = NewTempSettingsPath();
         try
         {
-            var (code, _, err) = RunMain(
+            var (dragCode, _, dragErr) = RunMain(
                 "--demo-only",
                 "--drag-cube-probe", "Some/part", "Default", "0,0,-1", "0.3", "1.225",
                 "--steps", "0", "--no-status",
                 "--settings-path", settings);
+            Assert.Equal(2, dragCode);
+            Assert.Contains("--install", dragErr);
 
-            Assert.Equal(2, code);
-            Assert.Contains("--install", err);
-        }
-        finally
-        {
-            try { if (File.Exists(settings)) File.Delete(settings); } catch { /* best effort */ }
-        }
-    }
-
-    [Fact]
-    public void LiftSurfaceProbe_without_install_fails_with_usage_error()
-    {
-        var settings = NewTempSettingsPath();
-        try
-        {
-            var (code, _, err) = RunMain(
+            var (liftCode, _, liftErr) = RunMain(
                 "--demo-only",
                 "--lift-surface-probe", "Default", "10", "100", "0.3", "1.225", "1.0",
                 "--steps", "0", "--no-status",
                 "--settings-path", settings);
-
-            Assert.Equal(2, code);
-            Assert.Contains("--install", err);
+            Assert.Equal(2, liftCode);
+            Assert.Contains("--install", liftErr);
         }
         finally
         {

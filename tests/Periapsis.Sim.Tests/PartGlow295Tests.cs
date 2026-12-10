@@ -38,7 +38,7 @@ public class PartGlow295Tests
     // ---- the rules, by hand -------------------------------------------------------------------------------------------------
 
     [Fact]
-    public void Target_position_follows_the_thrust_fraction_only_while_the_engine_runs()
+    public void Target_position_follows_the_thrust_fraction_only_while_the_engine_runs_and_heat_position_is_the_tint_ramp()
     {
         Assert.Equal(0.6, PartGlow.TargetPosition(GlowDriverKind.EngineThrottle, new GlowInputs(true, 0.6, 0)), 12);
         Assert.Equal(0.0, PartGlow.TargetPosition(GlowDriverKind.EngineThrottle, new GlowInputs(false, 0.6, 0)), 12);
@@ -47,11 +47,7 @@ public class PartGlow295Tests
         Assert.Equal(0.0, PartGlow.TargetPosition(GlowDriverKind.EngineState, new GlowInputs(false, 1.0, 0)), 12);
         // A heat animation ignores the engine.
         Assert.Equal(0.5, PartGlow.TargetPosition(GlowDriverKind.Heat, new GlowInputs(true, 1.0, 0.8)), 12);
-    }
 
-    [Fact]
-    public void Heat_position_is_the_tint_ramp()
-    {
         Assert.Equal(0.0, PartGlow.HeatPosition(0.15), 12);
         Assert.Equal(0.0, PartGlow.HeatPosition(0.5), 12);
         // Plan 690 (owner design): the ramp starts at GlowDesign.HeatGlowStartRatio (0.6), not at the tint's 0.5.

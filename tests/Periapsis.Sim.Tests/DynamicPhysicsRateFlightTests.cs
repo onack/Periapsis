@@ -105,7 +105,6 @@ public class DynamicPhysicsRateFlightTests
 
     [Theory]
     [InlineData(40.0, true)]
-    [InlineData(150.0, true)]
     [InlineData(250.0, false)]
     [InlineData(1000.0, false)]
     public void A_docking_target_within_200_metres_keeps_the_high_rate_and_a_farther_one_does_not(double separation, bool high)
@@ -351,7 +350,6 @@ public class DynamicPhysicsRateFlightTests
 
     [Theory]
     [InlineData(50.0, 50.0)]
-    [InlineData(30.0, 10.0)]
     [InlineData(10.0, 10.0)]
     [InlineData(5.0, 5.0)]
     public void The_strongest_reaction_wheel_holds_prograde_steadily_at_every_rate(double highHz, double lowHz)

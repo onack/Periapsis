@@ -15,11 +15,21 @@ public class SurfaceObjects346Tests
     private static IReadOnlyList<SurfaceObjectRecord>? Records() =>
         KspCorpus.InstallRoot is { } root ? SurfaceObjectCatalogue.ReadInstall(root) : null;
 
+    // Plan 2218 merge: five checks that read the same loaded records run under one load.
     [InstallFact]
-    public void TheInstall_HoldsFiftyFivePlacedRecords_FortyFiveStaticAndTenGeodetic_OnFifteenBodies()
+    public void Install_records_counts_transforms_angles_rock_arches_and_launch_sites()
     {
         if (Records() is not { } records)
             return;
+        TheInstall_HoldsFiftyFive(records);
+        ExactlyTheEight(records);
+        StaticRecords(records);
+        RockArchVectors(records);
+        TheFourLaunchSites(records);
+    }
+
+    private static void TheInstall_HoldsFiftyFive(IReadOnlyList<SurfaceObjectRecord> records)
+    {
         Assert.Equal(55, records.Count);
         Assert.Equal(45, records.Count(r => r.IsStaticObject));
         Assert.Equal(10, records.Count(r => !r.IsStaticObject));
@@ -28,11 +38,8 @@ public class SurfaceObjects346Tests
         Assert.All(records, r => Assert.True(r.BodyId > 0, r.Name));
     }
 
-    [InstallFact]
-    public void ExactlyTheEightMunRecordsWithABodySizedTransform_AreTransformPlaced()
+    private static void ExactlyTheEight(IReadOnlyList<SurfaceObjectRecord> records)
     {
-        if (Records() is not { } records)
-            return;
         var transformPlaced = records.Where(r => r.Placement == SurfaceObjectPlacement.Transform).ToList();
         Assert.Equal(8, transformPlaced.Count);
         Assert.All(transformPlaced, r => Assert.Equal("Mun", r.BodyName));
@@ -50,22 +57,16 @@ public class SurfaceObjects346Tests
         }
     }
 
-    [InstallFact]
-    public void StaticRecords_CarryTheInitialUpAndTheKnownAngles()
+    private static void StaticRecords(IReadOnlyList<SurfaceObjectRecord> records)
     {
-        if (Records() is not { } records)
-            return;
         Assert.All(records.Where(r => r.IsStaticObject), r => Assert.Equal((0f, 1f, 0f), r.InitialUp));
         Assert.Equal(-15f, records.First(r => r.Name == "KSC").FinalAngleDegrees);
         Assert.Equal(150f, records.First(r => r.Name == "IslandAirfield").FinalAngleDegrees);
         Assert.Equal(45f, records.First(r => r.Name == "Randolith").FinalAngleDegrees);
     }
 
-    [InstallFact]
-    public void RockArchVectors_AreAboutATenthOfTheirTransformPositions()
+    private static void RockArchVectors(IReadOnlyList<SurfaceObjectRecord> records)
     {
-        if (Records() is not { } records)
-            return;
         foreach (var r in records.Where(r => r.Name.StartsWith("RockArch", StringComparison.Ordinal)))
         {
             var v = r.DirectionVector!.Value;
@@ -76,11 +77,8 @@ public class SurfaceObjects346Tests
         }
     }
 
-    [InstallFact]
-    public void TheFourLaunchSites_CarryTheirGeodeticTriples()
+    private static void TheFourLaunchSites(IReadOnlyList<SurfaceObjectRecord> records)
     {
-        if (Records() is not { } records)
-            return;
         var expected = new Dictionary<string, (double Lat, double Lon, double Alt)>
         {
             ["Crater_Launch_Site"] = (8.3862086, -179.6977726, 163.7173),
@@ -97,11 +95,19 @@ public class SurfaceObjects346Tests
         }
     }
 
+    // Plan 2218 merge: three checks that open the same source run under one open.
     [InstallFact]
-    public void EveryRecordWithAChild_ExtractsWithoutError()
+    public void Every_record_with_a_child_extracts_and_the_second_centre_and_island_deck_read()
     {
         if (KspCorpus.InstallRoot is not { } root || SurfaceObjectSource.Open(root) is not { } source)
             return;
+        EveryRecordWithAChild_ExtractsWithoutError(source);
+        TheSecondCentresMarker(source);
+        TheIslandDeck(source);
+    }
+
+    private static void EveryRecordWithAChild_ExtractsWithoutError(SurfaceObjectSource source)
+    {
         var drawable = source.Records.Where(r => r.ChildNames.Count > 0).ToList();
         Assert.Equal(54, drawable.Count); // every record but Mohole's
         var meshless = new List<string>();
@@ -118,11 +124,8 @@ public class SurfaceObjects346Tests
         Assert.Contains("Kerbin/KSC", meshless);
     }
 
-    [InstallFact]
-    public void TheSecondCentresMarker_IsAtTheLaunchPadsOwnPosition()
+    private static void TheSecondCentresMarker(SurfaceObjectSource source)
     {
-        if (KspCorpus.InstallRoot is not { } root || SurfaceObjectSource.Open(root) is not { } source)
-            return;
         var record = source.Records.Single(r => r.Name == "KSC2");
         var tree = source.Extract(record).RootNode!;
         var marker = SurfaceObjectSource.FindMarker(tree, "ZZZZZZZship_spawn");
@@ -132,11 +135,8 @@ public class SurfaceObjects346Tests
         Assert.InRange(Math.Abs(marker.Position.Z - pad.Position[2]), 0.0, 0.5);
     }
 
-    [InstallFact]
-    public void TheIslandDeck_IsFlatAtOneHeight_AndTheSpawnPointStandsJustAboveIt()
+    private static void TheIslandDeck(SurfaceObjectSource source)
     {
-        if (KspCorpus.InstallRoot is not { } root || SurfaceObjectSource.Open(root) is not { } source)
-            return;
         var record = source.Records.Single(r => r.Name == "IslandAirfield");
         var tree = source.Extract(record).RootNode!;
         var marker = SurfaceObjectSource.FindMarker(tree, "SpawnPoint")!;

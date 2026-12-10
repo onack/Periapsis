@@ -195,72 +195,41 @@ public class ForwardOrbitPathTests
     }
 
     [Fact]
-    public void Captured_patch_is_limited_to_half_period()
+    public void Grazing_and_captured_flybys_do_not_chain_a_second_exit_and_keep_patch_time_increasing()
     {
-        // Orbit that passes through the child's SOI with enough capture that
-        // apoapsis is inside the child SOI. The patch should cover at most half
-        // the orbital period about the child, not a full loop.
-        const double rp = 3e7;
-        const double ra = 1e8 + SoiChild * 0.3;
-        var a = 0.5 * (rp + ra);
-        var e = (ra - rp) / (ra + rp);
-        var el = new OrbitalElements(
-            SemiMajorAxis: a,
-            Eccentricity: e,
-            Inclination: 0,
-            ArgumentOfPeriapsis: System.Math.PI,
-            LongitudeOfAscendingNode: 0,
-            MeanAnomaly: 0,
-            Epoch: 0,
-            BodyRefId: ParentId);
-        var vessel = new RailsVessel(ParentId, el, 0);
-
-        var path = ForwardOrbitPath.Sample(vessel, Catalogue, Positions, null, startUt: 0, maxSamples: 256);
-
-        // The Next segment should exist and not cover a full period.
-        if (path.Next.Count >= 2)
+        // Fast clip of the child's SOI: apoapsis just inside the sphere so the
+        // relative state at entry is hyperbolic and would leave again.
+        // A second orbit with apoapsis deeper inside the sphere (captured) checks that the patch
+        // covers a bounded arc with non-decreasing UT.
+        foreach (var captureFactor in new[] { 0.4, 0.3 })
         {
-            var dt = path.Next[path.Next.Count - 1].Ut - path.Next[0].Ut;
-            // Compute the child body's orbital period for comparison.
-            var childPeriod = 2.0 * System.Math.PI *
-                System.Math.Sqrt(a * a * a / MuChild); // Rough scale
-            // The patch should be significantly less than a full child-period orbit.
-            // We just verify it's not a full loop by checking the time span is bounded.
-            Assert.True(dt >= 0, "Patch time span should be non-negative.");
-            // Verify no wrap-around: all points should have increasing UT.
+            const double rp = 3e7;
+            var ra = 1e8 + SoiChild * captureFactor;
+            var a = 0.5 * (rp + ra);
+            var e = (ra - rp) / (ra + rp);
+            var el = new OrbitalElements(
+                SemiMajorAxis: a,
+                Eccentricity: e,
+                Inclination: 0,
+                ArgumentOfPeriapsis: System.Math.PI,
+                LongitudeOfAscendingNode: 0,
+                MeanAnomaly: 0,
+                Epoch: 0,
+                BodyRefId: ParentId);
+            var vessel = new RailsVessel(ParentId, el, 0);
+
+            var path = ForwardOrbitPath.Sample(vessel, Catalogue, Positions, null, startUt: 0, maxSamples: 256);
+
+            Assert.False(path.Loop);
+            Assert.Equal(ChildId, path.NextBodyId);
+            // Either no patch (immediate re-exit) or a short patch that stays inside.
+            foreach (var p in path.Next)
+                Assert.Equal(ChildId, p.AttractorId);
+            // Verify no wrap-around: all patch points have increasing UT.
             for (var i = 1; i < path.Next.Count; i++)
                 Assert.True(path.Next[i].Ut >= path.Next[i - 1].Ut - 1e-9,
                     "Patch points should have monotonically increasing UT.");
         }
-    }
-
-    [Fact]
-    public void Grazing_flyby_does_not_chain_a_second_exit()
-    {
-        // Fast clip of the child's SOI: apoapsis just inside the sphere so the
-        // relative state at entry is hyperbolic and would leave again.
-        const double rp = 3e7;
-        const double ra = 1e8 + SoiChild * 0.4;
-        var a = 0.5 * (rp + ra);
-        var e = (ra - rp) / (ra + rp);
-        var el = new OrbitalElements(
-            SemiMajorAxis: a,
-            Eccentricity: e,
-            Inclination: 0,
-            ArgumentOfPeriapsis: System.Math.PI,
-            LongitudeOfAscendingNode: 0,
-            MeanAnomaly: 0,
-            Epoch: 0,
-            BodyRefId: ParentId);
-        var vessel = new RailsVessel(ParentId, el, 0);
-
-        var path = ForwardOrbitPath.Sample(vessel, Catalogue, Positions, null, startUt: 0, maxSamples: 96);
-
-        Assert.False(path.Loop);
-        Assert.Equal(ChildId, path.NextBodyId);
-        // Either no patch (immediate re-exit) or a short patch that stays inside.
-        foreach (var p in path.Next)
-            Assert.Equal(ChildId, p.AttractorId);
     }
 
     [Fact]

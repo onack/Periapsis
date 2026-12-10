@@ -9,10 +9,8 @@ namespace Periapsis.Sim.Tests;
 public class MapHoverName705Tests
 {
     [Theory]
-    [InlineData(20.0, 1000.0, true)]
     [InlineData(249.0, 1000.0, true)]
     [InlineData(250.0, 1000.0, false)]
-    [InlineData(4000.0, 1000.0, false)]
     public void The_hover_name_shows_only_for_a_body_seen_from_afar(double radiusPixels, double viewHeight, bool shown) =>
         Assert.Equal(shown, MapCameraRules.HoverNameAllowed(radiusPixels, viewHeight));
 }

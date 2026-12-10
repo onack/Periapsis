@@ -161,11 +161,8 @@ public class DeployableBreakage332Tests
         Assert.Equal(2.0, DeployableBreakage.ResistanceOf(Def(catalogue, "testpanel"))!.Value, precision: 9);
         Assert.Null(DeployableBreakage.ResistanceOf(Def(catalogue, "teststurdy")));
         Assert.Null(DeployableBreakage.ResistanceOf(Def(catalogue, "testpod")));
-    }
 
-    [Fact]
-    public void Air_breaks_a_part_above_its_tolerance_in_kilopascals_and_not_below()
-    {
+        // Air breaks a part above its tolerance in kilopascals, and not below.
         Assert.False(DeployableBreakage.BrokenByAir(2.0, 1.99));
         Assert.True(DeployableBreakage.BrokenByAir(2.0, 2.01));
     }

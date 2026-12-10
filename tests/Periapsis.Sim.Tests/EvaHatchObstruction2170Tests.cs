@@ -56,14 +56,14 @@ public class EvaHatchObstruction2170Tests
         Directory.CreateDirectory(dir);
         var path = Path.Combine(dir, "t.craft");
         File.WriteAllText(path, craftText);
-        return FlightSessionBootstrap.Create(new FlightSessionRequest { InstallRoot = root, CraftPath = path, SpawnOnPad = true, Data = data }).Session;
+        return FlightSessionBootstrap.Create(new FlightSessionRequest { InstallRoot = root, CraftPath = path, SpawnOnPad = true, Data = data, ElevationCatalog = SharedElevation.Get(root) }).Session;
     }
 
     [InstallFact]
     public void A_girder_over_a_hatch_blocks_it_and_a_hatch_with_nothing_over_it_is_clear()
     {
         var root = Periapsis.Data.Tests.KspCorpus.InstallRoot!;
-        var data = BootstrapData.Fresh(root, parallel: true);
+        var data = SharedElevation.Data(root);
         var probe = Session(root, CraftText("mk1pod.v2", null, Quat.Identity), data);
         var airlocks = probe.AirlocksByPartName!;
         var catalogue = data.Parts.Value!.Parts;
@@ -110,47 +110,35 @@ public class EvaHatchObstruction2170Tests
     public void Few_hatches_of_the_installs_own_crafts_read_blocked()
     {
         var root = Periapsis.Data.Tests.KspCorpus.InstallRoot!;
-        var data = BootstrapData.Fresh(root, parallel: true);
-        var hatches = 0;
-        var blocked = new List<string>();
-        var crafts = 0;
-        foreach (var folder in new[] { "VAB", "SPH" })
+        var data = SharedElevation.Data(root);
+        var elevation = SharedElevation.Get(root);
+        var paths = new[] { "VAB", "SPH" }
+            .Select(folder => Path.Combine(root, "Ships", folder))
+            .Where(Directory.Exists)
+            .SelectMany(dir => Directory.EnumerateFiles(dir, "*.craft").OrderBy(p => p, StringComparer.Ordinal))
+            .ToArray();
+        // Plan 2218: one session per craft, four at a time (the sessions share nothing but the read-only install data); the rows are added up in file order.
+        var perCraft = new (int Hatches, List<string> Blocked)[paths.Length];
+        Parallel.For(0, paths.Length, new ParallelOptions { MaxDegreeOfParallelism = 4 }, i =>
         {
-            var dir = Path.Combine(root, "Ships", folder);
-            if (!Directory.Exists(dir))
-                continue;
-            foreach (var path in Directory.EnumerateFiles(dir, "*.craft").OrderBy(p => p, StringComparer.Ordinal))
+            var path = paths[i];
+            var session = FlightSessionBootstrap.Create(new FlightSessionRequest { InstallRoot = root, CraftPath = path, SpawnOnPad = true, Data = data, ElevationCatalog = elevation }).Session;
+            var row = (Hatches: 0, Blocked: new List<string>());
+            foreach (var part in session.World.Vessels[0].AssemblyParts!.Where(p => session.CrewCapacityOf(p.PartName) > 0 && session.AirlocksByPartName!.ContainsKey(p.PartName.Replace('.', '_'))))
             {
-                var session = FlightSessionBootstrap.Create(new FlightSessionRequest { InstallRoot = root, CraftPath = path, SpawnOnPad = true, Data = data }).Session;
-                crafts++;
-                foreach (var part in session.World.Vessels[0].AssemblyParts!.Where(p => session.CrewCapacityOf(p.PartName) > 0 && session.AirlocksByPartName!.ContainsKey(p.PartName.Replace('.', '_'))))
-                {
-                    hatches++;
-                    if (session.HatchBlocker(0, part.PartInstanceId) is { } by2)
-                        blocked.Add($"{Path.GetFileNameWithoutExtension(path)}: {part.PartName} <- {session.World.Vessels[0].AssemblyParts!.First(p => p.PartInstanceId == by2).PartName}");
-                }
+                row.Hatches++;
+                if (session.HatchBlocker(0, part.PartInstanceId) is { } by2)
+                    row.Blocked.Add($"{Path.GetFileNameWithoutExtension(path)}: {part.PartName} <- {session.World.Vessels[0].AssemblyParts!.First(p => p.PartInstanceId == by2).PartName}");
             }
-        }
+            perCraft[i] = row;
+        });
+        var crafts = paths.Length;
+        var hatches = perCraft.Sum(r => r.Hatches);
+        var blocked = perCraft.SelectMany(r => r.Blocked).ToList();
         _out.WriteLine($"stock crafts {crafts}, crewed hatches {hatches}, read blocked {blocked.Count}");
         foreach (var line in blocked)
             _out.WriteLine("  " + line);
         Assert.True(hatches >= 10);
         Assert.True(blocked.Count <= hatches / 10, $"{blocked.Count} of {hatches} hatches read blocked");
-    }
-
-    /// <summary>Prints the craft file of a pod with one girder over its hatch (for a harness run); not an assertion.</summary>
-    [InstallTheory]
-    [InlineData("mk1pod.v2")]
-    [InlineData("landerCabinSmall")]
-    public void The_craft_text_with_a_girder_over_the_hatch(string pod)
-    {
-        var root = Periapsis.Data.Tests.KspCorpus.InstallRoot!;
-        var data = BootstrapData.Fresh(root, parallel: true);
-        var probe = Session(root, CraftText("mk1pod.v2", null, Quat.Identity), data);
-        var hatch = probe.AirlocksByPartName![pod.Replace('.', '_')];
-        var outward = new Vec3(hatch.Outward.X, hatch.Outward.Y, hatch.Outward.Z).Normalized;
-        var along = BodyToAssembly(outward);
-        var middle = BodyToAssembly(new Vec3(hatch.Position.X, hatch.Position.Y, hatch.Position.Z)) + along * 0.5593;
-        _out.WriteLine("CRAFT-BEGIN\n" + CraftText(pod, middle, TurnYTo(along)) + "CRAFT-END");
     }
 }

@@ -18,10 +18,9 @@ public class MicronodeSurfaceAttachTests
         Assert.True(EditorSurfaceAttach.AcceptsSurfaceMounts(Part("structuralMiniNode", new[] { true, false, true, false, false })));
 
     [Fact]
-    public void Another_part_with_the_same_rules_still_refuses() =>
+    public void Another_part_with_the_same_rules_still_refuses_and_a_part_whose_rules_accept_still_accepts()
+    {
         Assert.False(EditorSurfaceAttach.AcceptsSurfaceMounts(Part("someOtherPart", new[] { true, false, true, false, false })));
-
-    [Fact]
-    public void A_part_whose_rules_accept_still_accepts() =>
         Assert.True(EditorSurfaceAttach.AcceptsSurfaceMounts(Part("someTank", new[] { true, false, true, true, false })));
+    }
 }

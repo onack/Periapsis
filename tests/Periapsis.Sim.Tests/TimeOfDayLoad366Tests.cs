@@ -51,16 +51,12 @@ public class TimeOfDayLoad366Tests
     }
 
     [Fact]
-    public void Setting_the_clock_moves_the_bodies_to_that_time()
+    public void Setting_the_clock_moves_the_bodies_and_a_resumed_save_has_the_sun_where_the_saved_session_had_it()
     {
-        var s = Make(true);
-        s.World.SetUniversalTime(4_000_000.0);
-        Assert.True(ToSunAngleDegrees(s) < 1e-6, $"sun direction off by {ToSunAngleDegrees(s)} degrees");
-    }
+        var clock = Make(true);
+        clock.World.SetUniversalTime(4_000_000.0);
+        Assert.True(ToSunAngleDegrees(clock) < 1e-6, $"sun direction off by {ToSunAngleDegrees(clock)} degrees");
 
-    [Fact]
-    public void A_resumed_save_has_the_sun_where_the_saved_session_had_it()
-    {
         var first = Make(true);
         // The hub's warp: whole days on rails.
         for (var i = 0; i < 40; i++)

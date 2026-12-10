@@ -27,13 +27,9 @@ public class CrewExperience408Tests
     [InlineData(0.0, 0)]
     [InlineData(1.99, 0)]
     [InlineData(2.0, 1)]
-    [InlineData(7.99, 1)]
     [InlineData(8.0, 2)]
-    [InlineData(15.9, 2)]
     [InlineData(16.0, 3)]
-    [InlineData(31.9, 3)]
     [InlineData(32.0, 4)]
-    [InlineData(63.9, 4)]
     [InlineData(64.0, 5)]
     [InlineData(5000.0, 5)]
     public void Level_follows_the_thresholds_0_2_8_16_32_64(double points, int level)

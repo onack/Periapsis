@@ -135,18 +135,15 @@ public class Tech407Tests
     }
 
     [Fact]
-    public void Sandbox_has_nothing_to_research()
+    public void Sandbox_has_nothing_to_research_and_a_cost_spent_after_the_launch_is_not_refunded_by_a_revert()
     {
         var tree = Tree();
         var state = TechState.NewGame(tree);
-        var ledger = Ledger(100, enabled: false);
-        Assert.Equal(ResearchResult.NotInThisMode, TechRules.TryResearch(tree, state, ledger, "a"));
+        var sandbox = Ledger(100, enabled: false);
+        Assert.Equal(ResearchResult.NotInThisMode, TechRules.TryResearch(tree, state, sandbox, "a"));
         Assert.False(state.Has("a"));
-    }
+        Assert.False(sandbox.TrySpend(1));
 
-    [Fact]
-    public void A_cost_spent_after_the_launch_is_not_refunded_by_a_revert()
-    {
         var ledger = Ledger(10);
         ledger.MarkLaunch();
         Assert.True(ledger.TrySpend(4));
@@ -155,7 +152,6 @@ public class Tech407Tests
         Assert.Equal(6.0, ledger.Balance, 9);
         Assert.False(ledger.TrySpend(6.5));
         Assert.Equal(6.0, ledger.Balance, 9);
-        Assert.False(Ledger(10, enabled: false).TrySpend(1));
     }
 
     [Fact]
@@ -273,28 +269,6 @@ public class Tech407Tests
 
     [Trait("Tier", "Install")]
     [InstallFact]
-    public void Install_a_new_science_game_has_the_start_parts_only_and_sandbox_has_them_all()
-    {
-        var s = Pad("Science");
-        if (s == null)
-            return;
-        var tree = s.TechTree!;
-        Assert.Equal(63, tree.All.Count);
-        Assert.Equal(new[] { "start" }, s.Tech.Nodes.ToArray());
-        var catalogue = s.TechParts!;
-        var available = catalogue.ListedParts.Where(s.PartAvailability.IsAvailable).ToList();
-        var expected = catalogue.ListedParts.Count(p => string.IsNullOrEmpty(p.TechRequired) || p.TechRequired == "start");
-        _out.WriteLine($"available {available.Count} of {catalogue.ListedParts.Count} listed parts in a new science game (expected {expected})");
-        Assert.Equal(expected, available.Count);
-        Assert.True(available.Count > 0 && available.Count < catalogue.ListedParts.Count);
-        var sandbox = Pad("Sandbox")!;
-        Assert.All(sandbox.TechParts!.ListedParts, p => Assert.True(sandbox.PartAvailability.IsAvailable(p)));
-        Assert.False(sandbox.TechEnabled);
-        Assert.False(sandbox.BuildTechTree().Enabled);
-    }
-
-    [Trait("Tier", "Install")]
-    [InstallFact]
     public void Install_research_with_too_few_and_with_enough_points_through_the_session()
     {
         var s = Pad("Career");
@@ -347,8 +321,12 @@ public class Tech407Tests
         Assert.Null(s.BuildTechNodeDetail("nanolathing"));
 
         // Sandbox: nothing to research.
+        // Sandbox: nothing to research, every part is available, the tree is off.
         var sandbox = Pad("Sandbox")!;
         Assert.Equal(ResearchResult.NotInThisMode, sandbox.ResearchNode("basicRocketry"));
+        Assert.All(sandbox.TechParts!.ListedParts, p => Assert.True(sandbox.PartAvailability.IsAvailable(p)));
+        Assert.False(sandbox.TechEnabled);
+        Assert.False(sandbox.BuildTechTree().Enabled);
     }
 
     [Trait("Tier", "Install")]
@@ -379,6 +357,16 @@ public class Tech407Tests
         var s = Pad("Science");
         if (s == null)
             return;
+        // A new science game: the start node only, the start parts only (63 nodes in the file).
+        Assert.Equal(63, s.TechTree!.All.Count);
+        Assert.Equal(new[] { "start" }, s.Tech.Nodes.ToArray());
+        var catalogue = s.TechParts!;
+        var available = catalogue.ListedParts.Where(s.PartAvailability.IsAvailable).ToList();
+        var expected = catalogue.ListedParts.Count(p => string.IsNullOrEmpty(p.TechRequired) || p.TechRequired == "start");
+        _out.WriteLine($"available {available.Count} of {catalogue.ListedParts.Count} listed parts in a new science game (expected {expected})");
+        Assert.Equal(expected, available.Count);
+        Assert.True(available.Count > 0 && available.Count < catalogue.ListedParts.Count);
+
         s.AddSciencePoints(100);
         s.RecordLaunch("Science Jr.", "x.craft", "text", RevertRecord.VabFacility, SpawnSite.Pad, null);
         Assert.Equal(ResearchResult.Researched, s.ResearchNode("basicRocketry"));

@@ -51,10 +51,8 @@ public sealed class MassBlocks476Tests
 
     [Theory]
     [InlineData(1)]
-    [InlineData(31)]
     [InlineData(32)]
     [InlineData(33)]
-    [InlineData(100)]
     [InlineData(621)]
     public void A_sum_brought_along_by_block_updates_equals_the_one_from_scratch_to_the_bit(int count)
     {

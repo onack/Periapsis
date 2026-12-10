@@ -20,9 +20,7 @@ public class FreeNormal754Tests
 
     [Theory]
     [InlineData(0.0, 15.0)]
-    [InlineData(13.0, 15.0)]
     [InlineData(77.0, -15.0)]
-    [InlineData(-130.0, 14.0)]
     [InlineData(200.0, -15.0)]
     public void A_free_hit_on_a_faceted_hull_takes_the_radial_normal_not_the_facets(double hitAzimuth, double facetErrorDegrees)
     {

@@ -72,16 +72,13 @@ CONTRACT_TYPE
     }
 
     [Fact]
-    public void None_counts_an_experiment_that_ran_and_the_default_wants_it_sent_or_recovered()
+    public void None_counts_an_experiment_that_ran_and_the_default_wants_it_sent_or_recovered_and_ideal_takes_a_transmission_only_when_it_loses_nothing()
     {
         Assert.Equal(ParameterState.Complete, StateAfter("        recoveryMethod = None", Result(ConfigScienceWay.Collected)));
         Assert.Equal(ParameterState.Incomplete, StateAfter("        situation = SrfLanded", Result(ConfigScienceWay.Collected)));
         Assert.Equal(ParameterState.Complete, StateAfter("        situation = SrfLanded", Result(ConfigScienceWay.Transmitted)));
-    }
 
-    [Fact]
-    public void Ideal_takes_a_transmission_only_when_it_loses_nothing()
-    {
+        // Merged from Ideal_takes_a_transmission_only_when_it_loses_nothing.
         const string keys = "        recoveryMethod = Ideal";
         Assert.Equal(ParameterState.Incomplete, StateAfter(keys, Result(ConfigScienceWay.Transmitted, factor: 0.5)));
         Assert.Equal(ParameterState.Complete, StateAfter(keys, Result(ConfigScienceWay.Transmitted)));
@@ -111,17 +108,14 @@ CONTRACT_TYPE
     }
 
     [Fact]
-    public void A_result_counts_from_the_acceptance_on_and_survives_a_save()
+    public void A_result_counts_from_the_acceptance_on_and_survives_a_save_and_a_recovery_method_nobody_defined_counts_nothing()
     {
         var (f, offer) = Accept("        recoveryMethod = None");
         f.Engine.OnScienceResult(Result(ConfigScienceWay.Collected), f.Ut + 1);
         var saved = ContractBook.FromJson(f.Engine.Book.ToJson()).Contracts.First(c => c.Id == offer.Id);
         Assert.Contains(saved.Config!.Nodes.Values, n => n.Done?.Any(k => k.StartsWith("sci:", StringComparison.Ordinal)) == true);
-    }
 
-    [Fact]
-    public void A_recovery_method_nobody_defined_counts_nothing()
-    {
+        // Merged from A_recovery_method_nobody_defined_counts_nothing.
         Assert.Equal(ParameterState.Incomplete, StateAfter("        recoveryMethod = Revover", Result(ConfigScienceWay.Recovered)));
     }
 }

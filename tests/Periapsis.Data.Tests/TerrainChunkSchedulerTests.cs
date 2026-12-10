@@ -179,6 +179,11 @@ public class TerrainChunkSchedulerTests
         const int capacity = 6;
         using var rig = new Rig(capacity);
         var releasedSeen = 0;
+        // Plan 2218: the path is flown again while nothing has been evicted yet. One pass (76 updates a millisecond apart) was over before the
+        // below-normal workers had built anything when other test projects filled every core, and the cache then never filled. The clock is
+        // a guard against a hang only.
+        var guard = System.Diagnostics.Stopwatch.StartNew();
+        for (var pass = 0; pass == 0 || (rig.Released.Count == 0 && guard.Elapsed.TotalMinutes < 10); pass++)
         foreach (var camera in CameraPath())
         {
             for (int i = 0; i < 4; i++)

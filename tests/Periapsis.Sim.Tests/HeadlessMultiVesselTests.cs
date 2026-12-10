@@ -20,23 +20,19 @@ public class HeadlessMultiVesselTests
         """;
 
     [Fact]
-    public void Target_alt_spawns_two_vessels()
+    public void Target_alt_spawns_two_vessels_and_no_target_alt_spawns_one()
     {
-        var session = HeadlessSession.Create(
+        var targeted = HeadlessSession.Create(
             bodiesConfigText: TestBodies,
             preferDemoCraft: true,
             altitudeAboveSurface: 200_000,
             targetAlt: 400_000,
             targetPhaseDeg: 0);
-        Assert.Equal(2, session.VesselCount);
-        Assert.Equal("Target", session.World.Vessels[1].Vessel.Name);
-    }
+        Assert.Equal(2, targeted.VesselCount);
+        Assert.Equal("Target", targeted.World.Vessels[1].Vessel.Name);
 
-    [Fact]
-    public void No_target_alt_single_vessel()
-    {
-        var session = HeadlessSession.Create(bodiesConfigText: TestBodies, preferDemoCraft: true);
-        Assert.Equal(1, session.VesselCount);
+        var untargeted = HeadlessSession.Create(bodiesConfigText: TestBodies, preferDemoCraft: true);
+        Assert.Equal(1, untargeted.VesselCount);
     }
 
     [Fact]
@@ -63,7 +59,7 @@ public class HeadlessMultiVesselTests
     }
 
     [Fact]
-    public void Format_line_includes_range_when_target_present()
+    public void Format_line_includes_range_when_target_present_and_relative_metrics_are_finite_non_negative()
     {
         var session = HeadlessSession.Create(
             bodiesConfigText: TestBodies,
@@ -74,6 +70,13 @@ public class HeadlessMultiVesselTests
         Assert.Contains("range=", line);
         Assert.Contains("relSpeed=", line);
         Assert.Contains("phaseDeg=", line);
+
+        var m = session.SampleRelativeMetrics();
+        Assert.NotNull(m);
+        Assert.True(double.IsFinite(m!.Value.Distance));
+        Assert.True(m.Value.Distance >= 0);
+        Assert.True(double.IsFinite(m.Value.RelSpeed));
+        Assert.True(m.Value.RelSpeed >= 0);
     }
 
     [Fact]
@@ -109,19 +112,4 @@ public class HeadlessMultiVesselTests
                 targetAlt: 200_000));
     }
 
-    [Fact]
-    public void Relative_metrics_finite_non_negative()
-    {
-        var session = HeadlessSession.Create(
-            bodiesConfigText: TestBodies,
-            preferDemoCraft: true,
-            targetAlt: 300_000,
-            targetPhaseDeg: 10);
-        var m = session.SampleRelativeMetrics();
-        Assert.NotNull(m);
-        Assert.True(double.IsFinite(m!.Value.Distance));
-        Assert.True(m.Value.Distance >= 0);
-        Assert.True(double.IsFinite(m.Value.RelSpeed));
-        Assert.True(m.Value.RelSpeed >= 0);
-    }
 }

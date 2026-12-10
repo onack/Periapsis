@@ -48,7 +48,7 @@ public sealed class B9PartSwitchFromDllTests : IDisposable
         File.WriteAllText(craft, "ship = B9 Switch Test\nversion = periapsis-test\ntype = VAB\n\n"
             + "PART\n{\n\tpart = mk1pod.v2_100\n\tpos = 0,0,0\n\trot = 0,0,0,1\n\tlink = " + Tank + "_200\n\tattN = bottom," + Tank + "_200_0|0|0\n}\n\n"
             + "PART\n{\n\tpart = " + Tank + "_200\n\tpos = 0,-1.5,0\n\trot = 0,0,0,1\n\tattN = top,mk1pod.v2_100_0|0|0\n}\n\n");
-        _data ??= BootstrapData.Fresh(root, parallel: false);
+        _data ??= InstallData.Read(root);
         var s = FlightSessionBootstrap.Create(new FlightSessionRequest { InstallRoot = root, CraftPath = craft, Data = _data, SpawnOnPad = true }).Session!;
         for (var i = 0; i < 25; i++)
             s.Step(0.02);
@@ -107,7 +107,7 @@ public sealed class B9PartSwitchFromDllTests : IDisposable
             },
         };
         ExternalModules.Provider = provider;
-        _data ??= BootstrapData.Fresh(root, parallel: false);
+        _data ??= InstallData.Read(root);
         var catalogue = _data.Parts.Value!;
         var craftText = "ship = B9 Editor Test\nversion = periapsis-test\ntype = VAB\n\n"
             + "PART\n{\n\tpart = mk1pod.v2_100\n\tpos = 0,0,0\n\trot = 0,0,0,1\n\tlink = " + Tank + "_200\n\tattN = bottom," + Tank + "_200_0|0|0\n}\n\n"
@@ -165,7 +165,7 @@ public sealed class B9PartSwitchFromDllTests : IDisposable
             Log = (k, t) => errors.Add(k + ": " + t.Split('\n')[0]),
         };
         ExternalModules.Provider = provider;
-        _data ??= BootstrapData.Fresh(root, parallel: false);
+        _data ??= InstallData.Read(root);
         var def = _data.Parts.Value!.ByName[partName];
         Assert.NotNull(provider.DescribePart(def));
         Assert.NotEmpty(ExternalModules.EditorFields(def, null));
@@ -189,7 +189,7 @@ public sealed class B9PartSwitchFromDllTests : IDisposable
             Log = (k, t) => errors.Add(k + ": " + t.Split('\n')[0]),
         };
         ExternalModules.Provider = provider;
-        _data ??= BootstrapData.Fresh(root, parallel: false);
+        _data ??= InstallData.Read(root);
         var def = _data.Parts.Value!.ByName[partName];
         Assert.NotNull(provider.DescribePart(def)); // the part list's search
         Assert.NotEmpty(ExternalModules.EditorFields(def, null));

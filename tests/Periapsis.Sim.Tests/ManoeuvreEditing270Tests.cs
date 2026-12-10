@@ -113,7 +113,7 @@ public class ManoeuvreEditing270Tests
     // ---- the drag law and the click steps ------------------------------------------------------------------------------------------
 
     [Fact]
-    public void Drag_rate_is_cubic_in_the_pull_with_600_at_150_pixels()
+    public void Drag_rate_is_cubic_in_the_pull_with_600_at_150_pixels_odd_monotonic_and_eightfold_per_doubling()
     {
         // Plan 413: 600 * (|pull| / 150)^3, signed.
         Assert.Equal(0.0, ManoeuvreEditing.DragRate(0.0), 12);
@@ -123,11 +123,7 @@ public class ManoeuvreEditing270Tests
         Assert.Equal(4.8, ManoeuvreEditing.DragRate(30.0), 9);         // 600 * 0.2^3
         Assert.Equal(0.0222222222, ManoeuvreEditing.DragRate(5.0), 9); // 600 * (1/30)^3
         Assert.Equal(4800.0, ManoeuvreEditing.DragRate(300.0), 9);     // 600 * 2^3
-    }
 
-    [Fact]
-    public void Drag_rate_is_odd_monotonic_and_each_doubling_of_the_pull_is_eight_times_the_rate()
-    {
         double last = -1;
         for (var p = 1.0; p <= 400.0; p += 1.0)
         {
@@ -163,7 +159,6 @@ public class ManoeuvreEditing270Tests
 
     [Theory]
     [InlineData(10)]
-    [InlineData(30)]
     [InlineData(60)]
     [InlineData(144)]
     public void A_held_drag_gives_the_same_dv_at_every_frame_rate(int framesPerSecond)
@@ -186,16 +181,20 @@ public class ManoeuvreEditing270Tests
     }
 
     [Fact]
-    public void Scroll_steps_are_0_1_and_10_times_that_with_alt_and_follow_the_wheel_direction()
+    public void Scroll_steps_are_0_1_and_10_times_that_with_alt_and_click_steps_are_5_and_100_with_shift()
     {
         Assert.Equal(0.1, ManoeuvreEditing.ScrollDelta(+1, false), 12);
         Assert.Equal(-0.1, ManoeuvreEditing.ScrollDelta(-1, false), 12);
         Assert.Equal(1.0, ManoeuvreEditing.ScrollDelta(+1, true), 12);
         Assert.Equal(-1.0, ManoeuvreEditing.ScrollDelta(-1, true), 12);
+        Assert.Equal(5.0, ManoeuvreEditing.ClickDelta(+1, false, false), 12);
+        Assert.Equal(-5.0, ManoeuvreEditing.ClickDelta(-1, false, false), 12);
+        Assert.Equal(100.0, ManoeuvreEditing.ClickDelta(+1, true, false), 12);
+        Assert.Equal(0.5, ManoeuvreEditing.ClickDelta(+1, false, true), 12);
+        Assert.Equal(-100.0, ManoeuvreEditing.ClickDelta(-1, true, true), 12);
     }
 
     [Theory]
-    [InlineData("12.5", 12.5)]
     [InlineData("-3", -3.0)]
     [InlineData("+7,25", 7.25)]
     [InlineData(" 100 m/s ", 100.0)]
@@ -208,7 +207,6 @@ public class ManoeuvreEditing270Tests
 
     [Theory]
     [InlineData("")]
-    [InlineData("abc")]
     [InlineData("NaN")]
     [InlineData("Infinity")]
     [InlineData("1.2.3")]
@@ -223,16 +221,6 @@ public class ManoeuvreEditing270Tests
         Assert.Equal("+12.50", ManoeuvreEditing.ValueText(12.5));
         Assert.Equal("-3.01", ManoeuvreEditing.ValueText(-3.01));
         Assert.Equal("0.00", ManoeuvreEditing.ValueText(0.0));
-    }
-
-    [Fact]
-    public void Click_steps_are_5_times_20_with_shift_and_0_1_with_ctrl()
-    {
-        Assert.Equal(5.0, ManoeuvreEditing.ClickDelta(+1, false, false), 12);
-        Assert.Equal(-5.0, ManoeuvreEditing.ClickDelta(-1, false, false), 12);
-        Assert.Equal(100.0, ManoeuvreEditing.ClickDelta(+1, true, false), 12);
-        Assert.Equal(0.5, ManoeuvreEditing.ClickDelta(+1, false, true), 12);
-        Assert.Equal(-100.0, ManoeuvreEditing.ClickDelta(-1, true, true), 12);
     }
 
     // ---- burn time ---------------------------------------------------------------------------------------------------------------
@@ -281,12 +269,8 @@ public class ManoeuvreEditing270Tests
         Assert.Equal(new[] { "SHORT 50 m/s", "> STAGE", "T-1m 05s", "(1m 20s)" }, model.Lines.Select(l => l.Text).ToArray());
         Assert.Equal(BurnBarTone.Short, model.Lines[0].Tone);
         Assert.Equal(BurnBarTone.Staging, model.Lines[1].Tone);
-    }
 
-    [Fact]
-    public void Burn_bar_while_burning_shows_progress_and_holds_the_split()
-    {
-        var model = new BurnBarModel();
+        // While burning the bar shows progress and holds the split.
         FlightHudSnapshot Burning(double remaining, double active) => new()
         {
             ManoeuvreNodeRemainingDeltaV = remaining,

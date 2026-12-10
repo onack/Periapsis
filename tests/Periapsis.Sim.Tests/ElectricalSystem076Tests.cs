@@ -15,6 +15,7 @@ namespace Periapsis.Sim.Tests;
 /// <summary>
 /// Tests for the plan 076 Block B electrical system architecture.
 /// </summary>
+[Collection(SerialCollection.Name)] // one test sets the static ElectricalSystem.HomeBodyId
 public class ElectricalSystem076Tests
 {
     private static readonly ResourceDefinition EcDef = ResourceDefinition.ElectricCharge;

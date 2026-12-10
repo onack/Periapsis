@@ -13,7 +13,7 @@ whether the sim makes a kick at ignition, and if so, why.
 
 Two sim-level fixtures, both with the attitude dynamics engaged (`physicsConfig` passed), in vacuum, no command until the throttle.
 
-1. **Simple stack** (`IgnitionKick1890Tests`): pod, tank and a 1500 kN gimballed engine on the vessel axis, 100 km, coast 1 s, then
+1. **Simple stack** (`IgnitionKickTests`): pod, tank and a 1500 kN gimballed engine on the vessel axis, 100 km, coast 1 s, then
    throttle 1. The centred engine changes the rate by 0 to 1e-6 rad/s in its first tick (the engine is reported as burning from the
    second tick).
 2. **Stock Kerbal X** (`IgnitionKickKerbalX1890Tests`, install-backed): 80 km, staging until only the centre engine `liquidEngine1-2`
@@ -53,9 +53,9 @@ gimbal deflection gave thrust any moment", which was true of the earlier code an
 
 ## Tests
 
-- `IgnitionKick1890Tests.Lighting_a_centred_gimballed_engine_in_a_coast_does_not_kick_the_body_rate`: simple stack, one tick and
+- `IgnitionKickTests.Lighting_a_centred_gimballed_engine_in_a_coast_does_not_kick_the_body_rate`: simple stack, one tick and
   eleven ticks, rate change below 0.02 rad/s.
-- `IgnitionKick1890Tests.A_deflected_gimbal_turns_the_craft_by_its_own_thrust_moment_and_no_more`: simple stack (no wheels, no RCS)
+- `IgnitionKickTests.A_deflected_gimbal_turns_the_craft_by_its_own_thrust_moment_and_no_more`: simple stack (no wheels, no RCS)
   with a pitch command; the mean torque over ten ticks (I x dw / (N dt)) must match the mean of |r x F(deflection)| to 5 %. Before
   the fix: 26,457 N m against 13,148 N m (2.01 times). After: within 5 %.
 - `IgnitionKickKerbalX1890Tests.Lighting_the_centre_engine_of_the_stock_Kerbal_X_in_a_coast_does_not_kick_the_body_rate`: install-backed,

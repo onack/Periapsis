@@ -12,6 +12,11 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
 
+  <!-- Plan 2218: the server collector for the test host, as in the Sim and Data test projects (set as an item: the property did not reach the runtimeconfig). -->
+  <ItemGroup>
+    <RuntimeHostConfigurationOption Include="System.GC.Server" Value="true" />
+  </ItemGroup>
+
   <ItemGroup>
     <Compile Remove="TestMod\**" />
     <None Remove="TestMod\**" />

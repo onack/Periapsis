@@ -24,7 +24,7 @@ public class ThermalModelTests
     private static readonly AeroProfile Aero = AeroProfile.Create(1.0, referenceArea: 2.0);
 
     [Fact]
-    public void Vacuum_hot_temperature_decreases()
+    public void Vacuum_hot_temperature_decreases_and_a_cool_craft_in_vacuum_does_not_falsely_fail()
     {
         var thermal = ThermalState.Create(800);
         var pos = new Vec3(7e6, 0, 0);
@@ -42,6 +42,22 @@ public class ThermalModelTests
         Assert.True(thermal.Temperature < 800, $"T={thermal.Temperature} should cool in vacuum");
         Assert.False(thermal.IsFailed);
         Assert.True(thermal.Temperature >= ThermalModel.MinTemperatureKelvin);
+
+        // Low speed in vacuum: a cool craft cools and does not fail.
+        var cool = ThermalState.Create(290);
+        var slowPos = new Vec3(8e6, 0, 0);
+        var slowVel = new Vec3(0, 50, 0);
+        for (var i = 0; i < 50; i++)
+        {
+            cool = ThermalModel.Step(
+                cool, Profile, slowPos, slowVel,
+                atmosphere: null,
+                deltaTime: 1.0,
+                referenceArea: Aero.ReferenceArea);
+        }
+
+        Assert.False(cool.IsFailed);
+        Assert.True(cool.Temperature < 290);
     }
 
     [Fact]
@@ -84,26 +100,6 @@ public class ThermalModelTests
         }
 
         Assert.True(thermal.IsFailed, $"expected fail; T={thermal.Temperature}");
-    }
-
-    [Fact]
-    public void Low_speed_vacuum_no_false_fail()
-    {
-        var thermal = ThermalState.Create(290);
-        var pos = new Vec3(8e6, 0, 0);
-        var vel = new Vec3(0, 50, 0);
-
-        for (var i = 0; i < 50; i++)
-        {
-            thermal = ThermalModel.Step(
-                thermal, Profile, pos, vel,
-                atmosphere: null,
-                deltaTime: 1.0,
-                referenceArea: Aero.ReferenceArea);
-        }
-
-        Assert.False(thermal.IsFailed);
-        Assert.True(thermal.Temperature < 290);
     }
 
     [Fact]

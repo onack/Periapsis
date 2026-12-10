@@ -61,8 +61,11 @@ public class TerrainGroundBake501Tests
     private static double Hill(double lat, double lon) => 300.0 + 40.0 * Math.Sin(lat * 900.0) * Math.Cos(lon * 700.0);
 
     [Fact]
-    public void ABakeHoldsTheWholeMipChainAndIsDeterministic()
+    public void ABakeHoldsTheWholeMipChainAndIsDeterministic_and_the_baked_colour_is_sensible()
     {
+        // Plan 2218 merge: the colour and tone check (was TheBakedColourIsSensibleAndTheCoarseNoiseFillsTheAlpha) runs on the same chunk.
+        TheBakedColourIsSensibleAndTheCoarseNoiseFillsTheAlpha();
+
         var surface = FlatSurface();
         var attributes = Attributes(new TerrainQuadtreeKey(4, 6, 20, 21), Hill);
         var first = TerrainGroundBake.BakeChunk(surface, attributes, Size, 1.5f, false);
@@ -93,8 +96,7 @@ public class TerrainGroundBake501Tests
         Assert.True(worst <= 3, $"the shared edge differs by {worst} of 255");
     }
 
-    [Fact]
-    public void TheBakedColourIsSensibleAndTheCoarseNoiseFillsTheAlpha()
+    private static void TheBakedColourIsSensibleAndTheCoarseNoiseFillsTheAlpha()
     {
         var surface = FlatSurface();
         var bytes = TerrainGroundBake.BakeChunk(surface, Attributes(new TerrainQuadtreeKey(4, 6, 20, 21), Hill), Size, 1.5f, false).Ground;
@@ -111,8 +113,11 @@ public class TerrainGroundBake501Tests
     }
 
     [Fact]
-    public void ASnowyChunkGetsASnowTextureAndABareOneDoesNot()
+    public void ASnowyChunkGetsASnowTextureAndABareOneDoesNot_and_the_snow_texture_is_brighter()
     {
+        // Plan 2218 merge: the snow texture's colour check (was TheSnowTextureHoldsTheFullSnowColour...) runs on the same snowy chunk.
+        TheSnowTextureHoldsTheFullSnowColourBrighterThanTheGroundAndTheCoverArgument();
+
         // Above the snow line the family shares carry snow; the full shader's snow cover takes the fine noise in, so such a chunk also holds the full-snow colour and the cover's argument (plan 1516).
         var surface = FlatSurface();
         var snowy = TerrainGroundBake.BakeChunk(surface, Attributes(new TerrainQuadtreeKey(4, 6, 20, 21), (lat, lon) => 3000.0), Size, 1.5f, false);
@@ -123,8 +128,7 @@ public class TerrainGroundBake501Tests
         Assert.Null(bare.Snow);
     }
 
-    [Fact]
-    public void TheSnowTextureHoldsTheFullSnowColourBrighterThanTheGroundAndTheCoverArgument()
+    private static void TheSnowTextureHoldsTheFullSnowColourBrighterThanTheGroundAndTheCoverArgument()
     {
         var surface = FlatSurface();
         var bake = TerrainGroundBake.BakeChunk(surface, Attributes(new TerrainQuadtreeKey(4, 6, 20, 21), (lat, lon) => 3000.0), Size, 1.5f, false);

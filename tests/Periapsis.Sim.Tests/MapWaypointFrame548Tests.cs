@@ -10,17 +10,9 @@ public sealed class MapWaypointFrame548Tests
 {
     private static readonly double HalfFov = 30.0 * System.Math.PI / 180.0;
 
-    [Fact]
-    public void A_single_site_is_framed_at_the_nearest_distance()
-    {
-        Assert.Equal(1.12, MapCameraRules.WaypointFrameRadii(0.0, HalfFov, 1.12), 1e-9);
-    }
-
     [Theory]
     [InlineData(0.02)]
-    [InlineData(0.1)]
     [InlineData(0.3)]
-    [InlineData(0.6)]
     [InlineData(1.0)]
     public void The_farthest_site_appears_inside_the_field_of_view_and_in_front_of_the_horizon(double spread)
     {
@@ -31,8 +23,9 @@ public sealed class MapWaypointFrame548Tests
     }
 
     [Fact]
-    public void The_distance_grows_with_the_spread_and_stops_at_the_farthest()
+    public void A_single_site_is_framed_at_the_nearest_distance_and_the_distance_grows_with_the_spread_and_stops_at_the_farthest()
     {
+        Assert.Equal(1.12, MapCameraRules.WaypointFrameRadii(0.0, HalfFov, 1.12), 1e-9);
         Assert.True(MapCameraRules.WaypointFrameRadii(0.5, HalfFov, 1.12) > MapCameraRules.WaypointFrameRadii(0.2, HalfFov, 1.12));
         Assert.Equal(MapCameraRules.WaypointFrameFarthestRadii, MapCameraRules.WaypointFrameRadii(3.0, HalfFov, 1.12), 1e-9);
     }

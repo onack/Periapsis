@@ -24,6 +24,10 @@ public class FacilityTextureDecoderTests
     [Fact]
     public void TextureRefKey_IsDeterministicAndDoesNotDependOnGetHashCode()
     {
+        // The whole point of the key: the extractor emits it and the Unity builder receives it
+        // through the same static formula, so the extra and the bind can never disagree about
+        // which texture a given pathId means — including across the .NET 8 / Mono boundary where
+        // long.GetHashCode() output differs.
         Assert.Equal(12345, FacilityModelExtractor.TextureRefKey.For(0, 12345));
         Assert.Equal(1000005, FacilityModelExtractor.TextureRefKey.For(1, 5));
         // 4299*1000000 + 27 = 4299000027, which wraps past int.MaxValue to 4032731 in unchecked arithmetic.
@@ -35,18 +39,6 @@ public class FacilityTextureDecoderTests
         Assert.NotEqual(FacilityModelExtractor.TextureRefKey.For(0, 7), FacilityModelExtractor.TextureRefKey.For(1, 7));
         // Two references that differ only in pathId must not collide.
         Assert.NotEqual(FacilityModelExtractor.TextureRefKey.For(4, 7), FacilityModelExtractor.TextureRefKey.For(4, 8));
-    }
-
-    [Fact]
-    public void TextureRefKey_ExtractorUsesSameFormulaAsBuilder()
-    {
-        // The whole point of the key: the extractor emits it and the Unity builder receives it
-        // through the same static formula, so the extra and the bind can never disagree about
-        // which texture a given pathId means — including across the .NET 8 / Mono boundary where
-        // long.GetHashCode() output differs.
-        int fileId = 12;
-        long pathId = 9876543210123;
-        Assert.Equal(unchecked(fileId * 1000000 + (int)pathId), FacilityModelExtractor.TextureRefKey.For(fileId, pathId));
     }
 
     // ===== Seam: texenv ordinals must index TexturePPtrs =====
@@ -151,10 +143,14 @@ public class FacilityTextureDecoderTests
 
         int decoded = 0;
         int containers = 0;
+        int withName = 0;
         foreach (var texRef in uniqueTextures.Values)
         {
             if (!string.IsNullOrEmpty(texRef.SourceFilePath))
                 containers++;
+            // At least one decoded reference carries Unity's m_Name (used to name Texture2D assets).
+            if (!string.IsNullOrEmpty(FacilityTextureDecoder.TextureName(texRef)))
+                withName++;
 
             var decodedTex = FacilityTextureDecoder.Decode(texRef, dataDir);
             if (decodedTex == null)
@@ -180,38 +176,14 @@ public class FacilityTextureDecoderTests
 
         Assert.True(containers > 0,
             "at least one texture reference should carry a real source container path (cache keying needs it)");
+        Assert.True(withName > 0,
+            $"expected at least one named texture across the tier prefabs, got {withName}");
 
         // A tier prefab's textures all live on disk in this install; a high success threshold
         // guards the pipeline while tolerating the odd unresolvable/missing-stream object.
         double successRate = uniqueTextures.Count == 0 ? 0 : (double)decoded / uniqueTextures.Count;
         Assert.True(successRate >= 0.7,
             $"decode success rate too low: {decoded}/{uniqueTextures.Count} ({successRate:P0})");
-    }
-
-    /// <summary>
-    /// At least one decoded reference carries Unity's <c>m_Name</c> (used to name Texture2D assets).
-    /// </summary>
-    [Trait("Tier", "Install")]
-    [InstallFact]
-    public void TextureName_IsAvailableForAtLeastSomeReferences()
-    {
-        var dataDir = KspCorpus.KspDataDirectoryRequired;
-
-        var (extractor, tierRootGoPathIds) = Setup(dataDir);
-        Assert.NotNull(extractor);
-
-        int withName = 0;
-        foreach (var goPathId in tierRootGoPathIds)
-        {
-            foreach (var texRef in extractor.Extract(goPathId).TextureReferences.Values)
-            {
-                if (!string.IsNullOrEmpty(FacilityTextureDecoder.TextureName(texRef)))
-                    withName++;
-            }
-        }
-
-        Assert.True(withName > 0,
-            $"expected at least one named texture across the tier prefabs, got {withName}");
     }
 
     /// <summary>

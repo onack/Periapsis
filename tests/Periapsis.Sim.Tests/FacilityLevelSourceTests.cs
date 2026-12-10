@@ -76,12 +76,8 @@ public sealed class FacilityLevelSourceTests
         Assert.False(levels.IsMaxLevel(FacilityBuildings.TrackingStation));
         Assert.NotNull(levels.TryUpgrade(FacilityBuildings.TrackingStation));
         Assert.Equal(3, levels.LevelOf(FacilityBuildings.TrackingStation));
-    }
 
-    [Fact]
-    public void Prices_for_no_building_leave_the_install_figures_and_counts_alone()
-    {
-        var stock = FacilityPrices.Of(new Dictionary<string, double[]> { [FacilityBuildings.Vab] = new[] { 0.0, 50.0, 100.0 } });
+        // Prices for no building leave the install figures and counts alone.
         var same = stock.WithCosts(new Dictionary<string, double[]>());
         Near(50.0, same.UpgradeCost(FacilityBuildings.Vab, 2));
         Assert.Equal(3, same.LevelCount(FacilityBuildings.Vab));

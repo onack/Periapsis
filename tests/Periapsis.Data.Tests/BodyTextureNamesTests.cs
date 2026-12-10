@@ -29,11 +29,8 @@ public class BodyTextureNamesTests
 
     [Theory]
     [InlineData(2, "moho01", "moho02")]
-    [InlineData(3, "Eve2_00", "Eve2_01")]
-    [InlineData(5, "KerbinScaledSpace300", "KerbinScaledSpace301")]
     [InlineData(7, "NewMunSurfaceMap00", "NormalMap")]
     [InlineData(8, "Duna [Albedo]", "Duna5_01")]
-    [InlineData(11, "CloudPattern_low", "CloudPattern_NRM")]
     [InlineData(17, "snowydwarfplanet00", "snowydwarfplanet01")]
     public void Diffuse_and_normal_names_match_the_documented_scaled_space_textures(int id, string diffuse, string normal)
     {

@@ -115,6 +115,15 @@ public class EvaFlagAndJump388Tests
         var session = Outside(HomeMu, HomeRadius);
         Assert.Null(session.PlantFlag("Flag 1"));
         var index = session.World.Vessels.Count - 1;
+        // The flag's age: none for the craft or the person, 0 when planted, and the age of the time since.
+        Assert.Null(session.FlagPlantAgeSeconds(0));
+        Assert.InRange(session.FlagPlantAgeSeconds(index) ?? -1.0, 0.0, 1e-6);
+        Run(session, 2.0);
+        var age = session.FlagPlantAgeSeconds(index);
+        Assert.NotNull(age);
+        Assert.InRange(age!.Value, 1.9, 2.1);
+        Assert.Null(session.FlagPlantAgeSeconds(index - 1));
+        Assert.Null(session.FlagPlantAgeSeconds(index + 1));
         var boxes = session.PartBoxesOf(index);
         Assert.NotEmpty(boxes);
         foreach (var b in boxes)
@@ -131,23 +140,6 @@ public class EvaFlagAndJump388Tests
         var gap = (BodyFixedFrame.FromInertial(phys.Position, body.RotationAngleAt(phys.UniversalTime)) - flagFoot).Magnitude;
         _output.WriteLine($"person to flag foot after walking at it: {gap:F2} m");
         Assert.InRange(gap, 0.3, 0.7);
-    }
-
-    [Fact]
-    public void A_flag_planted_this_session_reports_its_age_and_no_other_vessel_does()
-    {
-        var session = Outside(HomeMu, HomeRadius);
-        Assert.Null(session.FlagPlantAgeSeconds(0));
-        Assert.Null(session.PlantFlag("Flag 1"));
-        var index = session.World.Vessels.Count - 1;
-        Assert.InRange(session.FlagPlantAgeSeconds(index) ?? -1.0, 0.0, 1e-6);
-        Run(session, 2.0);
-        var age = session.FlagPlantAgeSeconds(index);
-        Assert.NotNull(age);
-        Assert.InRange(age!.Value, 1.9, 2.1);
-        Assert.Null(session.FlagPlantAgeSeconds(0));
-        Assert.Null(session.FlagPlantAgeSeconds(index - 1));
-        Assert.Null(session.FlagPlantAgeSeconds(index + 1));
     }
 
     [Theory]

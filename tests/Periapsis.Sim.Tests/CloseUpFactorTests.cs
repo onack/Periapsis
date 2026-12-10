@@ -96,18 +96,14 @@ public class CloseUpFactorTests
     }
 
     [Fact]
-    public void Far_end_is_two_radii_or_fallback()
+    public void Far_end_is_two_radii_or_fallback_and_map_orbit_is_k_times_radius_with_floor()
     {
         Assert.Equal(2.0 * HomeRadiusMetres, CloseUpFactor.FarEndMetres(HomeRadiusMetres));
         Assert.Equal(CloseUpFactor.FallbackFarMetres, CloseUpFactor.FarEndMetres(0.0));
         Assert.Equal(CloseUpFactor.FallbackFarMetres, CloseUpFactor.FarEndMetres(-1.0));
         // Tiny body: far end is at least near × 2, not 2 × radius.
         Assert.Equal(CloseUpFactor.NearMetresDefault * 2.0, CloseUpFactor.FarEndMetres(1.0));
-    }
 
-    [Fact]
-    public void Map_orbit_metres_is_k_times_radius_with_floor()
-    {
         Assert.Equal(2.5 * HomeRadiusMetres, CloseUpFactor.MapOrbitMetres(HomeRadiusMetres));
         Assert.Equal(CloseUpFactor.FallbackFarMetres, CloseUpFactor.MapOrbitMetres(0.0));
         Assert.Equal(CloseUpFactor.NearMetresDefault * 10.0, CloseUpFactor.MapOrbitMetres(5.0));

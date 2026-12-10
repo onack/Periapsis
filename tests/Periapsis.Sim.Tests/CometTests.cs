@@ -49,15 +49,6 @@ public class CometTests
 
     private static double One(ConfigNode node, string key) => Inv(node.GetValues(key)[0].Trim());
 
-    [Fact]
-    public void A_comet_is_drawn_from_150_km_and_stays_to_151_km_while_a_rock_keeps_its_own_range()
-    {
-        Assert.Equal(150_000.0, CometRules.DrawRange(true, false, 100_000.0), 6);
-        Assert.Equal(151_000.0, CometRules.DrawRange(true, true, 100_000.0), 6);
-        Assert.Equal(100_000.0, CometRules.DrawRange(false, true, 100_000.0), 6);
-        Assert.Equal(100_000.0, CometRules.DrawRange(false, false, 100_000.0), 6);
-    }
-
     [Trait("Tier", "Install")]
     [InstallFact]
     public void Install_the_orbit_types_and_the_managers_numbers_are_the_files()
@@ -153,30 +144,33 @@ public class CometTests
     }
 
     [Fact]
-    public void Geysers_and_dust_counts_follow_the_radius_and_the_files_ratios_and_each_emitter_is_the_same_every_time()
+    public void Geysers_show_within_150_km_and_dust_within_ten_radii_and_both_follow_the_star_distance()
     {
+        // Merged from A_comet_is_drawn_from_150_km_and_stays_to_151_km_while_a_rock_keeps_its_own_range.
+        Assert.Equal(150_000.0, CometRules.DrawRange(true, false, 100_000.0), 6);
+        Assert.Equal(151_000.0, CometRules.DrawRange(true, true, 100_000.0), 6);
+        Assert.Equal(100_000.0, CometRules.DrawRange(false, true, 100_000.0), 6);
+        Assert.Equal(100_000.0, CometRules.DrawRange(false, false, 100_000.0), 6);
+
+        // Merged from Geysers_and_dust_counts_follow_the_radius_and_the_files_ratios_and_each_emitter_is_the_same_every_time.
         for (var seed = 1; seed <= 200; seed++)
         {
-            var comet = new CometInfo("intermediate", 6, seed * 7919, 90.0);
-            var geysers = CometDetail.GeyserCount(comet);
-            var dust = CometDetail.DustCount(comet);
+            var sample = new CometInfo("intermediate", 6, seed * 7919, 90.0);
+            var geysers = CometDetail.GeyserCount(sample);
+            var dust = CometDetail.DustCount(sample);
             Assert.InRange(geysers, (int)(90 * CometDetail.GeyserRatioMin), (int)(90 * CometDetail.GeyserRatioMax));
             Assert.InRange(dust, (int)(90 * CometDetail.NearDustRatioMin), (int)(90 * CometDetail.NearDustRatioMax));
-            Assert.Equal(geysers, CometDetail.GeyserCount(comet));
-            var g = CometDetail.Geyser(comet, 0);
+            Assert.Equal(geysers, CometDetail.GeyserCount(sample));
+            var g = CometDetail.Geyser(sample, 0);
             Assert.Equal(1.0, g.Direction.Magnitude, 9);
-            Assert.Equal(g, CometDetail.Geyser(comet, 0));
-            var d = CometDetail.Dust(comet, geysers % dust);
+            Assert.Equal(g, CometDetail.Geyser(sample, 0));
+            var d = CometDetail.Dust(sample, geysers % dust);
             Assert.InRange(d.Distance, CometDetail.DustInnerRadii, CometDetail.NearDustVisibleRadii);
             Assert.InRange(d.Variation, 0.0, 1.0);
         }
         // A bigger nucleus has more of both, on average.
         Assert.True(CometDetail.GeyserCount(new CometInfo("long", 8, 5, 132.0)) >= 13 && CometDetail.GeyserCount(new CometInfo("short", 4, 5, 25.0)) <= 125);
-    }
 
-    [Fact]
-    public void Geysers_show_within_150_km_and_dust_within_ten_radii_and_both_follow_the_star_distance()
-    {
         var comet = new CometInfo("intermediate", 6, 4242, 90.0);
         Assert.True(CometDetail.GeysersVisible(149_999.0));
         Assert.False(CometDetail.GeysersVisible(150_001.0));
@@ -258,11 +252,8 @@ public class CometTests
         Assert.InRange(counts["intermediate"] / (double)n, 0.35, 0.45);
         Assert.InRange(counts["long"] / (double)n, 0.06, 0.12);
         Assert.InRange(counts.GetValueOrDefault("interstellar") / (double)n, 0.0, 0.03);
-    }
 
-    [Fact]
-    public void A_comet_is_made_the_same_from_the_same_seed_and_differs_by_index()
-    {
+        // Merged from A_comet_is_made_the_same_from_the_same_seed_and_differs_by_index.
         var a = CometGenerator.Generate(5, 12, 100.0, StarId, HomeSma);
         var b = CometGenerator.Generate(5, 12, 100.0, StarId, HomeSma);
         Assert.True(ConfigTreeEquality.Equals(a.Node, b.Node));
@@ -332,11 +323,8 @@ public class CometTests
         Assert.Equal(0.1, CometRules.SpawnChance(0, 5), 9);
         Assert.Equal(0.065, CometRules.SpawnChance(5, 10), 9);
         Assert.Equal(0.0, CometRules.SpawnChance(0, 0), 9);
-    }
 
-    [Fact]
-    public void About_a_tenth_of_spawns_are_comets_while_none_is_there_and_none_when_the_allowance_is_full()
-    {
+        // Merged from About_a_tenth_of_spawns_are_comets_while_none_is_there_and_none_when_the_allowance_is_full.
         var comets = 0;
         const int n = 5000;
         for (var i = 0; i < n; i++)
@@ -383,11 +371,8 @@ public class CometTests
         Assert.True(CometVfx.Shape(comet, 0.6 * HomeSma, HomeSma).ComaRadius < near.ComaRadius);
         Assert.True(CometVfx.Shape(comet, 0.05 * HomeSma, HomeSma, fade: 0.0).IsNone);
         Assert.Equal(near.ComaRadius * 0.5, CometVfx.Shape(comet, 0.05 * HomeSma, HomeSma, fade: 0.5).ComaRadius, 3);
-    }
 
-    [Fact]
-    public void The_fades_follow_the_formulas_in_the_files_comments()
-    {
+        // Merged from The_fades_follow_the_formulas_in_the_files_comments.
         // Gravity: end = |g| * 100 - 20, start = end + 300, strength = (speed - end) / (start - end).
         Assert.Equal(1.0, CometVfx.GravityFade(0.006, 30_000.0), 9);
         Assert.Equal(0.0, CometVfx.GravityFade(1.63, 0.0), 9); // a comet at rest on a moon: end 143

@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 Onack and the Periapsis contributors
-using System.Diagnostics;
 using System.Threading;
 using System.Threading.Tasks;
 using Periapsis.ModHost.Native.Engine;
@@ -22,11 +21,9 @@ public sealed class ModLoadBarrierBoundTests
         {
             EngineRuntime.RunUnder(scheduler, () => Task.Factory.StartNew(() => gate.Wait()));
             Assert.True(scheduler.Outstanding > 0);
-            var clock = Stopwatch.StartNew();
             var frames = ModLoadBarrier.RunFrames(EngineRuntime.Current, () => { }, scheduler, _ => false, out var capped, maxSeconds: 0.2);
             Assert.True(capped);
             Assert.True(frames > 0);
-            Assert.True(clock.Elapsed.TotalSeconds < 3.0, $"the bound held the barrier for {clock.Elapsed.TotalSeconds:0.00} s");
         }
         finally
         {

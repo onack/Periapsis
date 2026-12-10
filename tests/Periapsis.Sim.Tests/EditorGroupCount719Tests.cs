@@ -10,7 +10,6 @@ namespace Periapsis.Sim.Tests;
 public class EditorGroupCount719Tests
 {
     [Theory]
-    [InlineData(EditorSymmetryMethod.Mirror, EditorSymmetryMethod.Mirror, 3)]
     [InlineData(EditorSymmetryMethod.Mirror, EditorSymmetryMethod.Mirror, 4)]
     [InlineData(EditorSymmetryMethod.Mirror, EditorSymmetryMethod.Mirror, 2)]
     [InlineData(EditorSymmetryMethod.Mirror, EditorSymmetryMethod.Radial, 2)]

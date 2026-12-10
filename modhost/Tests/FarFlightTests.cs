@@ -336,7 +336,7 @@ public sealed class FarFlightTests : IDisposable
         var provider = new NativeModuleProvider(corpus, FerramAerospaceFromDllTests.Folders, FerramAerospaceFromDllTests.PluginRootCopy(corpus));
         ExternalModules.Provider = provider;
         ExternalModules.ReplaceAerodynamics = replaceAero;
-        var data = BootstrapData.Fresh(corpus, parallel: false);
+        var data = InstallData.Read(corpus);
         return FlightSessionBootstrap.Create(new FlightSessionRequest
         {
             InstallRoot = corpus, CraftPath = Path.Combine(corpus, "Ships", "SPH", "Aeris 4A.craft"), Data = data, SpawnOnPad = true, RequestRunway = true,

@@ -29,13 +29,17 @@ public class InventoryData446Tests
     }
 
     [Fact]
-    public void Inventory_module_without_mass_limit_or_defaults_and_with_unread_keys()
+    public void Inventory_module_without_mass_limit_or_defaults_and_with_unread_keys_and_missing_slots_or_volume_is_not_read()
     {
         var part = Part("PART { name = box\n MODULE { name = ModuleInventoryPart\n InventorySlots = 9\n packedVolumeLimit = 650\n mystery = 1\n EXTRA { a = 1 } } }");
         var data = InventoryModuleData.TryRead(part)!;
         Assert.Null(data.MassLimit);
         Assert.Empty(data.DefaultParts);
         Assert.Equal(new[] { "mystery", "EXTRA" }, data.UnreadKeys);
+
+        Assert.Null(InventoryModuleData.TryRead(Part("PART { name = a\n MODULE { name = ModuleInventoryPart\n packedVolumeLimit = 5 } }")));
+        Assert.Null(InventoryModuleData.TryRead(Part("PART { name = b\n MODULE { name = ModuleInventoryPart\n InventorySlots = 5 } }")));
+        Assert.Null(InventoryModuleData.TryRead(Part("PART { name = c\n MODULE { name = ModuleOther } }")));
     }
 
     /// <summary>Plan 2132: the stock panel's volume is the stock module's own <c>packedVolumeLimit</c>; a mod's inventory module on the same part (KIS's <c>maxVolume</c>) never feeds it.</summary>
@@ -48,14 +52,6 @@ public class InventoryData446Tests
         Assert.Equal(9, data.Slots);
         // Negative control: the mod's module alone is no stock inventory.
         Assert.Null(InventoryModuleData.TryRead(Part("PART { name = kisonly\n MODULE { name = ModuleKISInventory\n maxVolume = 650\n slotsX = 3\n slotsY = 4 } }")));
-    }
-
-    [Fact]
-    public void Inventory_module_missing_slots_or_volume_is_not_read()
-    {
-        Assert.Null(InventoryModuleData.TryRead(Part("PART { name = a\n MODULE { name = ModuleInventoryPart\n packedVolumeLimit = 5 } }")));
-        Assert.Null(InventoryModuleData.TryRead(Part("PART { name = b\n MODULE { name = ModuleInventoryPart\n InventorySlots = 5 } }")));
-        Assert.Null(InventoryModuleData.TryRead(Part("PART { name = c\n MODULE { name = ModuleOther } }")));
     }
 
     [Fact]
@@ -74,11 +70,7 @@ public class InventoryData446Tests
         var tank = CargoPartData.TryRead(Part("PART { name = tank\n MODULE { name = ModuleCargoPart\n packedVolume = 15\n reinitResourcesOnStoreInVessel = True\n shellMass = 0.002 } }"))!;
         Assert.True(tank.ReinitResourcesOnStore);
         Assert.Equal(0.002, tank.ShellMass!.Value, 9);
-    }
 
-    [Fact]
-    public void Cargo_module_absent_or_without_volume_is_null()
-    {
         Assert.Null(CargoPartData.TryRead(Part("PART { name = a\n MODULE { name = ModuleOther } }")));
         Assert.Null(CargoPartData.TryRead(Part("PART { name = b\n MODULE { name = ModuleCargoPart } }")));
     }

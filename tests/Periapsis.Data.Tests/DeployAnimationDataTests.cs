@@ -154,9 +154,9 @@ PART {
     }
 
     [Fact]
-    public void Spec_absent_for_static_panel_without_animationName()
+    public void Spec_absent_for_static_panel_plain_part_empty_clip_name_and_animate_without_name()
     {
-        var part = MakePart(@"
+        var staticPanel = MakePart(@"
 PART {
     name = staticPanel
     MODULE {
@@ -164,26 +164,43 @@ PART {
         chargeRate = 0.5
     }
 }");
-        Assert.False(DeployAnimationData.TryParse(part, out _));
-    }
+        Assert.False(DeployAnimationData.TryParse(staticPanel, out _));
 
-    [Fact]
-    public void Spec_absent_for_part_with_no_deploy_module()
-    {
-        var part = MakePart(@"
+        var plainPart = MakePart(@"
 PART {
     name = plainPart
     MODULE {
         name = ModuleEngines
     }
 }");
-        Assert.False(DeployAnimationData.TryParse(part, out _));
+        Assert.False(DeployAnimationData.TryParse(plainPart, out _));
+
+        var emptyClip = MakePart(@"
+PART {
+    name = testPanel
+    MODULE {
+        name = ModuleDeployableSolarPanel
+        animationName =
+        chargeRate = 1.0
+    }
+}");
+        Assert.False(DeployAnimationData.TryParse(emptyClip, out _));
+
+        var animateNoName = MakePart(@"PART
+{
+	name = p
+	MODULE
+	{
+		name = ModuleAnimateGeneric
+	}
+}");
+        Assert.False(DeployAnimationData.TryParse(animateNoName, out _));
     }
 
     [Fact]
-    public void Spec_parsed_for_wheel_deployment_with_deployedPosition_1()
+    public void Spec_parsed_for_wheel_deployment_at_deployedPosition_1_and_0()
     {
-        var part = MakePart(@"
+        var legPart = MakePart(@"
 PART {
     name = testLeg
     MODULE {
@@ -193,19 +210,15 @@ PART {
         deployedPosition = 1
     }
 }");
-        Assert.True(DeployAnimationData.TryParse(part, out var spec));
-        Assert.NotNull(spec);
-        Assert.Equal("Deploy", spec.Value.ClipName);
-        Assert.Equal("legPivot", spec.Value.AnchorTransformName);
-        Assert.Equal(1.0, spec.Value.DeployedPosition);
-        Assert.True(spec.Value.IsWheelDeployment);
-        Assert.False(spec.Value.TracksSun);
-    }
+        Assert.True(DeployAnimationData.TryParse(legPart, out var leg));
+        Assert.NotNull(leg);
+        Assert.Equal("Deploy", leg.Value.ClipName);
+        Assert.Equal("legPivot", leg.Value.AnchorTransformName);
+        Assert.Equal(1.0, leg.Value.DeployedPosition);
+        Assert.True(leg.Value.IsWheelDeployment);
+        Assert.False(leg.Value.TracksSun);
 
-    [Fact]
-    public void Spec_parsed_for_wheel_deployment_with_deployedPosition_0()
-    {
-        var part = MakePart(@"
+        var wheelPart = MakePart(@"
 PART {
     name = testWheel
     MODULE {
@@ -215,11 +228,11 @@ PART {
         deployedPosition = 0
     }
 }");
-        Assert.True(DeployAnimationData.TryParse(part, out var spec));
-        Assert.NotNull(spec);
-        Assert.Equal("RoverWheel_Stow", spec.Value.ClipName);
-        Assert.Equal(0.0, spec.Value.DeployedPosition);
-        Assert.True(spec.Value.IsWheelDeployment);
+        Assert.True(DeployAnimationData.TryParse(wheelPart, out var wheel));
+        Assert.NotNull(wheel);
+        Assert.Equal("RoverWheel_Stow", wheel.Value.ClipName);
+        Assert.Equal(0.0, wheel.Value.DeployedPosition);
+        Assert.True(wheel.Value.IsWheelDeployment);
     }
 
     [Fact]
@@ -259,9 +272,9 @@ PART {
     }
 
     [Fact]
-    public void Spec_records_pivot_name_when_present()
+    public void Spec_pivot_name_is_recorded_when_present_and_null_when_absent()
     {
-        var part = MakePart(@"
+        var withPivot = MakePart(@"
 PART {
     name = testRadiator
     MODULE {
@@ -271,14 +284,10 @@ PART {
         trackingSpeed = 0.1
     }
 }");
-        Assert.True(DeployAnimationData.TryParse(part, out var spec));
+        Assert.True(DeployAnimationData.TryParse(withPivot, out var spec));
         Assert.Equal("rotPivot", spec!.Value.PivotName);
-    }
 
-    [Fact]
-    public void Spec_pivot_name_null_when_absent()
-    {
-        var part = MakePart(@"
+        var withoutPivot = MakePart(@"
 PART {
     name = testPanel
     MODULE {
@@ -286,23 +295,8 @@ PART {
         animationName = Deploy
     }
 }");
-        Assert.True(DeployAnimationData.TryParse(part, out var spec));
-        Assert.Null(spec!.Value.PivotName);
-    }
-
-    [Fact]
-    public void Spec_absent_when_clip_name_is_empty()
-    {
-        var part = MakePart(@"
-PART {
-    name = testPanel
-    MODULE {
-        name = ModuleDeployableSolarPanel
-        animationName =
-        chargeRate = 1.0
-    }
-}");
-        Assert.False(DeployAnimationData.TryParse(part, out _));
+        Assert.True(DeployAnimationData.TryParse(withoutPivot, out var bare));
+        Assert.Null(bare!.Value.PivotName);
     }
 
     [Fact]
@@ -323,20 +317,6 @@ PART {
         Assert.False(spec.Value.TracksSun);
         Assert.False(spec.Value.IsWheelDeployment);
         Assert.Null(spec.Value.AnchorTransformName);
-    }
-
-    [Fact]
-    public void Spec_absent_for_animate_generic_without_animationName()
-    {
-        var part = MakePart(@"PART
-{
-	name = p
-	MODULE
-	{
-		name = ModuleAnimateGeneric
-	}
-}");
-        Assert.False(DeployAnimationData.TryParse(part, out _));
     }
 
     [Fact]

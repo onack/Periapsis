@@ -46,22 +46,14 @@ public class Contracts640Tests
 
     [Trait("Tier", "Install")]
     [InstallFact]
-    public void A_person_jumping_off_at_the_pad_is_not_a_launch()
+    public void A_person_jumping_off_the_pad_is_not_a_launch_alone_or_beside_a_craft_still_on_the_pad_or_the_flying_goal()
     {
         if (KspCorpus.InstallRoot == null)
             return;
-        var engine = NewEngine();
-        engine.Observe(10.0, new[] { Obs("Craft", "Home", ContractSituation.PreLaunch), Obs("Jeb", "Home", ContractSituation.Landed, person: true) });
-        engine.Observe(11.0, new[] { Obs("Craft", "Home", ContractSituation.PreLaunch), Obs("Jeb", "Home", ContractSituation.Flying, person: true) });
-        Assert.False(engine.Book.Has("Launch"));
-    }
-
-    [Trait("Tier", "Install")]
-    [InstallFact]
-    public void A_person_alone_jumping_on_the_pad_is_not_a_launch_or_the_flying_goal()
-    {
-        if (KspCorpus.InstallRoot == null)
-            return;
+        var beside = NewEngine();
+        beside.Observe(10.0, new[] { Obs("Craft", "Home", ContractSituation.PreLaunch), Obs("Jeb", "Home", ContractSituation.Landed, person: true) });
+        beside.Observe(11.0, new[] { Obs("Craft", "Home", ContractSituation.PreLaunch), Obs("Jeb", "Home", ContractSituation.Flying, person: true) });
+        Assert.False(beside.Book.Has("Launch"));
         var engine = NewEngine();
         engine.Observe(10.0, new[] { Obs("Jeb", "Home", ContractSituation.PreLaunch, person: true) });
         engine.Observe(11.0, new[] { Obs("Jeb", "Home", ContractSituation.Flying, person: true) });
@@ -72,7 +64,7 @@ public class Contracts640Tests
     }
 
     [InstallFact]
-    public void The_vessel_leaving_the_pad_is_the_launch()
+    public void The_vessel_leaving_the_pad_or_a_runway_is_the_launch()
     {
         if (KspCorpus.InstallRoot == null)
             return;
@@ -81,18 +73,11 @@ public class Contracts640Tests
         Assert.False(engine.Book.Has("Launch"));
         engine.Observe(20.0, new[] { Obs("Craft", "Home", ContractSituation.Flying) });
         Assert.True(engine.Book.Has("Launch"));
-    }
-
-    [Trait("Tier", "Install")]
-    [InstallFact]
-    public void A_craft_leaving_a_runway_is_the_launch_too()
-    {
-        if (KspCorpus.InstallRoot == null)
-            return;
-        var engine = NewEngine();
-        engine.Observe(10.0, new[] { Obs("Plane", "Home", ContractSituation.Landed) });
-        engine.Observe(20.0, new[] { Obs("Plane", "Home", ContractSituation.Flying) });
-        Assert.True(engine.Book.Has("Launch"));
+        // A craft leaving a runway is the launch too.
+        var plane = NewEngine();
+        plane.Observe(10.0, new[] { Obs("Plane", "Home", ContractSituation.Landed) });
+        plane.Observe(20.0, new[] { Obs("Plane", "Home", ContractSituation.Flying) });
+        Assert.True(plane.Book.Has("Launch"));
     }
 
     [Fact]
@@ -189,8 +174,9 @@ public class Contracts640Tests
         Assert.EndsWith(" ***)", crew.Describe(crew.Eligible()[0]));
     }
 
+    /// <summary>Choosing from a seat's list: empty empties the seat and the manifest leaves it unfilled; a tourist picked seats them and comes off the other seats' lists.</summary>
     [Fact]
-    public void Choosing_empty_from_the_list_empties_the_seat_and_the_manifest_leaves_it_unfilled()
+    public void Choosing_from_the_list_empties_a_seat_or_seats_a_tourist_who_leaves_the_other_seats_lists()
     {
         var crew = new EditorCrewAssignment(CrewRoster.Default());
         var first = crew.Eligible()[0];
@@ -199,18 +185,14 @@ public class Contracts640Tests
         Assert.True(crew.Set(3, 0, 2, EditorCrewAssignment.Empty));
         Assert.Equal(EditorCrewAssignment.Empty, crew.SeatsOf(3, 2)[0]);
         Assert.Empty(crew.Manifest()![3]);
-    }
 
-    [Fact]
-    public void Picking_a_tourist_from_the_list_seats_them_and_takes_them_from_the_other_seats_lists()
-    {
-        var crew = new EditorCrewAssignment(RosterWithTourist());
-        Assert.True(crew.Set(3, 0, 2, "Tilly Tourist"));
-        Assert.Equal(new[] { "Tilly Tourist" }, crew.Manifest()![3]);
-        Assert.DoesNotContain("Tilly Tourist", crew.Options(3, 1));
-        Assert.Contains("Tilly Tourist", crew.Options(3, 0));
-        Assert.False(crew.Set(3, 1, 2, "Tilly Tourist"));
-        Assert.True(crew.Set(3, 0, 2, EditorCrewAssignment.Empty));
+        var tourists = new EditorCrewAssignment(RosterWithTourist());
+        Assert.True(tourists.Set(3, 0, 2, "Tilly Tourist"));
+        Assert.Equal(new[] { "Tilly Tourist" }, tourists.Manifest()![3]);
+        Assert.DoesNotContain("Tilly Tourist", tourists.Options(3, 1));
+        Assert.Contains("Tilly Tourist", tourists.Options(3, 0));
+        Assert.False(tourists.Set(3, 1, 2, "Tilly Tourist"));
+        Assert.True(tourists.Set(3, 0, 2, EditorCrewAssignment.Empty));
     }
 
     [Fact]

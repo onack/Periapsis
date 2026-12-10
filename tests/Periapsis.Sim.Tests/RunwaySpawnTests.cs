@@ -66,7 +66,7 @@ public class RunwaySpawnTests
     }
 
     [Fact]
-    public void PadSpawn_standsTheCraftOnItsTail()
+    public void PadSpawn_standsTheCraftOnItsTail_and_still_reports_resting_on_the_pad()
     {
         // Control: the existing behaviour this must not disturb. Nose (body +Z) radial-out.
         var session = CreateSession();
@@ -77,10 +77,12 @@ public class RunwaySpawnTests
         var radialOut = phys!.Value.Position.Normalized;
         Assert.True(Vec3.Dot(nose, radialOut) > 0.999,
             $"pad spawn should point the nose radially out, got dot={Vec3.Dot(nose, radialOut):F4}");
+        Assert.True(session.IsRestingOnPad,
+            "the ordinary pad spawn must keep its deck behaviour");
     }
 
     [Fact]
-    public void RunwaySpawn_laysTheCraftLevelAlongTheStrip()
+    public void RunwaySpawn_laysTheCraftLevelAlongTheStrip_at_the_requested_point_and_is_not_held_by_the_pad_deck()
     {
         var pad = CreateSession();
         var (position, nose) = RunwayFixture(pad);
@@ -106,30 +108,11 @@ public class RunwaySpawnTests
             $"runway spawn should be level, got radial component {Vec3.Dot(forwardWorld, radialOut):E3}");
         Assert.True(Vec3.Dot(forwardWorld, nose.Normalized) > 0.999,
             $"runway spawn should face along the strip, got dot={Vec3.Dot(forwardWorld, nose.Normalized):F4}");
-    }
-
-    [Fact]
-    public void RunwaySpawn_placesTheCraftAtTheRequestedPointNotThePad()
-    {
-        var pad = CreateSession();
-        var (position, nose) = RunwayFixture(pad);
-
-        var session = CreateSession(position, nose);
-        var phys = session.PrimaryPhysics;
-        Assert.NotNull(phys);
 
         // Spawned where asked (a kilometre from the pad), not dragged back to it.
         var distanceFromPad = (BodyFixedOf(session, phys!.Value) - session.PadBodyFixedPosition).Magnitude;
         Assert.True(distanceFromPad > 900,
             $"runway spawn should sit clear of the pad, got {distanceFromPad:F1} m");
-    }
-
-    [Fact]
-    public void RunwaySpawn_isNotHeldUpByThePadDeck()
-    {
-        var pad = CreateSession();
-        var (position, nose) = RunwayFixture(pad);
-        var session = CreateSession(position, nose);
 
         // The pad deck is a raised 10 m-footprint slab at the pad. A craft on the runway is held
         // by the terrain, which is also the path wheels need — IsRestingOnPad must not claim it.
@@ -174,34 +157,21 @@ public class RunwaySpawnTests
         // The nose lies along the strip and is level.
         Assert.Equal(0, Vec3.Dot(nose, threshold.Normalized), precision: 6);
         Assert.Equal(1, nose.Magnitude, precision: 6);
-    }
 
-    [Fact]
-    public void RunwayRadius_isKeyedToThePadNotToSampledTerrain()
-    {
         // The space centre is anchored to the pad, so the runway's height must follow the pad's
         // radius exactly. Deriving it from ground elevation put the craft ~20 m under the strip.
-        var body = new Periapsis.Sim.Bodies.BodyRecord
+        var radiusBody = new Periapsis.Sim.Bodies.BodyRecord
         {
             Id = 2, Name = "Kerbin", Mu = 3.5316e12, EquatorialRadius = 600000,
         };
-
-        var pad = DemoFreePlaySession.ResolvePadBodyFixedPosition(body);
-        var runway = DemoFreePlaySession.ResolveRunwayBodyFixedPosition(body);
-
+        var pad = DemoFreePlaySession.ResolvePadBodyFixedPosition(radiusBody);
+        var runway = DemoFreePlaySession.ResolveRunwayBodyFixedPosition(radiusBody);
         var dropBelowPad = pad.Magnitude - runway.Magnitude;
-        var expected = DemoFreePlaySession.StockRunwayDropBelowPadMetres
-                       - DemoFreePlaySession.RunwaySpawnClearanceMetres;
-        Assert.Equal(expected, dropBelowPad, precision: 6);
+        var expectedDrop = DemoFreePlaySession.StockRunwayDropBelowPadMetres
+                           - DemoFreePlaySession.RunwaySpawnClearanceMetres;
+        Assert.Equal(expectedDrop, dropBelowPad, precision: 6);
     }
 
-    [Fact]
-    public void PadSpawn_stillReportsRestingOnThePad()
-    {
-        var session = CreateSession();
-        Assert.True(session.IsRestingOnPad,
-            "the ordinary pad spawn must keep its deck behaviour");
-    }
 
     private static Vec3 BodyFixedOf(DemoFreePlaySession session, Periapsis.Sim.Physics.PhysicsState phys)
     {

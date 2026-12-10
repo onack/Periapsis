@@ -24,8 +24,9 @@ public class OceanTerrain709Tests
         var relief = BodyElevationCatalog.Load(root)!.Sampler;
         relief.SetTerrainDetail(5, new TerrainDetail(256));
         int land = 0, sea = 0;
-        for (double lat = -80; lat <= 80; lat += 0.07)
-            for (double lon = -180; lon < 180; lon += 0.11)
+        // Plan 2218: a quarter of the points of the first grid (0.07 by 0.11 degrees, 7.5 million points twice); still 1.9 million, and the steps stay off the map's own pixel grid.
+        for (double lat = -80; lat <= 80; lat += 0.14)
+            for (double lon = -180; lon < 180; lon += 0.22)
             {
                 plain.TryGetElevationMetres(5, lat * D, lon * D, out var map);
                 relief.TryGetElevationMetres(5, lat * D, lon * D, out var drawn);

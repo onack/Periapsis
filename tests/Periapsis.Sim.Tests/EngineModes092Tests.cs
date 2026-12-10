@@ -13,6 +13,7 @@ namespace Periapsis.Sim.Tests;
 /// picks the module of the selected mode. Corpus denominators come from scanning the raw part nodes, and agree
 /// with <c>analysis-tools/enginemodecensus.py</c> (2 multi-mode parts; 18 modules with an acceleration key).
 /// </summary>
+[Collection(SerialCollection.Name)] // one test listens on the static EngineModes.FileOrderFallback event
 public class EngineModes092Tests
 {
     private readonly ITestOutputHelper _out;

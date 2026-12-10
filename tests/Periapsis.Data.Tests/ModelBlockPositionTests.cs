@@ -14,23 +14,18 @@ public sealed class ModelBlockPositionTests
     }
 
     [Fact]
-    public void SingleModelBlockWithPositionIsRead()
+    public void SingleModelBlockWithPositionIsRead_and_NoPositionLineIsZero()
     {
         var def = Part("PART { name = p\n MODEL { model = a/b\n position = 0.0, 0.2, 0.0 } }");
         Assert.Equal((0.0, 0.2, 0.0), PartModelBlockPosition.Read(def));
+        var bare = Part("PART { name = p\n MODEL { model = a/b } }");
+        Assert.Equal((0.0, 0.0, 0.0), PartModelBlockPosition.Read(bare));
     }
 
     [Fact]
     public void SeveralModelBlocksKeepTheirOwnPlacement()
     {
         var def = Part("PART { name = p\n MODEL { model = a/b\n position = 0,1,0 }\n MODEL { model = a/c\n position = 0,2,0 } }");
-        Assert.Equal((0.0, 0.0, 0.0), PartModelBlockPosition.Read(def));
-    }
-
-    [Fact]
-    public void NoPositionLineIsZero()
-    {
-        var def = Part("PART { name = p\n MODEL { model = a/b } }");
         Assert.Equal((0.0, 0.0, 0.0), PartModelBlockPosition.Read(def));
     }
 
@@ -51,28 +46,13 @@ public sealed class ModelBlockPositionTests
             Assert.True(Math.Abs(points.Min(p => p.Y) - bottom) < 0.01, $"{name}: lowest hull point {points.Min(p => p.Y):F3} vs node {bottom:F3}");
             var cube = ComputedDragCube.FromModel(model, def)!;
             Assert.True(Math.Abs(cube.Centre.Y - cube.Extent.Y * 0.5 - bottom) < 0.01, $"{name}: cube bottom vs node {bottom:F3}");
-        }
-    }
 
-    /// <summary>
-    /// The three KV capsules (the Mk2 capsule shares the position line but has no integrated decoupler and a looser node): the drawn model's lowest vertex, lifted by the MODEL block's position, is the bottom stack node (1 cm), so the part below sits against the
-    /// integrated decoupler's underside, not inside it. Without the offset the node was 0.2 (KV) or 0.25 (Mk2) m above the mesh bottom.
-    /// </summary>
-    [InstallFact]
-    public void CapsuleBottomNodeIsAtTheDrawnMeshBottom()
-    {
-        var root = KspCorpus.InstallRootRequired;
-        var dir = Path.Combine(root, "GameData", "SquadExpansion", "MakingHistory", "Parts", "Pods");
-        var (catalogue, _) = InstallCache.PartCatalogueFrom(dir);
-        foreach (var name in new[] { "kv1Pod", "kv2Pod", "kv3Pod" })
-        {
-            var def = catalogue.ByName[name];
+            // The drawn model's lowest vertex, lifted by the MODEL block's position, is the bottom stack node (1 cm): the part below sits
+            // against the integrated decoupler's underside, not inside it. Without the offset the node was 0.2 (KV) or 0.25 (Mk2) m above the mesh bottom.
             var offset = PartModelBlockPosition.Read(def);
             Assert.True(offset.Y > 0.1, $"{name}: position line not read");
-            var model = InstallCache.MuExtract(PartModelPathResolver.Resolve(def, Path.Combine(root, "GameData"))!.Value.Path);
             var lowest = double.PositiveInfinity;
             PartMeshBounds.ForEachVertex(model, null, (_, y, _) => lowest = Math.Min(lowest, y));
-            var bottom = def.GetAttachmentNodes().First(n => n.Key == "node_stack_bottom").PosY;
             Assert.True(Math.Abs(lowest + offset.Y - bottom) < 0.01, $"{name}: mesh bottom {lowest:F3} + offset {offset.Y:F3} vs node {bottom:F3}");
         }
     }

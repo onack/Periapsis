@@ -18,8 +18,12 @@ public class SceneMeshRendererTests
     /// A wrong offset would either fail to consume enough bytes or run past the object end.
     /// </summary>
     [InstallFact]
-    public void Parse_AllMeshRenderers_ZeroSlop()
+    public void Parse_AllMeshRenderers_ZeroSlop_batch_window_and_tier_prefabs()
     {
+        // Plan 2218 merge: the static-batch and tier-prefab checks run here, after the parse walk.
+        StaticBatch_Window_InternallyConsistent();
+        TierPrefabs_HaveMeshRenderersAlongsideMeshFilters();
+
         var dataDir = KspCorpus.KspDataDirectoryRequired;
 
         int parsed = 0;
@@ -153,8 +157,7 @@ public class SceneMeshRendererTests
     /// Note: we check the internal consistency of the parsed batch info against the material
     /// list; full cross-validation requires resolving sibling MeshFilter submesh counts.
     /// </summary>
-    [InstallFact]
-    public void StaticBatch_Window_InternallyConsistent()
+    private static void StaticBatch_Window_InternallyConsistent()
     {
         var dataDir = KspCorpus.KspDataDirectoryRequired;
 
@@ -202,8 +205,7 @@ public class SceneMeshRendererTests
     /// This test confirms that we find at least some MeshRenderers alongside the existing
     /// MeshFilter accounting.
     /// </summary>
-    [InstallFact]
-    public void TierPrefabs_HaveMeshRenderersAlongsideMeshFilters()
+    private static void TierPrefabs_HaveMeshRenderersAlongsideMeshFilters()
     {
         var dataDir = KspCorpus.KspDataDirectoryRequired;
 

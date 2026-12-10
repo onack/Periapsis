@@ -123,7 +123,7 @@ per test: the shared result is read-only. `tools/test-timings.ps1` / `.sh` list 
 **No wall-clock limits in committed tests** (owner, 2026-12-09). A time budget (ms, seconds, fps) is a target while a
 performance feature is built; once it is met, measure it with the harness or `tools/test-timings`, and do not leave it as an
 assertion: with 7,000 tests one of them always lands on a load spike and fails the whole run (plans 2206, 2209, 2210 chased
-exactly that). A test asserts counts of work, results and ratios to nothing machine-dependent, never elapsed time.
+exactly that). Tests assert results and counts of work, never elapsed time or ratios of times.
 
 **A test puts back every process-wide value it changes** (owner, 2026-11-23). Tests share one process, so a static a test sets
 (a selection, a "current" object, a singleton, an environment variable, a cached root) is what every later test sees. Set it
@@ -131,6 +131,13 @@ through a scope that restores the old value on dispose (`ModSelectionScope` is t
 leave it for the next test. Running your class alone does not catch this. On 2026-11-23 the full modhost suite had 26 failures
 that all passed alone: Firespitter tests left the mod selection set, a test left the mods root at its own copy, and a new test
 left `FlightGlobals.currentMainBody` set (plans 1999 to 2004).
+
+**The Sim test classes run in parallel (plan 2218).** Tests of one class still run one after another, but classes run side by side, so
+restoring a static in `finally` is not enough there: another class reads it in between. A Sim test class that sets a process-wide value
+(`ExternalModules.Provider`, `LocalizationDictionary.Ambient`, `FrameProfiler`, `ElectricalSystem.HomeBodyId`, an environment variable,
+`Console.SetOut`, `ModelExtractCache`) carries `[Collection(SerialCollection.Name)]` with the reason in a comment; those classes run alone.
+Product code a test reaches must not set a process-wide value for the length of a call either (`FlightSessionBootstrap.Create` set an
+environment variable; it is an `AsyncLocal` now). A test that fails only in the full run and passes alone is this until shown otherwise.
 
 **Install-backed tests (plan 292, 759).** About 330 test classes read the reference install (`KspCorpus`). They find it
 through `PERIAPSIS_KSP_INSTALL` or by walking up from the test binary to an install folder sitting next to

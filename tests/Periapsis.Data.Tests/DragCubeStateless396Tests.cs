@@ -28,44 +28,35 @@ public class DragCubeStateless396Tests
     }
 
     [InstallFact]
-    public void Active_and_deploy_cubes_of_one_part_have_the_same_face_area()
+    public void Active_and_deploy_cubes_share_a_face_area_clean_is_variant_zero_and_the_seven_servos_are_the_0_50_100_parts()
     {
         if (Load() is not { } set) return;
-        var checkedParts = 0;
+
+        var activeParts = 0;
         foreach (var part in set.Parts)
         {
             var labels = part.Cubes.Where(c => c.Label.StartsWith("ACTIVE_") || c.Label.StartsWith("DEPLOY_")).ToList();
             if (labels.Count < 2) continue;
-            checkedParts++;
+            activeParts++;
             var a0 = Area(labels[0]);
             foreach (var c in labels)
                 Assert.True(Math.Abs(Area(c) - a0) <= 0.01 * a0, $"{part.Url} {c.Label} {Area(c)} vs {a0}");
         }
-        _out.WriteLine($"parts with ACTIVE/DEPLOY cubes: {checkedParts}");
-        Assert.True(checkedParts >= 9);
-    }
+        _out.WriteLine($"parts with ACTIVE/DEPLOY cubes: {activeParts}");
+        Assert.True(activeParts >= 9);
 
-    [InstallFact]
-    public void Clean_equals_variant_zero_where_both_exist()
-    {
-        if (Load() is not { } set) return;
-        var checkedParts = 0;
+        var cleanParts = 0;
         foreach (var part in set.Parts)
         {
             var map = part.Cubes.ToDictionary(c => c.Label, StringComparer.Ordinal);
             if (!map.TryGetValue("Clean", out var clean) || !map.TryGetValue("0", out var zero) || !map.ContainsKey("Fairing"))
                 continue;
-            checkedParts++;
+            cleanParts++;
             Assert.True(Math.Abs(Area(clean) - Area(zero)) <= 1e-3 * Area(clean), part.Url);
         }
-        _out.WriteLine($"variant + fairing parts: {checkedParts}");
-        Assert.Equal(11, checkedParts);
-    }
+        _out.WriteLine($"variant + fairing parts: {cleanParts}");
+        Assert.Equal(11, cleanParts);
 
-    [InstallFact]
-    public void The_zero_fifty_hundred_parts_are_the_seven_servos()
-    {
-        if (Load() is not { } set) return;
         var urls = set.Parts.Where(p => p.Cubes.Any(c => c.Label == "50")).Select(p => p.Url).ToList();
         _out.WriteLine(string.Join("\n", urls));
         Assert.Equal(7, urls.Count);

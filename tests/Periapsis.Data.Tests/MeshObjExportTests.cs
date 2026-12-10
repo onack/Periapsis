@@ -35,16 +35,13 @@ public class MeshObjExportTests
         var (verts, faces) = MeshObjExport.CountElements(obj);
         Assert.Equal(3, verts);
         Assert.Equal(1, faces);
-    }
 
-    [Fact]
-    public void Faces_are_one_based()
-    {
-        var mesh = new MeshData(
+        // Faces are one-based, for a mesh without normals or uvs too.
+        var plain = new MeshData(
             new float[] { 0, 0, 0, 1, 0, 0, 0, 1, 0 },
             new[] { new SubmeshData(new[] { 0, 1, 2 }) });
-        var obj = MeshObjExport.ToString(mesh);
-        Assert.Contains("f 1 2 3", obj);
-        Assert.DoesNotContain("f 0 ", obj);
+        var plainObj = MeshObjExport.ToString(plain);
+        Assert.Contains("f 1 2 3", plainObj);
+        Assert.DoesNotContain("f 0 ", plainObj);
     }
 }

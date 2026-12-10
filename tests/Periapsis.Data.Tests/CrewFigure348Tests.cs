@@ -93,12 +93,7 @@ public class CrewFigure348Tests
             Assert.Equal(0, figure.UnreadableSlots);
             Assert.NotEmpty(SkinnedMeshes(figure));
         }
-    }
-
-    [InstallFact]
-    public void A_root_name_the_file_does_not_have_reads_as_null()
-    {
-        var data = KspCorpus.KspDataDirectoryRequired;
+        // A root name the file does not have reads as null.
         Assert.Null(CrewFigureReader.Read(data, "noSuchFigure"));
     }
 
@@ -358,15 +353,8 @@ public class CrewFigure348Tests
         Assert.Equal(7444 - 6, resolved);
         Assert.Equal(207 - 1, distinct.Count);
         Assert.Equal(91 - 1, distinctResolved.Count);
-    }
 
-    /// <summary>The 76 skin bones are all animated by the idle clip (docs/30 section 6.3), so playing it moves every one of them.</summary>
-    [InstallFact]
-    public void The_idle_clip_animates_every_skin_bone()
-    {
-        var data = KspCorpus.KspDataDirectoryRequired;
-        var male = CrewFigureReader.Read(data, CrewFigureReader.MaleName)!;
-        var animator = new FigureAnimator(male);
+        // The 76 skin bones are all animated by the idle clip (docs/30 section 6.3), so playing it moves every one of them.
         var paths = male.NodePaths();
         var animated = new HashSet<int>(male.Clips["idle"].Curves.Select(c => animator.NodeIndex(c.Path)).Where(i => i >= 0));
         foreach (var bone in SkinBones(male))

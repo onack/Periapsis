@@ -107,6 +107,12 @@ CONTRACT_TYPE
         rig.SpotScanned = false;
         Assert.NotNull(rig.Offered());
         Assert.Contains(rig.Asked, a => a.Body == "Moon" && a.Bits == ScanTypes.AltimetryLoRes);
+
+        // A pqsCity the game does not know makes the contract unmakeable (merged from A_pqs_city_the_game_does_not_know_makes_the_contract_unmakeable).
+        const string unknownCity = "CONTRACT_TYPE\n{\n name = City\n title = t\n targetBody = Moon\n REQUIREMENT\n {\n  name = R\n  type = SCANsatLocationCoverage\n  pqsCity = Monolith00\n }\n PARAMETER\n {\n  name = P\n  type = ReturnHome\n }\n}\n";
+        var city = new Rig(unknownCity);
+        city.F.Engine.RefreshOffers(city.F.Ut, replace: true);
+        Assert.DoesNotContain(city.F.Engine.Offered, c => c.TypeName == "City");
     }
 
     [Fact]
@@ -137,12 +143,4 @@ CONTRACT_TYPE
         Assert.Equal(LibrarySupport.Implemented, ExprLibrary.MethodSupport("SCANsatCoverage", out _));
     }
 
-    [Fact]
-    public void A_pqs_city_the_game_does_not_know_makes_the_contract_unmakeable()
-    {
-        const string text = "CONTRACT_TYPE\n{\n name = City\n title = t\n targetBody = Moon\n REQUIREMENT\n {\n  name = R\n  type = SCANsatLocationCoverage\n  pqsCity = Monolith00\n }\n PARAMETER\n {\n  name = P\n  type = ReturnHome\n }\n}\n";
-        var rig = new Rig(text);
-        rig.F.Engine.RefreshOffers(rig.F.Ut, replace: true);
-        Assert.DoesNotContain(rig.F.Engine.Offered, c => c.TypeName == "City");
-    }
 }

@@ -52,19 +52,14 @@ public class LocalizationDictionaryTests
     }
 
     [Fact]
-    public void Escape_n_becomes_newline()
+    public void Escapes_n_quote_and_unicode_are_decoded()
     {
         var dict = LocalizationDictionary.Load(Fixture);
         Assert.True(dict.TryLookup("en-us", "#autoLOC_3", out var v));
         Assert.Equal("Line one\nLine two", v);
         Assert.Contains('\n', v);
-    }
-
-    [Fact]
-    public void Escape_quote()
-    {
-        var dict = LocalizationDictionary.Load(Fixture);
         Assert.Equal("Said \"hi\"", dict.Lookup("en-us", "#autoLOC_4"));
+        Assert.Equal("A", LocalizationDictionary.Unescape("\\u0041"));
     }
 
     [Fact]
@@ -78,29 +73,11 @@ public class LocalizationDictionaryTests
     }
 
     [Fact]
-    public void Format_single_placeholder()
+    public void Format_fills_placeholders_and_leaves_grammar_tags_and_missing_args()
     {
         Assert.Equal("Value A", LocalizationDictionary.Format("Value <<1>>", "A"));
-    }
-
-    [Fact]
-    public void Format_multiple_placeholders()
-    {
-        Assert.Equal(
-            "Value A and B",
-            LocalizationDictionary.Format("Value <<1>> and <<2>>", "A", "B"));
-    }
-
-    [Fact]
-    public void Format_leaves_grammar_tags_unchanged()
-    {
-        var s = LocalizationDictionary.Format("Gender <<g:2,1>> stays", "X", "Y");
-        Assert.Equal("Gender <<g:2,1>> stays", s);
-    }
-
-    [Fact]
-    public void Format_missing_arg_leaves_placeholder()
-    {
+        Assert.Equal("Value A and B", LocalizationDictionary.Format("Value <<1>> and <<2>>", "A", "B"));
+        Assert.Equal("Gender <<g:2,1>> stays", LocalizationDictionary.Format("Gender <<g:2,1>> stays", "X", "Y"));
         Assert.Equal("Need <<2>>", LocalizationDictionary.Format("Need <<2>>", "only1"));
     }
 
@@ -126,9 +103,4 @@ public class LocalizationDictionaryTests
         Assert.Equal("Mach: 2", dict.Resolve("en-us", "#tag_plain", "2")); // a value without them is unchanged
     }
 
-    [Fact]
-    public void Unescape_unicode()
-    {
-        Assert.Equal("A", LocalizationDictionary.Unescape("\\u0041"));
-    }
 }

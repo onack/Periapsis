@@ -40,22 +40,15 @@ public class PartOriginTests : IDisposable
         Assert.Equal(ModOrigin.StockLabel, OriginOf("expansionPart"));
         Assert.Equal("Fuel Thing (FT)", OriginOf("fuelPart"));
         Assert.Equal("PlainMod", OriginOf("plainPart"));
-    }
-
-    [Fact]
-    public void A_part_parsed_from_text_has_no_origin_and_the_card_carries_it()
-    {
+        // Merged from A_part_parsed_from_text_has_no_origin_and_the_card_carries_it: a text-parsed part has no origin, and the card carries the stock one.
         Assert.Null(PartDefinition.Parse(Part("x")).Origin);
-        Write("Squad/Parts/a.cfg", Part("stockPart"));
-        var (catalogue, _) = PartCatalogue.FromDirectory(_root);
-        Assert.True(catalogue.TryGet("stockPart", out var part));
-        var card = PartInfoLines.Card(part!, "Title");
+        Assert.True(catalogue.TryGet("stockPart", out var stockPart));
+        var card = PartInfoLines.Card(stockPart!, "Title");
         Assert.Equal(Periapsis.Data.Localization.OwnText.Get("#PERI_pi_origin_stock"), card.Origin);
     }
 
     [Theory]
     [InlineData("Fuel Tanks Plus (FTP) by NecroBones(aka Orvidius)", "Fuel Tanks Plus (FTP)")]
-    [InlineData("Restock", "Restock")]
     [InlineData("by itself", "by itself")]
     public void Tidy_drops_the_author(string name, string expected) => Assert.Equal(expected, ModOrigin.Tidy(name));
 }

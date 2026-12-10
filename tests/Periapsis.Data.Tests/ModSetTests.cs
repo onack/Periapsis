@@ -83,15 +83,12 @@ public sealed class ModSetTests
         Assert.True(diff.HasMissing);
         Assert.True(diff.NeedsRestart);
         Assert.False(diff.IsEmpty);
-    }
 
-    [Fact]
-    public void An_equal_set_and_a_game_with_no_list_differ_in_nothing()
-    {
-        var installed = new[] { "ModA", "ModB" };
-        var loaded = new ModSet(new[] { "ModA" });
-        Assert.True(ModSetDiff.Compare(new ModSet(new[] { "moda" }), installed, loaded).IsEmpty);
-        Assert.True(ModSetDiff.Compare(null, installed, loaded).IsEmpty);
+        // An equal set, and a game with no list, differ in nothing.
+        var twoInstalled = new[] { "ModA", "ModB" };
+        var oneLoaded = new ModSet(new[] { "ModA" });
+        Assert.True(ModSetDiff.Compare(new ModSet(new[] { "moda" }), twoInstalled, oneLoaded).IsEmpty);
+        Assert.True(ModSetDiff.Compare(null, twoInstalled, oneLoaded).IsEmpty);
     }
 
     [Fact]

@@ -55,32 +55,6 @@ public class RoverDrivingTests
         Assert.Equal(0.3 * 10.0, flying.Z, 9);
     }
 
-    [Fact]
-    public void ControlTorque_FullOverload_GroundedAndWheeled_ExcludesPitchAndYaw()
-    {
-        var controls = new FlightControls(
-            Throttle: 0, Attitude: Quat.Identity, PitchRate: 1.0, YawRate: 1.0, RollRate: 1.0);
-        var commanded = new AttitudeState(Quat.Identity, Vec3.Zero);
-
-        var grounded = FlightControls.ControlTorque(
-            controls, commanded, momentOfInertia: 100.0, reactionWheelTorque: default,
-            rcsThrusters: null, rcsEnabled: false, isGroundedAndWheeled: true);
-        var flying = FlightControls.ControlTorque(
-            controls, commanded, momentOfInertia: 100.0, reactionWheelTorque: default,
-            rcsThrusters: null, rcsEnabled: false, isGroundedAndWheeled: false);
-
-        // With no reaction wheels/RCS/gimbal capacity, the full overload's torque is zero on every
-        // axis it doesn't command — but the *shape* of what's excluded is the property under test:
-        // grounded-and-wheeled zeroes pitch/yaw's contribution to the capacity check itself, which
-        // shows up as the two results disagreeing on which axes have any commanded rate at all.
-        // (A zero-capacity vessel produces zero torque either way; this pins the case that matters
-        // — non-zero commanded rate — via the simpler overload above. This test exists to confirm
-        // the FULL overload accepts and threads the same flag, not to re-derive its whole capacity
-        // model.)
-        Assert.Equal(grounded.Torque, Vec3.Zero);
-        Assert.Equal(flying.Torque, Vec3.Zero);
-    }
-
     // ── Driving branch + Rover view mode (Blocks 3 and 5): real session ─────────────────────────
 
     private const string BodyText = """
@@ -234,15 +208,6 @@ public class RoverDrivingTests
     }
 
     [Fact]
-    public void LandedWheeledVessel_IsClassifiedGroundedAndWheeled()
-    {
-        var session = CreateRoverSession();
-
-        Assert.True(session.IsLanded, "Session should have landed after being placed at rest on the ground.");
-        Assert.Equal(FlightViewMode.Rover, session.EffectiveViewMode);
-    }
-
-    [Fact]
     public void ManuallyLockingRoverViewMode_WhileNotGroundedAndWheeled_DoesNotDisableAttitudeControl()
     {
         // Gate/readout independence (039c Block 3/5's key constraint): EffectiveViewMode is a read
@@ -286,7 +251,8 @@ public class RoverDrivingTests
     public void DrivingForward_UnderConstantThrottle_ReachesASteadyNonzeroSpeed()
     {
         var session = CreateRoverSession();
-        Assert.True(session.IsLanded);
+        Assert.True(session.IsLanded, "Session should have landed after being placed at rest on the ground.");
+        Assert.Equal(FlightViewMode.Rover, session.EffectiveViewMode);
 
         // W (PitchNoseDown, plan 039's control scheme) drives throttle forward while grounded and
         // wheeled.
@@ -313,26 +279,13 @@ public class RoverDrivingTests
         }
         Assert.True(System.Math.Abs(last - first) < System.Math.Max(1.0, 0.2 * first),
             $"Speed should have approached a steady state, not still be changing sharply: {first} m/s -> {last} m/s over 0.8s.");
-    }
 
-    [Fact]
-    public void SteeringWhileDriving_TurnsViaWheelTorque_NotViaControlTorqueAttitudeCommand()
-    {
-        // Not a "zero torque" test: a steering rover legitimately yaws from asymmetric wheel
-        // friction (ApplyWheelDriving's own netTorqueVesselFrame) — that IS the point of modelling
-        // wheel physics, and asserting zero attitude change here would be testing for the opposite
-        // of what this milestone built. What Block 4 actually promises, and what the pure-function
-        // tests above already pin precisely, is narrower: PitchRate/YawRate stop feeding
-        // ControlTorque's attitude-RATE command while grounded and wheeled. This test only confirms
-        // the session doesn't throw and produces *some* rotation when steering while driving —
-        // corroborating evidence, not a restatement of the pure-function property.
-        var session = CreateRoverSession();
+        // Steering while driving: the session does not throw and the rover stays on its wheels (the pure-function
+        // tests above pin that PitchRate/YawRate stop feeding ControlTorque while grounded and wheeled).
         session.SetControls(session.CurrentControls with { PitchRate = 0.6, YawRate = 1.0, RollRate = 0.0 });
-
         for (var i = 0; i < 30; i++)
             session.Step(0.02, warpRate: 1.0);
-
-        Assert.True(session.IsLanded, "Should still be driving, not airborne or crashed.");
+        Assert.True(session.IsLanded, "Should still be driving while steering, not airborne or crashed.");
     }
 
     // ── Snapshot wiring (plan 039e Block 1): per-part wheel scalars, not vessel-wide ────────────

@@ -8,21 +8,16 @@ namespace Periapsis.Sim.Tests;
 public sealed class HarnessStallSettingTests
 {
     [Fact]
-    public void DefaultIs90SecondsWhenNothingIsSet()
-    {
-        Assert.Equal(90.0, HarnessStallSetting.Resolve(new[] { "-harness", "editor" }, null), 9);
-    }
-
-    [Fact]
     public void ArgumentWinsOverEnvironment()
     {
         Assert.Equal(300.0, HarnessStallSetting.Resolve(new[] { "-harness-stall", "300" }, "120"), 9);
     }
 
     [Fact]
-    public void EnvironmentUsedWhenNoArgument()
+    public void EnvironmentUsedWhenNoArgument_and_a_bad_argument_falls_back_to_it()
     {
         Assert.Equal(240.5, HarnessStallSetting.Resolve(new[] { "-mods", "a,b" }, "240.5"), 9);
+        Assert.Equal(120.0, HarnessStallSetting.Resolve(new[] { "-harness-stall", "x" }, "120"), 9);
     }
 
     [Theory]
@@ -38,15 +33,10 @@ public sealed class HarnessStallSettingTests
     }
 
     [Fact]
-    public void BadArgumentFallsBackToEnvironment()
-    {
-        Assert.Equal(120.0, HarnessStallSetting.Resolve(new[] { "-harness-stall", "x" }, "120"), 9);
-    }
-
-    [Fact]
     public void ArgumentNameIsCaseInsensitiveAndNeedsAValue()
     {
         Assert.Equal(300.0, HarnessStallSetting.Resolve(new[] { "-HARNESS-STALL", "300" }, null), 9);
         Assert.Equal(90.0, HarnessStallSetting.Resolve(new[] { "-harness-stall" }, null), 9);
+        Assert.Equal(90.0, HarnessStallSetting.Resolve(new[] { "-harness", "editor" }, null), 9); // the default when nothing is set
     }
 }

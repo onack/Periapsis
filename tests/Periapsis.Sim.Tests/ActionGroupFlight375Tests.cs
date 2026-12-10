@@ -167,19 +167,13 @@ public class ActionGroupFlight375Tests
     }
 
     [Fact]
-    public void Lamps_and_legs_are_in_Light_and_Gear_without_any_editing()
+    public void Lamps_and_legs_are_in_Light_and_Gear_without_any_editing_and_the_Light_group_switches_every_lamp_together_and_the_Gear_group_the_legs()
     {
         var s = Session();
         Assert.Equal(3, s.ActionGroupEntries(P, ActionGroupFlags.Light).Count); // two lamps and the cabin light (plan 373)
         Assert.Single(s.ActionGroupEntries(P, ActionGroupFlags.Gear));
         Assert.Empty(s.ActionGroupEntries(P, ActionGroupFlags.Custom01));
         Assert.Contains("Toggle light: Light", s.PartGroupLines(P, Lamp1));
-    }
-
-    [Fact]
-    public void The_Light_group_switches_every_lamp_together_and_the_Gear_group_the_legs()
-    {
-        var s = Session();
         Assert.False(s.IsLightOn(P, Lamp1));
         var on = s.TriggerActionGroup(ActionGroupFlags.Light);
         Assert.Null(on.Message);

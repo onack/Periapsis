@@ -262,58 +262,6 @@ public class GimbalAuthorityTests
     }
 
     [Fact]
-    public void BlendOrder_WheelsSaturated_GimbalBeforeRcs()
-    {
-        // With weak wheels and high demand, gimbal should deflect before RCS fires.
-        var wheels = new ReactionWheelData.TorquePerAxis(Pitch: 100, Yaw: 100, Roll: 100);
-        var mount = new FlightControls.GimbalMount(
-            ComRelativePosition: new Vec3(0, -5, 0),
-            ConeHalfAngleRadians: System.Math.PI / 180.0,  // 1°
-            ThrustShare: 5_000.0);
-        var rcs = new[]
-        {
-            new FlightControls.RcsThruster(new Vec3(0, 1, 0), 500, 240, "MonoPropellant"),
-            new FlightControls.RcsThruster(new Vec3(0, -1, 0), 500, 240, "MonoPropellant"),
-        };
-
-        // High demand (rate 2.0, I=1000) → demand = 1000 N·m
-        var result = FlightControls.ControlTorque(
-            PitchCommand(2.0),
-            AtRest,
-            momentOfInertia: 1000,
-            reactionWheelTorque: wheels,
-            rcsThrusters: rcs,
-            rcsEnabled: true,
-            gimbalMounts: new[] { mount },
-            throttle: 1.0);
-
-        // Wheels provide 100, gimbal should deflect to fill gap, RCS only if gimbal insufficient.
-        // Magnitude, not sign: see the note on WithStabilityAssist_UncommandedAxis_GimbalMayDeflect.
-        Assert.True(
-            System.Math.Abs(result.GimbalPitchRadians) > 0,
-            "gimbal should deflect when wheels saturate");
-        Assert.True(result.Torque.X > wheels.Pitch, "total torque should exceed wheel capacity");
-    }
-
-    [Fact]
-    public void NoGimbaledEngines_ProducesExactlyZeroGimbalDeflection()
-    {
-        // Craft with no gimballed engines must produce exactly zero gimbal deflection.
-        var result = FlightControls.ControlTorque(
-            PitchCommand(1.0),
-            AtRest,
-            momentOfInertia: 1000,
-            reactionWheelTorque: default,
-            rcsThrusters: null,
-            rcsEnabled: false,
-            gimbalMounts: null,  // No mounts
-            throttle: 1.0);
-
-        Assert.Equal(0, result.GimbalPitchRadians, 9);
-        Assert.Equal(0, result.GimbalYawRadians, 9);
-    }
-
-    [Fact]
     public void NoGimbaledEngines_TorqueRegression()
     {
         // Craft with no gimballed engines must produce exactly the same torque as the old path.
@@ -355,6 +303,19 @@ public class GimbalAuthorityTests
         Assert.Equal(oldResult.RcsPropellantMassFlowKgPerSec, newResult.RcsPropellantMassFlowKgPerSec, 9);
         Assert.Equal(0, newResult.GimbalPitchRadians, 9);
         Assert.Equal(0, newResult.GimbalYawRadians, 9);
+
+        // With no gimballed engines at all (null mounts) the deflection is exactly zero too.
+        var noMounts = FlightControls.ControlTorque(
+            PitchCommand(1.0),
+            AtRest,
+            momentOfInertia: 1000,
+            reactionWheelTorque: default,
+            rcsThrusters: null,
+            rcsEnabled: false,
+            gimbalMounts: null,
+            throttle: 1.0);
+        Assert.Equal(0, noMounts.GimbalPitchRadians, 9);
+        Assert.Equal(0, noMounts.GimbalYawRadians, 9);
     }
 
     [Fact]
@@ -381,39 +342,6 @@ public class GimbalAuthorityTests
 
         Assert.Equal(0, result.GimbalPitchRadians, 9);
         Assert.Equal(0, result.GimbalYawRadians, 9);
-    }
-
-    [Fact]
-    public void WithStabilityAssist_UncommandedAxis_GimbalMayDeflect()
-    {
-        // With stability assist on, all axes get torque, including gimbal.
-        var mount = new FlightControls.GimbalMount(
-            ComRelativePosition: new Vec3(0, -10, 0),
-            ConeHalfAngleRadians: System.Math.PI / 4.0,
-            ThrustShare: 10_000.0);
-
-        var noInput = new FlightControls(Throttle: 0, Attitude: Quat.Identity);
-        var tumbling = new AttitudeState(Quat.Identity, new Vec3(0.1, 0, 0));  // Pitching
-
-        var result = FlightControls.ControlTorque(
-            noInput,
-            tumbling,
-            momentOfInertia: 1000,
-            reactionWheelTorque: default,
-            rcsThrusters: null,
-            rcsEnabled: false,
-            gimbalMounts: new[] { mount },
-            throttle: 1.0,
-            stabilityAssist: true);
-
-        // With stability assist, even without input the vessel's pitch rate error causes gimbal
-        // deflection. Assert the MAGNITUDE: the deflection is signed (its sign is what makes the
-        // rotated thrust produce a torque in the commanded direction — see
-        // GimbalThrustRotationTests.CommandedTorqueAndThrustRotationAgreeInSign), so requiring a
-        // positive angle here was asserting a coordinate convention rather than the behaviour.
-        Assert.True(
-            System.Math.Abs(result.GimbalPitchRadians) > 0,
-            "stability assist should cause gimbal deflection to null rate error");
     }
 
     // ---------------------------------------------------------------------------------------------

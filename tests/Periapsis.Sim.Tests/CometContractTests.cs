@@ -126,27 +126,16 @@ public class CometContractTests
         var world = World(telescope: false, new ContractComet("Comet A", "short"));
         f.Engine.World = () => world;
         var offer = Draw(f.Engine.Generator, f.State.Contracts!, world, ContractTypes.CometSample, 20).First();
+        // The contract names its comet (merged from A_comet_sample_contract_names_its_comet_and_only_a_sample_of_that_comet_completes_it).
+        Assert.Equal("Comet A", offer.Parameters.Single().CometName);
         Active(f, offer);
         f.Engine.OnScience("Sun", null, 10.0, "asteroidSample@SunSpace", "asteroidSample");
         f.Engine.OnScience("Sun", null, 11.0, "cometSample_long@SunSpace", CometRules.SampleExperimentId("long"));
         Assert.Equal(ContractState.Active, offer.State);
-        f.Engine.OnScience("Sun", null, 12.0, "cometSample_short@SunSpace", CometRules.SampleExperimentId("short"));
-        Assert.Equal(ContractState.Completed, offer.State);
-    }
-
-    [Fact]
-    public void A_comet_sample_contract_names_its_comet_and_only_a_sample_of_that_comet_completes_it()
-    {
-        var f = new ContractFixture426().WithProgress("Launch", "Space", "Orbit:Home");
-        var world = World(telescope: false, new ContractComet("Comet A", "short"));
-        f.Engine.World = () => world;
-        var offer = Draw(f.Engine.Generator, f.State.Contracts!, world, ContractTypes.CometSample, 20).First();
-        Assert.Equal("Comet A", offer.Parameters.Single().CometName);
-        Active(f, offer);
-        var id = CometRules.SampleExperimentId("short");
-        f.Engine.OnScience("Sun", null, 10.0, "cometSample_short@SunSpace", id, 0.0, "Comet B");
+        var shortId = CometRules.SampleExperimentId("short");
+        f.Engine.OnScience("Sun", null, 11.5, "cometSample_short@SunSpace", shortId, 0.0, "Comet B");
         Assert.Equal(ContractState.Active, offer.State);
-        f.Engine.OnScience("Sun", null, 11.0, "cometSample_short@SunSpace", id, 0.0, "Comet A");
+        f.Engine.OnScience("Sun", null, 12.0, "cometSample_short@SunSpace", shortId);
         Assert.Equal(ContractState.Completed, offer.State);
     }
 

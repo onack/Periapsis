@@ -71,7 +71,7 @@ public sealed class ScanBigMapTests
     }
 
     [Fact]
-    public void SignatureChangesWhenACellIsCoveredAndNotOtherwise()
+    public void SignatureChangesWhenACellIsCoveredAndNotOtherwise_for_biome_and_for_the_imager()
     {
         var store = new ScanCoverageStore();
         var a = ScanMapCoverage.Signature(store, "Test");
@@ -80,6 +80,12 @@ public sealed class ScanBigMapTests
         store.Mark("Test", ScanBits.Biome, 5, 5);
         Assert.NotEqual(a, b);
         Assert.Equal(b, ScanMapCoverage.Signature(store, "Test"));
+
+        // Imager coverage changes the rebuild signature too.
+        var imaged = new ScanCoverageStore();
+        var before = ScanMapCoverage.Signature(imaged, "Test");
+        imaged.Mark("Test", ScanBits.VisualHiRes, 3, 4);
+        Assert.True(ScanMapCoverage.Signature(imaged, "Test") > before);
     }
 
     [Fact]
@@ -136,12 +142,6 @@ public sealed class ScanBigMapTests
     }
 
     [Fact]
-    public void ImagerBitIsTheDataLayersVisualHiRes()
-    {
-        Assert.Equal(Periapsis.Data.Parts.Modules.ScanTypes.VisualHiRes, ScanBits.VisualHiRes);
-    }
-
-    [Fact]
     public void ImagerLayerIsOneFlatColourOnItsCoveredCellsOnly()
     {
         // Plan 1699: coverage only, never a picture of the ground. One cell is two by two pixels.
@@ -159,14 +159,5 @@ public sealed class ScanBigMapTests
                 Assert.Equal(ScanMapPalette.Unscanned, colour);
         }
         Assert.Equal(4, lit);
-    }
-
-    [Fact]
-    public void ImagerCoverageChangesTheRebuildSignature()
-    {
-        var store = new ScanCoverageStore();
-        var before = ScanMapCoverage.Signature(store, "Test");
-        store.Mark("Test", ScanBits.VisualHiRes, 3, 4);
-        Assert.True(ScanMapCoverage.Signature(store, "Test") > before);
     }
 }

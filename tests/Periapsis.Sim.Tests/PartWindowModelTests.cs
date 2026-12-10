@@ -16,7 +16,7 @@ namespace Periapsis.Sim.Tests;
 public class PartWindowModelTests
 {
     [Fact]
-    public void Texts_by_hand()
+    public void Texts_by_hand_for_resources_sun_converter_drill_and_power_line_rates()
     {
         Assert.Equal("LiquidFuel: 180.0 / 360.0  (50%)", PartWindowModel.ResourceText("LiquidFuel", 180, 360));
         Assert.Equal("Oxidizer: 0.0 / 0.0  (0%)", PartWindowModel.ResourceText("Oxidizer", 0, 0));
@@ -28,11 +28,7 @@ public class PartWindowModelTests
         Assert.Equal("Engine: 100 / 215 kN [active]", PartWindowModel.EngineText(new PartEngineInfo(215000, 100000, true, false)));
         Assert.Equal("Engine: 0 / 215 kN [flamed out]", PartWindowModel.EngineText(new PartEngineInfo(215000, 0, false, true)));
         Assert.Equal("Engine: 10 / 20 kN [active], 1.50 EC/s", PartWindowModel.EngineText(new PartEngineInfo(20000, 10000, true, false, 1.5)));
-    }
 
-    [Fact]
-    public void Sun_converter_and_drill_texts_by_hand()
-    {
         Assert.Equal("Sun: 0% (retracted)", PartWindowModel.SunText(new SolarPanelExposure(0, true, null, false)));
         Assert.Equal("Sun: eclipsed by the home body", PartWindowModel.SunText(new SolarPanelExposure(0, false, 5, false)));
         Assert.Equal("Sun: 0% (facing away)", PartWindowModel.SunText(new SolarPanelExposure(0, false, null, true)));
@@ -43,18 +39,14 @@ public class PartWindowModelTests
             PartWindowModel.DrillText(new DrillStatus(true, false, true, 0.125, 0, 0, 0)));
         Assert.Equal("Hibernation: asleep, 0.01 EC/s, in warp: on",
             PartWindowModel.HibernationText(new HibernationStatus(true, true, true, 1.0, 0.005)));
-    }
 
-    [Fact]
-    public void Alternator_and_power_line_rates_show_two_decimals_plan543()
-    {
         Assert.Equal("Alternator: makes 8.33 EC/s", PartWindowModel.PowerLineText(new PartPowerLine("Alternator", 8.3333333, false, "")));
         Assert.Equal("Command: draws 0.05 EC/s (hibernating)", PartWindowModel.PowerLineText(new PartPowerLine("Command", 0.0499, true, "hibernating")));
         Assert.Equal("Engine: 10 / 20 kN [active], 8.33 EC/s", PartWindowModel.EngineText(new PartEngineInfo(20000, 10000, true, false, 8.3333333)));
     }
 
     [Fact]
-    public void Deploy_label_by_hand()
+    public void Deploy_label_by_hand_and_button_texts_name_the_reason_when_disabled()
     {
         Assert.Equal("Deploy panel", PartWindowModel.DeployLabel(new DeployState(DeployPhase.Retracted, 0), "Deploy panel"));
         Assert.Equal("Retract panel (extending 40%)", PartWindowModel.DeployLabel(new DeployState(DeployPhase.Extending, 0.4), "Retract panel"));
@@ -63,11 +55,7 @@ public class PartWindowModelTests
         Assert.Equal("Extended", PartWindowModel.DeployLabel(new DeployState(DeployPhase.Extended, 1.0), null));
         Assert.Equal("extending 60%", PartWindowModel.DeployLabel(new DeployState(DeployPhase.Extending, 0.6), null));
         Assert.Equal("Unknown", PartWindowModel.DeployLabel(null, null));
-    }
 
-    [Fact]
-    public void Button_texts_name_the_reason_when_disabled()
-    {
         // Plan 539: a refused action keeps its label; the reason is the tooltip.
         Assert.Equal("Cut parachute", new PartWindowActionRow("ParachuteCut", "Cut parachute", false, "not deployed").Text);
         Assert.Equal("Activate engine", new PartWindowActionRow("ActivatePart", "Activate engine", true, null).Text);
@@ -122,7 +110,7 @@ public class PartWindowModelTests
         if (!File.Exists(craft)) return null;
         var boot = FlightSessionBootstrap.Create(new FlightSessionRequest
         {
-            InstallRoot = corpus, CraftPath = craft, BodyId = FlightSessionBootstrap.HomeBodyId, SpawnOnPad = true,
+            InstallRoot = corpus, Data = Periapsis.Sim.Tests.SharedElevation.Data(corpus), ElevationCatalog = Periapsis.Sim.Tests.SharedElevation.Get(corpus), CraftPath = craft, BodyId = FlightSessionBootstrap.HomeBodyId, SpawnOnPad = true,
         });
         var session = boot.Session;
         foreach (var part in session.World.Vessels[DemoFreePlaySession.PrimaryVesselIndex].AssemblyParts!)
@@ -134,6 +122,7 @@ public class PartWindowModelTests
         return null;
     }
 
+    [Trait("Tier", "Install")]
     [Fact]
     public void Engine_window_has_the_thrust_slider_and_one_activate_button()
     {
@@ -179,6 +168,7 @@ public class PartWindowModelTests
         Assert.Null(model.Thrust);
     }
 
+    [Trait("Tier", "Install")]
     [Fact]
     public void Decoupler_window_lists_stage_and_decouple()
     {

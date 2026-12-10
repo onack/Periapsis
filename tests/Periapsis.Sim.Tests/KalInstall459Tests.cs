@@ -136,7 +136,7 @@ public class KalInstall459Tests
 
     private static DemoFreePlaySession Fly(string craftPath)
     {
-        var request = new FlightSessionRequest { InstallRoot = Root!, ElevationCatalog = Plane355.SharedElevation.Value, CraftPath = craftPath, SpawnOnPad = true, AltitudeMetres = 5_000 };
+        var request = new FlightSessionRequest { InstallRoot = Root!, Data = Periapsis.Sim.Tests.SharedElevation.Data(Root!), ElevationCatalog = Plane355.SharedElevation.Value, CraftPath = craftPath, SpawnOnPad = true, AltitudeMetres = 5_000 };
         var s = FlightSessionBootstrap.Create(request).Session;
         for (var i = 0; i < 10; i++)
             s.Step(1.0 / 60);

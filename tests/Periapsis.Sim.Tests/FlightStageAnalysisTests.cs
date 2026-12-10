@@ -272,25 +272,14 @@ PART
         _out.WriteLine($"Expected: {expected:F1}, Actual: {engineRow.DeltaVMetresPerSecond:F1}");
         Assert.True(System.Math.Abs(engineRow.DeltaVMetresPerSecond - expected) < 5.0,
             $"Δv should match rocket equation within 5 m/s. Expected {expected:F1}, got {engineRow.DeltaVMetresPerSecond:F1}");
-    }
 
-    [Fact]
-    public void Flight_analysis_engine_with_no_tank_gives_zero_dv()
-    {
-        var (parts, inventory, activated, decNames, catalogue, densities) = BuildTwoStageCraft();
-
-        // Empty the tanks
+        // Empty tanks: the engine stage has no delta-v.
         var emptyTanks = new List<ResourceTank>();
         foreach (var t in inventory.Tanks)
             emptyTanks.Add(t.WithAmount(0));
         var emptyInv = new ResourceInventory(inventory.DryMassKg, emptyTanks, inventory.CurrentStage);
-
-        var result = FlightStageAnalysis.Analyse(
-            parts, emptyInv, activated, currentStage: 1,
-            catalogue, decNames, densities);
-
-        var engineRow = result.Rows.FirstOrDefault(r => r.Stage == 1);
-        Assert.Equal(0, engineRow.DeltaVMetresPerSecond);
+        var empty = FlightStageAnalysis.Analyse(parts, emptyInv, activated, currentStage: 1, catalogue, decNames, densities);
+        Assert.Equal(0, empty.Rows.FirstOrDefault(r => r.Stage == 1).DeltaVMetresPerSecond);
     }
 
     [Fact]

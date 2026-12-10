@@ -80,6 +80,9 @@ public class TechTree407Tests
     [Fact]
     public void Parses_nodes_positions_parents_and_drops_a_link_to_a_missing_node()
     {
+        // Plan 2218 merge: a part's tech node and costs (was A_part_reads_its_tech_node_cost_and_entry_cost) run here.
+        A_part_reads_its_tech_node_cost_and_entry_cost();
+
         var tree = TechTreeCatalogue.FromText(Sample);
         Assert.Equal(3, tree.All.Count);
         var start = tree.Find("start")!;
@@ -101,8 +104,7 @@ public class TechTree407Tests
         Assert.Equal(new[] { "b" }, tree.Leaves.Select(n => n.Id).ToArray());
     }
 
-    [Fact]
-    public void A_part_reads_its_tech_node_cost_and_entry_cost()
+    private static void A_part_reads_its_tech_node_cost_and_entry_cost()
     {
         var part = PartDefinition.Parse("PART\n{\n name = p1\n TechRequired = basicRocketry\n cost = 150\n entryCost = 600\n}\n");
         Assert.Equal("basicRocketry", part.TechRequired);
@@ -164,11 +166,11 @@ public class TechTree407Tests
                 }
         }
         Assert.Equal(63, reach.Count);
+        // Plan 2218 merge: the part-to-node census runs after the tree census.
+        Install_every_parts_tech_required_resolves_or_is_the_unresearchable_marker();
     }
 
-    [Trait("Tier", "Install")]
-    [InstallFact]
-    public void Install_every_parts_tech_required_resolves_or_is_the_unresearchable_marker()
+    private void Install_every_parts_tech_required_resolves_or_is_the_unresearchable_marker()
     {
         var root = KspCorpus.InstallRootRequired;
         var tree = TechTreeCatalogue.FromInstall(root);

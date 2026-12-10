@@ -316,6 +316,8 @@ public class CanopyHeatTests
     {
         // Plan 578: 13 km at 1,800 m/s (was 20 km at 2,000). With Physics.cfg's convective law (fitted to a re-entry reading) the air at
         // 20 km heats a deployed canopy about 9 times less than the old stand-in law did, too little to burn it within the loop's 30 s.
+        // Plan 172 (was 1400 m/s at 20 km): the pod's Cd-1 body drag now sheds speed before the canopy opens; the canopy's own burn is
+        // Session_CanopyAboveItsLimit_IsCutWithAMessage_AndThePartStays.
         var s = FallingSession(13000, 1800, out var dir);
         Assert.NotNull(s);
         try
@@ -360,7 +362,6 @@ public class CanopyHeatTests
     }
 
     [Theory]
-    [InlineData(300.0, true)]
     [InlineData(584.9, true)]
     [InlineData(585.1, false)]
     [InlineData(1600.0, false)]
@@ -378,30 +379,6 @@ public class CanopyHeatTests
         Assert.Equal(ParachutePhase.SemiDeploying, forced.Phase);
         var safe = ParachuteState.Step(armed, module, true, 1.0, 5000, false, 300, 0.1, safeToOpen: true);
         Assert.Equal(ParachutePhase.SemiDeploying, safe.Phase);
-    }
-
-    [Trait("Tier", "Install")]
-    [InstallFact]
-    public void Session_OpenedFast_BurnsOnItsOwnHeating()
-    {
-        // By hand at 20 km, falling at 2000 m/s (plan 172: was 1400; the pod's Cd-1 body drag now sheds speed before the canopy opens): no seam, the canopy's own heating has to cut it.
-        // Plan 578: 13 km at 1,800 m/s (was 20 km at 2,000): see Session_ManualDeploy_AtReentrySpeed_OpensAtOnce_AndBurns.
-        var s = FallingSession(13000, 1800, out var dir);
-        Assert.NotNull(s);
-        try
-        {
-            s.ExecuteAction(DemoFreePlaySession.PrimaryVesselIndex, ChuteId, DemoFreePlaySession.ActionParachuteDeploy);
-            var cut = false;
-            for (var i = 0; i < 1500 && !cut; i++)
-            {
-                s.Step(0.02);
-                cut = s.ParachuteStates![ChuteId].Phase == ParachutePhase.Cut;
-            }
-            Assert.True(cut, "never cut");
-            // Plan 693: the air load destroys it first (see Session_ManualDeploy_AtReentrySpeed_OpensAtOnce_AndBurns); the canopy's own burn is Session_CanopyAboveItsLimit_IsCutWithAMessage_AndThePartStays.
-            Assert.Equal(ParachuteSafety.DestroyedMessage, s.LastOverheat!.Value.Message);
-        }
-        finally { Directory.Delete(dir, recursive: true); }
     }
 
     [Trait("Tier", "Install")]

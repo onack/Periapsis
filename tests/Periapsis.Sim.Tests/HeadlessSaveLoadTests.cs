@@ -160,7 +160,7 @@ public class HeadlessSaveLoadTests
     }
 
     [Fact]
-    public void Load_plus_physics_throws()
+    public void Load_plus_physics_or_craft_throws()
     {
         var dir = Path.Combine(TestTemp.Root, "periapsis-lp-" + Guid.NewGuid().ToString("N"));
         var path = Path.Combine(dir, "x.cfg");
@@ -176,23 +176,6 @@ public class HeadlessSaveLoadTests
                     loadPath: path,
                     physicsMode: true,
                     burnSeconds: 0));
-        }
-        finally
-        {
-            try { Directory.Delete(dir, recursive: true); } catch { /* ignore */ }
-        }
-    }
-
-    [Fact]
-    public void Load_plus_craft_throws()
-    {
-        var dir = Path.Combine(TestTemp.Root, "periapsis-lc-" + Guid.NewGuid().ToString("N"));
-        var path = Path.Combine(dir, "x.cfg");
-        try
-        {
-            HeadlessSession.Create(
-                bodiesConfigText: InlineBodies,
-                preferDemoCraft: false).SaveFlightState(path);
             Assert.Throws<InvalidOperationException>(() =>
                 HeadlessSession.Create(
                     bodiesConfigText: InlineBodies,

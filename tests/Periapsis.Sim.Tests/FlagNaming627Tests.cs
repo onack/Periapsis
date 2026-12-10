@@ -37,6 +37,10 @@ public class FlagNaming627Tests
         Assert.Equal("Second Name", renamed.Vessel.Name);
         Assert.Equal("New words", renamed.PlaqueText);
         Assert.Equal(VesselKind.Flag, renamed.Kind);
+        // Every vessel can be renamed, but only a craft has a type to choose.
+        Assert.Null(session.RenameVesselTo(index, "Pole Two"));
+        Assert.Equal("Pole Two", session.World.Vessels[index].Vessel.Name);
+        Assert.NotNull(session.SetVesselTypeTo(index, "Probe"));
     }
 
     [Fact]
@@ -72,14 +76,4 @@ public class FlagNaming627Tests
         Assert.Equal("Flag 1", session.World.Vessels[session.VesselCount - 1].Vessel.Name);
     }
 
-    [Fact]
-    public void EveryVesselCanBeRenamed_ButOnlyACraftHasATypeToChoose()
-    {
-        var session = OutsideOnTheGround();
-        Assert.Null(session.PlantFlag("Pole"));
-        var index = session.VesselCount - 1;
-        Assert.Null(session.RenameVesselTo(index, "Pole Two"));
-        Assert.Equal("Pole Two", session.World.Vessels[index].Vessel.Name);
-        Assert.NotNull(session.SetVesselTypeTo(index, "Probe"));
-    }
 }

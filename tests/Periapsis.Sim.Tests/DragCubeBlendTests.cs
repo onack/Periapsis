@@ -73,14 +73,11 @@ public class DragCubeBlendTests
         Assert.Equal(1 + 0.25 * (5 - 1), opening.Faces[0].Area, 12);
         var deploying = DragCubeBlend.ForParachuteState(new ParachuteState(ParachutePhase.Deploying, 0.5), cubes)!;
         Assert.Equal((5 + 200) / 2.0, deploying.Faces[0].Area, 12);
-    }
 
-    [Fact]
-    public void Missing_label_returns_null_so_the_sampler_falls_back()
-    {
-        var cubes = new PartDragCubes("x/y", new[] { Cube("Default", 1, 0.5, 0.5, 0, 1) });
-        Assert.Null(DragCubeBlend.ForParachuteState(new ParachuteState(ParachutePhase.Deployed, 1), cubes));
-        Assert.Null(DragCubeBlend.ForParachuteState(new ParachuteState(ParachutePhase.Deploying, 0.5), cubes));
+        // A missing label returns null, so the sampler falls back.
+        var missing = new PartDragCubes("x/y", new[] { Cube("Default", 1, 0.5, 0.5, 0, 1) });
+        Assert.Null(DragCubeBlend.ForParachuteState(new ParachuteState(ParachutePhase.Deployed, 1), missing));
+        Assert.Null(DragCubeBlend.ForParachuteState(new ParachuteState(ParachutePhase.Deploying, 0.5), missing));
     }
 
     /// <summary>

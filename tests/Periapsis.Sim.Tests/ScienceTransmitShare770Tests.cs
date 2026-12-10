@@ -25,8 +25,14 @@ public class ScienceTransmitShare770Tests
         new(kind, 100.0, "Vessel", "part", Subject, "thermo", "Body", ScienceSituation.Landed, 5, 0.0, factor);
 
     [Fact]
-    public void A_half_scalar_experiment_pays_its_half_once_and_nothing_the_second_time()
+    public void A_half_scalar_experiment_pays_its_half_once_and_nothing_the_second_time_and_a_full_scalar_pays_everything_once()
     {
+        var full = Ledger();
+        full.Record(Event(ScienceEventKind.Transmitted, 1.0));
+        Assert.Equal(5.0, full.Balance, 9);
+        full.Record(Event(ScienceEventKind.Transmitted, 1.0));
+        Assert.Equal(5.0, full.Balance, 9);
+
         var ledger = Ledger();
         Assert.Equal(2.5, ledger.Preview(ScienceEventKind.Transmitted, "thermo", "Body", ScienceSituation.Landed, Subject, 5, 0.5), 9);
         ledger.Record(Event(ScienceEventKind.Transmitted, 0.5));
@@ -36,16 +42,6 @@ public class ScienceTransmitShare770Tests
         for (var i = 0; i < 5; i++)
             ledger.Record(Event(ScienceEventKind.Transmitted, 0.5));
         Assert.Equal(2.5, ledger.Balance, 9);
-    }
-
-    [Fact]
-    public void A_full_scalar_experiment_pays_everything_once_and_nothing_after()
-    {
-        var ledger = Ledger();
-        ledger.Record(Event(ScienceEventKind.Transmitted, 1.0));
-        Assert.Equal(5.0, ledger.Balance, 9);
-        ledger.Record(Event(ScienceEventKind.Transmitted, 1.0));
-        Assert.Equal(5.0, ledger.Balance, 9);
     }
 
     [Fact]

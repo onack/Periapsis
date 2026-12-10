@@ -69,34 +69,23 @@ public class RevertRescue743Tests
     }
 
     [Fact]
-    public void A_revert_to_the_building_keeps_the_person_outside()
+    public void A_revert_to_the_building_keeps_the_person_outside_or_in_the_cabin()
     {
-        var (s, rescue, person) = Outside();
-        Launch(s, out var record);
-        s.Step(1.0);
-        s.DiscardFlightForEditor(record);
-        AssertStillThere(s, rescue, person);
-    }
-
-    [Fact]
-    public void A_revert_to_the_building_keeps_the_person_in_the_cabin()
-    {
-        var (s, rescue, person) = Cabin();
-        Launch(s, out var record);
-        s.Step(1.0);
-        s.DiscardFlightForEditor(record);
-        AssertStillThere(s, rescue, person);
-    }
-
-    [Fact]
-    public void A_revert_to_the_building_without_a_launch_snapshot_keeps_them_too()
-    {
-        var (s, rescue, person) = Outside();
-        Launch(s, out var record);
+        foreach (var cabin in new[] { false, true })
+        {
+            var (s, rescue, person) = cabin ? Cabin() : Outside();
+            Launch(s, out var record);
+            s.Step(1.0);
+            s.DiscardFlightForEditor(record);
+            AssertStillThere(s, rescue, person);
+        }
+        // Without a launch snapshot (a flight resumed from a save) they are kept too.
+        var (resumedSession, resumedRescue, resumedPerson) = Outside();
+        Launch(resumedSession, out var resumedRecord);
         var resumed = typeof(DemoFreePlaySession).GetField("_launchStranded", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
-        resumed.SetValue(s, null); // a flight resumed from a save has no launch snapshot
-        s.DiscardFlightForEditor(record);
-        AssertStillThere(s, rescue, person);
+        resumed.SetValue(resumedSession, null);
+        resumedSession.DiscardFlightForEditor(resumedRecord);
+        AssertStillThere(resumedSession, resumedRescue, resumedPerson);
     }
 
     [Fact]

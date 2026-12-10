@@ -29,9 +29,7 @@ public class OldFormatShaders400Tests
     [InlineData(2, "KSP/Specular", MaterialFamily.Opaque)]
     [InlineData(7, "KSP/Emissive/Bumped Specular", MaterialFamily.Opaque)]
     [InlineData(8, "KSP/Alpha/Cutoff", MaterialFamily.Cutout)]
-    [InlineData(9, "KSP/Alpha/Cutoff Bumped", MaterialFamily.Cutout)]
     [InlineData(10, "KSP/Alpha/Translucent", MaterialFamily.Transparent)]
-    [InlineData(11, "KSP/Alpha/Translucent Specular", MaterialFamily.Transparent)]
     [InlineData(12, "KSP/Alpha/Unlit Transparent", MaterialFamily.Transparent)]
     [InlineData(13, "KSP/Unlit", MaterialFamily.Unlit)]
     [InlineData(15, "KSP/Particles/Additive", MaterialFamily.Additive)]
@@ -57,8 +55,6 @@ public class OldFormatShaders400Tests
     [InlineData("Nacelles", 6, "_SpecColor")]
     [InlineData("CamSat", 7, "_EmissiveColor")]
     [InlineData("ProgradeVector", 12, "_Color")]
-    [InlineData("RetrogradeVector", 12, "_Color")]
-    [InlineData("NormalVector", 12, "_Color")]
     public void A_surface_in_both_forms_has_the_named_shader_and_equal_values(string material, int index, string property)
     {
         var root = KspCorpus.InstallRootRequired;

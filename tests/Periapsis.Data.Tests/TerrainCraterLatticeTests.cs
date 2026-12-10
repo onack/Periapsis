@@ -53,6 +53,9 @@ public class TerrainCraterLatticeTests
     [Fact]
     public void A_crater_is_cut_off_at_its_cell_face_without_the_fade_and_is_not_with_it()
     {
+        // Plan 2218 merge: the fade-along-a-line report (was The_fade_changes_the_ground_along_a_line_near_the_reported_place) runs here.
+        The_fade_changes_the_ground_along_a_line_near_the_reported_place();
+
         var before = WorstAtFaces(edgeFade: false);
         var after = WorstAtFaces(edgeFade: true);
         _out.WriteLine($"without the fade: worst effect at a face {before.Worst:F4} ({before.Faces} probes); with it: {after.Worst:F6} ({after.Faces} probes)");
@@ -61,8 +64,7 @@ public class TerrainCraterLatticeTests
     }
 
     /// <summary>Where the fade changes the ground the most near the reported place (the moon's radius 200 km, the sun 20 degrees up in the east): the seam the owner saw is one of these lines.</summary>
-    [Fact]
-    public void The_fade_changes_the_ground_along_a_line_near_the_reported_place()
+    private void The_fade_changes_the_ground_along_a_line_near_the_reported_place()
     {
         const double radius = 200_000.0;
         var lat0 = -0.447 * Math.PI / 180.0;

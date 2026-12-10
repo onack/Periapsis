@@ -24,6 +24,11 @@ public class Plume518Tests
         Assert.True(ExhaustRules.TryMeasureBellExit(bell, 0.335, out var offset, out var radius));
         Assert.True(System.Math.Abs(radius - 0.5) < 1e-9, "radius " + radius);
         Assert.True(System.Math.Abs(offset) < 1e-9);
+
+        // Plan 694: the rim is the last four centimetres of the mouth, not a lug behind it (the 10 cm window read the lug): Mainsail v2's nozzle mesh.
+        var offsetBell = new List<(double, double)> { (1.2, 0.84), (1.18, 0.85), (1.14, 1.1), (1.05, 1.109), (0.9, 0.7), (0.4, 0.6) };
+        Assert.True(ExhaustRules.TryMeasureBellExit(offsetBell, 0.8, out var rimOffset, out var rim));
+        Assert.True(System.Math.Abs(rimOffset - 1.2) < 1e-9 && System.Math.Abs(rim - 0.85) < 1e-9, $"{rimOffset} {rim}");
     }
 
     [Fact]
@@ -41,15 +46,6 @@ public class Plume518Tests
         Assert.True(System.Math.Abs(rodOffset - -0.2) < 1e-9 && System.Math.Abs(rodRadius - 0.4) < 1e-9, $"{rodOffset} {rodRadius}");
         // A body that ends further than 0.7 m above the transform is not taken (the plume keeps the transform).
         Assert.False(ExhaustRules.TryMeasureBellExit(new List<(double, double)> { (-0.8, 0.4), (-1.2, 0.4) }, 0.5, out _, out _));
-    }
-
-    [Fact]
-    public void Plan694_the_rim_is_the_last_four_centimetres_not_a_lug_behind_the_mouth()
-    {
-        // The Mainsail v2's nozzle mesh: a mouth of 0.85 m at the end and a lug of 1.109 m 6 to 25 cm behind it (the 10 cm window read the lug).
-        var offsetBell = new List<(double, double)> { (1.2, 0.84), (1.18, 0.85), (1.14, 1.1), (1.05, 1.109), (0.9, 0.7), (0.4, 0.6) };
-        Assert.True(ExhaustRules.TryMeasureBellExit(offsetBell, 0.8, out var offset, out var rim));
-        Assert.True(System.Math.Abs(offset - 1.2) < 1e-9 && System.Math.Abs(rim - 0.85) < 1e-9, $"{offset} {rim}");
     }
 
     [Trait("Tier", "Install")]

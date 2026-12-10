@@ -34,7 +34,7 @@ public sealed class NearFutureCapacitorTests : IDisposable
         File.WriteAllText(craft, "ship = NF Test\nversion = periapsis-test\ntype = VAB\n\n"
             + "PART\n{\n\tpart = mk1pod.v2_100\n\tpos = 0,0,0\n\trot = 0,0,0,1\n\tlink = " + Part + "_200\n\tattN = bottom," + Part + "_200_0|0|0\n}\n\n"
             + "PART\n{\n\tpart = " + Part + "_200\n\tpos = 0,-0.5,0\n\trot = 0,0,0,1\n\tattN = top,mk1pod.v2_100_0|0|0\n}\n");
-        var data = own ?? (_data ??= BootstrapData.Fresh(root, parallel: false));
+        var data = own ?? (_data ??= InstallData.Read(root));
         var s = FlightSessionBootstrap.Create(new FlightSessionRequest { InstallRoot = root, CraftPath = craft, Data = data, SpawnOnPad = true }).Session!;
         Step(s, 0.1);
         return (s, s.World.Vessels[0].AssemblyParts!.First(p => p.PartName == Part).PartInstanceId);

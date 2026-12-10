@@ -214,7 +214,7 @@ public class ControlSurfaces112M2Tests
     }
 
     [Fact]
-    public void No_airspeed_means_no_authority_and_no_axis_for_any_surface()
+    public void No_airspeed_means_no_authority_no_axis_and_no_surface_motion()
     {
         var (parts, entries) = Tail();
         var surfaces = ControlSurfaces.Find(parts, entries);
@@ -223,6 +223,13 @@ public class ControlSurfaces112M2Tests
         Assert.Equal(0.0, authority.Authority.SqrMagnitude);
         foreach (var sign in authority.Signs)
             Assert.Equal(0.0, sign.SqrMagnitude);
+
+        // Flown: without airspeed the surfaces do not move and make no torque. Not exactly zero over the step (gravity
+        // gives 0.2 m/s and the fin lifts passively at it, measured 1.6e-7 rad/s); the stick makes nothing.
+        var still = Fly(pitchRate: -0.7854, speed: 0, steps: 1);
+        _output.WriteLine($"no airspeed: omega={still.Attitude.AngularVelocity}, deflection={still.Surfaces.DeflectionOf("fin_1")}");
+        Assert.Equal(0.0, still.Surfaces.DeflectionOf("fin_1"), 9);
+        Assert.True(still.Attitude.AngularVelocity.Magnitude < 1e-5);
     }
 
     [Fact]
@@ -362,13 +369,10 @@ public class ControlSurfaces112M2Tests
         Assert.Equal(0.0, off.SurfaceCommand.X);
         Assert.Equal(-400.0 / 2000.0, on.SurfaceCommand.X, 6); // the shortfall over the authority
         Assert.Equal(-400.0, on.SurfaceTorque.X, 6);
-    }
 
-    [Fact]
-    public void Without_authority_the_law_is_unchanged()
-    {
-        var controls = new FlightControls(0, Quat.Identity, PitchRate: -0.5, YawRate: 0.2);
-        var plain = Law(controls, new Vec3(0.05, 0, 0), default, assist: true, wheel: 5000);
+        // Without authority the law is unchanged: no surface command and no surface torque.
+        var plainControls = new FlightControls(0, Quat.Identity, PitchRate: -0.5, YawRate: 0.2);
+        var plain = Law(plainControls, new Vec3(0.05, 0, 0), default, assist: true, wheel: 5000);
         Assert.Equal(0.0, plain.SurfaceCommand.SqrMagnitude);
         Assert.Equal(0.0, plain.SurfaceTorque.SqrMagnitude);
     }
@@ -462,17 +466,6 @@ public class ControlSurfaces112M2Tests
         // Without the surface state the same stick barely turns the craft: the fin still lifts passively at the 1 degree angle of
         // attack gravity gives it, but nothing answers the stick.
         Assert.True(System.Math.Abs(none.Attitude.AngularVelocity.X) < 0.1 * System.Math.Abs(up.Attitude.AngularVelocity.X));
-    }
-
-    [Fact]
-    public void Without_airspeed_the_surfaces_do_not_move_and_make_no_torque()
-    {
-        var still = Fly(pitchRate: -0.7854, speed: 0, steps: 1);
-        _output.WriteLine($"no airspeed: omega={still.Attitude.AngularVelocity}, deflection={still.Surfaces.DeflectionOf("fin_1")}");
-        Assert.Equal(0.0, still.Surfaces.DeflectionOf("fin_1"), 9);
-        // Not exactly zero: over the step gravity gives the vessel a 0.2 m/s of airspeed and the fin lifts passively at it
-        // (measured 1.6e-7 rad/s). The stick makes nothing.
-        Assert.True(still.Attitude.AngularVelocity.Magnitude < 1e-5);
     }
 
     [Fact]

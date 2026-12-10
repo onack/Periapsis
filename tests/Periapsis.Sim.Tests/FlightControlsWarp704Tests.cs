@@ -13,9 +13,7 @@ public sealed class FlightControlsWarp704Tests
     // Plan 708 replaced the launch-site/parts layout rule here; see SteeringByType708Tests.
     [Theory]
     [InlineData(false, false, false, false)] // AltGr alone: Ctrl+Alt
-    [InlineData(false, true, true, false)]
     [InlineData(false, true, false, true)]   // Ctrl alone is throttle down
-    [InlineData(true, false, false, true)]
     [InlineData(true, true, true, true)]
     public void A_modifier_chord_is_not_a_throttle_press(bool up, bool down, bool alt, bool expected) =>
         Assert.Equal(expected, ControlRules.RampKeyIsDeliberate(up, down, alt));

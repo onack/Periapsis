@@ -10,7 +10,7 @@ namespace Periapsis.Sim.Tests;
 public sealed class HubFacilityRulesTests
 {
     [Fact]
-    public void Pad_OpensThePickerForVabCraftOnThePad_WhateverIsInTheWorld()
+    public void Pad_Runway_and_assembly_buildings_open_their_craft_picker_or_editor_whatever_is_in_the_world()
     {
         // Plan 1608: with vessels in orbit a pad click once resumed the flight (a random vessel); it always lists the craft now.
         foreach (var vessel in new[] { false, true })
@@ -19,24 +19,13 @@ public sealed class HubFacilityRulesTests
             Assert.Equal(HubClickKind.OpenCraftPicker, click.Kind);
             Assert.Equal(CraftFacility.Vab, click.Facility);
             Assert.Equal(SpawnSite.Pad, click.Site);
-        }
-    }
 
-    [Fact]
-    public void Runway_OpensThePickerForHangarCraftOnTheRunway_WhateverIsInTheWorld()
-    {
-        foreach (var vessel in new[] { false, true })
-        {
-            var click = HubFacilityRules.Resolve("Runway", vessel);
-            Assert.Equal(HubClickKind.OpenCraftPicker, click.Kind);
-            Assert.Equal(CraftFacility.Sph, click.Facility);
-            Assert.Equal(SpawnSite.Runway, click.Site);
+            var runway = HubFacilityRules.Resolve("Runway", vessel);
+            Assert.Equal(HubClickKind.OpenCraftPicker, runway.Kind);
+            Assert.Equal(CraftFacility.Sph, runway.Facility);
+            Assert.Equal(SpawnSite.Runway, runway.Site);
         }
-    }
 
-    [Fact]
-    public void Assembly_Buildings_OpenTheirEditor()
-    {
         Assert.Equal(CraftFacility.Vab, HubFacilityRules.Resolve("VehicleAssemblyBuilding", false).Facility);
         Assert.Equal(CraftFacility.Sph, HubFacilityRules.Resolve("SpaceplaneHangar", false).Facility);
         Assert.Equal(HubClickKind.OpenVesselEditor, HubFacilityRules.Resolve("SpaceplaneHangar", false).Kind);

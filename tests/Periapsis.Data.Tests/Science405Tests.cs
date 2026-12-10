@@ -76,8 +76,11 @@ public class Science405Tests
     private static PartDefinition Definition() => PartCatalogue.FromText(Part).Parts[0];
 
     [Fact]
-    public void The_sample_modules_read_every_key_they_state()
+    public void The_sample_modules_read_every_key_they_state_and_a_plain_part_reads_none()
     {
+        // Plan 2218 merge: a part with no modules (was A_part_without_the_modules_reads_none) is checked here too.
+        A_part_without_the_modules_reads_none();
+
         var def = Definition();
         var container = Assert.Single(ScienceStorageModules.ReadContainers(def));
         Assert.True(container.EvaOnlyStorage);
@@ -108,8 +111,7 @@ public class Science405Tests
         Assert.True(experiment.Resettable && experiment.ResettableOnEva); // absent keys read as true
     }
 
-    [Fact]
-    public void A_part_without_the_modules_reads_none()
+    private static void A_part_without_the_modules_reads_none()
     {
         var def = PartCatalogue.FromText("PART\n{\n name = plain\n}\n").Parts[0];
         Assert.Empty(ScienceStorageModules.ReadContainers(def));

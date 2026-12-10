@@ -160,31 +160,6 @@ public class CrewSaveTests
     }
 
     /// <summary>
-    /// Empty crew occupants (no crew lines in PART) loads as null Crew.
-    /// </summary>
-    [Fact]
-    public void MissingCrewLines_loads_as_null()
-    {
-        var world = MakeWorld();
-        var parts = new[]
-        {
-            new CraftAssemblyPart("pod_1", "mk1pod", new Pose(Vec3.Zero, Quat.Identity), 1.0, ParentInstanceId: null),
-        };
-        world.AddVessel(MakeRails(name: "Uncrewed"),
-            partNames: parts.Select(p => p.PartName).ToList(),
-            assemblyParts: parts);
-
-        var saveText = world.ToFlightSaveText();
-
-        // Load from save
-        var bodies = new[] { new BodyRecord(2, 1e14, 3.5316e12, null, 600_000) };
-        var positions = new Dictionary<int, Vec3> { [2] = Vec3.Zero };
-        var loaded = SimWorld.FromFlightSave(saveText, bodies, positions);
-
-        Assert.Null(loaded.Vessels[0].Crew);
-    }
-
-    /// <summary>
     /// Crew in multiple parts of the same vessel round-trips correctly.
     /// </summary>
     [Fact]

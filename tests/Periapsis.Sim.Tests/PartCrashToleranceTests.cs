@@ -31,24 +31,18 @@ public class PartCrashToleranceTests
     }
 
     [Fact]
-    public void Missing_key_returns_fallback()
+    public void Missing_unparseable_or_null_definition_returns_fallback()
     {
-        var def = PartDefinition.Parse("""
+        var missing = PartDefinition.Parse("""
             PART
             {
                 name = testPod
                 mass = 0.8
             }
             """);
+        Assert.Equal(PartCrashTolerance.FallbackMetresPerSecond, PartCrashTolerance.Read(missing));
 
-        var tolerance = PartCrashTolerance.Read(def);
-        Assert.Equal(PartCrashTolerance.FallbackMetresPerSecond, tolerance);
-    }
-
-    [Fact]
-    public void Unparseable_key_returns_fallback()
-    {
-        var def = PartDefinition.Parse("""
+        var unparseable = PartDefinition.Parse("""
             PART
             {
                 name = testPod
@@ -56,16 +50,9 @@ public class PartCrashToleranceTests
                 crashTolerance = abc
             }
             """);
+        Assert.Equal(PartCrashTolerance.FallbackMetresPerSecond, PartCrashTolerance.Read(unparseable));
 
-        var tolerance = PartCrashTolerance.Read(def);
-        Assert.Equal(PartCrashTolerance.FallbackMetresPerSecond, tolerance);
-    }
-
-    [Fact]
-    public void Null_definition_returns_fallback()
-    {
-        var tolerance = PartCrashTolerance.Read(null!);
-        Assert.Equal(PartCrashTolerance.FallbackMetresPerSecond, tolerance);
+        Assert.Equal(PartCrashTolerance.FallbackMetresPerSecond, PartCrashTolerance.Read(null!));
     }
 
     [Trait("Tier", "Install")]

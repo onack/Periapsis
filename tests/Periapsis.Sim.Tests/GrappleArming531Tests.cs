@@ -63,11 +63,8 @@ public class GrappleArming531Tests
         Assert.False(AnimateGenericDeploy.IsArmed(AnimateGenericDeploy.StateForAnimTime(0.0, toggleable: true)));
         Assert.True(AnimateGenericDeploy.IsArmed(AnimateGenericDeploy.StateForAnimTime(1.0, toggleable: true)));
         Assert.False(AnimateGenericDeploy.IsArmed(new DeployState(DeployPhase.Extending, 0.4))); // still arming
-    }
 
-    [Fact]
-    public void The_armed_state_is_saved_as_the_animation_time_and_read_back()
-    {
+        // The armed state is saved as the animation time and read back still armed.
         var armed = AnimateGenericDeploy.StateForAnimTime(1.0, toggleable: true);
         var back = AnimateGenericDeploy.StateForAnimTime(AnimateGenericDeploy.AnimTimeOf(armed), toggleable: true);
         Assert.True(AnimateGenericDeploy.IsArmed(back));

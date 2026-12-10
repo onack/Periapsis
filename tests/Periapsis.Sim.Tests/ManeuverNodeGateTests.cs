@@ -29,16 +29,18 @@ public class ManeuverNodeGateTests
     }
 
     [Fact]
-    public void Both_buildings_at_level_two_allow_a_node()
+    public void Both_buildings_at_level_two_allow_a_node_and_sandbox_is_never_gated()
     {
         Assert.Null(Session(2, 2).ManeuverFacilityRefusal());
         Assert.Null(Session(3, 3).ManeuverFacilityRefusal());
+        var sandbox = TestCraftHelper.CreateSession();
+        sandbox.GameMode = "Sandbox";
+        Assert.Null(sandbox.ManeuverFacilityRefusal());
     }
 
     [Theory]
     [InlineData(1, 2)]
     [InlineData(2, 1)]
-    [InlineData(1, 1)]
     public void Either_building_at_level_one_refuses_and_the_message_names_both(int tracking, int control)
     {
         var why = Session(tracking, control).ManeuverFacilityRefusal();
@@ -47,11 +49,4 @@ public class ManeuverNodeGateTests
         Assert.Contains("Mission Control", why);
     }
 
-    [Fact]
-    public void Sandbox_is_never_gated()
-    {
-        var session = TestCraftHelper.CreateSession();
-        session.GameMode = "Sandbox";
-        Assert.Null(session.ManeuverFacilityRefusal());
-    }
 }

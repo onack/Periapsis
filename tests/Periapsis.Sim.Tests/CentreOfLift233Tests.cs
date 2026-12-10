@@ -51,18 +51,7 @@ public class CentreOfLift233Tests
     }
 
     [Fact]
-    public void A_part_without_the_key_is_unchanged()
-    {
-        var velocity = ControlSurfaces112M2Tests.PositiveAoaVelocity(200, 5);
-        var a = Sample(new Vec3(0, 0, -3), Quat.Identity, null, velocity);
-        var b = Sample(new Vec3(0, 0, -3), Quat.Identity, new Dictionary<string, Vec3> { ["other_1"] = new Vec3(1, 1, 1) }, velocity);
-        Assert.Equal(a.NetTorque.X, b.NetTorque.X, 9);
-        Assert.Equal(a.NetTorque.Y, b.NetTorque.Y, 9);
-        Assert.Equal(a.NetTorque.Z, b.NetTorque.Z, 9);
-    }
-
-    [Fact]
-    public void The_key_is_parsed_in_part_axes_and_zero_or_absent_is_null()
+    public void The_key_is_parsed_in_part_axes_zero_or_absent_is_null_and_a_part_without_the_key_is_unchanged()
     {
         static PartDefinition Def(params ConfigElement[] pairs) =>
             new("p", 1.0, "p", "Parts", null, new ConfigNode("PART", pairs));
@@ -70,5 +59,13 @@ public class CentreOfLift233Tests
         Assert.Equal(new Vec3(-1.2, 0.4, 0), v);
         Assert.Null(DragOcclusion.ReadCentreOfLiftOffset(Def(new ConfigPair("CoLOffset", "0, 0, 0"))));
         Assert.Null(DragOcclusion.ReadCentreOfLiftOffset(Def(new ConfigPair("name", "p"))));
+
+        // Merged from A_part_without_the_key_is_unchanged: an offset under another part's name leaves this wing's torque alone.
+        var velocity = ControlSurfaces112M2Tests.PositiveAoaVelocity(200, 5);
+        var a = Sample(new Vec3(0, 0, -3), Quat.Identity, null, velocity);
+        var b = Sample(new Vec3(0, 0, -3), Quat.Identity, new Dictionary<string, Vec3> { ["other_1"] = new Vec3(1, 1, 1) }, velocity);
+        Assert.Equal(a.NetTorque.X, b.NetTorque.X, 9);
+        Assert.Equal(a.NetTorque.Y, b.NetTorque.Y, 9);
+        Assert.Equal(a.NetTorque.Z, b.NetTorque.Z, 9);
     }
 }

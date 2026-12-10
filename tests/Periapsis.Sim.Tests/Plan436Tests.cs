@@ -31,6 +31,12 @@ public sealed class Plan436Tests
         // One 20 ms frame up from zero: a tenth of the plain step.
         Assert.Equal(0.1 * 0.02, Hold(true, true, 0.0, 0.02), 9);
         Assert.Equal(0.02, Hold(true, false, 0.0, 0.02), 9);
+
+        // Full and cut are unchanged by the setting.
+        var max = FlightInputRules.Evaluate(new FlightInputFrame { ThrottleMaxPressed = true, FineLowThrottle = true, PreviousThrottle = 0.2, DeltaTime = 0.02 });
+        var cut = FlightInputRules.Evaluate(new FlightInputFrame { ThrottleCutPressed = true, FineLowThrottle = true, PreviousThrottle = 0.7, DeltaTime = 0.02 });
+        Assert.Equal(1.0, max.Throttle);
+        Assert.Equal(0.0, cut.Throttle);
     }
 
     [Fact]
@@ -47,15 +53,6 @@ public sealed class Plan436Tests
         Assert.Equal(0.0, Hold(false, true, 1.0, 6.0), 9);
         // Down from 10 percent: slow, still above zero half a second later.
         Assert.InRange(Hold(false, true, 0.1, 0.5), 0.02, 0.09);
-    }
-
-    [Fact]
-    public void Full_and_cut_are_unchanged_by_the_setting()
-    {
-        var max = FlightInputRules.Evaluate(new FlightInputFrame { ThrottleMaxPressed = true, FineLowThrottle = true, PreviousThrottle = 0.2, DeltaTime = 0.02 });
-        var cut = FlightInputRules.Evaluate(new FlightInputFrame { ThrottleCutPressed = true, FineLowThrottle = true, PreviousThrottle = 0.7, DeltaTime = 0.02 });
-        Assert.Equal(1.0, max.Throttle);
-        Assert.Equal(0.0, cut.Throttle);
     }
 
     // ---- warp keys: physics warp needs Alt -------------------------------------------------------------------------------------------
@@ -84,11 +81,8 @@ public sealed class Plan436Tests
         // Reset wins; both keys at once cancel.
         Assert.Equal(1.0, FlightInputRules.NextWarp(50.0, true, false, true, false));
         Assert.Equal(7.0, FlightInputRules.NextWarp(7.0, true, true, false, false));
-    }
 
-    [Fact]
-    public void The_modal_frame_uses_the_modifier_and_the_plain_frame_keeps_the_old_ladder()
-    {
+        // The modal frame uses the modifier, and the plain frame keeps the old ladder.
         var plain = FlightInputRules.Evaluate(new FlightInputFrame { ModalWarp = true, WarpFasterPressed = true, CurrentWarp = 1.0, DeltaTime = 0.02 });
         var alt = FlightInputRules.Evaluate(new FlightInputFrame { ModalWarp = true, WarpPhysicsModifierHeld = true, WarpFasterPressed = true, CurrentWarp = 1.0, DeltaTime = 0.02 });
         var legacy = FlightInputRules.Evaluate(new FlightInputFrame { WarpFasterPressed = true, CurrentWarp = 1.0, DeltaTime = 0.02 });

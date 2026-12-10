@@ -69,6 +69,14 @@ public sealed class EnabledModsSettingsTests
         var start = EnabledModsSettings.StartSet(GameSettingsStore.Load(path));
 
         Assert.Equal(new[] { "ModA", "ModB" }, installed.Where(start.Includes).ToArray());
+
+        // Stock folders never enter the saved set: a "Squad" written into the file is dropped on read, and stays on.
+        var withStock = new[] { "Squad", "ModA" };
+        GameSettingsStore.Save(EnabledModsSettings.Write(GameSettingsFile.Default, new ModSet(withStock)), path);
+        var read = EnabledModsSettings.Read(GameSettingsStore.Load(path))!;
+        Assert.Equal(new[] { "ModA" }, read.Folders);
+        Assert.False(read.Includes("ModNew"));
+        Assert.True(read.Includes("Squad"));
     }
 
     [Fact]
@@ -80,20 +88,6 @@ public sealed class EnabledModsSettingsTests
         var start = EnabledModsSettings.StartSet(GameSettingsFile.Default);
 
         Assert.Equal(Array.Empty<string>(), installed.Where(start.Includes).ToArray());
-    }
-
-    [Fact]
-    public void A_mod_missing_from_the_saved_set_is_disabled_and_stock_folders_never_enter_it()
-    {
-        // A mod installed since the save is not in the set, so it is not read: it starts disabled.
-        var path = TempSettings();
-        GameSettingsStore.Save(EnabledModsSettings.Write(GameSettingsFile.Default, new ModSet(new[] { "Squad", "ModA" })), path);
-
-        var read = EnabledModsSettings.Read(GameSettingsStore.Load(path))!;
-
-        Assert.Equal(new[] { "ModA" }, read.Folders);
-        Assert.False(read.Includes("ModNew"));
-        Assert.True(read.Includes("Squad"));
     }
 
     [Fact]

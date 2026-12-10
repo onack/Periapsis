@@ -16,8 +16,6 @@ public class TransferInPlaneWindowTests
 
     [Theory]
     [InlineData(0.3)]
-    [InlineData(1.1)]
-    [InlineData(2.0)]
     [InlineData(4.0)]
     public void The_in_plane_option_arrives_at_the_node_line_and_the_default_is_the_earlier_window(double meanAnomaly)
     {

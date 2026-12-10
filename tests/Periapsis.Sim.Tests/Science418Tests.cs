@@ -45,20 +45,7 @@ public class Science418Tests
         s.World.Vessels[vessel].AssemblyParts!.First(p => p.PartName == partName).PartInstanceId;
 
     [InstallFact]
-    public void Install_running_an_experiment_posts_a_toast_and_opens_no_dialog_plan_648()
-    {
-        var s = Pad("Science Jr.craft");
-        if (s == null)
-            return;
-        Run(s, 2);
-        Assert.Null(s.RunCrewReport(s.PrimaryCrew.Values.SelectMany(n => n).First()));
-        Assert.Null(s.PendingScienceDialog);
-        var toasts = s.TakeCareerToasts();
-        Assert.Contains(toasts, t => t.Text.Contains("recorded"));
-    }
-
-    [InstallFact]
-    public void Install_keep_in_the_pod_stores_the_report_and_a_same_subject_rerun_is_refused_but_a_new_situation_is_allowed()
+    public void Install_running_an_experiment_posts_a_toast_and_opens_no_dialog_plan_648_and_keep_in_the_pod_stores_the_report_and_a_same_subject_rerun_is_refused_but_a_new_situation_is_allowed()
     {
         var s = Pad("Science Jr.craft");
         if (s == null)
@@ -67,6 +54,8 @@ public class Science418Tests
         var pod = PartOf(s, 0, "mk1pod_v2");
         Assert.Null(s.RunCrewReport(s.PrimaryCrew.Values.SelectMany(n => n).First()));
         Assert.Null(s.PendingScienceDialog);
+        var toasts = s.TakeCareerToasts();
+        Assert.Contains(toasts, t => t.Text.Contains("recorded"));
         Assert.Null(s.ExecuteAction(0, pod, DemoFreePlaySession.ActionScienceReviewPrefix + "0"));
         var request = s.PendingScienceDialog!;
         // Keep moves the result into the pod's own container and frees the experiment.

@@ -93,20 +93,15 @@ public class ConfigContractTextTests
         }
         Assert.Matches(@"^Conduct (a Low Resolution|a Visual) survey of (Mun|Minmus)\.$", texts.Render(made.TitleKey));
         Assert.Matches(@"^Fly to (Mun|Minmus) now$", texts.Render(made.SynopsisKey));
-    }
 
-    [Fact]
-    public void A_text_that_cannot_be_filled_in_is_still_offered_without_its_marks_and_is_reported()
-    {
-        var set = Load(Pack);
-        var type = set.Find("TextProbe")!;
-        var f = new ContractFixture();
+        // A text that cannot be filled in is still offered without its marks and is reported (merged from
+        // A_text_that_cannot_be_filled_in_is_still_offered_without_its_marks_and_is_reported).
         var warnings = new List<string>();
         var world = World(key => key == "#autoLOC_probe_title" ? "Survey of @/noSuchValue." : Lookup(key));
         world.Warn = warnings.Add;
-        var made = ConfigContractMaker.TryMake(type, set, world, f.Engine.Book, f.Ut, 5, "Kerbin", 100.0, out var skip);
-        Assert.True(made is not null, skip);
-        Assert.Equal("Survey of noSuchValue.", ContractTexts.Plain.Render(made!.TitleKey));
+        var reported = ConfigContractMaker.TryMake(type, set, world, f.Engine.Book, f.Ut, 5, "Kerbin", 100.0, out var reportedSkip);
+        Assert.True(reported is not null, reportedSkip);
+        Assert.Equal("Survey of noSuchValue.", ContractTexts.Plain.Render(reported!.TitleKey));
         Assert.Single(warnings);
         _output.WriteLine(warnings[0]);
     }

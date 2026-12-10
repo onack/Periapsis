@@ -113,19 +113,14 @@ public class FlightResume260Tests
         FlightResume.Apply(session, TwoVesselSave(withUnknownBodyVessel: false));
 
         Assert.Equal(new[] { "eng_2" }, session.World.Vessels[0].ActivatedPartIds!.ToArray());
-    }
 
-    [Fact]
-    public void Resume_of_a_save_with_the_lit_engine_key_stripped_has_no_lit_engines()
-    {
+        // A save with the lit-engine key stripped (a pre-051 save) resumes with no lit engines.
         var text = TwoVesselSave(withUnknownBodyVessel: false);
         Assert.Contains("PERIAPSIS_ACTIVATED_PART_IDS", text);
         var stripped = string.Join("\n", text.Split('\n').Where(l => !l.Contains("PERIAPSIS_ACTIVATED_PART_IDS")));
-        var session = TestCraftHelper.CreateSession(spawnOnPad: false);
-
-        FlightResume.Apply(session, stripped);
-
-        Assert.Null(session.World.Vessels[0].ActivatedPartIds);
+        var pre051 = TestCraftHelper.CreateSession(spawnOnPad: false);
+        FlightResume.Apply(pre051, stripped);
+        Assert.Null(pre051.World.Vessels[0].ActivatedPartIds);
     }
 
     [Fact]

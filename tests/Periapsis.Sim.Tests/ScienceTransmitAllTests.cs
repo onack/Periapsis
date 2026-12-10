@@ -126,7 +126,7 @@ public class ScienceTransmitAllTests
         new(experiment + "@KerbinLanded", experiment, experiment, mits, 0.0, scalar, "", "Kerbin", ScienceSituation.Landed);
 
     [InstallFact]
-    public void Install_transmit_all_warns_when_a_result_is_worth_less_sent_than_recovered()
+    public void Install_transmit_all_warns_when_a_result_is_worth_less_sent_than_recovered_and_when_the_charge_will_not_last()
     {
         var s = PodWithBox();
         if (s == null)
@@ -145,16 +145,8 @@ public class ScienceTransmitAllTests
         Assert.True(mixed.ScienceIfSent < mixed.ScienceIfRecovered - 1e-6);
         Assert.False(mixed.ChargeWarning);
         Assert.Contains("1 result is worth less transmitted than recovered", mixed.Message);
-    }
 
-    [InstallFact]
-    public void Install_transmit_all_warns_when_the_charge_will_not_last()
-    {
-        var s = PodWithBox();
-        if (s == null)
-            return;
-        var pod = PartOf(s, "mk1pod_v2");
-        var box = PartOf(s, "ScienceBox");
+        // The charge will not last: a small result is fine, a huge one warns.
         Put(s, box, Datum("A", 4, 1.0));
         Assert.False(s.AssessTransmitAll(0, pod)!.ChargeWarning);
         Put(s, box, Datum("Huge", 20000, 1.0));

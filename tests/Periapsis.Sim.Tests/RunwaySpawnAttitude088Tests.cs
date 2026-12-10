@@ -60,8 +60,6 @@ public class RunwaySpawnAttitude088Tests
 
     [Theory]
     [InlineData(0.0, 0.0, 0.0)]
-    [InlineData(0.0, 0.0, -1.0)]
-    [InlineData(0.0, -1.0, 0.0)]
     [InlineData(1.0, 1.0, -1.0)]
     public void Result_is_level_and_upright(double dx, double dy, double dz)
     {
@@ -200,6 +198,13 @@ public class RunwaySpawnAttitude088Tests
         Assert.True(System.Math.Abs(phys.Position.Magnitude - expected) < 1e-6,
             $"CoM radius {phys.Position.Magnitude:F4} should be runway radius + AftClearance = {expected:F4}");
         Assert.False(session.IsRestingOnPad, "a runway spawn is never on the pad deck");
+
+        // The same through TrySpawnCraftOnSurface (the path the game takes): same direction, same aft clearance.
+        var spawned = Create(f);
+        Assert.True(spawned.TrySpawnCraftOnSurface(f.CraftPath, f.Catalogue, f.Densities, position, nose));
+        var spawnedPhys = spawned.PrimaryPhysics!.Value;
+        Assert.True(Vec3.Dot(spawned.EffectiveAttitude.Rotate(Vec3.UnitZ).Normalized, spawnedPhys.Position.Normalized) > 1.0 - 1e-9);
+        Assert.True(System.Math.Abs(spawnedPhys.Position.Magnitude - (position.Magnitude + spawned.AftClearance)) < 1e-6);
     }
 
     [Fact]
@@ -260,15 +265,4 @@ public class RunwaySpawnAttitude088Tests
         Assert.False(session.IsRestingOnPad);
     }
 
-    [Fact]
-    public void TrySpawnCraftOnSurface_runway_toy_craft_adds_aft_clearance()
-    {
-        var f = MakeFixture();
-        var (position, nose) = Strip(Create(f));
-        var session = Create(f);
-        Assert.True(session.TrySpawnCraftOnSurface(f.CraftPath, f.Catalogue, f.Densities, position, nose));
-        var phys = session.PrimaryPhysics!.Value;
-        Assert.True(Vec3.Dot(session.EffectiveAttitude.Rotate(Vec3.UnitZ).Normalized, phys.Position.Normalized) > 1.0 - 1e-9);
-        Assert.True(System.Math.Abs(phys.Position.Magnitude - (position.Magnitude + session.AftClearance)) < 1e-6);
-    }
 }

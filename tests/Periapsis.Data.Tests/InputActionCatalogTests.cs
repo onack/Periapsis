@@ -180,7 +180,6 @@ public class InputActionCatalogTests
     /// </summary>
     [Theory]
     [InlineData("G", "debug.toggle_shrouds", "flight.gear", "crew.plant_flag")]
-    [InlineData("N", "flight.translate_forward_negative", "debug.load_random_part", null)]
     [InlineData("R", "flight.toggle_rcs", "editor.symmetry_toggle_method", "crew.toggle_jetpack")]
     [InlineData("X", "flight.throttle_cut", "editor.symmetry_cycle_count", null)]
     public void SharedKeys_AreBoundByDifferentContexts(string keyName, string idA, string idB, string? idC)

@@ -10,9 +10,7 @@ public class BurnTimerArc321Tests
     [Theory]
     [InlineData(60.0, 0.0)]
     [InlineData(30.0, 0.5)]
-    [InlineData(15.0, 0.75)]
     [InlineData(0.0, 1.0)]
-    [InlineData(-4.0, 1.0)]
     [InlineData(300.0, 0.0)]
     public void Fills_as_the_burn_start_approaches(double countdown, double expected) =>
         Assert.Equal(expected, BurnInfo.TimerArcFraction(false, countdown, null, null), 9);

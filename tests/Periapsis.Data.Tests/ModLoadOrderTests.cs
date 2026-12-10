@@ -45,49 +45,27 @@ public sealed class ModLoadOrderTests
     }
 
     [Fact]
-    public void A_never_placed_FAR_goes_last_by_default()
+    public void FAR_is_placed_last_unless_the_player_placed_it_or_the_order_is_saved_before_it_appeared()
     {
+        // Never placed: last by default.
         Assert.Equal(new[] { "Alpha", "Beta", "Zulu", Ferram },
             Resolve(new[] { Ferram, "Zulu", "Alpha", "Beta" }, null, LastFerram()));
-    }
-
-    [Fact]
-    public void A_FAR_the_player_moved_stays_where_it_was_moved()
-    {
+        // Moved by the player: it stays where it was moved.
         Assert.Equal(new[] { Ferram, "Alpha", "Beta" },
             Resolve(new[] { "Alpha", "Beta", Ferram }, new[] { Ferram, "Alpha", "Beta" }, LastFerram()));
-    }
-
-    [Fact]
-    public void A_newly_installed_FAR_goes_last_after_the_player_placed_the_others()
-    {
+        // Newly installed, after the player placed the others: last.
         Assert.Equal(new[] { "Beta", "Alpha", Ferram },
             Resolve(new[] { "Alpha", "Beta", Ferram }, new[] { "Beta", "Alpha" }, LastFerram()));
     }
 
     [Fact]
-    public void A_dependent_loads_after_its_library_and_the_rest_keeps_its_order()
+    public void A_dependent_loads_after_its_library_and_a_dependency_already_before_it_moves_nothing()
     {
         var deps = new Dictionary<string, IReadOnlyList<string>> { ["Dep"] = new[] { "Lib" } };
         Assert.Equal(new[] { "Lib", "Dep", "Other" },
             Resolve(new[] { "Dep", "Other", "Lib" }, new[] { "Dep", "Other", "Lib" }, null, deps));
-    }
-
-    [Fact]
-    public void A_dependency_already_before_its_dependent_moves_nothing()
-    {
-        var deps = new Dictionary<string, IReadOnlyList<string>> { ["Dep"] = new[] { "Lib" } };
         Assert.Equal(new[] { "Lib", "Other", "Dep" },
             Resolve(new[] { "Lib", "Other", "Dep" }, new[] { "Lib", "Other", "Dep" }, null, deps));
-    }
-
-    [Fact]
-    public void A_disabled_mod_keeps_its_place_because_the_order_lists_every_installed_folder()
-    {
-        // The resolver never drops an installed folder; the head filters by the loaded set, so a switched-off mod keeps its row.
-        var order = Resolve(new[] { "A", "B", "C" }, new[] { "B", "A", "C" });
-        Assert.Equal(new[] { "B", "C" }, order.Where(f => f != "A"));
-        Assert.Equal(new[] { "B", "A", "C" }, order);
     }
 
     [Fact]
@@ -123,19 +101,13 @@ public sealed class ModLoadOrderTests
     }
 
     [Fact]
-    public void A_folder_the_rule_placed_is_held_by_the_rule()
+    public void A_folder_the_rule_placed_is_held_by_the_rule_and_a_placed_FAR_is_not_held()
     {
         var result = ModLoadOrder.Resolution(new[] { "Alpha", Ferram }, null, LastFerram(), NoDependencies);
-
         Assert.Contains((Ferram, ModLoadOrder.ReasonLast), result.Held);
-    }
 
-    [Fact]
-    public void A_placed_FAR_is_not_held()
-    {
-        var result = ModLoadOrder.Resolution(new[] { "Alpha", Ferram }, new[] { Ferram, "Alpha" }, LastFerram(), NoDependencies);
-
-        Assert.Empty(result.Held);
+        var placed = ModLoadOrder.Resolution(new[] { "Alpha", Ferram }, new[] { Ferram, "Alpha" }, LastFerram(), NoDependencies);
+        Assert.Empty(placed.Held);
     }
 
     [Fact]
@@ -164,51 +136,33 @@ public sealed class ModLoadOrderTests
     // Plan 2009: the index move the arrows and the drag share. Gaps are numbered as the list stands: 0 above the first row, Count below the last.
 
     [Fact]
-    public void A_row_dropped_in_a_gap_below_the_last_row_goes_to_the_end()
+    public void A_row_dropped_in_a_gap_moves_there_the_ends_first_the_gap_above_it_and_the_arrows()
     {
+        // A gap below the last row goes to the end; the first gap goes to the top; a gap further down lands just above the gap.
         Assert.Equal(new[] { "B", "C", "D", "A" }, ModLoadOrder.MoveToSlot(new[] { "A", "B", "C", "D" }, 0, 4));
-    }
-
-    [Fact]
-    public void A_row_dropped_in_the_first_gap_goes_to_the_top()
-    {
         Assert.Equal(new[] { "D", "A", "B", "C" }, ModLoadOrder.MoveToSlot(new[] { "A", "B", "C", "D" }, 3, 0));
-    }
-
-    [Fact]
-    public void A_row_dropped_in_a_gap_further_down_lands_just_above_the_gap()
-    {
         // The gap after C (slot 3) puts B between C and D.
         Assert.Equal(new[] { "A", "C", "B", "D" }, ModLoadOrder.MoveToSlot(new[] { "A", "B", "C", "D" }, 1, 3));
-    }
-
-    [Fact]
-    public void The_gaps_either_side_of_a_row_leave_the_order_as_it_was()
-    {
-        var order = new[] { "A", "B", "C" };
-        Assert.Equal(order, ModLoadOrder.MoveToSlot(order, 1, 1));
-        Assert.Equal(order, ModLoadOrder.MoveToSlot(order, 1, 2));
-        Assert.False(ModLoadOrder.ChangesOrder(3, 1, 1));
-        Assert.False(ModLoadOrder.ChangesOrder(3, 1, 2));
-    }
-
-    [Fact]
-    public void The_arrows_are_the_gaps_next_to_the_neighbours()
-    {
-        // Up: the gap above the previous row (from - 1). Down: the gap below the next row (from + 2).
+        // The arrows: up is the gap above the previous row (from - 1), down the gap below the next row (from + 2).
         var order = new[] { "A", "B", "C", "D" };
         Assert.Equal(new[] { "A", "C", "B", "D" }, ModLoadOrder.MoveToSlot(order, 2, 1));
         Assert.Equal(new[] { "A", "C", "B", "D" }, ModLoadOrder.MoveToSlot(order, 1, 3));
     }
 
     [Fact]
-    public void Gaps_and_rows_outside_the_list_change_nothing()
+    public void Gaps_either_side_of_a_row_and_gaps_outside_the_list_leave_the_order_as_it_was()
     {
-        var order = new[] { "A", "B" };
-        Assert.Equal(order, ModLoadOrder.MoveToSlot(order, -1, 0));
-        Assert.Equal(order, ModLoadOrder.MoveToSlot(order, 2, 0));
-        Assert.Equal(order, ModLoadOrder.MoveToSlot(order, 0, -1));
-        Assert.Equal(order, ModLoadOrder.MoveToSlot(order, 0, 3));
+        var order = new[] { "A", "B", "C" };
+        Assert.Equal(order, ModLoadOrder.MoveToSlot(order, 1, 1));
+        Assert.Equal(order, ModLoadOrder.MoveToSlot(order, 1, 2));
+        Assert.False(ModLoadOrder.ChangesOrder(3, 1, 1));
+        Assert.False(ModLoadOrder.ChangesOrder(3, 1, 2));
+
+        var two = new[] { "A", "B" };
+        Assert.Equal(two, ModLoadOrder.MoveToSlot(two, -1, 0));
+        Assert.Equal(two, ModLoadOrder.MoveToSlot(two, 2, 0));
+        Assert.Equal(two, ModLoadOrder.MoveToSlot(two, 0, -1));
+        Assert.Equal(two, ModLoadOrder.MoveToSlot(two, 0, 3));
         Assert.False(ModLoadOrder.ChangesOrder(2, 0, 3));
     }
 }

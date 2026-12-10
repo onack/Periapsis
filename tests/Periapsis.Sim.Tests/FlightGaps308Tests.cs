@@ -34,11 +34,6 @@ public class FlightGaps308Tests
     {
         Assert.Equal(MapCameraRules.CameraFocus.OnBody(5), MapCameraRules.CycleFocus(MapCameraRules.CameraFocus.OnCraft(0), -1, Bodies, 2));
         Assert.Equal(MapCameraRules.CameraFocus.None, MapCameraRules.CycleFocus(MapCameraRules.CameraFocus.OnBody(0), -1, Bodies, 2));
-    }
-
-    [Fact]
-    public void CycleFocus_UnknownBodyCountsAsNone()
-    {
         // Body 9 is not in the list: it is the none slot, so the next forward step is the first body.
         Assert.Equal(MapCameraRules.CameraFocus.OnBody(0), MapCameraRules.CycleFocus(MapCameraRules.CameraFocus.OnBody(9), +1, Bodies, 2));
     }

@@ -79,7 +79,7 @@ public class CorpusFrameTests
     }
 
     [Fact]
-    public void Geodetic_PolarVector_GivesPlusMinus90Latitude()
+    public void Geodetic_PolarVector_GivesPlusMinus90Latitude_and_an_equatorial_vector_gives_zero()
     {
         // A purely polar vector gives latitude ±90°.
         double bodyRadius = 600_000.0;
@@ -89,15 +89,10 @@ public class CorpusFrameTests
 
         var (southLat, _, _) = CorpusFrame.ToGeodetic(0, -(bodyRadius + 1000), 0, bodyRadius);
         Assert.True(SysMath.Abs(southLat - (-90.0)) < 1e-6);
-    }
 
-    [Fact]
-    public void Geodetic_EquatorialVector_GivesZeroLatitude()
-    {
         // A vector in the equatorial plane gives 0° latitude.
-        double bodyRadius = 600_000.0;
-        var (lat, _, _) = CorpusFrame.ToGeodetic(bodyRadius, 0, 0, bodyRadius);
-        Assert.True(SysMath.Abs(lat) < 1e-6);
+        var (equatorLat, _, _) = CorpusFrame.ToGeodetic(bodyRadius, 0, 0, bodyRadius);
+        Assert.True(SysMath.Abs(equatorLat) < 1e-6);
     }
 
     [Fact]

@@ -308,7 +308,7 @@ public class Asteroids697Tests
     }
 
     [Fact]
-    public void A_drill_step_moves_ore_into_the_tanks_and_takes_the_same_mass_from_the_rock()
+    public void A_drill_step_moves_ore_into_the_tanks_and_is_limited_by_charge_room_and_an_ore_tank()
     {
         var rock = HeldAsteroid.Hold(LoadedRock(2.0), 0.0); // 2 t, ore share 0.85, threshold 0.3 t
         var drill = new AsteroidDrillEntry(1.0, 0.3, 1.5, false);
@@ -322,6 +322,18 @@ public class Asteroids697Tests
         Assert.Equal(2.0 - 8.5 * 0.01, step.RockMassTonnes, 9); // 8.5 units x 10 kg
         Assert.Equal(8.5, step.Inventory.Tanks[0].Amount, 9);
         Assert.Equal(inv.TotalMassKg, step.Inventory.TotalMassKg, 6); // nothing is made or lost: the rock's mass is the ore's
+
+        var noCharge = AsteroidDrillSystem.Step(InventoryWithOre(2000, 0, 1000, 0.0), rock, drill, 10.0);
+        Assert.Equal(0.0, noCharge.Fraction);
+        Assert.Equal(AsteroidDrillSystem.NoCharge, noCharge.Stop);
+        var halfCharge = AsteroidDrillSystem.Step(InventoryWithOre(2000, 0, 1000, 1.5), rock, drill, 10.0); // 1.5 of the 3 units a step needs
+        Assert.Equal(0.5, halfCharge.Fraction, 9);
+        Assert.Equal(4.25, halfCharge.OreUnits, 9);
+        var full = AsteroidDrillSystem.Step(InventoryWithOre(2000, 99, 100, 100), rock, drill, 10.0); // room for one unit
+        Assert.Equal(1.0, full.OreUnits, 9);
+        Assert.Equal(AsteroidDrillSystem.TanksFull, full.Stop);
+        var none = AsteroidDrillSystem.Step(new ResourceInventory(2000, Array.Empty<ResourceTank>(), 0), rock, drill, 10.0);
+        Assert.Equal(AsteroidDrillSystem.NoOreTank, none.Stop);
     }
 
     [Fact]
@@ -344,24 +356,6 @@ public class Asteroids697Tests
         var last = AsteroidDrillSystem.Step(inv, rock, drill, 1.0);
         Assert.Equal(0.0, last.Fraction);
         Assert.Equal(AsteroidDrillSystem.RockExhausted, last.Stop);
-    }
-
-    [Fact]
-    public void A_drill_is_limited_by_charge_and_by_room_and_needs_an_ore_tank()
-    {
-        var rock = HeldAsteroid.Hold(LoadedRock(2.0), 0.0);
-        var drill = new AsteroidDrillEntry(1.0, 0.3, 1.5, false);
-        var noCharge = AsteroidDrillSystem.Step(InventoryWithOre(2000, 0, 1000, 0.0), rock, drill, 10.0);
-        Assert.Equal(0.0, noCharge.Fraction);
-        Assert.Equal(AsteroidDrillSystem.NoCharge, noCharge.Stop);
-        var halfCharge = AsteroidDrillSystem.Step(InventoryWithOre(2000, 0, 1000, 1.5), rock, drill, 10.0); // 1.5 of the 3 units a step needs
-        Assert.Equal(0.5, halfCharge.Fraction, 9);
-        Assert.Equal(4.25, halfCharge.OreUnits, 9);
-        var full = AsteroidDrillSystem.Step(InventoryWithOre(2000, 99, 100, 100), rock, drill, 10.0); // room for one unit
-        Assert.Equal(1.0, full.OreUnits, 9);
-        Assert.Equal(AsteroidDrillSystem.TanksFull, full.Stop);
-        var none = AsteroidDrillSystem.Step(new ResourceInventory(2000, Array.Empty<ResourceTank>(), 0), rock, drill, 10.0);
-        Assert.Equal(AsteroidDrillSystem.NoOreTank, none.Stop);
     }
 
     // ---- touching and grabbing -------------------------------------------------------------------------------------------------------

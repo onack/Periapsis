@@ -45,6 +45,11 @@ public class ProceduralTerrainTests
         Assert.Equal(a, terrain.ElevationMetres(0.3, -1.1));
         Assert.InRange(a, -700, 8000 + 150 - 700);
         Assert.Equal(8000 + 150 - 700, terrain.MaximumPossibleMetres(), 6);
+        // Merged from MeanMetres_IsDeterministicAndInsideTheRange: the mean is deterministic and inside the range.
+        var mean = new ProceduralBodyTerrain(7, new ProceduralHeightTerm[] { new RollingNoiseTerm(1, 5, 2000, 4, 0.5, 3) });
+        var m = mean.MeanMetres();
+        Assert.Equal(m, mean.MeanMetres());
+        Assert.InRange(m, 400, 1600);
     }
 
     [Fact]
@@ -138,15 +143,6 @@ public class ProceduralTerrainTests
         Assert.False(sampler.TryGetNaturalElevationMetres(1, lat, lon, out _)); // no map and no terrain
     }
 
-    [Fact]
-    public void MeanMetres_IsDeterministicAndInsideTheRange()
-    {
-        var terrain = new ProceduralBodyTerrain(7, new ProceduralHeightTerm[] { new RollingNoiseTerm(1, 5, 2000, 4, 0.5, 3) });
-        var m = terrain.MeanMetres();
-        Assert.Equal(m, terrain.MeanMetres());
-        Assert.InRange(m, 400, 1600);
-    }
-
     // ---- install-backed (return early when no install is found; AGENTS.md "Install-backed tests") ----------------------------
 
     [Trait("Tier", "Install")]
@@ -166,12 +162,20 @@ public class ProceduralTerrainTests
 
     [Trait("Tier", "Install")]
     [InstallFact]
-    public void Install_Terms_HaveSaneStoredParameters()
+    public void Install_Terms_HaveSaneStoredParameters_and_the_home_body_noise_term_reproduces_the_recorded_rolling_layer()
     {
         var sf = LoadAssets();
         Assert.NotNull(sf);
+        // Merged from Install_HomeBodyNoiseTerm_ReproducesTheRecordedRollingLayer (OBS-2026-10-14 section 1, plan 256): the home body's
+        // positive rolling layer has mean 241.6 m and sd 52.9 m.
+        var all = ProceduralTerrainReader.ReadAll(sf);
+        var home = all[5];
+        var homeTerm = home.Terms.OfType<RollingNoiseTerm>().Single();
+        var (homeMean, homeSd, _) = Stats(homeTerm);
+        Assert.InRange(homeMean, 241.6 - 10, 241.6 + 10);
+        Assert.InRange(homeSd, 52.9 - 6, 52.9 + 6);
         int noise = 0, planets = 0, offsets = 0;
-        foreach (var (id, terrain) in ProceduralTerrainReader.ReadAll(sf))
+        foreach (var (id, terrain) in all)
             foreach (var term in terrain.Terms)
             {
                 switch (term)
@@ -205,22 +209,6 @@ public class ProceduralTerrainTests
         Assert.Equal(27, noise);
         Assert.Equal(1, planets);
         Assert.Equal(1, offsets);
-    }
-
-    [Trait("Tier", "Install")]
-    [InstallFact]
-    public void Install_HomeBodyNoiseTerm_ReproducesTheRecordedRollingLayer()
-    {
-        // OBS-2026-10-14 section 1 (plan 256): the home body's positive rolling layer has mean 241.6 m and sd 52.9 m. The home body's own
-        // stored modifier of this family has amplitude 485 m; mapped onto [0, amplitude] with ProceduralBodyTerrain.NoiseSpread it
-        // lands on the record (calibration of the spread, not a decoded function).
-        var sf = LoadAssets();
-        Assert.NotNull(sf);
-        var home = ProceduralTerrainReader.ReadAll(sf)[5];
-        var term = home.Terms.OfType<RollingNoiseTerm>().Single();
-        var (mean, sd, _) = Stats(term);
-        Assert.InRange(mean, 241.6 - 10, 241.6 + 10);
-        Assert.InRange(sd, 52.9 - 6, 52.9 + 6);
     }
 
     [Trait("Tier", "Install")]
@@ -266,20 +254,6 @@ public class ProceduralTerrainTests
 
     [Trait("Tier", "Install")]
     [InstallFact]
-    public void Install_StoredRotationPeriods_AllSeventeenBodies()
-    {
-        var sf = LoadAssets();
-        Assert.NotNull(sf);
-        var periods = BodyRotationReader.ReadStoredPeriods(sf);
-        Assert.Equal(17, periods.Count);
-        Assert.Equal(StockBodyConfigGenerator.HomeBodySiderealDaySeconds, periods["Kerbin"]); // the independent value the project already used
-        Assert.Equal(4, periods.Values.Count(BodyRotationReader.IsPlaceholder));
-        foreach (var kv in periods.Where(k => !BodyRotationReader.IsPlaceholder(k.Value)))
-            Assert.InRange(kv.Value, 5_000, 2_000_000);
-    }
-
-    [Trait("Tier", "Install")]
-    [InstallFact]
     public void Install_GeneratedBodyConfig_GivesEveryOrbitingBodyAPeriod()
     {
         var dir = KspCorpus.KspDataDirectoryRequired;
@@ -308,10 +282,17 @@ public class ProceduralTerrainTests
 
     [Trait("Tier", "Install")]
     [InstallFact]
-    public void Install_RotationFlags_SevenSynchronousBodies_HomeBodyStoresASolarDay()
+    public void Install_RotationFlags_SevenSynchronousBodies_HomeBodyStoresASolarDay_and_the_stored_periods_are_read()
     {
         var sf = LoadAssets();
         Assert.NotNull(sf);
+        // Merged from Install_StoredRotationPeriods_AllSeventeenBodies: the stored periods of the 17 bodies.
+        var periods = BodyRotationReader.ReadStoredPeriods(sf);
+        Assert.Equal(17, periods.Count);
+        Assert.Equal(StockBodyConfigGenerator.HomeBodySiderealDaySeconds, periods["Kerbin"]); // the independent value the project already used
+        Assert.Equal(4, periods.Values.Count(BodyRotationReader.IsPlaceholder));
+        foreach (var kv in periods.Where(k => !BodyRotationReader.IsPlaceholder(k.Value)))
+            Assert.InRange(kv.Value, 5_000, 2_000_000);
         var rot = BodyRotationReader.ReadRotations(sf);
         Assert.Equal(17, rot.Count);
         var sync = rot.Where(k => k.Value.Synchronous).Select(k => StockBodyConfigGenerator.GetBodyId(k.Key)).OrderBy(i => i).ToArray();

@@ -35,6 +35,10 @@ public sealed class FacilityHostLimitsTests
         var levels = Career(1);
         Assert.Equal(30, levels.LimitsOf(FacilityBuildings.Vab).MaxParts);
         Assert.Null(levels.HostLimitRows);
+        // Putting the rows back (null) restores the table.
+        levels.ReplaceLimitRows(ModdedPartCount());
+        levels.ReplaceLimitRows(null);
+        Assert.Equal(30, levels.LimitsOf(FacilityBuildings.Vab).MaxParts);
     }
 
     [Fact]
@@ -79,12 +83,4 @@ public sealed class FacilityHostLimitsTests
         Assert.Equal(20, levels.LimitsOf(FacilityBuildings.LaunchPad).MaxHeightMetres);
     }
 
-    [Fact]
-    public void Putting_the_rows_back_restores_the_table()
-    {
-        var levels = Career(1);
-        levels.ReplaceLimitRows(ModdedPartCount());
-        levels.ReplaceLimitRows(null);
-        Assert.Equal(30, levels.LimitsOf(FacilityBuildings.Vab).MaxParts);
-    }
 }

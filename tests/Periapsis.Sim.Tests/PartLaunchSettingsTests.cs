@@ -85,70 +85,33 @@ public class PartLaunchSettingsTests
 
     // --- Deploy state round-trip ---
 
+    /// <summary>Panel extended, antenna retracted and leg (through its wheel module) extended each round-trip their deploy state.</summary>
     [Fact]
-    public void Deploy_state_panel_extended_round_trips()
+    public void Deploy_state_panel_antenna_and_leg_round_trip()
     {
         var catalogue = Catalogue;
-        var draft = new EditorAssemblyDraft();
-        var entryId = draft.PlaceRoot("testPanel", massTonnes: 0.1);
-        draft.SetLaunchSettings(entryId, new PartLaunchSettings
+        var cases = new (string Part, double Mass, PartLaunchSettings.DeployChoice Deploy)[]
         {
-            Deploy = PartLaunchSettings.DeployChoice.Extended,
-        });
-
-        var doc = EditorAssemblyDraftCraftWriter.Write(draft, catalogue, "Test");
-        var text = ConfigWriter.WriteToString(doc.ToConfigFile());
-        var reloaded = CraftDocument.Parse(text);
-        var loadResult = EditorAssemblyDraftCraftLoader.Load(reloaded, catalogue);
-
-        var success = Assert.IsType<EditorAssemblyDraftCraftLoader.LoadResult.Success>(loadResult);
-        var loaded = Assert.Single(success.Draft.Entries);
-        Assert.NotNull(loaded.LaunchSettings);
-        Assert.Equal(PartLaunchSettings.DeployChoice.Extended, loaded.LaunchSettings!.Value.Deploy);
-    }
-
-    [Fact]
-    public void Deploy_state_antenna_retracted_round_trips()
-    {
-        var catalogue = Catalogue;
-        var draft = new EditorAssemblyDraft();
-        var entryId = draft.PlaceRoot("testAntenna", massTonnes: 0.05);
-        draft.SetLaunchSettings(entryId, new PartLaunchSettings
+            ("testPanel", 0.1, PartLaunchSettings.DeployChoice.Extended),
+            ("testAntenna", 0.05, PartLaunchSettings.DeployChoice.Retracted),
+            ("testLeg", 0.05, PartLaunchSettings.DeployChoice.Extended),
+        };
+        foreach (var (part, mass, deploy) in cases)
         {
-            Deploy = PartLaunchSettings.DeployChoice.Retracted,
-        });
+            var draft = new EditorAssemblyDraft();
+            var entryId = draft.PlaceRoot(part, massTonnes: mass);
+            draft.SetLaunchSettings(entryId, new PartLaunchSettings { Deploy = deploy });
 
-        var doc = EditorAssemblyDraftCraftWriter.Write(draft, catalogue, "Test");
-        var text = ConfigWriter.WriteToString(doc.ToConfigFile());
-        var reloaded = CraftDocument.Parse(text);
-        var loadResult = EditorAssemblyDraftCraftLoader.Load(reloaded, catalogue);
+            var doc = EditorAssemblyDraftCraftWriter.Write(draft, catalogue, "Test");
+            var text = ConfigWriter.WriteToString(doc.ToConfigFile());
+            var reloaded = CraftDocument.Parse(text);
+            var loadResult = EditorAssemblyDraftCraftLoader.Load(reloaded, catalogue);
 
-        var success = Assert.IsType<EditorAssemblyDraftCraftLoader.LoadResult.Success>(loadResult);
-        var loaded = Assert.Single(success.Draft.Entries);
-        Assert.NotNull(loaded.LaunchSettings);
-        Assert.Equal(PartLaunchSettings.DeployChoice.Retracted, loaded.LaunchSettings!.Value.Deploy);
-    }
-
-    [Fact]
-    public void Deploy_state_leg_round_trips_through_wheel_module()
-    {
-        var catalogue = Catalogue;
-        var draft = new EditorAssemblyDraft();
-        var entryId = draft.PlaceRoot("testLeg", massTonnes: 0.05);
-        draft.SetLaunchSettings(entryId, new PartLaunchSettings
-        {
-            Deploy = PartLaunchSettings.DeployChoice.Extended,
-        });
-
-        var doc = EditorAssemblyDraftCraftWriter.Write(draft, catalogue, "Test");
-        var text = ConfigWriter.WriteToString(doc.ToConfigFile());
-        var reloaded = CraftDocument.Parse(text);
-        var loadResult = EditorAssemblyDraftCraftLoader.Load(reloaded, catalogue);
-
-        var success = Assert.IsType<EditorAssemblyDraftCraftLoader.LoadResult.Success>(loadResult);
-        var loaded = Assert.Single(success.Draft.Entries);
-        Assert.NotNull(loaded.LaunchSettings);
-        Assert.Equal(PartLaunchSettings.DeployChoice.Extended, loaded.LaunchSettings!.Value.Deploy);
+            var success = Assert.IsType<EditorAssemblyDraftCraftLoader.LoadResult.Success>(loadResult);
+            var loaded = Assert.Single(success.Draft.Entries);
+            Assert.NotNull(loaded.LaunchSettings);
+            Assert.Equal(deploy, loaded.LaunchSettings!.Value.Deploy);
+        }
     }
 
     // --- Thrust limit round-trip ---
@@ -339,28 +302,13 @@ public class PartLaunchSettingsTests
     // --- PartLaunchSettings value semantics ---
 
     [Fact]
-    public void IsEmpty_true_for_default()
+    public void IsEmpty_only_for_default_and_builders_set_deploy_and_fills()
     {
         Assert.True(new PartLaunchSettings().IsEmpty);
-    }
+        var deployed = new PartLaunchSettings { Deploy = PartLaunchSettings.DeployChoice.Extended };
+        Assert.False(deployed.IsEmpty);
+        Assert.Equal(PartLaunchSettings.DeployChoice.Retracted, new PartLaunchSettings().WithDeploy(PartLaunchSettings.DeployChoice.Retracted).Deploy);
 
-    [Fact]
-    public void IsEmpty_false_when_deploy_set()
-    {
-        var s = new PartLaunchSettings { Deploy = PartLaunchSettings.DeployChoice.Extended };
-        Assert.False(s.IsEmpty);
-    }
-
-    [Fact]
-    public void WithDeploy_returns_new_value()
-    {
-        var s = new PartLaunchSettings().WithDeploy(PartLaunchSettings.DeployChoice.Retracted);
-        Assert.Equal(PartLaunchSettings.DeployChoice.Retracted, s.Deploy);
-    }
-
-    [Fact]
-    public void WithResourceFill_adds_to_dictionary()
-    {
         var s = new PartLaunchSettings()
             .WithResourceFill("LiquidFuel", 100)
             .WithResourceFill("Oxidizer", 50);

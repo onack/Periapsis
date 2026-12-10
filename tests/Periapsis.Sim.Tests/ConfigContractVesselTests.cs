@@ -124,6 +124,14 @@ CONTRACT_TYPE
         Assert.Contains("Base", refusal);
         Assert.NotEqual(ContractState.Active, offer.State);
         Assert.Equal(new[] { "spawned-1" }, rig.F.Host.VesselsRemoved);
+
+        // Both types have runtime bodies (merged from Both_types_have_runtime_bodies).
+        var playable = new Rig();
+        var report = ConfigContractValidator.Validate(playable.Set, playable.World());
+        var c = report.Contracts.Single();
+        Assert.Equal("", string.Join("; ", c.Pending.Select(p => p.Name)));
+        Assert.Equal("", string.Join("; ", c.Problems.Select(p => p.ToString())));
+        Assert.True(c.Playable);
     }
 
     [Fact]
@@ -140,6 +148,13 @@ CONTRACT_TYPE
         Assert.Contains("Jeb", offer.Config!.Nodes.Values.Select(n => n.Tracked));
         Assert.Equal("Jeb", rig.F.Engine.Book.Store["starJebName"]!.ToString());
         Assert.Equal(new[] { "spawned-1", "spawned-2" }, rig.F.Host.VesselsRemoved);
+
+        // Without the monolith in the world nothing completes (merged from Without_the_monolith_in_the_world_nothing_completes).
+        var alone = new Rig();
+        var aloneOffer = alone.Offer();
+        Assert.Null(alone.F.Engine.Accept(aloneOffer.Id, alone.F.Ut, Array.Empty<VesselObservation>()));
+        alone.F.Engine.Observe(alone.F.Ut + 1, new[] { At("Jeb", "EVA", true, 10) });
+        Assert.Equal(ContractState.Active, aloneOffer.State);
     }
 
     [Fact]
@@ -167,24 +182,4 @@ CONTRACT_TYPE
         Assert.Equal(ContractState.Completed, offer.State);
     }
 
-    [Fact]
-    public void Without_the_monolith_in_the_world_nothing_completes()
-    {
-        var rig = new Rig();
-        var offer = rig.Offer();
-        Assert.Null(rig.F.Engine.Accept(offer.Id, rig.F.Ut, Array.Empty<VesselObservation>()));
-        rig.F.Engine.Observe(rig.F.Ut + 1, new[] { At("Jeb", "EVA", true, 10) });
-        Assert.Equal(ContractState.Active, offer.State);
-    }
-
-    [Fact]
-    public void Both_types_have_runtime_bodies()
-    {
-        var rig = new Rig();
-        var report = ConfigContractValidator.Validate(rig.Set, rig.World());
-        var c = report.Contracts.Single();
-        Assert.Equal("", string.Join("; ", c.Pending.Select(p => p.Name)));
-        Assert.Equal("", string.Join("; ", c.Problems.Select(p => p.ToString())));
-        Assert.True(c.Playable);
-    }
 }

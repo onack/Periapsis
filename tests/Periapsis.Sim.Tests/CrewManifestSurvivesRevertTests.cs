@@ -35,25 +35,32 @@ public sealed class CrewManifestSurvivesRevertTests
     });
 
     [Fact]
-    public void A_restored_seat_of_a_person_assigned_elsewhere_shows_the_default_fill_and_launch_is_not_refused()
+    public void A_restored_seat_of_an_unavailable_person_shows_default_and_a_named_available_person_comes_back()
     {
-        var draft = Draft(out _);
-        var crew = new EditorCrewAssignment(RosterWithEngineerOnThePad());
-        crew.Restore(new Dictionary<int, IReadOnlyList<string>> { [0] = new[] { "Bo", EditorCrewAssignment.Empty } }, draft, Capacity);
-        Assert.Equal(new[] { EditorCrewAssignment.Auto, EditorCrewAssignment.Empty }, crew.SeatsOf(0, 2)); // not shown as Bo
-        Assert.Null(crew.LaunchRefusal(draft, Capacity, _ => false)); // the default pick seats the pilot
-        Assert.Equal(1, crew.OccupiedByEntryId(draft, Capacity).Values.Sum());
-    }
-
-    [Fact]
-    public void A_restored_seat_of_an_unavailable_person_with_nobody_else_is_refused_and_shows_default()
-    {
-        var draft = Draft(out _);
-        var only = new CrewRoster(new[] { new CrewMember("Bo", CrewRole.Engineer, CrewStatus.Assigned) });
-        var crew = new EditorCrewAssignment(only);
-        crew.Restore(new Dictionary<int, IReadOnlyList<string>> { [0] = new[] { "Bo", EditorCrewAssignment.Empty } }, draft, Capacity);
-        Assert.Equal(EditorCrewAssignment.Auto, crew.SeatsOf(0, 2)[0]);
-        Assert.NotNull(crew.LaunchRefusal(draft, Capacity, _ => false));
+        {
+            var draft = Draft(out _);
+            var crew = new EditorCrewAssignment(RosterWithEngineerOnThePad());
+            crew.Restore(new Dictionary<int, IReadOnlyList<string>> { [0] = new[] { "Bo", EditorCrewAssignment.Empty } }, draft, Capacity);
+            Assert.Equal(new[] { EditorCrewAssignment.Auto, EditorCrewAssignment.Empty }, crew.SeatsOf(0, 2)); // not shown as Bo
+            Assert.Null(crew.LaunchRefusal(draft, Capacity, _ => false)); // the default pick seats the pilot
+            Assert.Equal(1, crew.OccupiedByEntryId(draft, Capacity).Values.Sum());
+        }
+        {
+            var draft = Draft(out _);
+            var only = new CrewRoster(new[] { new CrewMember("Bo", CrewRole.Engineer, CrewStatus.Assigned) });
+            var crew = new EditorCrewAssignment(only);
+            crew.Restore(new Dictionary<int, IReadOnlyList<string>> { [0] = new[] { "Bo", EditorCrewAssignment.Empty } }, draft, Capacity);
+            Assert.Equal(EditorCrewAssignment.Auto, crew.SeatsOf(0, 2)[0]);
+            Assert.NotNull(crew.LaunchRefusal(draft, Capacity, _ => false));
+        }
+        {
+            // Restore puts a named person back and drops one who can no longer be chosen.
+            var draft = Draft(out _);
+            var manifest = new Dictionary<int, IReadOnlyList<string>> { [0] = new[] { "Bo", "Gone" } };
+            var crew = new EditorCrewAssignment(Roster());
+            crew.Restore(manifest, draft, Capacity);
+            Assert.Equal(new[] { "Bo", EditorCrewAssignment.Auto }, crew.SeatsOf(0, 2));
+        }
     }
 
     [Fact]
@@ -69,19 +76,13 @@ public sealed class CrewManifestSurvivesRevertTests
     }
 
     [Fact]
-    public void Both_seats_empty_launch_with_nobody_and_both_default_with_two()
+    public void Both_seats_empty_launch_with_nobody_both_default_with_two_and_a_default_seat_does_not_take_a_named_person()
     {
         var parts = new[] { new SeatPart("pod", 2, true) };
         var bothEmpty = CrewAssignment.ApplyManifest(parts, Roster(), new Dictionary<string, IReadOnlyList<string>> { ["pod"] = new[] { "(empty)", "(empty)" } });
         Assert.Empty(bothEmpty);
         var bothDefault = CrewAssignment.ApplyManifest(parts, Roster(), new Dictionary<string, IReadOnlyList<string>> { ["pod"] = new[] { "(default)", "(default)" } });
         Assert.Equal(new[] { "Ada", "Bo" }, bothDefault["pod"]);
-    }
-
-    [Fact]
-    public void A_default_seat_does_not_take_a_person_named_in_another_seat()
-    {
-        var parts = new[] { new SeatPart("pod", 2, true) };
         var seated = CrewAssignment.ApplyManifest(parts, Roster(), new Dictionary<string, IReadOnlyList<string>> { ["pod"] = new[] { "Ada", "(default)" } });
         Assert.Equal(new[] { "Ada", "Bo" }, seated["pod"]);
     }
@@ -100,16 +101,6 @@ public sealed class CrewManifestSurvivesRevertTests
         Assert.Equal(new[] { EditorCrewAssignment.Auto, EditorCrewAssignment.Empty }, fresh.SeatsOf(0, 2));
         Assert.True(fresh.Chosen);
         Assert.Equal(1, fresh.OccupiedByEntryId(draft, Capacity).Values.Sum());
-    }
-
-    [Fact]
-    public void Restore_puts_a_named_person_back_and_drops_one_who_can_no_longer_be_chosen()
-    {
-        var draft = Draft(out _);
-        var manifest = new Dictionary<int, IReadOnlyList<string>> { [0] = new[] { "Bo", "Gone" } };
-        var crew = new EditorCrewAssignment(Roster());
-        crew.Restore(manifest, draft, Capacity);
-        Assert.Equal(new[] { "Bo", EditorCrewAssignment.Auto }, crew.SeatsOf(0, 2));
     }
 
     [Fact]

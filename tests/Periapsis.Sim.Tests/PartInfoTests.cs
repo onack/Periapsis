@@ -64,6 +64,15 @@ public class PartInfoTests
         Assert.Equal(expected, info.Value.Tanks.Count);
         foreach (var tank in info.Value.Tanks)
             Assert.True(tank.MaxAmount > 0);
+
+        // A part with no tanks returns an empty tank list: the probe core (demo.probeCore) has none.
+        var probePart = parts.Where(p => p.PartName == "demo.probeCore").Cast<CraftAssemblyPart?>().FirstOrDefault();
+        if (probePart is { } found)
+        {
+            var probeInfo = session.GetPartInfo(DemoFreePlaySession.PrimaryVesselIndex, found.PartInstanceId);
+            Assert.NotNull(probeInfo);
+            Assert.Empty(probeInfo.Value.Tanks);
+        }
     }
 
     /// <summary>
@@ -113,25 +122,14 @@ public class PartInfoTests
     }
 
     /// <summary>
-    /// Unknown part id returns null.
+    /// Unknown part id and unknown vessel index both return null.
     /// </summary>
     [Fact]
-    public void GetPartInfo_unknown_part_id_returns_null()
+    public void GetPartInfo_unknown_part_id_or_vessel_index_returns_null()
     {
         var session = TestCraftHelper.CreateSession();
-        var info = session.GetPartInfo(DemoFreePlaySession.PrimaryVesselIndex, "nonexistent_part_999");
-        Assert.Null(info);
-    }
-
-    /// <summary>
-    /// Unknown vessel index returns null.
-    /// </summary>
-    [Fact]
-    public void GetPartInfo_unknown_vessel_index_returns_null()
-    {
-        var session = TestCraftHelper.CreateSession();
-        var info = session.GetPartInfo(99, "any_id");
-        Assert.Null(info);
+        Assert.Null(session.GetPartInfo(DemoFreePlaySession.PrimaryVesselIndex, "nonexistent_part_999"));
+        Assert.Null(session.GetPartInfo(99, "any_id"));
     }
 
     /// <summary>
@@ -183,34 +181,5 @@ public class PartInfoTests
         // Reading from the primary vessel should work.
         var info = session.GetPartInfo(DemoFreePlaySession.PrimaryVesselIndex, asmParts[0].PartInstanceId);
         Assert.NotNull(info);
-    }
-
-    /// <summary>
-    /// A part with no tanks returns an empty tank list.
-    /// </summary>
-    [Fact]
-    public void GetPartInfo_part_without_tanks_returns_empty_list()
-    {
-        var session = TestCraftHelper.CreateSession();
-        var vessel = session.World.Vessels[DemoFreePlaySession.PrimaryVesselIndex];
-        var parts = vessel.AssemblyParts;
-        Assert.NotNull(parts);
-
-        // The probe core (demo.probeCore) has no tanks.
-        CraftAssemblyPart? probePart = null;
-        for (var i = 0; i < parts.Count; i++)
-        {
-            if (parts[i].PartName == "demo.probeCore")
-            {
-                probePart = parts[i];
-                break;
-            }
-        }
-        if (probePart is not null)
-        {
-            var info = session.GetPartInfo(DemoFreePlaySession.PrimaryVesselIndex, probePart.Value.PartInstanceId);
-            Assert.NotNull(info);
-            Assert.Empty(info.Value.Tanks);
-        }
     }
 }

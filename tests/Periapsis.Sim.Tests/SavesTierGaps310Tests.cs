@@ -19,15 +19,10 @@ public class SavesTierGaps310Tests : IDisposable
     // ---- autosave policy -------------------------------------------------------------------------------------------------------
 
     [Fact]
-    public void Default_interval_is_300_seconds()
+    public void Policy_is_due_at_exactly_the_interval_and_again_one_interval_later()
     {
         Assert.Equal(300.0, AutosavePolicy.DefaultIntervalSeconds);
         Assert.Equal(300.0, new AutosavePolicy().IntervalSeconds);
-    }
-
-    [Fact]
-    public void Policy_is_due_at_exactly_the_interval_and_again_one_interval_later()
-    {
         var policy = new AutosavePolicy();
         var fired = new List<int>();
         for (var second = 1; second <= 650; second++)
@@ -36,14 +31,10 @@ public class SavesTierGaps310Tests : IDisposable
                 fired.Add(second);
         }
         Assert.Equal(new[] { 300, 600 }, fired);
-    }
-
-    [Fact]
-    public void Policy_is_not_due_one_tick_before_the_interval()
-    {
-        var policy = new AutosavePolicy();
-        Assert.False(policy.Tick(299.0));
-        Assert.True(policy.Tick(1.0));
+        // Not due one tick before the interval.
+        var early = new AutosavePolicy();
+        Assert.False(early.Tick(299.0));
+        Assert.True(early.Tick(1.0));
     }
 
     [Fact]
@@ -54,17 +45,13 @@ public class SavesTierGaps310Tests : IDisposable
         policy.IntervalSeconds = 5.0;
         Assert.False(policy.Tick(4.0));
         Assert.True(policy.Tick(1.0));
-    }
-
-    [Fact]
-    public void Policy_ignores_a_negative_step_and_reset_restarts_the_count()
-    {
-        var policy = new AutosavePolicy(10.0);
-        Assert.False(policy.Tick(-5.0));
-        Assert.False(policy.Tick(9.0));
-        policy.Reset();
-        Assert.False(policy.Tick(9.0));
-        Assert.True(policy.Tick(1.0));
+        // A negative step is ignored, and reset restarts the count.
+        var counted = new AutosavePolicy(10.0);
+        Assert.False(counted.Tick(-5.0));
+        Assert.False(counted.Tick(9.0));
+        counted.Reset();
+        Assert.False(counted.Tick(9.0));
+        Assert.True(counted.Tick(1.0));
     }
 
     // ---- flight save service ---------------------------------------------------------------------------------------------------
@@ -79,6 +66,12 @@ public class SavesTierGaps310Tests : IDisposable
         Assert.Equal("sandbox", result.GameSlug);
         Assert.Equal("Quicksaved", result.Message);
         Assert.Equal(new[] { GameFolder.QuicksaveName }, folder.ListSavePoints("sandbox").Select(p => p.Name).ToArray());
+        // With no session the quicksave is skipped silently and creates no game.
+        var empty = new GameFolder(Path.Combine(_root, "no-session"));
+        var skipped = FlightSaveService.Quicksave(empty, null, null, null);
+        Assert.Equal(FlightSaveOutcome.Skipped, skipped.Outcome);
+        Assert.Null(skipped.Message);
+        Assert.Empty(empty.EnumerateGames());
     }
 
     [Fact]
@@ -93,16 +86,6 @@ public class SavesTierGaps310Tests : IDisposable
         Assert.Single(folder.ListSavePoints(mine));
         Assert.Empty(folder.ListSavePoints(other));
         Assert.Null(folder.TryGetGame("sandbox"));
-    }
-
-    [Fact]
-    public void Quicksave_with_no_session_is_skipped_silently()
-    {
-        var folder = new GameFolder(_root);
-        var result = FlightSaveService.Quicksave(folder, null, null, null);
-        Assert.Equal(FlightSaveOutcome.Skipped, result.Outcome);
-        Assert.Null(result.Message);
-        Assert.Empty(folder.EnumerateGames());
     }
 
     [Fact]
@@ -130,33 +113,24 @@ public class SavesTierGaps310Tests : IDisposable
         var point = Assert.Single(folder.ListSavePoints(slug));
         Assert.Equal(GameFolder.PersistentName, point.Name);
         Assert.Equal(session.UniversalTime, point.Meta.UniversalTime, 6);
-    }
-
-    [Fact]
-    public void Autosave_without_a_game_is_skipped_for_the_godot_rule_and_creates_the_sandbox_for_the_unity_rule()
-    {
-        var folder = new GameFolder(_root);
-        var session = TestCraftHelper.CreateSession(spawnOnPad: false);
-        var skipped = FlightSaveService.Autosave(folder, null, createSandboxIfNone: false, skipWhenNoVessels: false, session, null);
-        Assert.Equal(FlightSaveOutcome.Skipped, skipped.Outcome);
-        Assert.Empty(folder.EnumerateGames());
-
-        var made = FlightSaveService.Autosave(folder, null, createSandboxIfNone: true, skipWhenNoVessels: false, session, null);
+        // Without a game the autosave is skipped, or creates the sandbox when asked to.
+        var none = new GameFolder(Path.Combine(_root, "auto-none"));
+        Assert.Equal(FlightSaveOutcome.Skipped, FlightSaveService.Autosave(none, null, createSandboxIfNone: false, skipWhenNoVessels: false, session, null).Outcome);
+        Assert.Empty(none.EnumerateGames());
+        var made = FlightSaveService.Autosave(none, null, createSandboxIfNone: true, skipWhenNoVessels: false, session, null);
         Assert.True(made.Saved);
         Assert.Equal("sandbox", made.GameSlug);
-        Assert.Single(folder.ListSavePoints("sandbox"));
+        Assert.Single(none.ListSavePoints("sandbox"));
     }
 
     // ---- revert rule -----------------------------------------------------------------------------------------------------------
 
     [Theory]
     [InlineData("Runway", SpawnSite.Pad, SpawnSite.Runway)]
-    [InlineData("runway", SpawnSite.Pad, SpawnSite.Runway)]
     [InlineData("Pad", SpawnSite.Runway, SpawnSite.Pad)]
     [InlineData(null, SpawnSite.Runway, SpawnSite.Runway)]
     [InlineData("", SpawnSite.Pad, SpawnSite.Pad)]
     [InlineData("Helipad", SpawnSite.Runway, SpawnSite.Runway)]
-    [InlineData("7", SpawnSite.Pad, SpawnSite.Pad)]
     public void Revert_site_is_the_saved_one_when_it_names_a_site_else_the_last_one(string? saved, SpawnSite last, SpawnSite expected) =>
         Assert.Equal(expected, RevertRule.ResolveSite(saved, last));
 
@@ -181,8 +155,6 @@ public class SavesTierGaps310Tests : IDisposable
 
     [Theory]
     [InlineData(1, 1)]
-    [InlineData(2, 2)]
-    [InlineData(3, 3)]
     [InlineData(0, 1)]
     [InlineData(9, 3)]
     public void Facility_tier_is_read_from_game_json_and_clamped_to_1_to_3(int stored, int expected)

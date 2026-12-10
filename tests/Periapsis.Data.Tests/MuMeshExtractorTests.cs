@@ -71,11 +71,8 @@ public class MuMeshExtractorTests
         {
             try { Directory.Delete(dir, true); } catch { /* ignore */ }
         }
-    }
 
-    [Fact]
-    public void Constructed_extract_main_tex_index()
-    {
+        // A constructed material reads its main texture index from its _MainTex property.
         var mat = new MaterialData("hull", "KSP/Specular", new[]
         {
             new MaterialProperty("_Color", MaterialPropertyKind.Color, new float[] { 1, 1, 1, 1 }),

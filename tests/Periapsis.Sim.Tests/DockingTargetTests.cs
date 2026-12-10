@@ -31,18 +31,14 @@ public sealed class DockingTargetTests
     }
 
     [Fact]
-    public void TryDock_fails_outside_the_gate()
+    public void TryDock_fails_outside_the_gate_and_succeeds_inside_it_and_clears_the_target()
     {
-        var session = TestCraftHelper.CreateSession(bodyId: 2);
-        Assert.True(session.SpawnDockingTarget(offsetMetres: 30));
-        Assert.False(session.TryDockWithTarget());
-        Assert.NotNull(session.LastDockFailureReason);
-        Assert.Equal(2, session.World.Vessels.Count);
-    }
+        var far = TestCraftHelper.CreateSession(bodyId: 2);
+        Assert.True(far.SpawnDockingTarget(offsetMetres: 30));
+        Assert.False(far.TryDockWithTarget());
+        Assert.NotNull(far.LastDockFailureReason);
+        Assert.Equal(2, far.World.Vessels.Count);
 
-    [Fact]
-    public void TryDock_succeeds_inside_the_gate_and_clears_the_target()
-    {
         var session = TestCraftHelper.CreateSession(bodyId: 2);
         Assert.True(session.SpawnDockingTarget(offsetMetres: 5));
         Assert.True(session.TryDockWithTarget(), session.LastDockFailureReason);
@@ -122,24 +118,13 @@ public sealed class DockingTargetTests
         Assert.True(
             after > before && after > 1.0,
             $"collision should separate overlapping crafts (before {before:F2} m, after {after:F2} m)");
-    }
 
-    [Fact]
-    public void Distant_vessel_stays_on_rails()
-    {
-        var session = TestCraftHelper.CreateSession(bodyId: 2);
-        var dir = Path.Combine(TestTemp.Root, "periapsis-dockfar-" + Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(dir);
-        var craftPath = Path.Combine(dir, "dock.craft");
-        File.WriteAllText(craftPath, TestCraftHelper.TestCraftText);
-        var catalogue = PartCatalogue.FromText(TestCraftHelper.TestPartsText);
-        var densities = CraftResourceBuilder.DensityMap(
-            ResourceDefinitionConfig.ParseAll(TestCraftHelper.TestResourcesText));
-
-        Assert.True(session.TrySpawnOrbitalDockingPair(
+        // A distant vessel stays on rails.
+        var distantSession = TestCraftHelper.CreateSession(bodyId: 2);
+        Assert.True(distantSession.TrySpawnOrbitalDockingPair(
             craftPath, catalogue, densities, separationMetres: 1_000));
-        session.Step(0.05);
-        Assert.False(session.IsNearbyVesselInPhysics(1));
+        distantSession.Step(0.05);
+        Assert.False(distantSession.IsNearbyVesselInPhysics(1));
     }
 
 }

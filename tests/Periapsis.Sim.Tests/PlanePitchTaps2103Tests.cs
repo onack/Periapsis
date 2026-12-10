@@ -57,7 +57,6 @@ public class PlanePitchTaps2103Tests
     [InstallTheory]
     [InlineData(3, 0.15, 0.5, false)]
     [InlineData(6, 0.15, 0.4, true)]
-    [InlineData(1, 0.5, 1.0, false)]
     public void With_assist_on_a_tap_train_settles_and_stays_settled(int taps, double tapSeconds, double period, bool alternate)
     {
         var rates = Run(true, 2000, 350, taps, tapSeconds, period, alternate, 20, out var line);

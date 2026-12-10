@@ -32,29 +32,23 @@ public class PartNameResolverTests
     }
 
     [Fact]
-    public void Resolves_autoLOC_title_via_dictionary()
+    public void Resolves_autoLOC_title_via_dictionary_and_falls_back_to_PartName_without_one()
     {
         var dict = LocalizationDictionary.Load(DictionaryText);
         var part = Part("mk1pod_v2", "#autoLOC_500442");
 
         Assert.Equal("Mk1-2 Pod", PartNameResolver.ResolveDisplayName(part, dict));
-    }
-
-    [Fact]
-    public void Falls_back_to_PartName_when_dictionary_is_null()
-    {
-        var part = Part("mk1pod_v2", "#autoLOC_500442");
-
         Assert.Equal("mk1pod_v2", PartNameResolver.ResolveDisplayName(part, null));
     }
 
     [Fact]
-    public void Falls_back_to_PartName_when_key_missing_from_dictionary()
+    public void Falls_back_to_PartName_when_key_missing_from_dictionary_or_title_absent()
     {
         var dict = LocalizationDictionary.Load(DictionaryText);
         var part = Part("mysterypart", "#autoLOC_424242"); // not in the dictionary
 
         Assert.Equal("mysterypart", PartNameResolver.ResolveDisplayName(part, dict));
+        Assert.Equal("fuelTank_long", PartNameResolver.ResolveDisplayName(Part("fuelTank_long", null), null));
     }
 
     [Fact]
@@ -66,14 +60,6 @@ public class PartNameResolverTests
         var dict = LocalizationDictionary.Load(DictionaryText);
         Assert.Equal("My Custom Part", PartNameResolver.ResolveDisplayName(part, null));
         Assert.Equal("My Custom Part", PartNameResolver.ResolveDisplayName(part, dict));
-    }
-
-    [Fact]
-    public void Falls_back_to_PartName_when_title_absent()
-    {
-        var part = Part("fuelTank_long", null);
-
-        Assert.Equal("fuelTank_long", PartNameResolver.ResolveDisplayName(part, null));
     }
 
     [Fact]

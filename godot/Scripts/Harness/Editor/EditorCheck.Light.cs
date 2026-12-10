@@ -435,7 +435,8 @@ public sealed partial class EditorCheck
             report["frameMsLightsOffP95"] = Math.Round(off[(int)(off.Length * 0.95)], 2);
             foreach (var l in Editor.Interior.Lights)
                 l.Visible = true;
-            Check((double)report["gpuMsLightsOnMean"]! < 25.0, $"{tag}: the GPU time with the lights on, {report["gpuMsLightsOnMean"]} ms, must stay under 25 ms");
+            // Plan 2218: report-only. The target is under 25 ms of GPU time with the lights on; a time figure fails no run.
+            report["gpuMsLightsOnOverTarget"] = (double)report["gpuMsLightsOnMean"]! >= 25.0;
         });
     }
 

@@ -42,11 +42,8 @@ public class PlumeExpansion414Tests
         Assert.Equal(ExhaustRules.DefaultNozzleOptimisation, ExhaustRules.NozzleOptimisation(0.0), 9);
         // Hand value: ln(1.28) / ln(3.5).
         Assert.Equal(SysMath.Log(1.28) / SysMath.Log(3.5), ExhaustRules.NozzleOptimisation(1.28), 9);
-    }
 
-    [Fact]
-    public void Exit_pressure_runs_from_one_atmosphere_to_the_vacuum_nozzle_value()
-    {
+        // Exit pressure runs from one atmosphere to the vacuum nozzle value.
         Assert.Equal(1.0, ExhaustRules.NozzleExitPressureAtm(0.0), 9);
         Assert.Equal(0.02, ExhaustRules.NozzleExitPressureAtm(1.0), 9);
         Assert.Equal(SysMath.Sqrt(0.02), ExhaustRules.NozzleExitPressureAtm(0.5), 9);

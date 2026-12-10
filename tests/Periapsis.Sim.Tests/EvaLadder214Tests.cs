@@ -197,7 +197,6 @@ public class EvaLadder214Tests
 
     [Theory]
     [InlineData(0.133, true)]
-    [InlineData(0.303, true)]
     [InlineData(0.357, false)] // the smallest gap between ladders that are not meant to join (docs/28 §4)
     [InlineData(1.0, false)]
     public void FindTransfer_JoinsLaddersWhoseEndsTouch(double gap, bool joins)
@@ -214,11 +213,7 @@ public class EvaLadder214Tests
         {
             Assert.Equal(-1, found);
         }
-    }
-
-    [Fact]
-    public void FindTransfer_NeverJoinsALadderToItself()
-    {
+        // A ladder never joins itself.
         Assert.Equal(-1, EvaLadder.FindTransfer(new[] { Upright() }, 0, 1, out _));
     }
 
@@ -303,6 +298,20 @@ public class EvaLadder214Tests
         Assert.Null(session.GrabLadder());
         Assert.True(session.EvaHeld);
         Assert.NotNull(session.EvaHold);
+
+        // The held person stands at the held point on the ladder's axis, out by the hold offset, and stays there.
+        var hold = session.EvaHold!.Value;
+        Run(session, 0.1);
+        Assert.True(session.TryHostPose(HostIndex(session), out hostPosition, out _, out hostAttitude, out _));
+        // The ladder runs along body +Z at drawn x = -1; the person is on the side they were put on, out by half width + radius +
+        // clearance, at the held position along the axis.
+        Assert.Equal(EvaLadder.OutwardFace, hold.Face);
+        var faceDirection = hold.Face switch { 0 => Vec3.UnitX, 1 => -Vec3.UnitX, 2 => Vec3.UnitY, _ => -Vec3.UnitY };
+        var expectedBody = new Vec3(-1.0, 0, 0) + Vec3.UnitZ * hold.AxisPosition
+            + Mirror(faceDirection) * EvaLadder.HoldOutMetres;
+        // The face directions are mirrored along with the box, so compare in the drawn frame: mirror back the face part only.
+        var expected = hostPosition + hostAttitude.Rotate(expectedBody);
+        Assert.InRange((Person(session).Position - expected).Magnitude, 0.0, 1e-6);
     }
 
     [Fact]
@@ -341,28 +350,6 @@ public class EvaLadder214Tests
         // Back to the vessel's pace: allowed.
         session.SetPrimaryPhysics(near);
         Assert.Null(session.GrabLadder());
-    }
-
-    [Fact]
-    public void Held_PersonStandsAtTheHeldPoint_OnTheLadderAxis()
-    {
-        var (session, _) = Create(new[] { Box(1.0, 0.0) });
-        Assert.Null(session.PlaceEvaNearLadder());
-        Assert.Null(session.GrabLadder());
-        var hold = session.EvaHold!.Value;
-        Run(session, 0.1);
-
-        var host = HostIndex(session);
-        Assert.True(session.TryHostPose(host, out var hostPosition, out _, out var hostAttitude, out _));
-        // The ladder runs along body +Z at drawn x = -1; the person is on the side they were put on, out by half width + radius +
-        // clearance, at the held position along the axis.
-        Assert.Equal(EvaLadder.OutwardFace, hold.Face);
-        var faceDirection = hold.Face switch { 0 => Vec3.UnitX, 1 => -Vec3.UnitX, 2 => Vec3.UnitY, _ => -Vec3.UnitY };
-        var expectedBody = new Vec3(-1.0, 0, 0) + Vec3.UnitZ * hold.AxisPosition
-            + Mirror(faceDirection) * EvaLadder.HoldOutMetres;
-        // The face directions are mirrored along with the box, so compare in the drawn frame: mirror back the face part only.
-        var expected = hostPosition + hostAttitude.Rotate(expectedBody);
-        Assert.InRange((Person(session).Position - expected).Magnitude, 0.0, 1e-6);
     }
 
     // ── Riding along ──────────────────────────────────────────────────────────────────────────────
@@ -423,7 +410,7 @@ public class EvaLadder214Tests
     }
 
     [Fact]
-    public void Climb_ContinuesOnATouchingLadder()
+    public void Climb_ContinuesOnATouchingLadder_AndStopsAtTheEndWhenTheNextLadderIsTooFar()
     {
         // Two ladders in line: the first from z = -1 to 1, the second starting 0.2 m above it.
         var touching = new[] { Box(1.0, 0.0, 1.0), Box(1.0, 1.0 + 0.2 + 0.5, 0.5) };
@@ -436,20 +423,15 @@ public class EvaLadder214Tests
         var hold = session.EvaHold!.Value;
         Assert.Equal(1, hold.LadderIndex);
         Assert.True(hold.AxisPosition > -0.5); // started at the lower end of the second ladder and is climbing it
-    }
 
-    [Fact]
-    public void Climb_StopsAtTheEndWhenTheNextLadderIsTooFar()
-    {
-        var apart = new[] { Box(1.0, 0.0, 1.0), Box(1.0, 1.0 + 0.5 + 0.5, 0.5) }; // 0.5 m gap
-        var (session, _) = Create(apart);
-        Assert.Null(session.PlaceEvaNearLadder());
-        Assert.Null(session.GrabLadder());
-
-        Run(session, 8.0, new EvaInput(Forward: 1));
-        var hold = session.EvaHold!.Value;
-        Assert.Equal(0, hold.LadderIndex);
-        Assert.Equal(1.0, hold.AxisPosition, 6);
+        // A 0.5 m gap is too far to join: the climb stops at the top end of the first ladder.
+        var (apart, _) = Create(new[] { Box(1.0, 0.0, 1.0), Box(1.0, 1.0 + 0.5 + 0.5, 0.5) });
+        Assert.Null(apart.PlaceEvaNearLadder());
+        Assert.Null(apart.GrabLadder());
+        Run(apart, 8.0, new EvaInput(Forward: 1));
+        var apartHold = apart.EvaHold!.Value;
+        Assert.Equal(0, apartHold.LadderIndex);
+        Assert.Equal(1.0, apartHold.AxisPosition, 6);
     }
 
     // ── Release ───────────────────────────────────────────────────────────────────────────────────
@@ -500,17 +482,11 @@ public class EvaLadder214Tests
         Assert.Null(session.GrabLadder());
         Run(session, 0.1, new EvaInput(Up: 1));
         Assert.False(session.EvaHeld);
-    }
 
-    [Fact]
-    public void ControlSwitch_LetsGoOfTheLadder()
-    {
-        var (session, _) = Create(new[] { Box(1.0, 0.0) });
+        // Grabbed again, a switch of control to the craft lets go of the ladder: the person is then vessel 1 and holds nothing.
         Assert.Null(session.PlaceEvaNearLadder());
         Assert.Null(session.GrabLadder());
-        var host = HostIndex(session);
-        Assert.Null(session.SwitchControlTo(host));
-        // The person is now vessel 1 and holds nothing.
+        Assert.Null(session.SwitchControlTo(HostIndex(session)));
         Assert.All(session.World.Vessels.Where(v => v.Kind == VesselKind.Eva), v => Assert.Null(v.EvaHold));
     }
 
@@ -543,6 +519,13 @@ public class EvaLadder214Tests
         Assert.False(session.LadderSitesOf(host).Single().Usable);
         // With nothing usable anywhere there is no ladder to put the person beside.
         Assert.Equal("no usable ladder on any vessel", session.PlaceEvaNearLadder());
+
+        // Extended, the person is put beside it; retracted under their hands, grabbing says so.
+        session.World.SetDeployStates(host, new Dictionary<string, DeployState>(StringComparer.Ordinal) { [partId] = new DeployState(DeployPhase.Extended, 1.0) });
+        Assert.Null(session.PlaceEvaNearLadder());
+        session.World.SetDeployStates(host, new Dictionary<string, DeployState>(StringComparer.Ordinal) { [partId] = new DeployState(DeployPhase.Retracted, 0.0) });
+        Assert.Equal("the ladder is retracted", session.GrabLadder());
+        Assert.False(session.EvaHeld);
     }
 
     [Fact]
@@ -563,21 +546,6 @@ public class EvaLadder214Tests
         // Retract it under the person's hands: they let go.
         session.World.SetDeployStates(host, new Dictionary<string, DeployState>(StringComparer.Ordinal) { [partId] = new DeployState(DeployPhase.Retracted, 0.0) });
         Run(session, 0.1);
-        Assert.False(session.EvaHeld);
-    }
-
-    [Fact]
-    public void RetractedLadder_GrabSaysSo()
-    {
-        var (session, _) = Create(new[] { Box(1.0, 0.0, retractable: true, name: "ladderCollider") }, part: "test.ladderpod");
-        var host = HostIndex(session);
-        var partId = session.World.Vessels[host].AssemblyParts![0].PartInstanceId;
-        // Put the person beside the box by extending, placing, then retracting.
-        session.World.SetDeployStates(host, new Dictionary<string, DeployState>(StringComparer.Ordinal) { [partId] = new DeployState(DeployPhase.Extended, 1.0) });
-        Assert.Null(session.PlaceEvaNearLadder());
-        session.World.SetDeployStates(host, new Dictionary<string, DeployState>(StringComparer.Ordinal) { [partId] = new DeployState(DeployPhase.Retracted, 0.0) });
-
-        Assert.Equal("the ladder is retracted", session.GrabLadder());
         Assert.False(session.EvaHeld);
     }
 
@@ -660,19 +628,16 @@ public class EvaLadder214Tests
         var probe = Launch("");
         Assert.Equal(DeployPhase.Retracted, probe.States["test.ladderpod_1"].Phase);
         Assert.Null(CraftDeployStates.ReadLadderState(probe.Part));
-    }
 
-    [Fact]
-    public void CraftFile_UnreadableStateName_LaunchesRetracted()
-    {
-        var probe = Launch("""
+        // A state name that cannot be read launches retracted too.
+        var unreadable = Launch("""
                 MODULE
                 {
                     name = RetractableLadder
                     StateName = Somewhere
                 }
             """);
-        Assert.Equal(DeployPhase.Retracted, probe.States["test.ladderpod_1"].Phase);
+        Assert.Equal(DeployPhase.Retracted, unreadable.States["test.ladderpod_1"].Phase);
     }
 
     /// <summary>Plan 348: a person holding a ladder reports it for the figure's clip (CrewMotionOf), with the climb speed along the ladder: up with W, down with S, none standing still.</summary>

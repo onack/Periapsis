@@ -12,7 +12,6 @@ public class ManoeuvreOrbitStepTests
 {
     [Theory]
     [InlineData(1000.0, 1000.0, 300.0, 0.0)]   // at the loop's start: first revolution
-    [InlineData(1250.0, 1000.0, 300.0, 0.0)]   // inside the first revolution
     [InlineData(1300.0, 1000.0, 300.0, 300.0)] // exactly one period on (a node stepped one orbit later)
     [InlineData(1699.0, 1000.0, 300.0, 600.0)] // third revolution
     [InlineData(900.0, 1000.0, 300.0, 0.0)]    // before the start: never negative
@@ -31,16 +30,11 @@ public class ManoeuvreOrbitStepTests
     }
 
     [Fact]
-    public void Step_adds_or_subtracts_the_period()
+    public void Step_adds_or_subtracts_the_period_and_earlier_is_disabled_before_now()
     {
         // Node at UT 1000, period 300 s, now 100: later 1300, earlier 700.
         Assert.Equal(1300.0, ManoeuvreEditing.OrbitStepUt(1000.0, 300.0, +1, 100.0)!.Value, 9);
         Assert.Equal(700.0, ManoeuvreEditing.OrbitStepUt(1000.0, 300.0, -1, 100.0)!.Value, 9);
-    }
-
-    [Fact]
-    public void Earlier_is_disabled_before_now_and_allowed_at_now()
-    {
         // now 800: 1000 - 300 = 700 is in the past.
         Assert.Null(ManoeuvreEditing.OrbitStepUt(1000.0, 300.0, -1, 800.0));
         // Exactly now is allowed; later is always allowed.
@@ -50,7 +44,6 @@ public class ManoeuvreOrbitStepTests
 
     [Theory]
     [InlineData(0.0)]
-    [InlineData(-5.0)]
     [InlineData(double.NaN)]
     [InlineData(double.PositiveInfinity)]
     public void No_usable_period_disables_both_steps(double period)

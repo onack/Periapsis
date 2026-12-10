@@ -185,8 +185,9 @@ public class ContractPricingTests
         Assert.Equal(170_000.0, pricing.SurveyPay(home, new[] { (true, (double?)300_000.0), (false, (double?)300_000.0), (true, (double?)300_000.0) }), 6);
     }
 
+    /// <summary>Survey waypoints by the science still left: exhausted ground is not asked for while a paying band exists; with nothing paying, places fall back to random; a game that cannot say places them at random as before.</summary>
     [Fact]
-    public void A_survey_asks_only_for_waypoints_whose_experiment_still_has_science_to_give()
+    public void A_survey_asks_only_for_waypoints_whose_experiment_still_has_science_to_give_and_falls_back_when_nothing_pays()
     {
         var f = new ContractFixture426().WithProgress("Launch", "Space", "Orbit:Home");
         var book = f.State.Contracts!;
@@ -202,33 +203,22 @@ public class ContractPricingTests
             Assert.All(c.Parameters, p => Assert.NotEqual(WaypointBand.Ground, p.Band));
         }
         Assert.True(made > 20);
-    }
 
-    [Fact]
-    public void A_survey_falls_back_to_random_places_when_nothing_pays()
-    {
-        var f = new ContractFixture426().WithProgress("Launch", "Space", "Orbit:Home");
-        var book = f.State.Contracts!;
-        var world = f.BuildWorld() with { ScienceRemainingAt = (_, _, _, _, _) => 0.0 };
-        var made = 0;
+        var none = f.BuildWorld() with { ScienceRemainingAt = (_, _, _, _, _) => 0.0 };
+        var fallback = 0;
         for (var salt = 0; salt < 20; salt++)
         {
-            if (f.Engine.Generator.TryMake(book, world, ContractTypes.Survey, new ContractRandom(7, 1, salt), f.Ut, 0.5) is not null)
-                made++;
+            if (f.Engine.Generator.TryMake(book, none, ContractTypes.Survey, new ContractRandom(7, 1, salt), f.Ut, 0.5) is not null)
+                fallback++;
         }
-        Assert.True(made > 10);
-    }
+        Assert.True(fallback > 10);
 
-    [Fact]
-    public void A_game_that_cannot_say_places_waypoints_at_random_as_before()
-    {
-        var f = new ContractFixture426().WithProgress("Launch", "Space", "Orbit:Home");
-        var world = f.BuildWorld();
-        Assert.Null(world.ScienceRemainingFor("x", "Home", WaypointBand.Ground, 0, 0));
+        var plain = f.BuildWorld();
+        Assert.Null(plain.ScienceRemainingFor("x", "Home", WaypointBand.Ground, 0, 0));
         var grounds = 0;
         for (var salt = 0; salt < 40; salt++)
         {
-            var c = f.Engine.Generator.TryMake(f.State.Contracts!, world, ContractTypes.Survey, new ContractRandom(7, 1, salt), f.Ut, 0.5);
+            var c = f.Engine.Generator.TryMake(book, plain, ContractTypes.Survey, new ContractRandom(7, 1, salt), f.Ut, 0.5);
             grounds += c?.Parameters.Count(p => p.Band == WaypointBand.Ground) ?? 0;
         }
         Assert.True(grounds > 0);

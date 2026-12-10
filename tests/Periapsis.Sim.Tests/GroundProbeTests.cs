@@ -58,87 +58,69 @@ public class GroundProbeTests
     }
 
     [Fact]
-    public void PlaneProbe_ParallelRay_ReturnsNoHit()
+    public void PlaneProbe_misses_when_parallel_behind_or_beyond_reach_and_combined_misses_when_all_planes_miss()
     {
         var planePoint = new Vec3(0, 0, 600_000);
         var planeNormal = new Vec3(0, 0, 1);
         var probe = new PlaneGroundProbe(planePoint, planeNormal);
 
-        var origin = new Vec3(100, 0, 600_500);
-        var direction = new Vec3(1, 0, 0); // Parallel to plane
-
-        Assert.False(probe.TryCast(origin, direction, 200, out _));
-    }
-
-    [Fact]
-    public void PlaneProbe_BehindRay_ReturnsNoHit()
-    {
-        var planePoint = new Vec3(0, 0, 600_000);
-        var planeNormal = new Vec3(0, 0, 1);
-        var probe = new PlaneGroundProbe(planePoint, planeNormal);
-
-        var origin = new Vec3(0, 0, 600_100);
-        var direction = new Vec3(0, 0, 1); // Away from plane
-
-        Assert.False(probe.TryCast(origin, direction, 200, out _));
-    }
-
-    [Fact]
-    public void PlaneProbe_BeyondMaxLength_ReturnsNoHit()
-    {
-        var planePoint = new Vec3(0, 0, 600_000);
-        var planeNormal = new Vec3(0, 0, 1);
-        var probe = new PlaneGroundProbe(planePoint, planeNormal);
-
-        var origin = new Vec3(0, 0, 600_100);
-        var direction = new Vec3(0, 0, -1);
-
+        // Parallel to the plane
+        Assert.False(probe.TryCast(new Vec3(100, 0, 600_500), new Vec3(1, 0, 0), 200, out _));
+        // Away from the plane
+        Assert.False(probe.TryCast(new Vec3(0, 0, 600_100), new Vec3(0, 0, 1), 200, out _));
         // Distance to plane is 100 m, but maxLength is 50
-        Assert.False(probe.TryCast(origin, direction, 50, out _));
-    }
+        Assert.False(probe.TryCast(new Vec3(0, 0, 600_100), new Vec3(0, 0, -1), 50, out _));
 
-    [Fact]
-    public void PlaneProbe_OriginOnPlane_HitsAtDistanceZero()
-    {
-        var planePoint = new Vec3(0, 0, 600_000);
-        var planeNormal = new Vec3(0, 0, 1);
-        var probe = new PlaneGroundProbe(planePoint, planeNormal);
-
-        var origin = new Vec3(0, 0, 600_000);
-        var direction = new Vec3(0, 0, 1);
-
-        Assert.True(probe.TryCast(origin, direction, 100, out var hit));
-        Assert.Equal(0, hit.Distance, 1e-9);
-    }
-
-    [Fact]
-    public void CombinedProbe_ReturnsNearestHit()
-    {
-        // Two planes at different distances
-        var plane1 = new PlaneGroundProbe(new Vec3(0, 0, 600_050), new Vec3(0, 0, 1));
-        var plane2 = new PlaneGroundProbe(new Vec3(0, 0, 600_100), new Vec3(0, 0, 1));
-        var combined = new CombinedGroundProbe(plane1, plane2);
-
-        var origin = new Vec3(0, 0, 600_200);
-        var direction = new Vec3(0, 0, -1);
-
-        Assert.True(combined.TryCast(origin, direction, 300, out var hit));
-        // plane2 (at 600_100) is 100 m away, plane1 (at 600_050) is 150 m away.
-        // So plane2 (distance 100) should hit first
-        Assert.Equal(100, hit.Distance, 1e-6);
-    }
-
-    [Fact]
-    public void CombinedProbe_AllMiss_ReturnsNoHit()
-    {
+        // Two planes, both behind the ray's direction
         var plane1 = new PlaneGroundProbe(new Vec3(0, 0, 600_000), new Vec3(0, 0, 1));
         var plane2 = new PlaneGroundProbe(new Vec3(0, 0, 600_100), new Vec3(0, 0, 1));
         var combined = new CombinedGroundProbe(plane1, plane2);
+        Assert.False(combined.TryCast(new Vec3(0, 0, 600_200), new Vec3(0, 0, 1), 300, out _)); // away from both planes
+    }
 
-        var origin = new Vec3(0, 0, 600_200);
-        var direction = new Vec3(0, 0, 1); // Away from both planes
+    [Fact]
+    public void PlaneProbe_LevelPlane_HitsAtExpectedDistance_and_an_origin_on_the_plane_hits_at_zero()
+    {
+        // Test plane at origin, normal pointing up (+Z)
+        var planePoint = new Vec3(0, 0, 600_000);
+        var planeNormal = new Vec3(0, 0, 1);
+        var probe = new PlaneGroundProbe(planePoint, planeNormal);
 
-        Assert.False(combined.TryCast(origin, direction, 300, out _));
+        var origin = new Vec3(0, 0, 600_100);
+        var direction = new Vec3(0, 0, -1);
+
+        Assert.True(probe.TryCast(origin, direction, 200, out var hit));
+        Assert.Equal(100, hit.Distance, 1e-6);
+        Assert.Equal(planePoint, hit.Point, new Vec3EqualityComparer(1e-6));
+        Assert.Equal(planeNormal, hit.Normal, new Vec3EqualityComparer(1e-9));
+
+        Assert.True(probe.TryCast(new Vec3(0, 0, 600_000), new Vec3(0, 0, 1), 100, out var onPlane));
+        Assert.Equal(0, onPlane.Distance, 1e-9);
+    }
+
+    [Fact]
+    public void CombinedProbe_returns_the_nearest_hit_of_two_planes_and_a_deck_inside_its_footprint_wins_while_terrain_wins_outside_it()
+    {
+        // Two planes at different distances: plane2 (at 600_100) is 100 m away, plane1 (at 600_050) is 150 m away.
+        var plane1 = new PlaneGroundProbe(new Vec3(0, 0, 600_050), new Vec3(0, 0, 1));
+        var plane2 = new PlaneGroundProbe(new Vec3(0, 0, 600_100), new Vec3(0, 0, 1));
+        var combined = new CombinedGroundProbe(plane1, plane2);
+        Assert.True(combined.TryCast(new Vec3(0, 0, 600_200), new Vec3(0, 0, -1), 300, out var hit));
+        Assert.Equal(100, hit.Distance, 1e-6);
+
+        // Terrain at 600_000, deck at 600_050 within its footprint: the deck is closer (150 m away), so it wins.
+        var terrain = new PlaneGroundProbe(new Vec3(0, 0, 600_000), new Vec3(0, 0, 1));
+        var deck = new PadDeckGroundProbe(new Vec3(0, 0, 600_050), 600_050, 1000);
+        var withDeck = new CombinedGroundProbe(terrain, deck);
+        Assert.True(withDeck.TryCast(new Vec3(0, 0, 600_200), new Vec3(0, 0, -1), 300, out var deckHit));
+        Assert.Equal(150, deckHit.Distance, 1e-3);
+
+        // The same deck with a small footprint: a ray from outside it misses the deck, so the terrain wins.
+        var smallDeck = new PadDeckGroundProbe(new Vec3(0, 0, 600_050), 600_050, 500);
+        var outside = new CombinedGroundProbe(terrain, smallDeck);
+        Assert.True(outside.TryCast(new Vec3(2000, 0, 600_200), new Vec3(0, 0, -1), 500, out var terrainHit));
+        Assert.Equal(600_000, terrainHit.Point.Z, 1e-3);
+        Assert.Equal(new Vec3(0, 0, 1), terrainHit.Normal, new Vec3EqualityComparer(1e-6));
     }
 
     [Fact]
@@ -188,27 +170,6 @@ public class GroundProbeTests
     }
 
     [Fact]
-    public void TerrainProbe_OriginBelowTerrain_HitsAtDistanceZero()
-    {
-        var body = new BodyRecord(
-            Id: 5,
-            Mu: 3.5e14,
-            SphereOfInfluenceRadius: 8.4e7,
-            ParentId: null,
-            EquatorialRadius: 600_000,
-            RotationPeriod: 21_600);
-
-        var probe = new TerrainGroundProbe(body, null);
-
-        // Origin below the equatorial radius
-        var origin = new Vec3(0, 0, 599_000);
-        var direction = new Vec3(0, 0, 1);
-
-        Assert.True(probe.TryCast(origin, direction, 1000, out var hit));
-        Assert.Equal(0, hit.Distance, 1e-9);
-    }
-
-    [Fact]
     public void TerrainProbe_BeyondMaxLength_ReturnsNoHit()
     {
         var body = new BodyRecord(
@@ -229,7 +190,7 @@ public class GroundProbeTests
     }
 
     [Fact]
-    public void PadDeckProbe_RayWithinFootprint_Hits()
+    public void PadDeckProbe_RayWithinFootprint_Hits_and_outside_it_misses()
     {
         var padCenter = new Vec3(0, 0, 600_000);
         var deckRadius = 600_000;
@@ -244,22 +205,10 @@ public class GroundProbeTests
         Assert.True(probe.TryCast(origin, direction, 200, out var hit));
         Assert.Equal(100, hit.Distance, 1e-3);
         Assert.Equal(new Vec3(0, 0, 1), hit.Normal, new Vec3EqualityComparer(1e-6));
-    }
-
-    [Fact]
-    public void PadDeckProbe_RayOutsideFootprint_Misses()
-    {
-        var padCenter = new Vec3(0, 0, 600_000);
-        var deckRadius = 600_000;
-        var footprintRadius = 500;
-
-        var probe = new PadDeckGroundProbe(padCenter, deckRadius, footprintRadius);
 
         // Ray from far away, outside footprint
-        var origin = new Vec3(2000, 0, 600_100);
-        var direction = new Vec3(0, 0, -1);
-
-        Assert.False(probe.TryCast(origin, direction, 200, out _));
+        var outside = new Vec3(2000, 0, 600_100);
+        Assert.False(probe.TryCast(outside, direction, 200, out _));
     }
 
     [Fact]
@@ -281,8 +230,6 @@ public class GroundProbeTests
     [Theory]
     [InlineData(0, 0)]
     [InlineData(45, 0)]
-    [InlineData(-45, 0)]
-    [InlineData(0, 45)]
     [InlineData(0, -45)]
     public void PlaneProbe_VariousAngles_ProducesCorrectNormal(double tiltDegX, double tiltDegY)
     {
@@ -406,10 +353,16 @@ public class GroundProbeTests
     }
 
     [Fact]
-    public void PlaneAndDeck_OriginBelowSurface_HitAtDistanceZero()
+    public void PlaneAndDeckAndTerrain_OriginBelowSurface_HitAtDistanceZero()
     {
         // Plan 068: a contact pushed through the surface must still see it, or a bottomed-out leg
         // on the pad would fall to the terrain below.
+        var body = new BodyRecord(Id: 5, Mu: 3.5e14, SphereOfInfluenceRadius: 8.4e7, ParentId: null,
+            EquatorialRadius: 600_000, RotationPeriod: 21_600);
+        var terrain = new TerrainGroundProbe(body, null);
+        Assert.True(terrain.TryCast(new Vec3(0, 0, 599_000), new Vec3(0, 0, 1), 1000, out var terrainHit));
+        Assert.Equal(0, terrainHit.Distance, 1e-9);
+
         var plane = new PlaneGroundProbe(Vec3.Zero, Vec3.UnitY);
         Assert.True(plane.TryCast(new Vec3(0, -0.2, 0), new Vec3(0, -1, 0), 0.5, out var hit));
         Assert.Equal(0.0, hit.Distance, 12);

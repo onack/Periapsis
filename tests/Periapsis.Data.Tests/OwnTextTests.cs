@@ -46,58 +46,27 @@ public class OwnTextTests
         }
     }
 
-    /// <summary>Plan 1546: the keys of the action labels, hub, map and updater texts are really translated in the two languages that need their own font (not left as English).</summary>
+    /// <summary>
+    /// Plans 1546, 1557, 1595 and 1600: the action, servo, hub, map, updater, refusal, science, EVA, repair, inventory, navball, HUD, editor and
+    /// flight-message texts are translated in zh-cn and ru (not left as English). Merged from four tests that made the same check on four prefix lists.
+    /// </summary>
     [Theory]
     [InlineData("zh-cn")]
     [InlineData("ru")]
-    public void The_plan_1546_texts_are_translated_not_copied(string code)
+    public void Plan_1546_to_1600_texts_are_translated_not_copied(string code)
     {
-        string[] prefixes = { "#PERI_act_", "#PERI_servo_", "#PERI_rotor_", "#PERI_kal_m_", "#PERI_hubc_", "#PERI_map_", "#PERI_upd_", "#PERI_cw_", "#PERI_ecw_", "#PERI_ctw_", "#PERI_me_" };
-        string[] same = { "#PERI_ag_rcs", "#PERI_ag_sas" }; // acronyms stay as they are
+        string[] prefixes =
+        {
+            "#PERI_act_", "#PERI_servo_", "#PERI_rotor_", "#PERI_kal_m_", "#PERI_hubc_", "#PERI_map_", "#PERI_upd_", "#PERI_cw_", "#PERI_ecw_", "#PERI_ctw_", "#PERI_me_",
+            "#PERI_ref_", "#PERI_sci_", "#PERI_sd_", "#PERI_sit_", "#PERI_eva_", "#PERI_rep_", "#PERI_sas_", "#PERI_inv_", "#PERI_con_", "#PERI_nav_", "#PERI_hud_hold_current",
+            "#PERI_hud_rcs_tip", "#PERI_ag_msg_", "#PERI_tm_", "#PERI_hudt_",
+            "#PERI_et_", "#PERI_sym_", "#PERI_fl_", "#PERI_msg_", "#PERI_xf_", "#PERI_fac_", "#PERI_ctl_", "#PERI_man_", "#PERI_mc_", "#PERI_stg_staging", "#PERI_stg_hint", "#PERI_cat_key_",
+        };
+        // Acronyms stay as they are (#PERI_ag_rcs, #PERI_ag_sas); a number with the unit Mits and two values with a comma stay (#PERI_sd_data, #PERI_sci_note);
+        // #PERI_sym_state is only a layout of its arguments.
+        string[] same = { "#PERI_ag_rcs", "#PERI_ag_sas", "#PERI_sd_data", "#PERI_sci_note", "#PERI_sym_state" };
         var copied = OwnText.Dictionary.Keys("en-us")
             .Where(k => prefixes.Any(p => k.StartsWith(p, StringComparison.Ordinal)) && !same.Contains(k))
-            .Where(k => OwnText.Dictionary.Lookup(code, k) == OwnText.Dictionary.Lookup("en-us", k))
-            .ToList();
-        Assert.Empty(copied);
-    }
-
-    /// <summary>Plan 1557: the refusal, science dialog, EVA, repair, inventory, construction, navball and updater texts are translated in zh-cn and ru (not left as English).</summary>
-    [Theory]
-    [InlineData("zh-cn")]
-    [InlineData("ru")]
-    public void The_plan_1557_texts_are_translated_not_copied(string code)
-    {
-        string[] prefixes = { "#PERI_ref_", "#PERI_sci_", "#PERI_sd_", "#PERI_sit_", "#PERI_eva_", "#PERI_rep_", "#PERI_sas_", "#PERI_inv_", "#PERI_con_", "#PERI_nav_", "#PERI_hud_hold_current", "#PERI_hud_rcs_tip", "#PERI_ag_msg_", "#PERI_tm_" };
-        string[] same = { "#PERI_sd_data", "#PERI_sci_note" }; // a number with the unit Mits, and two values with a comma, stay as they are
-        var copied = OwnText.Dictionary.Keys("en-us")
-            .Where(k => prefixes.Any(p => k.StartsWith(p, StringComparison.Ordinal)) && !same.Contains(k))
-            .Where(k => OwnText.Dictionary.Lookup(code, k) == OwnText.Dictionary.Lookup("en-us", k))
-            .ToList();
-        Assert.Empty(copied);
-    }
-
-    /// <summary>Plan 1595: the HUD readout, target, launch-window and facility texts are translated in zh-cn and ru (not left as English).</summary>
-    [Theory]
-    [InlineData("zh-cn")]
-    [InlineData("ru")]
-    public void The_plan_1595_texts_are_translated_not_copied(string code)
-    {
-        var copied = OwnText.Dictionary.Keys("en-us")
-            .Where(k => k.StartsWith("#PERI_hudt_", StringComparison.Ordinal))
-            .Where(k => OwnText.Dictionary.Lookup(code, k) == OwnText.Dictionary.Lookup("en-us", k))
-            .ToList();
-        Assert.Empty(copied);
-    }
-
-    /// <summary>Plan 1600: the editor chrome, refusal and flight-message texts are translated in zh-cn and ru (not left as English).</summary>
-    [Theory]
-    [InlineData("zh-cn")]
-    [InlineData("ru")]
-    public void The_plan_1600_texts_are_translated_not_copied(string code)
-    {
-        var prefixes = new[] { "#PERI_et_", "#PERI_sym_", "#PERI_fl_", "#PERI_msg_", "#PERI_xf_", "#PERI_fac_", "#PERI_ctl_", "#PERI_man_", "#PERI_mc_", "#PERI_stg_staging", "#PERI_stg_hint", "#PERI_cat_key_" };
-        var copied = OwnText.Dictionary.Keys("en-us")
-            .Where(k => prefixes.Any(p => k.StartsWith(p, StringComparison.Ordinal)) && k != "#PERI_sym_state") // sym_state is only a layout of its arguments
             .Where(k => OwnText.Dictionary.Lookup(code, k) == OwnText.Dictionary.Lookup("en-us", k))
             .ToList();
         Assert.Empty(copied);

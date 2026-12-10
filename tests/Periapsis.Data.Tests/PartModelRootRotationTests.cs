@@ -50,11 +50,7 @@ public class PartModelRootRotationTests
         Assert.InRange(box.Extent.X, 0.99, 1.01);
         Assert.Equal(new float[] { 0, 0, 0, 1 }, part.RootRotation);
         Assert.Equal(new float[] { 0, 0, 0, 1 }, part.RootObject!.Rotation);
-    }
-
-    [Fact]
-    public void A_root_with_no_turn_is_returned_as_it_is()
-    {
+        // Merged from A_root_with_no_turn_is_returned_as_it_is: a root with no turn is returned as it is.
         var plain = Model(NoTurn);
         Assert.Same(plain, plain.WithoutRootRotation());
     }

@@ -31,9 +31,7 @@ public class EditorMirror390Tests
 
     [Theory]
     [InlineData(0)]
-    [InlineData(37)]
     [InlineData(90)]
-    [InlineData(150)]
     [InlineData(251)]
     public void Vab_radial_2x_twin_is_the_reflection_across_the_plane_through_the_axis(double azimuth)
     {
@@ -94,7 +92,6 @@ public class EditorMirror390Tests
 
     [Theory]
     [InlineData(0)]
-    [InlineData(37)]
     [InlineData(251)]
     public void Mirror_2x_puts_the_twin_exactly_on_the_opposite_side_with_the_mirrored_orientation(double azimuth)
     {

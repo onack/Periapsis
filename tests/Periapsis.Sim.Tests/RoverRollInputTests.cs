@@ -258,7 +258,7 @@ public class RoverRollInputTests
         session.CaptureFrame().Vessels[DemoFreePlaySession.PrimaryVesselIndex].ForceSnapshot?.ReactionWheelTorque ?? Vec3.Zero;
 
     [Fact]
-    public void LandedRover_RollKey_ReachesTheReactionWheels()
+    public void LandedRover_RollKey_ReachesTheReactionWheels_and_turns_the_craft_about_the_roll_axis()
     {
         var session = CreateLandedRover();
         Assert.True(session.IsLanded, "The fixture must be landed for this to test the rover's own contact path.");
@@ -268,34 +268,20 @@ public class RoverRollInputTests
         // Q (roll_negative) and E (roll_positive) reach the session as RollRate, the same as the flight keys set it.
         session.SetControls(session.CurrentControls with { RollRate = 0.5 });
 
-        var peakWheelRoll = 0.0;
-        for (var i = 0; i < 20; i++)
-        {
-            session.Step(0.02, warpRate: 1.0);
-            peakWheelRoll = System.Math.Max(peakWheelRoll, System.Math.Abs(WheelTorque(session).Z));
-        }
-
-        Assert.True(peakWheelRoll > 1e-6,
-            $"A rover with a reaction wheel and a roll command must spend wheel torque on the roll axis; peak roll wheel torque was {peakWheelRoll} N.m.");
-    }
-
-    [Fact]
-    public void LandedRover_RollKey_TurnsTheCraftAboutTheRollAxis()
-    {
-        var session = CreateLandedRover();
-        Assert.True(session.IsLanded);
-
         // The wheels answer the command (about 900 N.m of roll torque against 0.5 rad/s). Plan 2083: the key ramps up over 0.2 s and the actuators lag
         // 0.15 s, so the answer is checked over 0.3 s; the tyres then resist a spin about the vertical axis this fixture stands the rover on, so the rate
         // falls back: the response is what this checks, not a sustained turn.
-        session.SetControls(session.CurrentControls with { RollRate = 0.5 });
+        var peakWheelRoll = 0.0;
         var peakRate = 0.0;
         for (var i = 0; i < 15; i++)
         {
             session.Step(0.02, warpRate: 1.0);
+            peakWheelRoll = System.Math.Max(peakWheelRoll, System.Math.Abs(WheelTorque(session).Z));
             peakRate = System.Math.Max(peakRate, System.Math.Abs(session.AngularVelocity.Z));
         }
 
+        Assert.True(peakWheelRoll > 1e-6,
+            $"A rover with a reaction wheel and a roll command must spend wheel torque on the roll axis; peak roll wheel torque was {peakWheelRoll} N.m.");
         // Plan 2083: the tyres damp the spin harder than a stiff response, and the peak with the key ramp and actuator lag is about 0.006 rad/s (was above 0.01).
         Assert.True(peakRate > 0.004,
             $"A roll command on a landed rover must turn the craft within 0.3 s; the peak rate over that window was {peakRate} rad/s.");

@@ -20,7 +20,7 @@ namespace Periapsis.Sim.Tests;
 /// fresh computation answers; a live-mass refresh does not make a mass-independent cache start over; a staging's split hands every per-part record to the piece that holds the part
 /// (the partitions were a search of every piece for every record); the profiler logs the frames that took too long.
 /// </summary>
-[Collection("FrameProfilerStatics")]
+[Collection(SerialCollection.Name)] // the frame profiler's statics
 public class LargeCraft401Tests
 {
     private static CraftAssemblyPart Part(string id, string? parent, double y, double mass = 100.0, string name = "tank") =>
@@ -31,9 +31,8 @@ public class LargeCraft401Tests
     [Fact]
     public void FrameProfiler_logs_a_slow_frame_with_its_largest_scopes_after_the_warm_up()
     {
-        // Load-robust (plan 2209): the test does not depend on how long an ordinary frame takes. The threshold is out of reach (1e9 ms) for every frame
-        // except the one the test makes slow: Thread.Sleep(80) is at least 80 ms of wall time, and the threshold is 30 ms. Before, the warm-up loop and the
-        // quick frame after the slow one ran at the 30 ms threshold, and a 36 ms stall of a loaded machine logged a second hitch.
+        // No clock (plans 2209, 2218): the threshold is out of reach (1e9 ms) for every frame except the one the test wants logged, whose threshold is 0 ms,
+        // which every frame reaches whatever its length. Before, the frames ran at a 30 ms threshold, and a 36 ms stall of a loaded machine logged a second hitch.
         const double unreachable = 1e9;
         FrameProfiler.Enable();
         var before = FrameProfiler.HitchMs;
@@ -44,8 +43,7 @@ public class LargeCraft401Tests
                 FrameProfiler.EndFrame();
             Assert.Empty(FrameProfiler.Hitches);
 
-            FrameProfiler.HitchMs = 30;
-            Thread.Sleep(80);
+            FrameProfiler.HitchMs = 0;
             FrameProfiler.Add("heavy-scope", 70.0);
             FrameProfiler.Add("light-scope", 1.0);
             FrameProfiler.EndFrame();

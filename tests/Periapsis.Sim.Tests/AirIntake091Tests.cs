@@ -30,16 +30,11 @@ public class AirIntake091Tests
     });
 
     [Fact]
-    public void Two_shock_cones_at_rest_at_sea_level_gather_11_units_per_second()
+    public void Two_shock_cones_at_rest_at_sea_level_gather_11_units_per_second_and_no_air_gathers_nothing()
     {
         // K * area * rho * (0 + intakeSpeed) per intake: 120 * 0.0075 * 1.225 * 5 = 5.5125; two of them 11.025.
         var two = new[] { ShockCone, ShockCone };
         Assert.True(System.Math.Abs(IntakeAir.TotalUnitsPerSecond(two, SeaLevelAtRest) - 11.025) < 1e-9);
-    }
-
-    [Fact]
-    public void Production_is_zero_without_air()
-    {
         Assert.Equal(0.0, IntakeAir.UnitsPerSecond(ShockCone, new AirState(0, 0, 200, 0.6)));
         var inv = IntakeInventory(0.5);
         Assert.Same(inv, IntakeAir.Produce(inv, new[] { ShockCone }, new AirState(0, 0, 200, 0.6), 1.0));
@@ -47,7 +42,7 @@ public class AirIntake091Tests
     }
 
     [Fact]
-    public void Production_is_proportional_to_area_and_to_speed_plus_intake_speed()
+    public void Production_is_proportional_to_area_and_to_speed_plus_intake_speed_and_follows_the_mach_curve()
     {
         var air = new AirState(1.225, 1.0, 100.0, 0.3);
         var narrow = IntakeAir.UnitsPerSecond(new IntakeEntry(0, 0.005, 5.0, null), air);
@@ -61,21 +56,17 @@ public class AirIntake091Tests
         var thin = IntakeAir.UnitsPerSecond(ShockCone, new AirState(0.6125, 0.5, 100.0, 0.3));
         var thick = IntakeAir.UnitsPerSecond(ShockCone, new AirState(1.225, 1.0, 100.0, 0.3));
         Assert.True(System.Math.Abs(thick / thin - 2.0) < 1e-9);
-    }
 
-    [Fact]
-    public void Mach_curve_scales_the_production_at_its_own_keys()
-    {
         // CircularIntake-style curve: key 1.5 reads 0.9 (the cfg value).
         var curve = new HermiteCurve(new[] { Keyframe.Implicit(0, 1.0), Keyframe.Implicit(1.5, 0.9), Keyframe.Implicit(3, 0.5) });
         var withCurve = new IntakeEntry(0, 0.0075, 5.0, curve);
-        var air = new AirState(1.225, 1.0, 100.0, 1.5);
+        var atMach = new AirState(1.225, 1.0, 100.0, 1.5);
         Assert.True(System.Math.Abs(
-            IntakeAir.UnitsPerSecond(withCurve, air) / IntakeAir.UnitsPerSecond(ShockCone, air) - 0.9) < 1e-9);
+            IntakeAir.UnitsPerSecond(withCurve, atMach) / IntakeAir.UnitsPerSecond(ShockCone, atMach) - 0.9) < 1e-9);
     }
 
     [Fact]
-    public void Production_is_capped_at_the_tank_capacity_and_lands_in_the_intakes_own_tank()
+    public void Production_is_capped_at_the_tank_capacity_and_fill_tops_up_only_intake_air_tanks()
     {
         var inv = IntakeInventory(0.0, capacity: 2.0);
         var step = IntakeAir.Produce(inv, new[] { ShockCone }, SeaLevelAtRest, 0.1);
@@ -83,17 +74,13 @@ public class AirIntake091Tests
 
         var capped = IntakeAir.Produce(inv, new[] { ShockCone }, SeaLevelAtRest, 10.0);
         Assert.True(System.Math.Abs(capped.Tanks[0].Amount - 2.0) < 1e-12);
-    }
 
-    [Fact]
-    public void Fill_tops_up_only_intake_air_tanks()
-    {
-        var inv = new ResourceInventory(100, new[]
+        var mixed = new ResourceInventory(100, new[]
         {
             ResourceTank.Create(ResourceDefinition.Create("IntakeAir", 5.0), 0, 2),
             ResourceTank.Create(ResourceDefinition.Create("LiquidFuel", 5.0), 10, 100),
         });
-        var filled = IntakeAir.Fill(inv);
+        var filled = IntakeAir.Fill(mixed);
         Assert.True(System.Math.Abs(filled.Tanks[0].Amount - 2.0) < 1e-12);
         Assert.True(System.Math.Abs(filled.Tanks[1].Amount - 10.0) < 1e-12);
     }
@@ -413,7 +400,7 @@ public class AirIntake091Tests
     }
 
     [Fact]
-    public void A_jet_at_rest_on_the_runway_has_thrust_after_10_seconds_and_supply_covers_demand()
+    public void A_jet_on_the_runway_has_demand_and_supply_at_first_and_keeps_over_90_percent_of_its_curve_scaled_thrust_for_60_seconds()
     {
         var s = Runway(BodiesText);
         s.SetControls(s.CurrentControls with { Throttle = 1.0 });
@@ -423,20 +410,6 @@ public class AirIntake091Tests
             $"demand {s.LastJetAirDemandUnitsPerSecond} (expected 10.6 from F / (Isp g0) x 8 / 5 kg)");
         Assert.True(s.LastIntakeProductionUnitsPerSecond / s.LastJetAirDemandUnitsPerSecond >= 1.0,
             $"supply {s.LastIntakeProductionUnitsPerSecond} vs demand {s.LastJetAirDemandUnitsPerSecond}");
-
-        for (var i = 0; i < 200; i++)  // to 10 s
-            s.Step(0.05);
-
-        Assert.True(s.LastIntakeProductionUnitsPerSecond / s.LastJetAirDemandUnitsPerSecond >= 1.0);
-        Assert.True(s.AppliedThrustNewtons > 0.9 * TwoFansN * s.LastJet.Scale,
-            $"thrust {s.AppliedThrustNewtons:F0} N at scale {s.LastJet.Scale:F3}");
-    }
-
-    [Fact]
-    public void A_jet_keeps_over_90_percent_of_its_curve_scaled_thrust_for_60_seconds_on_the_runway()
-    {
-        var s = Runway(BodiesText);
-        s.SetControls(s.CurrentControls with { Throttle = 1.0 });
 
         double worstRatio = double.MaxValue, peakScale = 0;
         for (var i = 0; i < 1200; i++)
@@ -451,6 +424,7 @@ public class AirIntake091Tests
         // The scale moved (speed and altitude change it), so "equal to the curve value" is a real check.
         Assert.True(peakScale > 1.05, $"peak scale {peakScale}");
         Assert.True(worstRatio > 0.9, $"worst applied/expected thrust {worstRatio:F3}");
+        Assert.True(s.LastIntakeProductionUnitsPerSecond / s.LastJetAirDemandUnitsPerSecond >= 1.0);
         Assert.True(s.PrimaryInventory!.PropellantMass("LiquidFuel") > 0, "fuel left");
     }
 

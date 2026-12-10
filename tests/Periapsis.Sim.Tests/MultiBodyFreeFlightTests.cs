@@ -61,21 +61,13 @@ public class MultiBodyFreeFlightTests
     }
 
     [Fact]
-    public void SelectDominant_near_moon_is_3()
+    public void SelectDominant_near_moon_is_3_and_planet_leo_is_2()
     {
         var cat = BodyCatalogueConfig.Parse(InlineBodies);
         var bodies = cat.ToList();
         var pos = BodyLayout.DemoLayout(bodies);
         var nearMoon = pos[3] + new Vec3(50_000, 0, 0);
         Assert.Equal(3, SphereOfInfluence.SelectDominant(bodies, nearMoon, pos));
-    }
-
-    [Fact]
-    public void SelectDominant_planet_leo_is_2()
-    {
-        var cat = BodyCatalogueConfig.Parse(InlineBodies);
-        var bodies = cat.ToList();
-        var pos = BodyLayout.DemoLayout(bodies);
         var R = cat[2].EquatorialRadius!.Value;
         var leo = pos[2] + new Vec3(R + 200_000, 0, 0);
         Assert.Equal(2, SphereOfInfluence.SelectDominant(bodies, leo, pos));
@@ -124,17 +116,14 @@ public class MultiBodyFreeFlightTests
         Assert.Equal(3, session.PrimaryBodyId);
         Assert.Equal(250_000, session.CurrentElements!.Value.SemiMajorAxis, precision: 1);
         Assert.Contains("body=3", session.FormatLine());
-    }
 
-    [Fact]
-    public void Near_body_via_create_flag()
-    {
-        var session = HeadlessSession.Create(
+        // The same placement made at creation time, through the create flag.
+        var created = HeadlessSession.Create(
             bodiesConfigText: InlineBodies,
             preferDemoCraft: false,
             bodyId: 2,
             altitudeAboveSurface: 200_000,
             nearBodyId: 3);
-        Assert.Equal(3, session.PrimaryBodyId);
+        Assert.Equal(3, created.PrimaryBodyId);
     }
 }

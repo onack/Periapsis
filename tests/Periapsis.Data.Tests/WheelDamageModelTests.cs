@@ -78,16 +78,11 @@ public class WheelDamageModelTests
         Assert.Equal(14, wheels);
         Assert.Equal(5, pairs.Count);
         Assert.Empty(problems);
-    }
 
-    [InstallFact]
-    public void Install_TR2L_broken_wheel_object_is_the_damaged_transform()
-    {
-        var gameData = Path.Combine(KspCorpus.InstallRootRequired, "GameData");
-        var catalogue = InstallCache.PartCatalogueFrom(gameData).Catalogue;
-        var part = catalogue.Parts.Single(p => string.Equals(p.Name, "wheelMed", StringComparison.Ordinal));
-        Assert.True(WheelPartData.TryParseWheel(part, out var spec));
-        Assert.Equal("bustedwheel", spec.DamagedTransformName);
-        Assert.Equal("wheel", spec.UndamagedTransformName);
+        // The TR-2L's broken wheel object is the damaged transform.
+        var medium = catalogue.Parts.Single(p => string.Equals(p.Name, "wheelMed", StringComparison.Ordinal));
+        Assert.True(WheelPartData.TryParseWheel(medium, out var mediumSpec));
+        Assert.Equal("bustedwheel", mediumSpec.DamagedTransformName);
+        Assert.Equal("wheel", mediumSpec.UndamagedTransformName);
     }
 }

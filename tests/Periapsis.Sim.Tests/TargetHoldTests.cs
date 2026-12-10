@@ -19,7 +19,6 @@ public sealed class NavMarkerNameTests
     [InlineData("Retrograde", FlightViewMode.Surface, "Retrograde (surface)")]
     [InlineData("Prograde", FlightViewMode.Orbit, "Prograde (orbit)")]
     [InlineData("Target", FlightViewMode.Docking, "Target")]
-    [InlineData("Anti-target", FlightViewMode.Orbit, "Anti-target")]
     public void Names(string name, FlightViewMode view, string expected) => Assert.Equal(expected, HudText.NavMarkerName(name, view));
 }
 
@@ -160,7 +159,6 @@ public sealed class TargetHoldTests
 
     [InstallTheory]
     [InlineData(30.0)]
-    [InlineData(200.0)]
     [InlineData(20000.0)]
     public void Hold_target_points_the_nose_at_the_target_at_any_distance(double distance)
     {

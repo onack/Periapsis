@@ -88,6 +88,18 @@ public sealed partial class DemoFreePlaySession
     public const string InstallRootEnvironmentVariable = "PERIAPSIS_KSP_INSTALL";
 
     /// <summary>
+    /// Plan 2218: the install root <see cref="FlightSessionBootstrap.Create"/> names for the session it is building, for the
+    /// length of that call and only on the calling thread and the tasks it starts. It used to set the environment
+    /// variable itself for the call; that is process-wide, so two sessions built at once on different threads (the
+    /// test classes run in parallel) read each other's root, or none.
+    /// </summary>
+    internal static readonly System.Threading.AsyncLocal<string?> InstallRootForCreate = new();
+
+    /// <summary>The install root a session reads its fallbacks from: the one the bootstrap call under way names, else the environment variable.</summary>
+    internal static string? InstallRootSetting =>
+        InstallRootForCreate.Value ?? System.Environment.GetEnvironmentVariable(InstallRootEnvironmentVariable);
+
+    /// <summary>
     /// Height of the launch pad's deck above the space centre's own ground plane.
     /// <para>
     /// CORRECTION (was 24.835): that is docs/17 §7.2's composed space-centre-local <i>y</i> of the
@@ -877,7 +889,7 @@ public sealed partial class DemoFreePlaySession
         // Plan 1410: a docked pair meets node to node, so the world needs where each docking port's node stands (config stack node, else the model's node transform).
         if (partCatalogueByName is { Count: > 0 })
         {
-            var dockNodes = Data.Parts.DockingNodeData.BuildByPartName(partCatalogueByName.Values, System.Environment.GetEnvironmentVariable(InstallRootEnvironmentVariable));
+            var dockNodes = Data.Parts.DockingNodeData.BuildByPartName(partCatalogueByName.Values, InstallRootSetting);
             if (dockNodes.Count > 0)
                 World.DockNodeOf = name => dockNodes.TryGetValue(name, out var n)
                     ? new DockingMagnet.DockNode(new Vec3(n.Position.X, n.Position.Y, n.Position.Z), new Vec3(n.Axis.X, n.Axis.Y, n.Axis.Z))
@@ -3103,7 +3115,7 @@ Periapsis.Sim.Diagnostics.FrameProfiler.Lap("hud.manoeuvre", ref lapH);
             // Plan 214: the climbable boxes of the part models (docs/28), plan 362: the hatches, plan 029: the RCS thruster directions. All three read the part models of the install named by the
             // environment variable (without it nothing can be grabbed or resolved). Plan 420: a head that preloaded them hands them in (PartModelData, the same for every session of the install);
             // otherwise they are read here, the three at once with ParallelStartup and the models they share extracted once.
-            var models = partModels ?? PartModelData.Build(catalogue.Parts, System.Environment.GetEnvironmentVariable(InstallRootEnvironmentVariable), ParallelStartup, PartModelData.MeshBoxWanted(dragCubes));
+            var models = partModels ?? PartModelData.Build(catalogue.Parts, InstallRootSetting,ParallelStartup, PartModelData.MeshBoxWanted(dragCubes));
             laddersByPartName = models.Ladders;
             airlocksByPartName = models.Airlocks;
             roboticGeometryByPartName = models.Robotics;
@@ -3168,7 +3180,7 @@ Periapsis.Sim.Diagnostics.FrameProfiler.Lap("hud.manoeuvre", ref lapH);
             // Electrical joins: solar panels, batteries, and EC consumers, keyed by part name.
             // Plan 2095: a head's preload (PartModelData) already read the panels' fans and surfaces and the deployed hulls beside the other model reads; without one they are built here, as before.
             if (models.SolarPanels is { } preSolar && models.DeployedHulls is { } preHulls
-                && System.Environment.GetEnvironmentVariable(InstallRootEnvironmentVariable) is { Length: > 0 })
+                && InstallRootSetting is { Length: > 0 })
             {
                 // Plan 1617 (mod branch): panels a native mod supplies are dropped from the table (a pure key removal, so it equals dropping them before the fans and surfaces were read).
                 solarPanelsByPartName = Periapsis.Sim.World.ExternalModules.WithoutSuppliedSolar(preSolar, catalogue.Parts);
@@ -3179,16 +3191,16 @@ Periapsis.Sim.Diagnostics.FrameProfiler.Lap("hud.manoeuvre", ref lapH);
             {
                 solarPanelsByPartName = Data.Parts.SolarPanelData.BuildByPartName(catalogue.Parts);
                 CreateLap("solar panel data");
-                if (System.Environment.GetEnvironmentVariable(InstallRootEnvironmentVariable) is { Length: > 0 } solarInstallRoot)
+                if (InstallRootSetting is { Length: > 0 } solarInstallRoot)
                     solarPanelsByPartName = Data.Parts.PanelTransformFan.WithFans(solarPanelsByPartName, catalogue.Parts, solarInstallRoot);
                 CreateLap("panel fans");
                 solarPanelsByPartName = Periapsis.Sim.World.ExternalModules.WithoutSuppliedSolar(solarPanelsByPartName, catalogue.Parts); // plan 1617
-                if (System.Environment.GetEnvironmentVariable(InstallRootEnvironmentVariable) is { Length: > 0 } surfaceInstallRoot)
+                if (InstallRootSetting is { Length: > 0 } surfaceInstallRoot)
                     solarPanelsByPartName = Data.Parts.SunCatcherSurface.WithSurfaces(solarPanelsByPartName, catalogue.Parts, surfaceInstallRoot, DeployedSurfacePose.Of);
                 CreateLap("sun catcher surfaces");
                 // Plan 1707, generalised by plan 1710: the hull of every deployable part (a deploy clip: panels, antennas, radiators, legs, bay doors) at its deployed end. The shade
                 // takes it as a blocker while the part is past the halfway point of its transition toward extended, built once here.
-                if (System.Environment.GetEnvironmentVariable(InstallRootEnvironmentVariable) is { Length: > 0 } hullInstallRoot)
+                if (InstallRootSetting is { Length: > 0 } hullInstallRoot)
                     deployedHullsByPartName = Data.Parts.PartHullPoints.BuildDeployed(
                         catalogue.Parts.Where(part => Data.Parts.DeployAnimationData.TryParse(part, out _)).ToList(), hullInstallRoot, DeployedSurfacePose.Of);
                 CreateLap("deployed hulls");
@@ -3221,7 +3233,7 @@ Periapsis.Sim.Diagnostics.FrameProfiler.Lap("hud.manoeuvre", ref lapH);
         var loadedPhysics = physicsConfig;
         if (loadedPhysics is null && allowInstallPhysicsFallback)
         {
-            var installRoot = System.Environment.GetEnvironmentVariable(InstallRootEnvironmentVariable);
+            var installRoot = InstallRootSetting;
             if (!string.IsNullOrEmpty(installRoot))
             {
                 // Physics.cfg sits in the root of the install, not in GameData.

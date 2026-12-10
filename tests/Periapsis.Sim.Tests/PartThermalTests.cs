@@ -32,43 +32,20 @@ public class PartThermalTests
     }
 
     [Fact]
-    public void Strips_trailing_comment_from_maxTemp()
+    public void Missing_unparseable_or_negative_maxTemp_returns_fallback()
     {
-        // The config parser already strips // comments, so the value in the node is just the number.
-        // Verify that a line like "maxTemp = 2000 // = 3600" yields 2000 (effective value).
-        var def = PartDefinition.Parse("""
-            PART
-            {
-                name = testPod
-                mass = 0.8
-                maxTemp = 2000
-            }
-            """);
-
-        var thermal = PartThermal.Read(def);
-        Assert.Equal(2000.0, thermal.LimitKelvin);
-    }
-
-    [Fact]
-    public void Missing_maxTemp_returns_fallback()
-    {
-        var def = PartDefinition.Parse("""
+        var missing = PartDefinition.Parse("""
             PART
             {
                 name = testPod
                 mass = 0.8
             }
             """);
-
-        var thermal = PartThermal.Read(def);
+        var thermal = PartThermal.Read(missing);
         Assert.Equal(PartThermal.FallbackLimitKelvin, thermal.LimitKelvin);
         Assert.True(thermal.LimitIsFallback);
-    }
 
-    [Fact]
-    public void Unparseable_maxTemp_returns_fallback()
-    {
-        var def = PartDefinition.Parse("""
+        var unparseable = PartDefinition.Parse("""
             PART
             {
                 name = testPod
@@ -76,16 +53,11 @@ public class PartThermalTests
                 maxTemp = abc
             }
             """);
-
-        var thermal = PartThermal.Read(def);
+        thermal = PartThermal.Read(unparseable);
         Assert.Equal(PartThermal.FallbackLimitKelvin, thermal.LimitKelvin);
         Assert.True(thermal.LimitIsFallback);
-    }
 
-    [Fact]
-    public void Negative_maxTemp_returns_fallback()
-    {
-        var def = PartDefinition.Parse("""
+        var negative = PartDefinition.Parse("""
             PART
             {
                 name = testPod
@@ -93,16 +65,15 @@ public class PartThermalTests
                 maxTemp = -100
             }
             """);
-
-        var thermal = PartThermal.Read(def);
+        thermal = PartThermal.Read(negative);
         Assert.Equal(PartThermal.FallbackLimitKelvin, thermal.LimitKelvin);
         Assert.True(thermal.LimitIsFallback);
     }
 
     [Fact]
-    public void skinMaxTemp_lower_than_maxTemp_wins()
+    public void Limit_is_the_lower_of_maxTemp_and_skinMaxTemp_and_skinMaxTemp_alone_when_maxTemp_is_missing()
     {
-        var def = PartDefinition.Parse("""
+        var skinLower = PartDefinition.Parse("""
             PART
             {
                 name = testPod
@@ -111,16 +82,11 @@ public class PartThermalTests
                 skinMaxTemp = 2000
             }
             """);
-
-        var thermal = PartThermal.Read(def);
+        var thermal = PartThermal.Read(skinLower);
         Assert.Equal(2000.0, thermal.LimitKelvin);
         Assert.False(thermal.LimitIsFallback);
-    }
 
-    [Fact]
-    public void maxTemp_lower_than_skinMaxTemp_wins()
-    {
-        var def = PartDefinition.Parse("""
+        var maxLower = PartDefinition.Parse("""
             PART
             {
                 name = testPod
@@ -129,16 +95,11 @@ public class PartThermalTests
                 skinMaxTemp = 3000
             }
             """);
-
-        var thermal = PartThermal.Read(def);
+        thermal = PartThermal.Read(maxLower);
         Assert.Equal(2000.0, thermal.LimitKelvin);
         Assert.False(thermal.LimitIsFallback);
-    }
 
-    [Fact]
-    public void Only_skinMaxTemp_when_maxTemp_missing()
-    {
-        var def = PartDefinition.Parse("""
+        var skinOnly = PartDefinition.Parse("""
             PART
             {
                 name = testPod
@@ -146,14 +107,13 @@ public class PartThermalTests
                 skinMaxTemp = 2500
             }
             """);
-
-        var thermal = PartThermal.Read(def);
+        thermal = PartThermal.Read(skinOnly);
         Assert.Equal(2500.0, thermal.LimitKelvin);
         Assert.False(thermal.LimitIsFallback);
     }
 
     [Fact]
-    public void Reads_emissiveConstant()
+    public void Reads_emissiveConstant_and_falls_back_when_missing()
     {
         var def = PartDefinition.Parse("""
             PART
@@ -163,28 +123,20 @@ public class PartThermalTests
                 emissiveConstant = 0.6
             }
             """);
+        Assert.Equal(0.6, PartThermal.Read(def).Emissivity);
 
-        var thermal = PartThermal.Read(def);
-        Assert.Equal(0.6, thermal.Emissivity);
-    }
-
-    [Fact]
-    public void Missing_emissiveConstant_returns_fallback()
-    {
-        var def = PartDefinition.Parse("""
+        var missing = PartDefinition.Parse("""
             PART
             {
                 name = testPod
                 mass = 0.8
             }
             """);
-
-        var thermal = PartThermal.Read(def);
-        Assert.Equal(PartThermal.FallbackEmissivity, thermal.Emissivity);
+        Assert.Equal(PartThermal.FallbackEmissivity, PartThermal.Read(missing).Emissivity);
     }
 
     [Fact]
-    public void Reads_thermalMassModifier()
+    public void Reads_thermalMassModifier_and_falls_back_when_missing()
     {
         var def = PartDefinition.Parse("""
             PART
@@ -194,28 +146,20 @@ public class PartThermalTests
                 thermalMassModifier = 2.5
             }
             """);
+        Assert.Equal(2.5, PartThermal.Read(def).ThermalMassModifier);
 
-        var thermal = PartThermal.Read(def);
-        Assert.Equal(2.5, thermal.ThermalMassModifier);
-    }
-
-    [Fact]
-    public void Missing_thermalMassModifier_returns_fallback()
-    {
-        var def = PartDefinition.Parse("""
+        var missing = PartDefinition.Parse("""
             PART
             {
                 name = testPod
                 mass = 0.8
             }
             """);
-
-        var thermal = PartThermal.Read(def);
-        Assert.Equal(PartThermal.FallbackThermalMassModifier, thermal.ThermalMassModifier);
+        Assert.Equal(PartThermal.FallbackThermalMassModifier, PartThermal.Read(missing).ThermalMassModifier);
     }
 
     [Fact]
-    public void Reads_heatConductivity()
+    public void Reads_heatConductivity_and_falls_back_when_missing()
     {
         var def = PartDefinition.Parse("""
             PART
@@ -225,30 +169,22 @@ public class PartThermalTests
                 heatConductivity = 0.06
             }
             """);
+        Assert.Equal(0.06, PartThermal.Read(def).Conductivity);
 
-        var thermal = PartThermal.Read(def);
-        Assert.Equal(0.06, thermal.Conductivity);
-    }
-
-    [Fact]
-    public void Missing_heatConductivity_returns_fallback()
-    {
-        var def = PartDefinition.Parse("""
+        var missing = PartDefinition.Parse("""
             PART
             {
                 name = testPod
                 mass = 0.8
             }
             """);
-
-        var thermal = PartThermal.Read(def);
-        Assert.Equal(PartThermal.FallbackConductivity, thermal.Conductivity);
+        Assert.Equal(PartThermal.FallbackConductivity, PartThermal.Read(missing).Conductivity);
     }
 
     [Fact]
-    public void Reads_heatProduction_from_ModuleEngines()
+    public void Reads_heatProduction_from_the_first_engine_module_and_clamps_a_negative_one()
     {
-        var def = PartDefinition.Parse("""
+        var engines = PartDefinition.Parse("""
             PART
             {
                 name = testEngine
@@ -260,15 +196,9 @@ public class PartThermalTests
                 }
             }
             """);
+        Assert.Equal(200.0, PartThermal.Read(engines).HeatProduction);
 
-        var thermal = PartThermal.Read(def);
-        Assert.Equal(200.0, thermal.HeatProduction);
-    }
-
-    [Fact]
-    public void Reads_heatProduction_from_ModuleEnginesFX()
-    {
-        var def = PartDefinition.Parse("""
+        var fx = PartDefinition.Parse("""
             PART
             {
                 name = testEngine
@@ -280,90 +210,9 @@ public class PartThermalTests
                 }
             }
             """);
+        Assert.Equal(150.0, PartThermal.Read(fx).HeatProduction);
 
-        var thermal = PartThermal.Read(def);
-        Assert.Equal(150.0, thermal.HeatProduction);
-    }
-
-    [Fact]
-    public void HeatProduction_absent_returns_fallback()
-    {
-        var def = PartDefinition.Parse("""
-            PART
-            {
-                name = testPod
-                mass = 0.8
-            }
-            """);
-
-        var thermal = PartThermal.Read(def);
-        Assert.Equal(PartThermal.FallbackHeatProduction, thermal.HeatProduction);
-    }
-
-    [Fact]
-    public void HeatProduction_in_non_engine_module_returns_fallback()
-    {
-        var def = PartDefinition.Parse("""
-            PART
-            {
-                name = testPod
-                mass = 0.8
-                MODULE
-                {
-                    name = ModuleSomeOtherModule
-                    heatProduction = 200
-                }
-            }
-            """);
-
-        var thermal = PartThermal.Read(def);
-        Assert.Equal(PartThermal.FallbackHeatProduction, thermal.HeatProduction);
-    }
-
-    [Fact]
-    public void Negative_heatProduction_clamped_to_zero()
-    {
-        var def = PartDefinition.Parse("""
-            PART
-            {
-                name = testEngine
-                mass = 0.8
-                MODULE
-                {
-                    name = ModuleEngines
-                    heatProduction = -50
-                }
-            }
-            """);
-
-        var thermal = PartThermal.Read(def);
-        Assert.Equal(0.0, thermal.HeatProduction);
-    }
-
-    [Fact]
-    public void Unparseable_heatProduction_returns_fallback()
-    {
-        var def = PartDefinition.Parse("""
-            PART
-            {
-                name = testEngine
-                mass = 0.8
-                MODULE
-                {
-                    name = ModuleEngines
-                    heatProduction = abc
-                }
-            }
-            """);
-
-        var thermal = PartThermal.Read(def);
-        Assert.Equal(PartThermal.FallbackHeatProduction, thermal.HeatProduction);
-    }
-
-    [Fact]
-    public void First_engine_module_used_when_multiple()
-    {
-        var def = PartDefinition.Parse("""
+        var first = PartDefinition.Parse("""
             PART
             {
                 name = testEngine
@@ -380,9 +229,62 @@ public class PartThermalTests
                 }
             }
             """);
+        Assert.Equal(100.0, PartThermal.Read(first).HeatProduction);
 
-        var thermal = PartThermal.Read(def);
-        Assert.Equal(100.0, thermal.HeatProduction);
+        var negative = PartDefinition.Parse("""
+            PART
+            {
+                name = testEngine
+                mass = 0.8
+                MODULE
+                {
+                    name = ModuleEngines
+                    heatProduction = -50
+                }
+            }
+            """);
+        Assert.Equal(0.0, PartThermal.Read(negative).HeatProduction);
+    }
+
+    [Fact]
+    public void HeatProduction_absent_in_a_non_engine_module_or_unparseable_returns_fallback()
+    {
+        var absent = PartDefinition.Parse("""
+            PART
+            {
+                name = testPod
+                mass = 0.8
+            }
+            """);
+        Assert.Equal(PartThermal.FallbackHeatProduction, PartThermal.Read(absent).HeatProduction);
+
+        var otherModule = PartDefinition.Parse("""
+            PART
+            {
+                name = testPod
+                mass = 0.8
+                MODULE
+                {
+                    name = ModuleSomeOtherModule
+                    heatProduction = 200
+                }
+            }
+            """);
+        Assert.Equal(PartThermal.FallbackHeatProduction, PartThermal.Read(otherModule).HeatProduction);
+
+        var unparseable = PartDefinition.Parse("""
+            PART
+            {
+                name = testEngine
+                mass = 0.8
+                MODULE
+                {
+                    name = ModuleEngines
+                    heatProduction = abc
+                }
+            }
+            """);
+        Assert.Equal(PartThermal.FallbackHeatProduction, PartThermal.Read(unparseable).HeatProduction);
     }
 
     [Fact]

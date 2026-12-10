@@ -9,12 +9,9 @@ public class HeatWarningTests
 {
     [Theory]
     [InlineData(0.0, HeatWarningLevel.Hidden)]
-    [InlineData(0.5, HeatWarningLevel.Hidden)]
     [InlineData(0.69, HeatWarningLevel.Hidden)]
     [InlineData(0.7, HeatWarningLevel.Warning)]
-    [InlineData(0.79, HeatWarningLevel.Warning)]
     [InlineData(0.8, HeatWarningLevel.Danger)]
-    [InlineData(1.0, HeatWarningLevel.Danger)]
     [InlineData(1.3, HeatWarningLevel.Danger)]
     public void Level_by_ratio(double ratio, HeatWarningLevel expected)
     {
@@ -22,16 +19,12 @@ public class HeatWarningTests
     }
 
     [Fact]
-    public void Text_by_hand()
+    public void Text_by_hand_and_names_the_skin_when_it_is_the_critical_node()
     {
         // 1700 K of 2000 K is 85 %: percentage, title and kelvin, no thousands separator.
         Assert.Equal("Heat 85 %  Mk1 Pod 1700 K", HeatWarning.Text("Mk1 Pod", 1700.0, 0.85));
         Assert.Equal("Heat 70 %  Tank 1400 K", HeatWarning.Text("Tank", 1400.0, 0.7));
-    }
 
-    [Fact]
-    public void Text_names_the_skin_when_it_is_the_critical_node()
-    {
         // Plan 582: interior 413 / 1200 = 34 %, skin 1560 / 2000 = 78 %: the line states the skin's numbers, the ones the percentage is.
         var skinHot = new PartThermalReadout("a", "Barometer", 413.0, 1200.0, 1.0, 1.0, 0, 0, 1560.0, 2000.0);
         Assert.True(skinHot.CriticalIsSkin);

@@ -94,7 +94,7 @@ public sealed class ModSetRoundTripTests : IDisposable
         var root = DMagicFromDllTests.ModRoot()!;
         UnityEngine.Time.PeriapsisRealtime = () => 100f + Periapsis.ModHost.Native.Engine.EngineRuntime.Current.FrameCount * 0.02f;
         var craft = Craft();
-        _data ??= BootstrapData.Fresh(root, parallel: false);
+        _data ??= InstallData.Read(root);
 
         // Play: the career's space centre, the pack's offers once the home orbit is reached, one accepted.
         var (p, exceptions) = Provider();

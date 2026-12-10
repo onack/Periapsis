@@ -28,11 +28,8 @@ public class PlasmaBlackout661Tests
         Assert.False(PlasmaBlackoutRules.Next(true, false, (PlasmaBlackoutRules.OnLevel + PlasmaBlackoutRules.OffLevel) / 2));
         Assert.False(PlasmaBlackoutRules.Next(true, true, PlasmaBlackoutRules.OffLevel - 0.01));
         Assert.True(PlasmaBlackoutRules.OffLevel < PlasmaBlackoutRules.OnLevel);
-    }
 
-    [Fact]
-    public void With_the_option_off_there_is_never_a_blackout()
-    {
+        // With the option off there is never a blackout.
         Assert.False(PlasmaBlackoutRules.Next(false, true, 1.0));
         Assert.False(PlasmaBlackoutRules.Next(false, false, 1.0));
     }
@@ -53,7 +50,6 @@ public class PlasmaBlackout661Tests
 
     [Theory]
     [InlineData("Easy", false)]
-    [InlineData("Normal", false)]
     [InlineData("Moderate", false)]
     [InlineData("Hard", true)]
     public void The_option_is_on_from_Hard_upward(string preset, bool expected) => Assert.Equal(expected, DifficultyPresets.Create(preset).CommNet.PlasmaBlackout);

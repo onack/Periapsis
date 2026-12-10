@@ -74,7 +74,7 @@ PART
     }
 
     [Fact]
-    public void IntakeSpec_resource_name_defaults_to_intake_air()
+    public void IntakeSpec_resource_name_defaults_to_intake_air_and_a_part_without_the_module_returns_false()
     {
         var def = PartDefinition.Parse(@"
 PART
@@ -89,12 +89,8 @@ PART
 }");
         Assert.True(IntakeSpec.TryParse(def, out var spec));
         Assert.Equal("IntakeAir", spec!.ResourceName);
-    }
 
-    [Fact]
-    public void IntakeSpec_part_without_the_module_returns_false()
-    {
-        var def = PartDefinition.Parse(@"
+        var plain = PartDefinition.Parse(@"
 PART
 {
     name = plainPart
@@ -103,8 +99,8 @@ PART
         name = ModuleJettison
     }
 }");
-        Assert.False(IntakeSpec.TryParse(def, out var spec));
-        Assert.Null(spec);
+        Assert.False(IntakeSpec.TryParse(plain, out var none));
+        Assert.Null(none);
     }
 
     [Fact]
@@ -170,7 +166,7 @@ PART
     }
 
     [Fact]
-    public void StockEngine_lowercase_true_and_four_field_keys_parse()
+    public void StockEngine_lowercase_true_and_four_field_keys_parse_and_a_rocket_has_no_jet_keys()
     {
         var def = PartDefinition.Parse(@"
 PART
@@ -194,18 +190,14 @@ PART
         }
     }
 }");
-        Assert.True(DemoEngineModule.TryParseStockEngine(def, out var spec));
-        Assert.True(spec!.UseVelCurve);
-        Assert.False(spec.UseAtmCurve);
-        Assert.Null(spec.AtmCurve);
-        Assert.Equal(0.5, spec.VelCurve!.Evaluate(0), Eps);
-        Assert.True(spec.Propellants[0].IgnoreForIsp);
-    }
+        Assert.True(DemoEngineModule.TryParseStockEngine(def, out var jet));
+        Assert.True(jet!.UseVelCurve);
+        Assert.False(jet.UseAtmCurve);
+        Assert.Null(jet.AtmCurve);
+        Assert.Equal(0.5, jet.VelCurve!.Evaluate(0), Eps);
+        Assert.True(jet.Propellants[0].IgnoreForIsp);
 
-    [Fact]
-    public void StockEngine_rocket_has_no_jet_keys()
-    {
-        var def = PartDefinition.Parse(@"
+        var rocketDef = PartDefinition.Parse(@"
 PART
 {
     name = rocketEngine
@@ -230,7 +222,7 @@ PART
         }
     }
 }");
-        Assert.True(DemoEngineModule.TryParseStockEngine(def, out var spec));
+        Assert.True(DemoEngineModule.TryParseStockEngine(rocketDef, out var spec));
         Assert.Null(spec!.VelCurve);
         Assert.Null(spec.AtmCurve);
         Assert.False(spec.UseVelCurve);

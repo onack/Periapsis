@@ -81,6 +81,15 @@ public class DecoupleTests
         Assert.True(double.IsFinite(metrics.Value.Distance));
         Assert.Contains("range=", session.FormatLine());
         Assert.Contains("debris", session.World.Vessels[1].Vessel.Name ?? "", StringComparison.Ordinal);
+
+        // A decouple fires once only: a second decouple time passing does not split again.
+        var once = HeadlessSession.Create(bodiesConfigText: TestBodies, preferDemoCraft: true, decoupleAt: 1.0);
+        once.Step(1.0);
+        Assert.True(once.DecoupleSucceeded);
+        Assert.Equal(2, once.VesselCount);
+        once.Step(1.0);
+        once.Step(1.0);
+        Assert.Equal(2, once.VesselCount);
     }
 
     [Fact]
@@ -109,15 +118,4 @@ public class DecoupleTests
                 decoupleAt: 1));
     }
 
-    [Fact]
-    public void Decouple_fires_once_only()
-    {
-        var session = HeadlessSession.Create(bodiesConfigText: TestBodies, preferDemoCraft: true, decoupleAt: 1.0);
-        session.Step(1.0);
-        Assert.True(session.DecoupleSucceeded);
-        Assert.Equal(2, session.VesselCount);
-        session.Step(1.0);
-        session.Step(1.0);
-        Assert.Equal(2, session.VesselCount);
-    }
 }

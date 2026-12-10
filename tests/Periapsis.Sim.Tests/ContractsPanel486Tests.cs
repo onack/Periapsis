@@ -66,17 +66,13 @@ public class ContractsPanel486Tests
         var left = model.ParameterOf(p, Vessel(ContractSituation.Flying, altitude: 10, speed: 20));
         Assert.False(left.ConditionRows[0].Met);
         Assert.True(left.ConditionRows[2].Met);
-    }
 
-    [Fact]
-    public void A_launch_site_test_reads_the_launch_site_in_words_and_the_pad_is_the_pre_launch_situation()
-    {
-        var model = Model();
-        var p = SplashedTest();
-        p.TestSituation = ContractSituation.PreLaunch;
-        Assert.Equal("Situation: at the launch site", model.ParameterOf(p).ConditionRows[0].Text);
-        Assert.True(model.ParameterOf(p, Vessel(ContractSituation.PreLaunch, altitude: 70, speed: 0)).ConditionRows[0].Met);
-        Assert.False(model.ParameterOf(p, Vessel(ContractSituation.Landed, altitude: 70, speed: 0)).ConditionRows[0].Met);
+        // A launch-site test reads the launch site in words, and the pad is the pre-launch situation.
+        var pad = SplashedTest();
+        pad.TestSituation = ContractSituation.PreLaunch;
+        Assert.Equal("Situation: at the launch site", model.ParameterOf(pad).ConditionRows[0].Text);
+        Assert.True(model.ParameterOf(pad, Vessel(ContractSituation.PreLaunch, altitude: 70, speed: 0)).ConditionRows[0].Met);
+        Assert.False(model.ParameterOf(pad, Vessel(ContractSituation.Landed, altitude: 70, speed: 0)).ConditionRows[0].Met);
     }
 
     [Fact]
@@ -136,7 +132,7 @@ public class ContractsPanel486Tests
     }
 
     [Fact]
-    public void A_survey_line_shows_each_condition_and_ticks_it_as_the_vessel_meets_it()
+    public void A_survey_line_shows_each_condition_and_ticks_it_as_the_vessel_meets_it_and_a_person_or_crew_need_is_a_row_too()
     {
         var model = Model();
         var p = Survey(WaypointBand.Low);
@@ -159,12 +155,8 @@ public class ContractsPanel486Tests
         // Run: every row stays ticked.
         p.State = ParameterState.Complete;
         Assert.All(model.ParameterOf(p).ConditionRows, c => Assert.True(c.Met));
-    }
 
-    [Fact]
-    public void A_survey_that_needs_a_person_outside_or_crew_has_that_as_a_row_too()
-    {
-        var model = Model();
+        // A survey that needs a person outside or crew has that as a row too.
         var eva = model.ParameterOf(Survey(WaypointBand.Ground, eva: true), AtSite(ContractSituation.Landed, 100, 10.0, 20.0)).ConditionRows;
         Assert.Contains(eva, c => c.Text.StartsWith("Run it on EVA", StringComparison.Ordinal) && !c.Met);
         Assert.Contains(eva, c => c.Text == "On the ground" && c.Met);
@@ -174,6 +166,7 @@ public class ContractsPanel486Tests
         Assert.Contains(model.ParameterOf(crewed, AtSite(ContractSituation.Orbiting, 90000, 10.0, 20.0, false, "Jeb")).ConditionRows, c => c.Text == "Crew aboard" && c.Met);
         Assert.Contains(model.ParameterOf(crewed).ConditionRows, c => c.Text == "Above 12,000 m above sea level");
     }
+
 
     [Fact]
     public void A_visit_with_people_and_a_rescue_split_the_people_from_the_place()

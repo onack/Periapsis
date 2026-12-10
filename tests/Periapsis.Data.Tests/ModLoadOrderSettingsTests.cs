@@ -12,9 +12,11 @@ public sealed class ModLoadOrderSettingsTests
         Path.Combine(TestTemp.Root, "mod-order-" + Guid.NewGuid().ToString("N"), "settings.json");
 
     [Fact]
-    public void A_file_with_no_saved_order_reads_as_no_order()
+    public void A_file_with_no_saved_order_reads_as_no_order_and_clearing_it_changes_nothing()
     {
         Assert.Null(ModLoadOrderSettings.Read(GameSettingsFile.Default));
+        var file = ModLoadOrderSettings.Clear(GameSettingsFile.Default);
+        Assert.Same(GameSettingsFile.Default, file);
     }
 
     [Fact]
@@ -53,12 +55,5 @@ public sealed class ModLoadOrderSettingsTests
 
         Assert.Null(ModLoadOrderSettings.Read(loaded));
         Assert.Equal("yes", loaded.HeadSection(GodotGraphicsSettings.HeadName)?.Get("kept"));
-    }
-
-    [Fact]
-    public void Clearing_a_file_with_no_order_changes_nothing()
-    {
-        var file = ModLoadOrderSettings.Clear(GameSettingsFile.Default);
-        Assert.Same(GameSettingsFile.Default, file);
     }
 }

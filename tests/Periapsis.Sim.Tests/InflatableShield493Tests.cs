@@ -24,6 +24,7 @@ namespace Periapsis.Sim.Tests;
 /// localization keys. Corpus-guarded.
 /// </summary>
 [Trait("Tier", "Install")]
+[Collection(SerialCollection.Name)] // sets the ambient localization
 public class InflatableShield493Tests
 {
     private readonly ITestOutputHelper _out;
@@ -116,6 +117,13 @@ public class InflatableShield493Tests
         var s = f.Session;
         var cubes = f.Cubes[Shield];
 
+        // The part window names the inflate and jettison buttons from the install, before anything is pressed.
+        var labels = s.GetAvailableActions(P, f.ShieldId).Select(a => a.Label).ToList();
+        _out.WriteLine(string.Join(" | ", labels));
+        Assert.Contains("Inflate Heat Shield", labels);
+        Assert.Contains("Jettison Heat Shield", labels);
+        Assert.DoesNotContain(labels, l => l.Contains("autoLOC", StringComparison.OrdinalIgnoreCase));
+
         s.Step(0.02);
         var folded = s.ThermalBudget(Shield).Single();
         _out.WriteLine($"folded: exposed {folded.ExposedArea:F2} of total {folded.TotalArea:F2} m2 (cube B {Area(cubes, "B"):F2}, A {Area(cubes, "A"):F2})");
@@ -141,6 +149,11 @@ public class InflatableShield493Tests
         var after = Assert.Single(s.GetAvailableActions(P, f.ShieldId), a => a.ActionId == DemoFreePlaySession.ActionToggleAnimation);
         Assert.False(after.Enabled);
         Assert.NotNull(s.ExecuteAction(P, f.ShieldId, DemoFreePlaySession.ActionToggleAnimation));
+
+        // The inflated state is saved and comes back.
+        var saved = Periapsis.Sim.Save.FlightSave.FindVessels(s.World.ToFlightSaveText())[0].DeployStates!;
+        Assert.Equal(DeployPhase.Extended, saved[f.ShieldId].Phase);
+        Assert.Equal(1.0, saved[f.ShieldId].FractionTowardExtended, 6);
     }
 
     [InstallFact]
@@ -163,31 +176,6 @@ public class InflatableShield493Tests
         Assert.Equal(before, parts.Count);
         Assert.Contains(parts, p => p.PartInstanceId == f.ShieldId);
         Assert.Contains(f.EngineId, s.World.Vessels[P].ActivatedPartIds ?? (System.Collections.Generic.IReadOnlyCollection<string>)Array.Empty<string>());
-    }
-
-    [InstallFact]
-    public void The_part_window_names_the_inflate_and_jettison_buttons_from_the_install()
-    {
-        var f = Reentry(60_000, 300, -8);
-        Assert.NotNull(f);
-        var labels = f.Session.GetAvailableActions(P, f.ShieldId).Select(a => a.Label).ToList();
-        _out.WriteLine(string.Join(" | ", labels));
-        Assert.Contains("Inflate Heat Shield", labels);
-        Assert.Contains("Jettison Heat Shield", labels);
-        Assert.DoesNotContain(labels, l => l.Contains("autoLOC", StringComparison.OrdinalIgnoreCase));
-    }
-
-    [InstallFact]
-    public void The_inflated_state_is_saved_and_comes_back()
-    {
-        var f = Reentry(60_000, 300, -8);
-        Assert.NotNull(f);
-        var s = f.Session;
-        Assert.Null(s.ExecuteAction(P, f.ShieldId, DemoFreePlaySession.ActionToggleAnimation));
-        Run(s, 3.5);
-        var saved = Periapsis.Sim.Save.FlightSave.FindVessels(s.World.ToFlightSaveText())[0].DeployStates!;
-        Assert.Equal(DeployPhase.Extended, saved[f.ShieldId].Phase);
-        Assert.Equal(1.0, saved[f.ShieldId].FractionTowardExtended, 6);
     }
 
     [InstallFact]

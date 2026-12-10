@@ -81,6 +81,10 @@ public class SceneMaterialTests
     [InstallFact]
     public void TexEnvs_ResolvingTextureFamily()
     {
+        // Plan 2218 merge: the scale/offset check and the facility census walk the same materials; run here, one walk each.
+        TexEnvs_DefaultScaleOffset_ConfirmsByteOrdering();
+        FacilityTextures_Census();
+
         var dataDir = KspCorpus.KspDataDirectoryRequired;
 
         int resolvedAsTexture = 0;
@@ -156,8 +160,7 @@ public class SceneMaterialTests
     /// count distinct Texture2D objects referenced by facility materials.
     /// Research documented 178 distinct textures: 171 in sharedassets9, 7 in sharedassets0.
     /// </summary>
-    [InstallFact]
-    public void FacilityTextures_Census()
+    private static void FacilityTextures_Census()
     {
         var dataDir = KspCorpus.KspDataDirectoryRequired;
 
@@ -186,8 +189,7 @@ public class SceneMaterialTests
     /// Scale/offset fields on TexEnv entries are identity (1,1)/(0,0) on most entries.
     /// This confirms correct byte ordering: misaligned reads would produce random floats.
     /// </summary>
-    [InstallFact]
-    public void TexEnvs_DefaultScaleOffset_ConfirmsByteOrdering()
+    private static void TexEnvs_DefaultScaleOffset_ConfirmsByteOrdering()
     {
         var dataDir = KspCorpus.KspDataDirectoryRequired;
 

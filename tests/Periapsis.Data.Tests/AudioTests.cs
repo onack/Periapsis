@@ -300,16 +300,6 @@ public sealed class AudioTests
 
     [Trait("Tier", "Install")]
     [InstallFact]
-    public void DockingClipsOfPlan1459LoadFromTheInstall()
-    {
-        var loader = new InstallAudioLoader(KspCorpus.InstallRootRequired);
-        var names = Enumerable.Range(1, 8).Select(n => "couple" + n).Append("sound_release_quick").ToList();
-        var failed = names.Select(n => (Name: n, Result: loader.Load(n))).Where(x => !x.Result.IsLoaded).Select(x => x.Name + ": " + x.Result.Status + " " + x.Result.Detail).ToList();
-        Assert.True(failed.Count == 0, string.Join("; ", failed));
-    }
-
-    [Trait("Tier", "Install")]
-    [InstallFact]
     public void InstallClipsDecodeToTheirDeclaredShape()
     {
         var root = KspCorpus.InstallRootRequired;
@@ -362,6 +352,10 @@ public sealed class AudioTests
         Assert.True(oggLoose.IsLoaded, oggLoose.Detail);
         Assert.Equal(2, oggLoose.Audio!.Channels);
         Assert.Equal(loader.Index.Clips["editorLoop01"].LengthSeconds, oggLoose.Audio.DurationSeconds, 0.1);
+        // Docking clips of plan 1459 (couple1 to couple8, sound_release_quick) load from the install.
+        var names = Enumerable.Range(1, 8).Select(n => "couple" + n).Append("sound_release_quick").ToList();
+        var dockingFailed = names.Select(n => (Name: n, Result: loader.Load(n))).Where(x => !x.Result.IsLoaded).Select(x => x.Name + ": " + x.Result.Status + " " + x.Result.Detail).ToList();
+        Assert.True(dockingFailed.Count == 0, string.Join("; ", dockingFailed));
         // Stripped setup records are rebuilt from the player file: every distinct setup the banks name is found (docs/08 section 2.2.9).
         var table = SetupHeaderTable.Scan(File.ReadAllBytes(Path.Combine(root, "UnityPlayer.dll")));
         _out.WriteLine($"setup headers found {table.Count}");

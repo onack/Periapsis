@@ -16,7 +16,7 @@ public class FacilityConnectorPlacementTests
 
     [Trait("Tier", "Install")]
     [InstallFact]
-    public void ConnectorNodes_HaveDistinctSitePositions_AtThePlateau()
+    public void ConnectorNodes_HaveDistinctSitePositions_AtThePlateau_and_the_pool_roots_are_shared_with_the_placed_piece_the_model_variant()
     {
         var dataDir = KspCorpus.KspDataDirectory;
         if (KspCorpus.InstallRoot == null || dataDir == null) return;
@@ -43,22 +43,13 @@ public class FacilityConnectorPlacementTests
         Assert.Equal(146.12f, mc.Z, 0.05f);
         Assert.Equal(8, positions.Count);
         Assert.Equal(8, positions.Distinct().Count());
-    }
 
-    [Trait("Tier", "Install")]
-    [InstallFact]
-    public void ConnectorPool_RootsAreSharedAndPlacedPieceIsTheModelVariant()
-    {
-        var dataDir = KspCorpus.KspDataDirectory;
-        if (KspCorpus.InstallRoot == null || dataDir == null) return;
-        var path = Path.Combine(dataDir, "sharedassets9.assets");
-        Assert.True(File.Exists(path), "missing in the install: " + path);
-
+        // The eight connectors share four root prefabs (3-sided and 4-sided, two variants each); the placed piece is the model variant.
         var sf = SerializedFile.Open(path);
-        var catalogue = FacilityCatalogue.Build(sf);
+        var poolCatalogue = FacilityCatalogue.Build(sf);
         var ex = new FacilityModelExtractor(dataDir, path, sf, new AssetWorkspace(dataDir));
         var rootPositions = new HashSet<(float, float, float)>();
-        foreach (var n in catalogue.Nodes)
+        foreach (var n in poolCatalogue.Nodes)
         {
             if (n.ConnectorRefs == null) continue;
             var first = ex.Extract(n.ConnectorRefs[0].PathId).RootNode!;
@@ -69,7 +60,6 @@ public class FacilityConnectorPlacementTests
             rootPositions.Add((first.Position[0], first.Position[1], first.Position[2]));
             rootPositions.Add((placed.Position[0], placed.Position[1], placed.Position[2]));
         }
-        // 3-sided and 4-sided, two variants each: four roots for all eight connectors.
         Assert.Equal(4, rootPositions.Count);
     }
 

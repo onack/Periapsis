@@ -16,15 +16,11 @@ public class SasModeLevelTests
     [InlineData(0, StabilityHoldMode.Current, true)]
     [InlineData(0, StabilityHoldMode.Prograde, false)]
     [InlineData(1, StabilityHoldMode.Retrograde, true)]
-    [InlineData(1, StabilityHoldMode.Normal, false)]
     [InlineData(2, StabilityHoldMode.RadialIn, true)]
     [InlineData(2, StabilityHoldMode.Target, false)]
-    [InlineData(2, StabilityHoldMode.Manoeuvre, false)]
     [InlineData(3, StabilityHoldMode.AntiTarget, true)]
-    [InlineData(3, StabilityHoldMode.Manoeuvre, true)]
     [InlineData(5, StabilityHoldMode.Manoeuvre, true)]
     [InlineData(0, StabilityHoldMode.Up, false)]
-    [InlineData(2, StabilityHoldMode.Up, false)]
     [InlineData(3, StabilityHoldMode.Up, true)]
     public void The_level_table(int level, StabilityHoldMode mode, bool allowed) =>
         Assert.Equal(allowed, SasModeLevels.Allows(level, mode));

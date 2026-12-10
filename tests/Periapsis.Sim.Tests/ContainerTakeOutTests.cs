@@ -19,6 +19,7 @@ namespace Periapsis.Sim.Tests;
 /// are not shown at all, so a person outside had no way to get it out. As in the original, a stack dragged out of the container's window and released over the world puts one item on the
 /// ground in front of the person (the action the head's world drop runs). The fixture is a crewed pod over a container; the numbers are invented, they exercise the rules.
 /// </summary>
+[Collection(SerialCollection.Name)] // sets the static ExternalModules.Provider
 public sealed class ContainerTakeOutTests : IDisposable
 {
     private const int P = DemoFreePlaySession.PrimaryVesselIndex;

@@ -71,7 +71,7 @@ public sealed partial class KasFromDllTests
         var root = ModRoot()!;
         var gameData = Path.Combine(root, "GameData");
         var loader = NativeModLoader.Load(gameData, "KAS");
-        var data = BootstrapData.Fresh(root, parallel: false);
+        var data = InstallData.Read(root);
         var world = new NativeWorld(null, null, ConfigDatabase.ForInstall(root));
         var logged = new List<string>();
         var exceptions = new List<string>();
@@ -130,7 +130,7 @@ public sealed partial class KasFromDllTests
         var root = ModRoot()!;
         var gameData = Path.Combine(root, "GameData");
         var loader = NativeModLoader.Load(gameData, "KAS");
-        var data = BootstrapData.Fresh(root, parallel: false);
+        var data = InstallData.Read(root);
         var world = new NativeWorld(null, null, ConfigDatabase.ForInstall(root));
         world.Mirror(new VesselView("Home", true, 70000, Vessel.Situations.PRELAUNCH, 70, 0, 0, "LaunchPad", ""));
         var once = new HashSet<Type>();
@@ -181,7 +181,7 @@ public sealed partial class KasFromDllTests
                 x++;
             }
             File.WriteAllText(craft, text.ToString());
-            _data ??= BootstrapData.Fresh(root, parallel: false);
+            _data ??= InstallData.Read(root);
             var session = FlightSessionBootstrap.Create(new FlightSessionRequest { InstallRoot = root, CraftPath = craft, Data = _data, SpawnOnPad = true }).Session!;
             for (var i = 0; i < 50; i++)
                 session.Step(0.02);
@@ -219,7 +219,7 @@ public sealed partial class KasFromDllTests
         ExternalModules.Provider = provider;
         try
         {
-            _data ??= BootstrapData.Fresh(root, parallel: false);
+            _data ??= InstallData.Read(root);
             var dir = Path.Combine(CorpusCopy.RunRoot, "periapsis-1762-kas-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(dir);
             var winchCraft = Path.Combine(dir, "winch.craft");
@@ -333,7 +333,7 @@ public sealed partial class KasFromDllTests
             },
         };
         ExternalModules.Provider = flight.Provider;
-        _data ??= BootstrapData.Fresh(root, parallel: false);
+        _data ??= InstallData.Read(root);
         var dir = Path.Combine(CorpusCopy.RunRoot, "periapsis-2109-kas-"+ Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(dir);
         var craft = Path.Combine(dir, name + ".craft");

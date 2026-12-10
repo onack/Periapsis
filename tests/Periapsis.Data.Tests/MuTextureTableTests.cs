@@ -39,17 +39,14 @@ public class MuTextureTableTests
     }
 
     [Fact]
-    public void Rejects_bad_magic()
+    public void Empty_texture_table_at_eof_and_bad_magic_is_rejected()
     {
-        var data = new byte[] { 1, 2, 3, 4, 0, 0, 0, 0 };
-        var result = MuTextureTableReader.Read(data);
-        Assert.False(result.Success);
-        Assert.Contains("magic", result.Error, StringComparison.OrdinalIgnoreCase);
-    }
+        // Merged from Rejects_bad_magic.
+        var badMagic = new byte[] { 1, 2, 3, 4, 0, 0, 0, 0 };
+        var rejected = MuTextureTableReader.Read(badMagic);
+        Assert.False(rejected.Success);
+        Assert.Contains("magic", rejected.Error, StringComparison.OrdinalIgnoreCase);
 
-    [Fact]
-    public void Empty_texture_table_at_eof()
-    {
         using var ms = new MemoryStream();
         using (var w = new BinaryWriter(ms, Encoding.ASCII, leaveOpen: true))
         {

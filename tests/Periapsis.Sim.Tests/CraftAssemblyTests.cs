@@ -317,7 +317,7 @@ public class CraftAssemblyTests
     }
 
     [Fact]
-    public void AftClearanceFromCentreOfMass_is_zero_for_a_single_part_craft()
+    public void AftClearanceFromCentreOfMass_is_zero_for_a_single_part_craft_and_for_an_empty_part_list()
     {
         var parts = new[]
         {
@@ -327,13 +327,7 @@ public class CraftAssemblyTests
         // Single part: CoM == that part's position, so CoM.Y == minY -> clearance 0.
         var com = new Vec3(0, 3, 0);
         Assert.Equal(0.0, CraftAssembly.AftClearanceFromCentreOfMass(parts, com), precision: 9);
-    }
-
-    [Fact]
-    public void AftClearanceFromCentreOfMass_is_zero_for_an_empty_part_list()
-    {
-        var parts = Array.Empty<CraftAssemblyPart>();
-        Assert.Equal(0.0, CraftAssembly.AftClearanceFromCentreOfMass(parts, Vec3.Zero), precision: 9);
+        Assert.Equal(0.0, CraftAssembly.AftClearanceFromCentreOfMass(Array.Empty<CraftAssemblyPart>(), Vec3.Zero), precision: 9);
     }
 
     /// <summary>
@@ -538,16 +532,9 @@ public class CraftAssemblyTests
         // 2 t × 1000 = 2000 kg; 0.5 t × 1000 = 500 kg — PART text masses converted at boundary
         Assert.Equal(2000.0, implicitDefault.Parts[0].MassKg!.Value, precision: 9);
         Assert.Equal(500.0, implicitDefault.Parts[1].MassKg!.Value, precision: 9);
-    }
 
-    /// <summary>
-    /// Block 7 regression guard: an empty (but non-null) densities dictionary must contribute zero
-    /// resource mass everywhere (every resource name is "unknown") — same numbers as dry-mass-only.
-    /// </summary>
-    [Fact]
-    public void Build_with_empty_resourceDensities_dictionary_behaves_like_dry_mass_only()
-    {
-        var craft = CraftDocument.Parse("""
+        // An empty (but non-null) densities dictionary: every resource name is unknown, so the same numbers as dry-mass-only.
+        var tankCraft = CraftDocument.Parse("""
             PART
             {
             	part = tank_1
@@ -560,19 +547,16 @@ public class CraftAssemblyTests
             	}
             }
             """);
-        var cat = PartCatalogue.FromText("""
+        var tankCatalogue = PartCatalogue.FromText("""
             PART
             {
             	name = tank
             	mass = 0.5
             }
             """);
-
-        var dryOnly = CraftAssembly.Build(craft, cat);
-        var emptyDict = CraftAssembly.Build(craft, cat, new Dictionary<string, double>(StringComparer.Ordinal));
-
-        Assert.Equal(dryOnly.Parts[0].MassKg, emptyDict.Parts[0].MassKg);
-        // 0.5 t × 1000 = 500 kg — PART text masses are now converted at boundary
+        var tankDry = CraftAssembly.Build(tankCraft, tankCatalogue);
+        var emptyDict = CraftAssembly.Build(tankCraft, tankCatalogue, new Dictionary<string, double>(StringComparer.Ordinal));
+        Assert.Equal(tankDry.Parts[0].MassKg, emptyDict.Parts[0].MassKg);
         Assert.Equal(500.0, emptyDict.Parts[0].MassKg!.Value, precision: 9);
     }
 

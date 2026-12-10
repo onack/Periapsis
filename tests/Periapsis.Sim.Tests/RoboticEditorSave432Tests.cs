@@ -307,11 +307,8 @@ public class RoboticEditorSave432Tests
         Assert.Equal(states["piston_3"], back["piston_3"]);
         Assert.Null(RoboticModuleCodec.WriteStates(null));
         Assert.Null(RoboticModuleCodec.ReadStates(null));
-    }
 
-    [Fact]
-    public void A_craft_with_no_servo_writes_and_reads_exactly_as_before()
-    {
+        // A craft with no servo writes and reads exactly as before.
         var (catalogue, _) = Catalogues();
         var draft = new EditorAssemblyDraft();
         draft.PlaceRoot("demoPod", 0.5);

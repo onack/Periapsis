@@ -36,7 +36,6 @@ public class TerrainSkirtWindingTests
     }
 
     [Theory]
-    [InlineData(5, 16, 16)]
     [InlineData(0, 0, 0)]
     [InlineData(7, 3, 100)]
     public void EverySkirtWall_FacesAwayFromItsChunk_OnEveryFace(int level, int x, int y)

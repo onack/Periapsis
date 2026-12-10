@@ -52,30 +52,32 @@ public class InstallLayoutTests
     }, LauncherData, MacData);
 
     [Fact]
-    public void Linux_player_name_resolves() => WithInstall(root =>
-        Assert.Equal(Full(root, "KSP_Data"), InstallLayout.ResolveDataDirectory(root)), "KSP_Data");
-
-    [Fact]
-    public void Windows_folder_wins_over_the_mac_bundle() => WithInstall(root =>
-        Assert.Equal(Full(root, "KSP_x64_Data"), InstallLayout.ResolveDataDirectory(root)), MacData, "KSP_x64_Data");
-
-    [Fact]
-    public void Missing_data_folder_fails_validation() => WithInstall(root =>
+    public void Data_folder_name_precedence_and_the_linux_player_name()
     {
-        Assert.Null(InstallLayout.ResolveDataDirectory(root));
-        Assert.Equal(Path.Combine(root, "KSP_x64_Data"), InstallLayout.DataDirectoryOf(root));
-        var result = InstallValidator.Validate(root);
-        Assert.False(result.IsValid);
-        Assert.Equal(InstallValidationCode.MissingDataFolder, result.Code);
-    });
+        WithInstall(root =>
+            Assert.Equal(Full(root, "KSP_Data"), InstallLayout.ResolveDataDirectory(root)), "KSP_Data");
+        WithInstall(root =>
+            Assert.Equal(Full(root, "KSP_x64_Data"), InstallLayout.ResolveDataDirectory(root)), MacData, "KSP_x64_Data");
+    }
 
     [Fact]
-    public void Launcher_only_bundle_is_not_a_data_folder() => WithInstall(root =>
+    public void Missing_data_folder_fails_validation_and_a_launcher_only_bundle_is_not_a_data_folder()
     {
-        Assert.Null(InstallLayout.ResolveDataDirectory(root));
-        Assert.Equal(InstallValidationCode.MissingDataFolder, InstallValidator.Validate(root).Code);
-        Assert.Null(InstallLayout.InstallRootOfDataDirectory(Full(root, LauncherData)));
-    }, LauncherData);
+        WithInstall(root =>
+        {
+            Assert.Null(InstallLayout.ResolveDataDirectory(root));
+            Assert.Equal(Path.Combine(root, "KSP_x64_Data"), InstallLayout.DataDirectoryOf(root));
+            var result = InstallValidator.Validate(root);
+            Assert.False(result.IsValid);
+            Assert.Equal(InstallValidationCode.MissingDataFolder, result.Code);
+        });
+        WithInstall(root =>
+        {
+            Assert.Null(InstallLayout.ResolveDataDirectory(root));
+            Assert.Equal(InstallValidationCode.MissingDataFolder, InstallValidator.Validate(root).Code);
+            Assert.Null(InstallLayout.InstallRootOfDataDirectory(Full(root, LauncherData)));
+        }, LauncherData);
+    }
 
     [Fact]
     public void Missing_physics_config_fails_validation()

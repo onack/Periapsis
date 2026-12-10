@@ -214,7 +214,7 @@ public class DebrisTumbling608Tests
     }
 
     [InstallFact]
-    public void Atmospheric_debris_turns_under_aerodynamic_torque_and_a_vacuum_piece_without_spin_does_not()
+    public void Atmospheric_debris_turns_under_aerodynamic_torque_and_a_vacuum_piece_without_spin_does_not_and_a_spun_up_stage_keeps_its_rate()
     {
         Assert.NotNull(Periapsis.Data.Tests.KspCorpus.InstallRoot);
         var air = StageFlight(2000, null, 12.0, sideways: true);
@@ -226,15 +226,11 @@ public class DebrisTumbling608Tests
         var vac = StageFlight(300_000, null, 12.0);
         _out.WriteLine($"300 km, no spin: turned {vac.AngleDegrees:F3} deg");
         Assert.True(vac.AngleDegrees < 1.0, $"a stage in vacuum with no spin turned {vac.AngleDegrees:F3} deg");
-    }
 
-    [InstallFact]
-    public void A_spun_up_stage_in_vacuum_keeps_turning_at_the_rate_it_had()
-    {
-        Assert.NotNull(Periapsis.Data.Tests.KspCorpus.InstallRoot);
-        var r = StageFlight(300_000, new Vec3(0, 0, 0.5), 10.0);
-        _out.WriteLine($"300 km, spin 0.5 rad/s: turned {r.AngleDegrees:F1} deg in 10 s, rate {r.OmegaEnd:F3}");
-        Assert.True(System.Math.Abs(r.OmegaEnd - 0.5) < 0.05, $"rate {r.OmegaEnd:F3}");
-        Assert.True(r.AngleDegrees > 20, $"turned {r.AngleDegrees:F1}");
+        // A spun-up stage in vacuum keeps turning at the rate it had.
+        var spun = StageFlight(300_000, new Vec3(0, 0, 0.5), 10.0);
+        _out.WriteLine($"300 km, spin 0.5 rad/s: turned {spun.AngleDegrees:F1} deg in 10 s, rate {spun.OmegaEnd:F3}");
+        Assert.True(System.Math.Abs(spun.OmegaEnd - 0.5) < 0.05, $"rate {spun.OmegaEnd:F3}");
+        Assert.True(spun.AngleDegrees > 20, $"turned {spun.AngleDegrees:F1}");
     }
 }

@@ -28,9 +28,11 @@ public sealed class Messages364Tests
     // ---- the log -----------------------------------------------------------------------------------------------------------------
 
     [Fact]
-    public void Posts_are_newest_first_unread_and_counted()
+    public void Posts_are_newest_first_unread_and_counted_then_read_delete_and_clear_change_the_count_and_say_whether_the_message_existed()
     {
         var log = new MessageLog();
+        var changes = 0;
+        log.Changed += () => changes++;
         var a = log.Post(10, MessageCategory.Vessel, MessageSeverity.Good, "A", "first");
         var b = log.Post(20, MessageCategory.Crew, MessageSeverity.Critical, "B");
         var c = log.Post(30, MessageCategory.Contract, MessageSeverity.Info, "C", "third");
@@ -41,17 +43,6 @@ public sealed class Messages364Tests
         Assert.All(log.NewestFirst(), m => Assert.False(m.Read));
         Assert.Equal("", b.Body);
         Assert.True(a.Id < b.Id && b.Id < c.Id);
-    }
-
-    [Fact]
-    public void Read_delete_and_clear_change_the_count_and_say_whether_the_message_existed()
-    {
-        var log = new MessageLog();
-        var changes = 0;
-        log.Changed += () => changes++;
-        var a = log.Post(1, MessageCategory.General, MessageSeverity.Info, "A");
-        var b = log.Post(2, MessageCategory.General, MessageSeverity.Info, "B");
-        var c = log.Post(3, MessageCategory.General, MessageSeverity.Info, "C");
         Assert.Equal(3, changes);
 
         Assert.True(log.SetRead(b.Id));
@@ -326,7 +317,7 @@ public sealed class Messages364Tests
             return null;
         var r = FlightSessionBootstrap.Create(new FlightSessionRequest
         {
-            InstallRoot = root, ElevationCatalog = Plane355.SharedElevation.Value,
+            InstallRoot = root, Data = Periapsis.Sim.Tests.SharedElevation.Data(root), ElevationCatalog = Plane355.SharedElevation.Value,
             CraftPath = Path.Combine(root, "Ships", "VAB", "Kerbal X.craft"), SpawnOnPad = true,
         });
         var s = r.Session;
@@ -441,7 +432,7 @@ public sealed class Messages364Tests
             File.WriteAllText(craftPath, FloatingPod);
             var s = FlightSessionBootstrap.Create(new FlightSessionRequest
             {
-                InstallRoot = root, ElevationCatalog = Plane355.SharedElevation.Value, CraftPath = craftPath, RequestRunway = false, SpawnOnPad = true,
+                InstallRoot = root, Data = Periapsis.Sim.Tests.SharedElevation.Data(root), ElevationCatalog = Plane355.SharedElevation.Value, CraftPath = craftPath, RequestRunway = false, SpawnOnPad = true,
             }).Session;
             for (var i = 0; i < 30; i++)
                 s.Step(0.02);

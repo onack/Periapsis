@@ -198,7 +198,7 @@ public class Hibernation197Tests
     // ── Warp ──────────────────────────────────────────────────────────────────────
 
     [Fact]
-    public void Hibernate_in_warp_follows_the_warp_rate()
+    public void Hibernate_in_warp_follows_the_warp_rate_and_without_the_flag_warp_does_not_hibernate()
     {
         var s = Session(Craft("demo.small"));
         Assert.Null(s.SetHibernateOnWarp(P, "demo.small_1", true));
@@ -216,14 +216,11 @@ public class Hibernation197Tests
         Run(s, 5);
         Assert.Equal(SmallRate, s.LastEcDrawRate, 9);
         Assert.True(s.HasControlAuthority);
-    }
 
-    [Fact]
-    public void Without_the_flag_warp_does_not_hibernate()
-    {
-        var s = Session(Craft("demo.small"));
-        s.Step(1.0, 100.0);
-        Assert.Equal(SmallRate, s.LastEcDrawRate, 9);
+        // Without the flag, the same warp leaves the probe awake.
+        var unflagged = Session(Craft("demo.small"));
+        unflagged.Step(1.0, 100.0);
+        Assert.Equal(SmallRate, unflagged.LastEcDrawRate, 9);
     }
 
     // ── Actions, craft and save ───────────────────────────────────────────────────

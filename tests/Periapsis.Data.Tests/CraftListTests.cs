@@ -84,7 +84,7 @@ public sealed class CraftListTests : IDisposable
     }
 
     [Fact]
-    public void SameNameInSameBuilding_ShownOnce_GameCopyWins()
+    public void SameNameInSameBuilding_ShownOnce_GameCopyWins_and_SameNameInTheOtherBuilding_IsNotADuplicate()
     {
         var game = Put("game/Ships/VAB/Kerbal X.craft", Day(8));
         Put("install/Ships/VAB/Kerbal X.craft", Day(1));
@@ -95,19 +95,14 @@ public sealed class CraftListTests : IDisposable
         Assert.Equal(new[] { "Kerbal X", "Other" }, list.Select(e => e.Name).ToArray());
         Assert.Equal(game, list[0].Path);
         Assert.Equal(CraftSource.Game, list[0].Source);
-    }
 
-    [Fact]
-    public void SameNameInTheOtherBuilding_IsNotADuplicate()
-    {
+        // A same-named craft in the other building is a separate entry, not a duplicate.
         Put("game/Ships/VAB/Twin.craft", Day(2));
         Put("game/Ships/SPH/Twin.craft", Day(3));
-
-        var list = CraftList.Compose(Folders());
-
-        Assert.Equal(2, list.Count);
-        Assert.Equal(CraftFacility.Vab, list[0].Facility);
-        Assert.Equal(CraftFacility.Sph, list[1].Facility);
+        var withTwins = CraftList.Compose(Folders());
+        Assert.Equal(4, withTwins.Count);
+        Assert.Equal(CraftFacility.Vab, withTwins.First(e => e.Name == "Twin" && e.Facility == CraftFacility.Vab).Facility);
+        Assert.Equal(CraftFacility.Sph, withTwins.First(e => e.Name == "Twin" && e.Facility == CraftFacility.Sph).Facility);
     }
 
     [Fact]

@@ -25,6 +25,9 @@ public class StoredParts446Tests
     [Fact]
     public void Read_gives_typed_items_and_unknown_keys_are_reported()
     {
+        // Plan 2218 merge: an unchanged state writes the same tree (was Unchanged_state_writes_the_same_tree).
+        Unchanged_state_writes_the_same_tree();
+
         var state = InventoryModuleState.TryRead(SampleModule())!;
         Assert.Equal(2, state.Stored.Count);
         Assert.Equal("evaChute", state.Stored[0].PartName);
@@ -38,8 +41,7 @@ public class StoredParts446Tests
         Assert.Equal("evaChute,evaJetpack", state.InventoryKey);
     }
 
-    [Fact]
-    public void Unchanged_state_writes_the_same_tree()
+    private static void Unchanged_state_writes_the_same_tree()
     {
         var module = SampleModule();
         var written = InventoryModuleState.TryRead(module)!.ToNode();
@@ -88,6 +90,8 @@ public class StoredParts446Tests
         Assert.True(ConfigTreeEquality.Equals(without, t.ToNode()));
         t.Stored.Add(new StoredPart(0, "evaChute", 1, 1));
         Assert.Single(t.ToNode().Nodes.First(n => n.Name == "STOREDPARTS").Nodes);
+        // Plan 2218 merge: a module that is not an inventory module reads null (was Other_modules_are_not_inventory_modules).
+        Other_modules_are_not_inventory_modules();
     }
 
     [Fact]
@@ -99,8 +103,7 @@ public class StoredParts446Tests
         Assert.True(ConfigTreeEquality.Equals(module, s.ToNode()));
     }
 
-    [Fact]
-    public void Other_modules_are_not_inventory_modules()
+    private static void Other_modules_are_not_inventory_modules()
     {
         var other = ConfigParser.Parse("MODULE\n{\n name = ModuleCargoPart\n}\n").File!.Nodes.First();
         Assert.Null(InventoryModuleState.TryRead(other));

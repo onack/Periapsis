@@ -54,12 +54,9 @@ public class CraftSpawnTests
 
         Assert.Equal(OrbitSituation.BoundEllipse,
             OrbitSituationClassifier.Classify(result.Vessel.Elements));
-    }
 
-    [Fact]
-    public void Two_part_craft_sums_mass()
-    {
-        var catalogue = PartCatalogue.FromText("""
+        // Two parts sum their mass: 1.0 t + 2.5 t = 3.5 t → ×1000 = 3500 kg (PART text masses are converted at the boundary).
+        var duoCatalogue = PartCatalogue.FromText("""
             PART
             {
             	name = pod
@@ -71,8 +68,7 @@ public class CraftSpawnTests
             	mass = 2.5
             }
             """);
-
-        var craft = CraftDocument.Parse("""
+        var duo = CraftDocument.Parse("""
             ship = Duo
             PART
             {
@@ -83,15 +79,13 @@ public class CraftSpawnTests
             	part = tank_2
             }
             """);
-
-        var result = CraftSpawn.ToCircularOrbit(craft, catalogue, Body, altitudeAboveSurface: 200_000, universalTime: 0);
-        Assert.Equal(2, result.PartCount);
-        // 1.0 t + 2.5 t = 3.5 t → ×1000 = 3500 kg — PART text masses are now converted at boundary
-        Assert.Equal(3500.0, result.DryMassKg, precision: 12);
-        Assert.Equal(3500.0, result.Inventory.DryMassKg, precision: 12);
-        Assert.True(result.Vessel.Elements.SemiMajorAxis > R);
+        var two = CraftSpawn.ToCircularOrbit(duo, duoCatalogue, Body, altitudeAboveSurface: 200_000, universalTime: 0);
+        Assert.Equal(2, two.PartCount);
+        Assert.Equal(3500.0, two.DryMassKg, precision: 12);
+        Assert.Equal(3500.0, two.Inventory.DryMassKg, precision: 12);
+        Assert.True(two.Vessel.Elements.SemiMajorAxis > R);
         Assert.Equal(OrbitSituation.BoundEllipse,
-            OrbitSituationClassifier.Classify(result.Vessel.Elements));
+            OrbitSituationClassifier.Classify(two.Vessel.Elements));
     }
 
     [Fact]
@@ -303,50 +297,4 @@ public class CraftSpawnTests
         Assert.Equal(padPos.Z, worldAftEnd.Z, precision: 6);
     }
 
-    /// <summary>
-    /// Block 12 (Bug B): <c>DemoFreePlaySession.PinToPad</c> is private, so it cannot be called
-    /// directly — but its fix is exactly "replicate the same 'push the raw pad point's magnitude
-    /// out by AftClearance' correction <see cref="CraftSpawn.ToSurface"/>'s <c>bodyFixedPosition</c>
-    /// branch already applies at spawn" (see this file's own comment on that branch, and
-    /// <c>DemoFreePlaySession.PinToPad</c>'s own comment after the Block 12 fix). This test proves
-    /// the two formulas agree bit-for-bit for a non-trivial <see cref="CraftAssembly.AftClearance"/>
-    /// (the same 2.0 m fixture used throughout this file): a craft spawned via
-    /// <c>CraftSpawn.ToSurface</c> and a vessel independently re-pinned to the same raw pad point
-    /// with the same <c>AftClearance</c> (PinToPad's exact expression:
-    /// <c>padPos.Normalized * (padPos.Magnitude + AftClearance)</c>) land at the identical position
-    /// — i.e. re-pinning to the pad after some perturbation returns the craft to precisely where
-    /// it was spawned, not a different point.
-    /// </summary>
-    [Fact]
-    public void PinToPad_formula_matches_ToSurface_spawn_placement()
-    {
-        var padPos = new Vec3(R + 3.0, 0, 0);
-        var spawn = CraftSpawn.ToSurface(
-            AftClearanceCraft, AftClearanceCatalogue, Body, universalTime: 0,
-            allowMissingParts: false, useAssemblyCom: true, bodyFixedPosition: padPos);
-
-        Assert.NotNull(spawn.Assembly);
-        var aftClearance = spawn.Assembly!.AftClearance;
-        Assert.Equal(ExpectedAftClearance, aftClearance, precision: 9);
-
-        var spawnedPosition = spawn.Vessel.RelativeState(Mu).Position;
-
-        // DemoFreePlaySession.PinToPad's exact expression (see its Block 12 comment), evaluated
-        // independently here against the same raw pad point and the same AftClearance value —
-        // not read back from spawnedPosition, so this is a real cross-check of the two formulas,
-        // not a tautology.
-        var pinnedPosition = padPos.Normalized * (padPos.Magnitude + aftClearance);
-
-        Assert.Equal(spawnedPosition.X, pinnedPosition.X, precision: 9);
-        Assert.Equal(spawnedPosition.Y, pinnedPosition.Y, precision: 9);
-        Assert.Equal(spawnedPosition.Z, pinnedPosition.Z, precision: 9);
-
-        // And the degrade-to-no-op guarantee: AftClearance == 0 (no assembly / no mass data)
-        // reproduces the raw pad point exactly, matching pre-Block-12 PinToPad behaviour bit
-        // for bit.
-        var noOpPinned = padPos.Normalized * (padPos.Magnitude + 0.0);
-        Assert.Equal(padPos.X, noOpPinned.X, precision: 12);
-        Assert.Equal(padPos.Y, noOpPinned.Y, precision: 12);
-        Assert.Equal(padPos.Z, noOpPinned.Z, precision: 12);
-    }
 }

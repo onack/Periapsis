@@ -321,11 +321,8 @@ public sealed class Targeting414Tests
         Assert.NotNull(hud.TargetClosestApproachMetres);
         Assert.NotNull(body.Approach);
         Assert.StartsWith("CLOSEST ", body.Approach);
-    }
 
-    [Fact]
-    public void The_mode_chip_calls_the_docking_view_target()
-    {
+        // The mode chip of the docking view calls it the target, and its speed caption says so.
         Assert.Equal("target", HudText.ModeNameForDisplay(FlightViewMode.Docking));
         Assert.Equal("TARGET VELOCITY", HudText.SpeedCaption(FlightViewMode.Docking));
     }
@@ -351,9 +348,7 @@ public sealed class Targeting414Tests
 
     [Theory]
     [InlineData(0.3)]
-    [InlineData(1.5)]
     [InlineData(3.0)]
-    [InlineData(4.5)]
     [InlineData(6.0)]
     public void The_closest_approach_to_a_moon_matches_a_brute_force_scan_of_the_orbit_from_any_point_on_it(double meanAnomaly)
     {

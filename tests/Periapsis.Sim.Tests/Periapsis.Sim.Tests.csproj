@@ -8,6 +8,15 @@
     <IsTestProject>true</IsTestProject>
   </PropertyGroup>
 
+  <!-- Plan 2218: the test classes run in parallel and allocate about 280 GB over a run. Under the workstation collector the run stood still in
+       collections for 60 % of its wall time (656 s of 1081 s, 42,000 young collections that each stop every thread); the server collector (one heap
+       per core, a far larger young generation) paused 5 % in the same sample. Set as an item: the ServerGarbageCollector property did not reach the
+       test host's runtimeconfig here. -->
+  <ItemGroup>
+    <RuntimeHostConfigurationOption Include="System.GC.Server" Value="true" />
+    <Content Include="xunit.runner.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
   <ItemGroup>
     <PackageReference Include="coverlet.collector" Version="10.1.1" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.12.0" />

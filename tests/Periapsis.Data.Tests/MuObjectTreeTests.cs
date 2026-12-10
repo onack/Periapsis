@@ -171,7 +171,7 @@ public class MuObjectTreeTests
 
     [Trait("Tier", "Install")]
     [InstallFact]
-    public void LaunchClamp_tree_follows_the_close_markers()
+    public void LaunchClamp_tree_follows_the_close_markers_binds_the_truss_and_releases_direct_children()
     {
         var model = ExtractStock("Squad", "Parts", "Utility", "launchClamp1", "model.mu");
         Assert.NotNull(model);
@@ -189,14 +189,9 @@ public class MuObjectTreeTests
             new[] { "obj_girder", "obj_girdercap_mesh" },
             Child(owner, "obj_girdercap").Children.Select(c => c.Name).ToArray());
         Assert.Equal(0, model.RecoveredObjectHeaders);
-    }
 
-    [Trait("Tier", "Install")]
-    [InstallFact]
-    public void LaunchClamp_truss_binds_the_cutout_truss_material()
-    {
-        var m = ExtractStock("Squad", "Parts", "Utility", "launchClamp1", "model.mu");
-        Assert.NotNull(m);
+        // The truss material binds: version 0, two materials, the girder and cap meshes bind the cutout truss.
+        var m = model;
         Assert.Equal(0u, m.Version);
         Assert.Equal(2, m.Materials.Count);
         Assert.Equal("truss", m.Materials[1].Name);
@@ -209,6 +204,30 @@ public class MuObjectTreeTests
         var cap = Child(lc, "obj_girdercap");
         Assert.Equal(new[] { 1 }, Child(Child(cap, "obj_girder"), "obj_girder_mesh").MaterialIndices);
         Assert.Equal(new[] { 1 }, Child(cap, "obj_girdercap_mesh").MaterialIndices);
+
+        // The release clip targets direct children of its owner.
+        const string ownerPath = "launchClamp1/launchclamp";
+        var anim = model.Animations.Single(a => a.OwnerPath == ownerPath);
+        var clip = anim.FindClip("launchclamp");
+        Assert.True(clip != null,
+            "clip 'launchclamp' not found; clips on the owner: " + string.Join(", ", anim.Clips.Select(c => c.Name)));
+
+        var releaseOwner = model.RootObject!.Children.Single(c => c.Name == "launchclamp");
+        var paths = clip!.Curves
+            .Where(c => c.Kind == AnimationCurveKind.Transform)
+            .Select(c => c.TargetPath)
+            .Distinct()
+            .ToArray();
+        _out.WriteLine($"clip 'launchclamp' on {ownerPath}: transform target paths = [{string.Join(", ", paths)}]");
+
+        Assert.NotEmpty(paths);
+        foreach (var path in paths)
+        {
+            Assert.DoesNotContain('/', path); // a direct child, not a deeper descendant
+            Assert.Contains(releaseOwner.Children, c => c.Name == path);
+        }
+        Assert.Contains("clamp", paths);
+        Assert.Contains("hosebonemid", paths);
     }
 
     [Trait("Tier", "Install")]
@@ -248,38 +267,7 @@ public class MuObjectTreeTests
 
     [Trait("Tier", "Install")]
     [InstallFact]
-    public void LaunchClamp_release_clip_targets_direct_children_of_its_owner()
-    {
-        var model = ExtractStock("Squad", "Parts", "Utility", "launchClamp1", "model.mu");
-        Assert.NotNull(model);
-
-        const string ownerPath = "launchClamp1/launchclamp";
-        var anim = model.Animations.Single(a => a.OwnerPath == ownerPath);
-        var clip = anim.FindClip("launchclamp");
-        Assert.True(clip != null,
-            "clip 'launchclamp' not found; clips on the owner: " + string.Join(", ", anim.Clips.Select(c => c.Name)));
-
-        var owner = model.RootObject!.Children.Single(c => c.Name == "launchclamp");
-        var paths = clip!.Curves
-            .Where(c => c.Kind == AnimationCurveKind.Transform)
-            .Select(c => c.TargetPath)
-            .Distinct()
-            .ToArray();
-        _out.WriteLine($"clip 'launchclamp' on {ownerPath}: transform target paths = [{string.Join(", ", paths)}]");
-
-        Assert.NotEmpty(paths);
-        foreach (var path in paths)
-        {
-            Assert.DoesNotContain('/', path); // a direct child, not a deeper descendant
-            Assert.Contains(owner.Children, c => c.Name == path);
-        }
-        Assert.Contains("clamp", paths);
-        Assert.Contains("hosebonemid", paths);
-    }
-
-    [Trait("Tier", "Install")]
-    [InstallFact]
-    public void Poodle_thrust_transforms_point_down()
+    public void Poodle_and_Puff_thrust_transforms_point_down()
     {
         var model = ExtractStock("Squad", "Parts", "Engine", "liquidEnginePoodle_v2", "LqdEnginePoodle_v2.mu");
         Assert.NotNull(model);
@@ -289,19 +277,15 @@ public class MuObjectTreeTests
         Assert.NotEmpty(axes);
         foreach (var z in axes)
             AssertVector(0, -1, 0, z);
-    }
 
-    [Trait("Tier", "Install")]
-    [InstallFact]
-    public void Puff_thrust_transform_points_down_with_a_small_cant()
-    {
-        var model = ExtractStock("Squad", "Parts", "Engine", "OMSEngine", "Puff_v2.mu");
-        Assert.NotNull(model);
+        // The Puff's thrust transform points down with a small cant.
+        var puff = ExtractStock("Squad", "Parts", "Engine", "OMSEngine", "Puff_v2.mu");
+        Assert.NotNull(puff);
 
-        var axes = ComposedZ(model.RootObject!, "thrustTransform");
-        _out.WriteLine($"Puff thrustTransform count {axes.Count}: " + string.Join("; ", axes.Select(Fmt)));
-        Assert.NotEmpty(axes);
-        foreach (var z in axes)
+        var puffAxes = ComposedZ(puff.RootObject!, "thrustTransform");
+        _out.WriteLine($"Puff thrustTransform count {puffAxes.Count}: " + string.Join("; ", puffAxes.Select(Fmt)));
+        Assert.NotEmpty(puffAxes);
+        foreach (var z in puffAxes)
             AssertVector(0, -0.985, -0.174, z);
     }
 

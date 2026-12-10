@@ -21,9 +21,12 @@ public class AtmosphereVisualReaderTests
         return AtmosphereVisualReader.ReadShells(sf);
     }
 
-    /// <summary>5 shells in the corpus, one per atmosphere-bearing body; none on the star or any airless body.</summary>
+    /// <summary>
+    /// 5 shells in the corpus, one per atmosphere-bearing body; none on the star or any airless body. Of the 5, 4 carry
+    /// a non-zero triple (Kerbin is stored as zero, docs/16 §9.3) and the 4 lie in 0.3–0.9 µm.
+    /// </summary>
     [InstallFact]
-    public void ReadShells_FindsFiveShellsNamingTheAtmosphereBodies()
+    public void ReadShells_FiveShellsNamingTheAtmosphereBodies_FourNonZeroTriplesInTheVisibleBand()
     {
         var shells = Shells();
         if (shells == null)
@@ -34,15 +37,6 @@ public class AtmosphereVisualReaderTests
 
         var names = shells.Select(s => s.BodyName!).OrderBy(n => n, StringComparer.Ordinal).ToArray();
         Assert.Equal(new[] { "Duna", "Eve", "Jool", "Kerbin", "Laythe" }, names);
-    }
-
-    /// <summary>Of 5 shells, 4 carry a non-zero triple (Kerbin is stored as zero, docs/16 §9.3). The 4 lie in 0.3–0.9 µm.</summary>
-    [InstallFact]
-    public void ReadShells_FourNonZeroTriplesInTheVisibleBand_KerbinStoredAsZero()
-    {
-        var shells = Shells();
-        if (shells == null)
-            return;
 
         var nonZero = shells.Where(s => !s.IsZeroTriple).ToList();
         Assert.Equal(4, nonZero.Count);

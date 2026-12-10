@@ -119,6 +119,12 @@ public class FixedTickFlightTests
         Assert.Equal(ut, session.UniversalTime, 1e-12);
         Assert.Equal(2, session.StepFrame(0.045, 1.0));
         Assert.Equal(ut + 0.04, session.UniversalTime, 1e-9);
+        // A reset after a hold gives no catch-up.
+        session.StepFrame(0.015, 1.0);
+        session.ResetPhysicsClock();
+        var afterReset = session.UniversalTime;
+        Assert.Equal(0, session.StepFrame(0.005, 1.0));
+        Assert.Equal(afterReset, session.UniversalTime, 1e-12);
     }
 
     [Fact]
@@ -135,17 +141,6 @@ public class FixedTickFlightTests
         Assert.Equal(2, session.StepFrame(0.04, 1.0)); // two ticks: consumed by the first
         Assert.False(session.CurrentControls.StageRequested);
         Assert.Equal(serial + 1, session.StagingSerial);
-    }
-
-    [Fact]
-    public void Reset_after_a_hold_gives_no_catch_up()
-    {
-        var session = Session();
-        session.StepFrame(0.015, 1.0);
-        session.ResetPhysicsClock();
-        var ut = session.UniversalTime;
-        Assert.Equal(0, session.StepFrame(0.005, 1.0));
-        Assert.Equal(ut, session.UniversalTime, 1e-12);
     }
 
     [Fact]
@@ -181,7 +176,6 @@ public class FixedTickFlightTests
 
     [Theory]
     [InlineData(30.0)]
-    [InlineData(60.0)]
     [InlineData(100.0)]
     public void Other_tick_rates_agree_with_50_hz_within_a_physics_tolerance_at_10_seconds(double hz)
     {

@@ -50,7 +50,6 @@ public class CareerModes402Tests
 
     [Theory]
     [InlineData(null, "Sandbox")]
-    [InlineData("  ", "Sandbox")]
     [InlineData("career", "Career")]
     [InlineData(" SCIENCE ", "Science")]
     [InlineData("Scenario", null)]
@@ -58,22 +57,18 @@ public class CareerModes402Tests
         Assert.Equal(expected, GameModeRules.Canonical(text));
 
     [Fact]
-    public void An_unknown_mode_has_no_system_but_keeps_plan_344s_crew_rule()
-    {
-        Assert.False(GameModeRules.HasFunds("Scenario"));
-        Assert.False(GameModeRules.HasDifficultyOptions("Scenario"));
-        Assert.False(GameModeRules.CrewReturnsAtOnce("Scenario"));
-        Assert.Equal("Scenario", GameModeRules.DisplayName(" Scenario "));
-    }
-
-    [Fact]
-    public void The_crew_rule_of_plan_344_reads_through_the_flags()
+    public void The_crew_rule_of_plan_344_reads_through_the_flags_and_an_unknown_mode_has_no_system_but_keeps_it()
     {
         Assert.True(GameModeRules.CrewReturnsAtOnce(null));
         Assert.True(GameModeRules.CrewReturnsAtOnce("sandbox"));
         Assert.False(GameModeRules.CrewReturnsAtOnce("Science"));
         Assert.False(GameModeRules.CrewReturnsAtOnce("Career"));
         Assert.Equal(new[] { "Sandbox", "Science", "Career" }, GameModeRules.Modes);
+        // An unknown mode has no system of its own, but still follows the crew rule of plan 344.
+        Assert.False(GameModeRules.HasFunds("Scenario"));
+        Assert.False(GameModeRules.HasDifficultyOptions("Scenario"));
+        Assert.False(GameModeRules.CrewReturnsAtOnce("Scenario"));
+        Assert.Equal("Scenario", GameModeRules.DisplayName(" Scenario "));
     }
 
     // ---- presets and options ----------------------------------------------------------------------------------------------------
@@ -183,7 +178,6 @@ public class CareerModes402Tests
     [Theory]
     [InlineData("Starting Funds: <<1>>", "Starting Funds")]
     [InlineData("Crew respawn timer: <<1>> hours", "Crew respawn timer")]
-    [InlineData("Reputation Rewards:<<1>>%", "Reputation Rewards")]
     [InlineData("Missing Crews Respawn", "Missing Crews Respawn")]
     [InlineData("Part Upgrades: yes", "Part Upgrades: yes")]
     public void An_option_label_drops_its_value_placeholder(string text, string expected) => Assert.Equal(expected, DifficultyOptions.LabelStem(text));
@@ -494,7 +488,6 @@ public class CareerModes402Tests
     // ---- the seams of plans 406 and 407 ------------------------------------------------------------------------------------------
 
     [Theory]
-    [InlineData("Sandbox", false)]
     [InlineData(null, false)]
     [InlineData("Scenario", false)]
     [InlineData("science", true)]

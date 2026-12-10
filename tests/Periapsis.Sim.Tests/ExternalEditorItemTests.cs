@@ -15,6 +15,7 @@ namespace Periapsis.Sim.Tests;
 /// the nodes that come back in place of the container's own inventory node; its other kept nodes stay. With no provider the add is refused, and the items
 /// read back are the provider's.
 /// </summary>
+[Collection(SerialCollection.Name)] // sets the static ExternalModules.Provider
 public sealed class ExternalEditorItemTests : IDisposable
 {
     public void Dispose() => ExternalModules.Provider = null;
@@ -34,7 +35,7 @@ public sealed class ExternalEditorItemTests : IDisposable
     [Fact]
     public void AddReplacesTheInventoryNodeAndKeepsTheOthers()
     {
-        var provider = new InventoryProvider(new[] { "0=KIS_wrench" });
+        var provider = new InventoryProvider(new[] { "0=KIS_wrench", "2=KIS_guide" });
         ExternalModules.Provider = provider;
         var craft = new List<ConfigNode>
         {
@@ -51,13 +52,8 @@ public sealed class ExternalEditorItemTests : IDisposable
         var inventory = Assert.Single(kept, n => n.GetValues("name").Contains("ModuleKISInventory"));
         Assert.Equal("0", Assert.Single(inventory.GetValues("slot")));
         Assert.Single(kept, n => n.GetValues("name").Contains("ModuleOther"));
-    }
 
-    [Fact]
-    public void ItemsAreReadFromTheProvider()
-    {
-        ExternalModules.Provider = new InventoryProvider(new[] { "0=KIS_wrench", "2=KIS_guide" });
-
+        // The items read back are the provider's.
         Assert.Equal(new[] { "0=KIS_wrench", "2=KIS_guide" }, ExternalModules.EditorItems(null!, null));
     }
 

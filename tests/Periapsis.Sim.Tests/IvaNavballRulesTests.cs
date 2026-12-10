@@ -70,6 +70,8 @@ public class IvaNavballRulesTests
         var o = Nose(frame, new Vec3(0.2, 0.9, 0.1).Normalized, frame.RadialOut);
         foreach (var place in IvaNavballRules.Place(o, frame).Where(p => p.Shown))
             Assert.True(System.Math.Abs(place.Display.Magnitude - 1.0) < Tol, place.Marker.ToString());
+
+        AssertAMarkerStaysClearOfTheBallAndSmallerThanIt();
     }
 
     [Fact]
@@ -88,6 +90,8 @@ public class IvaNavballRulesTests
         Assert.False(Of(IvaNavballRules.Marker.Manoeuvre, framed, o).Shown);
         var node = Frame(null, bare.Prograde);
         Assert.True(Of(IvaNavballRules.Marker.Manoeuvre, node, o).Shown);
+
+        AssertDirectionOfAMissingTargetOrNodeIsNull();
     }
 
     [Fact]
@@ -104,15 +108,15 @@ public class IvaNavballRulesTests
         Assert.True((n + an).Magnitude < Tol);
     }
 
-    [Fact]
-    public void A_marker_stays_clear_of_the_ball_and_smaller_than_it()
+    // Marker placement constants (called from the unit-length test).
+    private static void AssertAMarkerStaysClearOfTheBallAndSmallerThanIt()
     {
         Assert.InRange(IvaNavballRules.MarkerSideOfRadius, 0.2, 0.8);
         Assert.InRange(IvaNavballRules.MarkerLiftOfRadius, 0.005, 0.1);
     }
 
-    [Fact]
-    public void Direction_of_a_missing_target_or_node_is_null()
+    // A missing target or node has no direction (called from the target-marker test).
+    private static void AssertDirectionOfAMissingTargetOrNodeIsNull()
     {
         var frame = Frame();
         Assert.Null(IvaNavballRules.DirectionOf(frame, IvaNavballRules.Marker.Target));

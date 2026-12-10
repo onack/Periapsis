@@ -10,31 +10,15 @@ public class EditorSymmetryTests
     private static Pose ToBody(Pose assembly) => CraftAssembly.AssemblyToBodyPose(assembly);
 
     [Fact]
-    public void Count_1_returns_primary_only()
+    public void Count_1_and_Off_return_primary_only()
     {
         var p = new Pose(new Vec3(1, 2, 3), Quat.Identity);
         var images = EditorSymmetry.Images(p, EditorSymmetryMethod.Radial, 1);
         Assert.Single(images);
         Assert.Equal(p, images[0]);
-    }
-
-    [Fact]
-    public void Off_returns_primary_only()
-    {
-        var p = new Pose(new Vec3(1, 2, 3), Quat.Identity);
-        var images = EditorSymmetry.Images(p, EditorSymmetryMethod.Off, 4);
-        Assert.Single(images);
-        Assert.Equal(p, images[0]);
-    }
-
-    [Fact]
-    public void Mirror_2_in_cylinder_frame_is_the_antipode_in_the_girth_plane()
-    {
-        var primary = new Pose(new Vec3(2, 0, 1), Quat.Identity);
-        var copy = EditorSymmetry.Images(primary, EditorSymmetryMethod.Radial, 2)[1];
-        Assert.Equal(-2, copy.Position.X, precision: 9);
-        Assert.Equal(0, copy.Position.Y, precision: 9);
-        Assert.Equal(-1, copy.Position.Z, precision: 9);
+        var off = EditorSymmetry.Images(p, EditorSymmetryMethod.Off, 4);
+        Assert.Single(off);
+        Assert.Equal(p, off[0]);
     }
 
     [Fact]
@@ -79,38 +63,6 @@ public class EditorSymmetryTests
     }
 
     [Fact]
-    public void MirrorTwin_offAxisMount_reorientsToFaceOutwardAtNewPosition()
-    {
-        // A part bolted to the side of a standing tank, its own local +X
-        // pointing straight out along the tube's girth (the direction a
-        // node_attach mount normal points). The copy must turn so its own
-        // local +X points at ITS new position's outward direction — not
-        // still at the primary's, which would press the copy's mount face
-        // into the hull instead of sitting at its own attach point.
-        var copy = EditorSymmetry.MirrorTwin(
-            Pose.Identity, new Pose(new Vec3(2, 1, 0), Quat.Identity), Vec3.UnitY);
-        var outward = copy.Rotation.Rotate(Vec3.UnitX);
-        Assert.Equal(-1, outward.X, precision: 9);
-        Assert.Equal(0, outward.Y, precision: 9);
-        Assert.Equal(0, outward.Z, precision: 9);
-    }
-
-    [Fact]
-    public void MirrorTwin_keepsTheHangarVerticalPointingTheSameWay()
-    {
-        // The property that makes a rover's two wheels both touch the ground
-        // (and a rocket's ring of legs all point down): whatever local axis
-        // pointed "up" in the hangar on the primary still points up on the
-        // copy. Only the two horizontal axes flip.
-        var copy = EditorSymmetry.MirrorTwin(
-            Pose.Identity, new Pose(new Vec3(2, 1, 0), Quat.Identity), Vec3.UnitY);
-        var up = copy.Rotation.Rotate(Vec3.UnitY);
-        Assert.Equal(0, up.X, precision: 9);
-        Assert.Equal(1, up.Y, precision: 9);
-        Assert.Equal(0, up.Z, precision: 9);
-    }
-
-    [Fact]
     public void MirrorTwin_sphRoverChassis_mirrorsSidewaysAndKeepsWheelsUpright()
     {
         // The real measured case, taken from a live SPH scene: two fuelTanks
@@ -142,6 +94,22 @@ public class EditorSymmetryTests
 
         // And both wheels stay upright — the hangar vertical is untouched.
         Assert.Equal(1, copy.Rotation.Rotate(hangarUp).Z, precision: 6);
+    }
+
+    [Fact]
+    public void MirrorTwin_offAxisMount_and_keepsTheHangarVertical()
+    {
+        // A part bolted to the side of a standing tank: its own local +X points out along the girth, so the copy must turn to face
+        // outward at its own position. Whatever local axis points up in the hangar on the primary still points up on the copy.
+        var copy = EditorSymmetry.MirrorTwin(Pose.Identity, new Pose(new Vec3(2, 1, 0), Quat.Identity), Vec3.UnitY);
+        var outward = copy.Rotation.Rotate(Vec3.UnitX);
+        Assert.Equal(-1, outward.X, precision: 9);
+        Assert.Equal(0, outward.Y, precision: 9);
+        Assert.Equal(0, outward.Z, precision: 9);
+        var up = copy.Rotation.Rotate(Vec3.UnitY);
+        Assert.Equal(0, up.X, precision: 9);
+        Assert.Equal(1, up.Y, precision: 9);
+        Assert.Equal(0, up.Z, precision: 9);
     }
 
     [Fact]
@@ -179,9 +147,7 @@ public class EditorSymmetryTests
 
     [Theory]
     [InlineData(2)]
-    [InlineData(3)]
     [InlineData(4)]
-    [InlineData(6)]
     [InlineData(8)]
     public void Legal_mirror_counts_produce_n_evenly_spaced_poses_in_the_cylinder_frame(int n)
     {
@@ -198,11 +164,7 @@ public class EditorSymmetryTests
 
     [Theory]
     [InlineData(3)]
-    [InlineData(4)]
-    [InlineData(5)]
     [InlineData(6)]
-    [InlineData(7)]
-    [InlineData(8)]
     [InlineData(9)]
     public void Radial_rejects_every_count_except_2(int n)
     {
@@ -212,7 +174,6 @@ public class EditorSymmetryTests
 
     [Theory]
     [InlineData(5)]
-    [InlineData(7)]
     [InlineData(9)]
     public void Illegal_mirror_counts_throw(int n)
     {

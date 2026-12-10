@@ -98,7 +98,7 @@ public class DockNames094Tests
     }
 
     [Fact]
-    public void Dock_RecordsTheNameEachJoinedPortArrivedWith()
+    public void Undock_AtTheCapturedPort_RestoresBothNames_and_dock_records_the_name_each_port_arrived_with()
     {
         var w = DockedAB();
         var names = w.Vessels[0].DockedNames;
@@ -106,12 +106,7 @@ public class DockNames094Tests
         Assert.Equal("Alpha", names!["a.port"]);
         Assert.Equal("Beta", names["b.port"]);
         Assert.Equal(2, names.Count);
-    }
 
-    [Fact]
-    public void Undock_AtTheCapturedPort_RestoresBothNames()
-    {
-        var w = DockedAB();
         Assert.Equal(1, Undock(w, 0, "b.port"));
         Assert.Equal(2, w.Vessels.Count);
         Assert.Equal("Alpha", w.Vessels[0].Vessel.Name);

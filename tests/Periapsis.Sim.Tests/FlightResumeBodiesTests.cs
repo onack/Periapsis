@@ -17,6 +17,7 @@ namespace Periapsis.Sim.Tests;
 /// Plan 2223: a save resume gives the mod host the bodies before its first part-scale probe makes its world. A world made with no bodies
 /// hangs in the mods' start (the home body has no orbit parent), so the order is what this test fixes.
 /// </summary>
+[Collection(SerialCollection.Name)] // sets the static ExternalModules.Provider
 public class FlightResumeBodiesTests : IDisposable
 {
     private static readonly BodyRecord Body = new(2, 1e14, 3.5316e12, null, 600_000);

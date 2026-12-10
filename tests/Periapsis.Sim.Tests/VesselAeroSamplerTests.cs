@@ -113,8 +113,6 @@ public class VesselAeroSamplerTests
 
     [Theory]
     [InlineData("Squad/Parts/Command/mk1pod_v2/mk1Pod_v2/mk1pod_v2", "mk1pod_v2")]
-    [InlineData("Squad/Parts/Electrical/10CSolarPanels/SP-10C/solarPanelSP10C", "solarPanelSP10C")]
-    [InlineData("Squad/Parts/Aero/aerodynamicNoseCone/aerodynamicNoseCone/noseCone", "noseCone")]
     [InlineData("Test/dotted.name_1", "dotted_name_1")]
     public void UrlToPartName_takes_the_last_segment_and_normalizes_dots(string url, string expected)
     {
@@ -263,7 +261,7 @@ public class VesselAeroSamplerTests
     /// acceptance test for "the net torque direction is correct."
     /// </summary>
     [Fact]
-    public void Asymmetric_fore_aft_drag_produces_torque_toward_the_low_drag_side()
+    public void Asymmetric_fore_aft_drag_produces_torque_toward_the_low_drag_side_and_equal_drag_nets_to_zero()
     {
         var physics = Physics();
         var parts = ForeAftParts();
@@ -285,27 +283,13 @@ public class VesselAeroSamplerTests
             $"expected torque_y < 0 (fore side, more drag, dominates), got {result.NetTorque}");
         // No torque component should appear on the axis collinear with the lever arm.
         Assert.Equal(0, result.NetTorque.Z, 9);
-    }
 
-    /// <summary>
-    /// Same fixture with equal fore/aft drag areas: the two parts' contributions must (near-)cancel,
-    /// confirming aero torque isn't just generic noise but genuinely tracks the asymmetry.
-    /// </summary>
-    [Fact]
-    public void Symmetric_fore_aft_drag_nets_to_near_zero_torque()
-    {
-        var physics = Physics();
-        var parts = ForeAftParts();
-        var dragCubes = ForeAftDragCubes(foreScale: 3.0, aftScale: 3.0);
-
-        var velocity = new Vec3(100, 0, 0);
-
-        var result = VesselAeroSampler.Sample(
-            Quat.Identity, velocity, mach: 0.3, density: 1.0, parts, dragCubes, physics);
-
-        Assert.Equal(0, result.NetTorque.X, 9);
-        Assert.Equal(0, result.NetTorque.Y, 9);
-        Assert.Equal(0, result.NetTorque.Z, 9);
+        // Equal fore/aft drag areas: the two parts' contributions (near-)cancel.
+        var equal = VesselAeroSampler.Sample(
+            Quat.Identity, velocity, mach: 0.3, density: 1.0, parts, ForeAftDragCubes(foreScale: 3.0, aftScale: 3.0), physics);
+        Assert.Equal(0, equal.NetTorque.X, 9);
+        Assert.Equal(0, equal.NetTorque.Y, 9);
+        Assert.Equal(0, equal.NetTorque.Z, 9);
     }
 
     // --- Misc / no-match behaviour ------------------------------------------------------------

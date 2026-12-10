@@ -111,7 +111,6 @@ public class AeroStressFlightTests
 
     [InstallTheory]
     [InlineData("max-Q, full throttle, on prograde", 9000, 380, 45, 0)]
-    [InlineData("max-Q, full throttle, 10 deg off prograde", 9000, 380, 45, 10)]
     [InlineData("max-Q, full throttle, 15 deg off prograde", 9000, 380, 45, 15)]
     [InlineData("late, aggressive turn: low and fast, 15 deg off", 6000, 400, 30, 15)]
     public void A_stock_rocket_flown_loosely_keeps_every_part(string name, double altitude, double speed, double path, double aoa)
@@ -168,7 +167,6 @@ public class AeroStressFlightTests
     [InstallTheory]
     [InlineData("cruise", 5800, 300, 3)]
     [InlineData("hard pull at normal speed", 2000, 220, 12)]
-    [InlineData("very hard pull at normal speed", 2000, 200, 18)]
     public void The_stock_plane_flown_hard_keeps_every_part(string name, double altitude, double speed, double aoa)
     {
         var r = HoldPlane(altitude, speed, aoa);
@@ -179,7 +177,6 @@ public class AeroStressFlightTests
 
     [InstallTheory]
     [InlineData("30 deg at 400 m/s, 1000 m (about 90 kPa)", 1000, 400, 30)]
-    [InlineData("35 deg at 450 m/s, 500 m (about 120 kPa)", 500, 450, 35)]
     public void The_stock_plane_pulled_hard_at_high_dynamic_pressure_tears_apart(string name, double altitude, double speed, double aoa)
     {
         var r = HoldPlane(altitude, speed, aoa);

@@ -65,19 +65,7 @@ public class HohmannPlannerTargetTests
     }
 
     [Fact]
-    public void Vessel_in_the_craft_s_own_orbit_is_refused()
-    {
-        var s = Session();
-        var own = s.World.Vessels[DemoFreePlaySession.PrimaryVesselIndex].Vessel.Elements;
-        AddTargetVessel(s, own.SemiMajorAxis);
-
-        Assert.False(s.TryPlanToTarget(out var why, out _, out _));
-        Assert.False(string.IsNullOrEmpty(why));
-        Assert.Equal(0, s.ManoeuvrePlan.Count);
-    }
-
-    [Fact]
-    public void Vessel_about_another_body_is_refused_with_the_body_named()
+    public void Refusals_other_body_open_orbit_and_own_orbit_name_their_reason()
     {
         var s = Session();
         AddTargetVessel(s, 300_000, bodyId: MoonAlphaId);
@@ -88,15 +76,19 @@ public class HohmannPlannerTargetTests
         Assert.Contains("MoonAlpha", status.Refusal);
         Assert.False(s.TryPlanToTarget(out var why, out _, out _));
         Assert.Equal(status.Refusal, why);
-    }
 
-    [Fact]
-    public void Open_orbit_vessel_is_refused()
-    {
-        var s = Session();
-        AddTargetVessel(s, -2_000_000, eccentricity: 1.5);
+        // An open-orbit vessel is refused.
+        var open = Session();
+        AddTargetVessel(open, -2_000_000, eccentricity: 1.5);
+        Assert.NotNull(open.GetTransferTargetStatus().Refusal);
 
-        Assert.NotNull(s.GetTransferTargetStatus().Refusal);
+        // A vessel in the craft's own orbit is refused, with no node added.
+        var own = Session();
+        var ownElements = own.World.Vessels[DemoFreePlaySession.PrimaryVesselIndex].Vessel.Elements;
+        AddTargetVessel(own, ownElements.SemiMajorAxis);
+        Assert.False(own.TryPlanToTarget(out var ownWhy, out _, out _));
+        Assert.False(string.IsNullOrEmpty(ownWhy));
+        Assert.Equal(0, own.ManoeuvrePlan.Count);
     }
 
     [Fact]

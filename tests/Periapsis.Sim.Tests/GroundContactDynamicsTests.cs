@@ -222,7 +222,7 @@ public class GroundContactDynamicsTests
     }
 
     [Fact]
-    public void Slope_FreeWheelsNoBrakes_RollDownAtGSinThetaLessRollingResistance()
+    public void Slope_FreeWheelsNoBrakes_RollDownAtGSinThetaLessRollingResistance_and_hold_below_the_rolling_resistance_angle()
     {
         var theta = 10 * System.Math.PI / 180;
         var tilt = Quat.FromAxisAngle(Vec3.UnitX, theta);
@@ -234,18 +234,14 @@ public class GroundContactDynamicsTests
         var predicted = G * (System.Math.Sin(theta) - GroundContactDynamics.RollingResistanceCoefficient * System.Math.Cos(theta));
         _output.WriteLine($"downhill accel {measured:F3} m/s² (pred {predicted:F3})");
         Assert.InRange(measured, predicted * 0.9, predicted * 1.1);
-    }
 
-    [Fact]
-    public void Slope_FreeWheelsNoBrakes_HoldBelowRollingResistanceAngle()
-    {
         // atan(Crr) = 1.15 deg: a coasting rover sits still on 0.5 deg, as a real one does.
-        var tilt = Quat.FromAxisAngle(Vec3.UnitX, 0.5 * System.Math.PI / 180);
-        var rig = Place(Rover(), RoverMass, RoverInertia, tilt, 0.75);
-        rig.Run(3.0, DriveCommand.None);
-        var start = rig.State.Position;
-        rig.Run(30.0, DriveCommand.None);
-        var drift = (rig.State.Position - start).Magnitude;
+        var shallow = Quat.FromAxisAngle(Vec3.UnitX, 0.5 * System.Math.PI / 180);
+        var held = Place(Rover(), RoverMass, RoverInertia, shallow, 0.75);
+        held.Run(3.0, DriveCommand.None);
+        var start = held.State.Position;
+        held.Run(30.0, DriveCommand.None);
+        var drift = (held.State.Position - start).Magnitude;
         _output.WriteLine($"0.5 deg coasting: drift {drift * 1000:F3} mm over 30 s");
         Assert.True(drift < 0.005, $"drift {drift:F4} m");
     }
@@ -283,7 +279,7 @@ public class GroundContactDynamicsTests
     /// as a positive yaw command. Heading here is the nose's angle about world +Y (up) from world +Z: right is positive.
     /// </summary>
     [Fact]
-    public void Drive_PositiveSteer_TurnsRight_InTheRoverFrame()
+    public void Drive_PositiveSteer_TurnsRight_InTheRoverFrameAndTheSphFrame()
     {
         var rig = Place(Rover(kind: WheelKind.Motorized, maxSpeed: 5.0, steer: 0.4), RoverMass, RoverInertia, Quat.Identity, 0.75);
         rig.Run(2.0, DriveCommand.None);
@@ -294,33 +290,29 @@ public class GroundContactDynamicsTests
         var clockwise = -System.Math.Atan2(nose.X, nose.Z) * 180 / System.Math.PI;
         _output.WriteLine($"rover frame: clockwise heading change {clockwise:F1} deg");
         Assert.True(clockwise > 20, $"clockwise turn {clockwise:F1}");
-    }
 
-    [Fact]
-    public void Drive_PositiveSteer_TurnsRight_InTheSphFrame()
-    {
-        // SPH layout: up is body +Z, the nose is body -Y, wheel axes point along body -Z.
-        var q = Quat.FromAxisAngle(Vec3.UnitX, -System.Math.PI / 2);
+        // The same steer in the SPH layout: up is body +Z, the nose is body -Y, wheel axes point along body -Z.
+        var sphQ = Quat.FromAxisAngle(Vec3.UnitX, -System.Math.PI / 2);
         ContactElement W(string id, double x, double y, double steer) =>
             new(id, WheelKind.Motorized, new Vec3(x, y, -0.2), new Vec3(0, 0, -1), new Vec3(0, -1, 0), 0.2, 0.35, 50_000, 7_000,
                 true, 20_000, steer, 5.0, ContactElement.WheelFrictionCoefficient, 1e5);
-        var elements = new[] { W("FL", -0.8, -1.5, 0.4), W("FR", 0.8, -1.5, 0.4), W("RL", -0.8, 1.5, 0), W("RR", 0.8, 1.5, 0) };
-        var rig = new Rig
+        var sphElements = new[] { W("FL", -0.8, -1.5, 0.4), W("FR", 0.8, -1.5, 0.4), W("RL", -0.8, 1.5, 0), W("RR", 0.8, 1.5, 0) };
+        var sphRig = new Rig
         {
-            Elements = elements,
+            Elements = sphElements,
             Mass = RoverMass,
             Inertia = RoverInertia,
             Probe = new PlaneGroundProbe(Vec3.Zero, Vec3.UnitY),
             PlaneNormal = Vec3.UnitY,
-            State = new GroundContactState(Vec3.UnitY * 0.75, Vec3.Zero, q, Vec3.Zero),
-            States = new ContactElementState[elements.Length],
+            State = new GroundContactState(Vec3.UnitY * 0.75, Vec3.Zero, sphQ, Vec3.Zero),
+            States = new ContactElementState[sphElements.Length],
         };
-        rig.Run(2.0, DriveCommand.None);
-        rig.Run(6.0, new DriveCommand(1, 1, false));
-        var nose = rig.State.Attitude.Rotate(new Vec3(0, -1, 0));
-        var clockwise = -System.Math.Atan2(nose.X, nose.Z) * 180 / System.Math.PI;
-        _output.WriteLine($"SPH frame: clockwise heading change {clockwise:F1} deg");
-        Assert.True(clockwise > 20, $"clockwise turn {clockwise:F1}");
+        sphRig.Run(2.0, DriveCommand.None);
+        sphRig.Run(6.0, new DriveCommand(1, 1, false));
+        var sphNose = sphRig.State.Attitude.Rotate(new Vec3(0, -1, 0));
+        var sphClockwise = -System.Math.Atan2(sphNose.X, sphNose.Z) * 180 / System.Math.PI;
+        _output.WriteLine($"SPH frame: clockwise heading change {sphClockwise:F1} deg");
+        Assert.True(sphClockwise > 20, $"clockwise turn {sphClockwise:F1}");
     }
 
     [Fact]

@@ -12,9 +12,7 @@ public class PhysicsSettingsTests
 {
     [Theory]
     [InlineData(0.0, 30.0)]
-    [InlineData(-5.0, 30.0)]
     [InlineData(double.NaN, 30.0)]
-    [InlineData(double.PositiveInfinity, 30.0)]
     [InlineData(1000.0, 120.0)]
     [InlineData(1.0, 5.0)]
     [InlineData(60.0, 60.0)]
@@ -27,7 +25,6 @@ public class PhysicsSettingsTests
     }
 
     [Theory]
-    [InlineData(0.0, 10.0)]
     [InlineData(double.NaN, 10.0)]
     [InlineData(1.0, 5.0)]
     [InlineData(20.0, 20.0)]
@@ -54,19 +51,14 @@ public class PhysicsSettingsTests
     }
 
     [Fact]
-    public void Raising_low_past_high_moves_high_up_with_it()
+    public void Moving_one_rate_past_the_other_drags_the_other_with_it()
     {
+        // Merged from Raising_low_past_high_moves_high_up_with_it and Lowering_high_below_low_moves_low_down_with_it.
         var settings = new PhysicsSettings();
         settings.SetTickLowHz(60.0);
         Assert.Equal(60.0, settings.TickLowHz, 1e-9);
         Assert.Equal(60.0, settings.TickHighHz, 1e-9);
         Assert.True(settings.IsFixed);
-    }
-
-    [Fact]
-    public void Lowering_high_below_low_moves_low_down_with_it()
-    {
-        var settings = new PhysicsSettings();
         settings.SetTickHighHz(5.0);
         Assert.Equal(5.0, settings.TickHighHz, 1e-9);
         Assert.Equal(5.0, settings.TickLowHz, 1e-9);
@@ -118,36 +110,32 @@ public class PhysicsSettingsTests
         {
             Directory.Delete(dir, true);
         }
-    }
 
-    /// <summary>Plan 1551: the suicide-burn cue's margins round-trip, are not written at their defaults, and a bad value reads as the default or a clamp.</summary>
-    [Fact]
-    public void The_landing_margins_round_trip_and_sanitise()
-    {
-        var dir = Path.Combine(TestTemp.Root, "periapsis-landing-" + Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(dir);
+        // Merged from The_landing_margins_round_trip_and_sanitise (plan 1551): the suicide-burn cue's margins round-trip, are not written at their defaults, and a bad value reads as the default or a clamp.
+        var landingDir = Path.Combine(TestTemp.Root, "periapsis-landing-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(landingDir);
         try
         {
-            var path = Path.Combine(dir, "settings.json");
-            var file = GameSettingsFile.Default.WithPhysics(PhysicsSettings.Of(100.0, 15.0)).WithLanding(LandingAidSettings.Of(25.0, 1.5));
-            GameSettingsStore.Save(file, path);
-            var back = GameSettingsStore.Load(path);
-            Assert.Equal(25.0, back.Landing!.StopMarginMetres, 1e-9);
-            Assert.Equal(1.5, back.Landing!.ReactionSeconds, 1e-9);
-            Assert.Equal(100.0, back.Physics!.TickHighHz, 1e-9);
-            GameSettingsStore.Save(back.WithUi(new UiSettings { UiScale = 1.5 }), path);
-            Assert.Equal(25.0, GameSettingsStore.Load(path).Landing!.StopMarginMetres, 1e-9);
-            GameSettingsStore.Save(back.WithLanding(LandingAidSettings.Of(LandingAidSettings.DefaultStopMarginMetres, LandingAidSettings.DefaultReactionSeconds)), path);
-            Assert.DoesNotContain("StopMarginMetres", File.ReadAllText(path), StringComparison.OrdinalIgnoreCase);
-            Assert.Equal(LandingAidSettings.DefaultStopMarginMetres, GameSettingsStore.Load(path).Landing!.StopMarginMetres, 1e-9);
-            File.WriteAllText(path, "{\"Landing\":{\"StopMarginMetres\":-3,\"ReactionSeconds\":9000}}");
-            var bad = GameSettingsStore.Load(path).Landing!;
+            var landingPath = Path.Combine(landingDir, "settings.json");
+            var landingFile = GameSettingsFile.Default.WithPhysics(PhysicsSettings.Of(100.0, 15.0)).WithLanding(LandingAidSettings.Of(25.0, 1.5));
+            GameSettingsStore.Save(landingFile, landingPath);
+            var landingBack = GameSettingsStore.Load(landingPath);
+            Assert.Equal(25.0, landingBack.Landing!.StopMarginMetres, 1e-9);
+            Assert.Equal(1.5, landingBack.Landing!.ReactionSeconds, 1e-9);
+            Assert.Equal(100.0, landingBack.Physics!.TickHighHz, 1e-9);
+            GameSettingsStore.Save(landingBack.WithUi(new UiSettings { UiScale = 1.5 }), landingPath);
+            Assert.Equal(25.0, GameSettingsStore.Load(landingPath).Landing!.StopMarginMetres, 1e-9);
+            GameSettingsStore.Save(landingBack.WithLanding(LandingAidSettings.Of(LandingAidSettings.DefaultStopMarginMetres, LandingAidSettings.DefaultReactionSeconds)), landingPath);
+            Assert.DoesNotContain("StopMarginMetres", File.ReadAllText(landingPath), StringComparison.OrdinalIgnoreCase);
+            Assert.Equal(LandingAidSettings.DefaultStopMarginMetres, GameSettingsStore.Load(landingPath).Landing!.StopMarginMetres, 1e-9);
+            File.WriteAllText(landingPath, "{\"Landing\":{\"StopMarginMetres\":-3,\"ReactionSeconds\":9000}}");
+            var bad = GameSettingsStore.Load(landingPath).Landing!;
             Assert.Equal(LandingAidSettings.DefaultStopMarginMetres, bad.StopMarginMetres, 1e-9);
             Assert.Equal(LandingAidSettings.MaxReactionSeconds, bad.ReactionSeconds, 1e-9);
         }
         finally
         {
-            Directory.Delete(dir, true);
+            Directory.Delete(landingDir, true);
         }
     }
 

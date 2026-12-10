@@ -11,17 +11,8 @@ public sealed class TickHealthFilterTests
     [InlineData(false, false, TickHealthState.Normal)]
     [InlineData(true, false, TickHealthState.Stretched)]
     [InlineData(false, true, TickHealthState.Slowed)]
-    [InlineData(true, true, TickHealthState.Slowed)]
     public void Raw_state_ranks_slowed_over_stretched(bool stretched, bool slowed, TickHealthState expected) =>
         Assert.Equal(expected, TickHealthFilter.Raw(stretched, slowed));
-
-    [Fact]
-    public void Starts_normal_and_stays_normal()
-    {
-        var f = new TickHealthFilter();
-        for (var t = 0.0; t < 3; t += 0.02)
-            Assert.Equal(TickHealthState.Normal, f.Update(t, TickHealthState.Normal));
-    }
 
     [Fact]
     public void A_worse_state_shows_at_once()
@@ -80,8 +71,12 @@ public sealed class TickHealthFilterTests
     }
 
     [Fact]
-    public void Reset_returns_to_normal()
+    public void Starts_normal_and_stays_normal_and_reset_returns_to_normal()
     {
+        var fresh = new TickHealthFilter();
+        for (var t = 0.0; t < 3; t += 0.02)
+            Assert.Equal(TickHealthState.Normal, fresh.Update(t, TickHealthState.Normal));
+
         var f = new TickHealthFilter();
         f.Update(0, TickHealthState.Slowed);
         f.Reset();

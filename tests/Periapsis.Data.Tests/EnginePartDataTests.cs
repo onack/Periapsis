@@ -97,6 +97,23 @@ PART
         Assert.Equal("fairing", specs[0].JettisonNames[0]);
         Assert.Equal("bottom", specs[0].BottomNodeName);
         Assert.True(specs[0].IsFairing);
+
+        // isFairing defaults to true when the module does not state it.
+        var defaulted = PartDefinition.Parse(@"
+PART
+{
+    name = testEngine
+    mass = 1.0
+    MODULE
+    {
+        name = ModuleJettison
+        jettisonName = fairing
+        bottomNodeName = bottom
+    }
+}");
+        EnginePartData.TryParseJettison(defaulted, out var defaultedSpecs);
+        Assert.Single(defaultedSpecs);
+        Assert.True(defaultedSpecs[0].IsFairing);
     }
 
     [Fact]
@@ -161,7 +178,7 @@ PART
     }
 
     [Fact]
-    public void TryParseJettison_no_module_returns_empty()
+    public void TryParseJettison_and_TryParseGimbal_no_module_return_empty()
     {
         var text = @"
 PART
@@ -174,28 +191,18 @@ PART
 
         Assert.False(found);
         Assert.Empty(specs);
-    }
 
-    [Fact]
-    public void TryParseJettison_isFairing_defaults_true_when_absent()
-    {
-        var text = @"
-PART
-{
-    name = testEngine
-    mass = 1.0
-    MODULE
-    {
-        name = ModuleJettison
-        jettisonName = fairing
-        bottomNodeName = bottom
-    }
-}";
-        var def = PartDefinition.Parse(text);
-        EnginePartData.TryParseJettison(def, out var specs);
+        var noGimbal = PartDefinition.Parse("""
+            PART
+            {
+                name = noGimbal
+                mass = 1.0
+            }
+            """);
+        var gimbalFound = EnginePartData.TryParseGimbal(noGimbal, out var gimbals);
 
-        Assert.Single(specs);
-        Assert.True(specs[0].IsFairing);
+        Assert.False(gimbalFound);
+        Assert.Empty(gimbals);
     }
 
     // ── Block 4: GimbalSpec ─────────────────────────────────────────────
@@ -306,22 +313,6 @@ PART
         Assert.Equal(1.5, specs[0].GimbalRangeDegrees);
         Assert.Equal(1.8, specs[0].GimbalResponseSpeed);
         Assert.True(specs[0].UseGimbalResponseSpeed);
-    }
-
-    [Fact]
-    public void TryParseGimbal_no_module_returns_empty()
-    {
-        var text = @"
-PART
-{
-    name = noGimbal
-    mass = 1.0
-}";
-        var def = PartDefinition.Parse(text);
-        var found = EnginePartData.TryParseGimbal(def, out var specs);
-
-        Assert.False(found);
-        Assert.Empty(specs);
     }
 
     [Fact]

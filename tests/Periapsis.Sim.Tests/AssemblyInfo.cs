@@ -2,12 +2,17 @@
 // Copyright 2026 Onack and the Periapsis contributors
 using Xunit;
 
-// Several tests (HeadlessContentRootTests, HeadlessAtmosphereTests) temporarily redirect the process-wide
-// Console.Out/Console.Error to assert on Program.Main's CLI output, and other tests (HeadlessSaveLoadTests,
-// HandoffAndStagingTests, ...) write to Console.Out/Console.Error directly via HeadlessSession's own
-// stderr telemetry. Console.Out/Error are shared mutable process state, so xUnit's default cross-class
-// parallelism can interleave a redirect/restore window from one test with a plain Console.WriteLine from
-// another, disposing the StringWriter a second thread is still writing into
-// (ObjectDisposedException: "Cannot write to a closed TextWriter"). Disabling test parallelization
-// removes that race; this suite runs fast enough that serial execution is not a practical cost.
-[assembly: CollectionBehavior(DisableTestParallelization = true)]
+namespace Periapsis.Sim.Tests;
+
+/// <summary>
+/// Plan 2218: the test classes run in parallel (xUnit's default, one collection per class); run serially the suite
+/// took 75 minutes. A class that changes process-wide state other classes read (it redirects <c>Console.Out</c> /
+/// <c>Console.Error</c>, or sets a static of <c>sim/</c> or <c>data/</c>) carries <c>[Collection(SerialCollection.Name)]</c>:
+/// xUnit runs such a collection alone, after the parallel ones, so nothing else is running while its tests are.
+/// A new test that sets a static joins it (and still puts the old value back, see AGENTS.md).
+/// </summary>
+[CollectionDefinition(Name, DisableParallelization = true)]
+public sealed class SerialCollection
+{
+    public const string Name = "Serial";
+}

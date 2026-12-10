@@ -24,20 +24,16 @@ public class PartMaterialRulesTests
         Assert.Equal(expected, PartMaterialRules.Describe(Material(family)).Mode);
 
     [Fact]
-    public void A_light_flare_is_additive_with_the_tint_it_names()
+    public void A_light_flare_is_additive_with_the_tint_it_names_and_an_additive_surface_without_one_is_half_grey()
     {
         // The landing gear flare: family Additive, a _TintColor and no _Color.
         var surface = PartMaterialRules.Describe(Material(MaterialFamily.Additive, Colour("_TintColor", 1f, 0.9f, 0.8f, 0.5f)));
         Assert.Equal(PartSurfaceMode.Additive, surface.Mode);
         Assert.Equal(0.9f, surface.Tint[1], 1e-6f);
         Assert.Equal(0.5f, surface.Tint[3], 1e-6f);
-    }
-
-    [Fact]
-    public void An_additive_surface_without_a_tint_takes_the_particle_default_of_half_grey()
-    {
-        var surface = PartMaterialRules.Describe(Material(MaterialFamily.Additive));
-        Assert.All(surface.Tint, v => Assert.Equal(0.5f, v, 1e-6f));
+        // Merged from An_additive_surface_without_a_tint_takes_the_particle_default_of_half_grey.
+        var untinted = PartMaterialRules.Describe(Material(MaterialFamily.Additive));
+        Assert.All(untinted.Tint, v => Assert.Equal(0.5f, v, 1e-6f));
     }
 
     [Fact]
@@ -48,16 +44,13 @@ public class PartMaterialRulesTests
     }
 
     [Fact]
-    public void The_cutoff_is_read_and_defaults_to_one_half()
+    public void The_emissive_colour_applies_only_with_an_emissive_texture_to_mask_it_and_the_cutoff_is_read_with_a_half_default()
     {
+        // Merged from The_cutoff_is_read_and_defaults_to_one_half.
         Assert.Equal(0.5f, PartMaterialRules.Describe(Material(MaterialFamily.Cutout)).Cutoff, 1e-6f);
         var set = PartMaterialRules.Describe(Material(MaterialFamily.Cutout, new MaterialProperty("_Cutoff", MaterialPropertyKind.Scalar, new[] { 0.25f })));
         Assert.Equal(0.25f, set.Cutoff, 1e-6f);
-    }
 
-    [Fact]
-    public void The_emissive_colour_applies_only_with_an_emissive_texture_to_mask_it()
-    {
         var colour = Colour("_EmissiveColor", 1f, 0f, 0f, 1f);
         Assert.Null(PartMaterialRules.Describe(Material(MaterialFamily.Opaque, colour)).EmissiveColor);
         var masked = PartMaterialRules.Describe(Material(MaterialFamily.Opaque, colour, new MaterialProperty("_Emissive", MaterialPropertyKind.Texture, null, 2)));

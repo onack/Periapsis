@@ -16,28 +16,18 @@ public class MassUnitsTests
     }
 
     [Fact]
-    public void TonnesToKgOrNull_returns_kg_for_positive_mass()
+    public void TonnesToKgOrNull_returns_kg_for_positive_mass_and_null_for_null_zero_or_negative()
     {
         var result = MassUnits.TonnesToKgOrNull(0.84);
         Assert.NotNull(result);
         Assert.Equal(840.0, result.Value, precision: 9);
-    }
-
-    [Fact]
-    public void TonnesToKgOrNull_returns_null_for_null()
-    {
         Assert.Null(MassUnits.TonnesToKgOrNull(null));
-    }
-
-    [Fact]
-    public void TonnesToKgOrNull_returns_null_for_zero_or_negative()
-    {
         Assert.Null(MassUnits.TonnesToKgOrNull(0.0));
         Assert.Null(MassUnits.TonnesToKgOrNull(-1.0));
     }
 
     [Fact]
-    public void PartMassKg_returns_kg_from_part_definition()
+    public void PartMassKg_returns_kg_from_part_definition_and_null_without_mass_or_definition()
     {
         // Multi-line format required — single-line "PART { name = x mass = 0.84 }" does not
         // reliably expose the mass key to PartDefinition.Parse.
@@ -52,18 +42,7 @@ public class MassUnitsTests
         Assert.NotNull(result);
         // 0.84 t × 1000 = 840 kg
         Assert.Equal(840.0, result.Value, precision: 9);
-    }
-
-    [Fact]
-    public void PartMassKg_returns_null_for_part_without_mass()
-    {
-        var part = PartDefinition.Parse("PART { name = testPart }");
-        Assert.Null(MassUnits.PartMassKg(part));
-    }
-
-    [Fact]
-    public void PartMassKg_returns_null_for_null_definition()
-    {
+        Assert.Null(MassUnits.PartMassKg(PartDefinition.Parse("PART { name = testPart }")));
         Assert.Null(MassUnits.PartMassKg(null));
     }
 

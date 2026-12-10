@@ -59,7 +59,7 @@ public class EvaLadderSituation520Tests
         File.WriteAllText(craftPath, PodCraft);
         var session = FlightSessionBootstrap.Create(new FlightSessionRequest
         {
-            InstallRoot = root, ElevationCatalog = Shared.Value, CraftPath = craftPath, RequestRunway = false, SpawnOnPad = true,
+            InstallRoot = root, Data = Periapsis.Sim.Tests.SharedElevation.Data(root), ElevationCatalog = Shared.Value, CraftPath = craftPath, RequestRunway = false, SpawnOnPad = true,
         }).Session;
         for (var i = 0; i < 30; i++)
             session.Step(0.02);

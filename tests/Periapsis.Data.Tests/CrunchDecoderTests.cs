@@ -12,7 +12,7 @@ namespace Periapsis.Data.Tests;
 public class CrunchDecoderTests
 {
     [Fact]
-    public void Garbage_is_not_a_stream()
+    public void Garbage_is_not_a_stream_and_a_truncated_header_is_refused_not_thrown()
     {
         Assert.Null(CrunchDecoder.TryDecode(new byte[0]));
         Assert.Null(CrunchDecoder.TryDecode(new byte[100]));
@@ -20,11 +20,7 @@ public class CrunchDecoderTests
         wrongSignature[0] = (byte)'H';
         wrongSignature[1] = (byte)'y';
         Assert.Null(CrunchDecoder.TryDecode(wrongSignature));
-    }
 
-    [Fact]
-    public void A_truncated_header_is_refused_not_thrown()
-    {
         var truncated = new byte[80];
         truncated[0] = (byte)'H';
         truncated[1] = (byte)'x';

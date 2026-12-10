@@ -93,12 +93,8 @@ PART
         Assert.Equal(1, Node(plate.WithNodeSet(1), "node_stack_N2_1").SizeClass);
         Assert.Same(plate, plate.WithNodeSet(0));
         Assert.Equal(new[] { "node_stack_N1_1" }, Mounts(plate.WithNodeSet(9))); // out of range is the default
-    }
 
-    [Fact]
-    public void Only_the_chosen_layouts_mesh_is_part_of_the_part()
-    {
-        var plate = Def("plateV");
+        // Only the chosen layout's mesh is part of the part.
         Assert.True(PartVariantsData.IsObjectActive(plate, null, "N1"));
         Assert.False(PartVariantsData.IsObjectActive(plate, null, "N2"));
         Assert.False(PartVariantsData.IsObjectActive(plate.WithNodeSet(1), null, "N1"));

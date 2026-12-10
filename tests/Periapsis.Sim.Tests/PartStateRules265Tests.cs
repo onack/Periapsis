@@ -41,18 +41,12 @@ public class PartStateRules265Tests
         Assert.Null(ClipTargets.ResolveTarget(Tree, root, "a/x"));
         Assert.Equal("c", ClipTargets.FindDeepByLeaf(Tree, root, "q/r/c")!.Name);
         Assert.Equal("d", ClipTargets.ResolveCurveTarget(Tree, root, root.Children[0], "z/d")!.Name);
-    }
 
-    [InstallFact]
-    public void Resolve_owner_tries_the_clone_root_then_the_model_root_then_the_leaf()
-    {
+        // The owner tries the clone root, then the model root below it, then the leaf name, then the clone root.
         var model = Node("para", Node("body", Node("canopy")));
         var wrapper = Node("clone", model);
-        // The clone root is the model root: rest path under it.
         Assert.Equal("body", ClipTargets.ResolveOwner(Tree, model, "para/body")!.Name);
-        // The model root is below the clone root.
         Assert.Equal("body", ClipTargets.ResolveOwner(Tree, wrapper, "para/body")!.Name);
-        // A path that resolves nowhere falls back to the leaf name, and then to the clone root.
         Assert.Equal("canopy", ClipTargets.ResolveOwner(Tree, wrapper, "x/y/canopy")!.Name);
         Assert.Same(wrapper, ClipTargets.ResolveOwner(Tree, wrapper, "x/y/nothing"));
         Assert.Same(wrapper, ClipTargets.ResolveOwner(Tree, wrapper, null));
@@ -155,7 +149,7 @@ public class PartStateRules265Tests
     // ---- sun tracking ---------------------------------------------------------------------------------------------------------
 
     [InstallFact]
-    public void Tracking_target_is_the_angle_in_the_pivot_plane()
+    public void Tracking_target_is_the_angle_in_the_pivot_plane_and_steps_the_short_way_at_a_limited_rate()
     {
         var s = SysMath.Sqrt(0.5);
         // Pivot turns about +Y, faces +Z; the sun at 45 degrees toward +X in the XZ plane: +45 degrees.
@@ -169,11 +163,7 @@ public class PartStateRules265Tests
         // Out of plane: only the in-plane part counts (sun at 30 degrees above the plane, 90 degrees toward +X: +90 degrees).
         var c = SunTracking.TargetAngle(new Vec3(SysMath.Cos(SysMath.PI / 6), SysMath.Sin(SysMath.PI / 6), 0), Quat.Identity, Vec3.UnitY, Vec3.UnitZ)!.Value;
         Assert.Equal(SysMath.PI / 2, c, 9);
-    }
 
-    [InstallFact]
-    public void Tracking_steps_the_short_way_at_a_limited_rate_and_reports_the_error()
-    {
         Assert.Equal(3.1, SunTracking.StepToward(3.0, -3.0, 0.1), 9);
         Assert.Equal(-3.0, SunTracking.StepToward(3.0, -3.0, 1.0), 9);
         Assert.Equal(-0.1, SunTracking.StepToward(0.0, -2.0, 0.1), 9);
@@ -184,24 +174,12 @@ public class PartStateRules265Tests
 
     // ---- linked mesh ----------------------------------------------------------------------------------------------------------
 
-    [InstallFact]
-    public void Long_axis_is_the_largest_scaled_extent_and_the_side_it_reaches_to()
-    {
-        var a = LinkedMeshPose.LongAxis(Vec3.Zero, new Vec3(0.1, 1, 0.1), new Vec3(1, 1, 1))!.Value;
-        Assert.Equal((1, 1.0, 1.0), (a.Axis, a.Sign, a.FarDistance));
-        var b = LinkedMeshPose.LongAxis(new Vec3(0, -2, 0), new Vec3(0.1, 0.5, 0.1), new Vec3(1, 1, 1))!.Value;
-        Assert.Equal((1, -1.0, 2.0), (b.Axis, b.Sign, b.FarDistance));
-        // A scale of 10 on X makes X the long axis.
-        Assert.Equal(0, LinkedMeshPose.LongAxis(Vec3.Zero, new Vec3(0.2, 1, 0.1), new Vec3(10, 1, 1))!.Value.Axis);
-        Assert.Null(LinkedMeshPose.LongAxis(Vec3.Zero, Vec3.Zero, new Vec3(1, 1, 1)));
-    }
-
     /// <summary>
     /// The craft Aeris 4A's fuel line (PARTDATA pos = -0.223904356, -0.0542270504, 0.0808728784): hand length
     /// sqrt(0.050132 + 0.002941 + 0.006540) = 0.24416 m. The line's far end must land on the link position.
     /// </summary>
     [InstallFact]
-    public void Line_length_is_the_distance_to_the_link_and_its_far_end_meets_it()
+    public void Line_length_is_the_distance_to_the_link_and_its_far_end_meets_it_and_the_long_axis_and_zero_links_hold()
     {
         var to = new Vec3(-0.223904356, -0.0542270504, 0.0808728784);
         var axis = new LinkedLineAxis(1, 1.0, 1.0);
@@ -222,15 +200,21 @@ public class PartStateRules265Tests
         var pose3 = LinkedMeshPose.Line(Vec3.Zero, to, rest, new Vec3(1, 1, 1), axis);
         var far3 = pose3.Position + pose3.Rotation.Rotate(new Vec3(0, axis.FarDistance * pose3.Scale.Y, 0));
         Near(to, far3, 1e-9);
-    }
 
-    [InstallFact]
-    public void A_zero_length_link_collapses_the_mesh_and_keeps_the_rest_rotation()
-    {
-        var pose = LinkedMeshPose.Line(new Vec3(1, 2, 3), new Vec3(1, 2, 3), Quat.Identity, new Vec3(1, 1, 1), new LinkedLineAxis(1, 1.0, 1.0));
-        Assert.Equal(1e-4, pose.Scale.Y, 12);
-        Near(new Vec3(1, 2, 3), pose.Position);
-        Near(new Vec3(1, 0, 0), pose.Rotation.Rotate(Vec3.UnitX));
+        // A zero-length link collapses the mesh and keeps the rest rotation.
+        var zero = LinkedMeshPose.Line(new Vec3(1, 2, 3), new Vec3(1, 2, 3), Quat.Identity, new Vec3(1, 1, 1), new LinkedLineAxis(1, 1.0, 1.0));
+        Assert.Equal(1e-4, zero.Scale.Y, 12);
+        Near(new Vec3(1, 2, 3), zero.Position);
+        Near(new Vec3(1, 0, 0), zero.Rotation.Rotate(Vec3.UnitX));
+
+        // The long axis is the largest scaled extent, and the side it reaches to.
+        var a = LinkedMeshPose.LongAxis(Vec3.Zero, new Vec3(0.1, 1, 0.1), new Vec3(1, 1, 1))!.Value;
+        Assert.Equal((1, 1.0, 1.0), (a.Axis, a.Sign, a.FarDistance));
+        var b = LinkedMeshPose.LongAxis(new Vec3(0, -2, 0), new Vec3(0.1, 0.5, 0.1), new Vec3(1, 1, 1))!.Value;
+        Assert.Equal((1, -1.0, 2.0), (b.Axis, b.Sign, b.FarDistance));
+        // A scale of 10 on X makes X the long axis.
+        Assert.Equal(0, LinkedMeshPose.LongAxis(Vec3.Zero, new Vec3(0.2, 1, 0.1), new Vec3(10, 1, 1))!.Value.Axis);
+        Assert.Null(LinkedMeshPose.LongAxis(Vec3.Zero, Vec3.Zero, new Vec3(1, 1, 1)));
     }
 
     [InstallFact]

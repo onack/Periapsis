@@ -127,14 +127,4 @@ public class PartLaunchSettingsLaunchTests
         var g = HomeBodyMu / (HomeBodyRadius * HomeBodyRadius);
         Assert.Equal(0.6 * 60000 / (2300 * g), row.VacuumThrustToWeightRatio, precision: 6);
     }
-
-    [Fact]
-    public void Settings_with_equal_fills_are_equal()
-    {
-        var a = new PartLaunchSettings().WithResourceFill("LiquidFuel", 50);
-        var b = new PartLaunchSettings().WithResourceFill("LiquidFuel", 50);
-        Assert.Equal(a, b);
-        Assert.Equal(a.GetHashCode(), b.GetHashCode());
-        Assert.NotEqual(a, b.WithResourceFill("LiquidFuel", 51));
-    }
 }

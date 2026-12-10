@@ -38,10 +38,11 @@ public class ImpulsiveDeltaVTests
         Assert.True(burned.Elements.SemiMajorAxis > a,
             $"a should increase: was {a}, now {burned.Elements.SemiMajorAxis}");
         Assert.Equal(OrbitSituation.BoundEllipse, OrbitSituationClassifier.Classify(burned.Elements));
+
+        AssertRetrogradeBurnAtApoapsisLowersPeriapsis();
     }
 
-    [Fact]
-    public void Retrograde_burn_at_apoapsis_lowers_periapsis()
+    private void AssertRetrogradeBurnAtApoapsisLowersPeriapsis()
     {
         // Burn at apoapsis (M = π): retrograde drops periapsis (classic); a also falls.
         const double a = 3e7;
@@ -83,10 +84,11 @@ public class ImpulsiveDeltaVTests
         var r0 = vessel.RelativeState(Mu).Position;
         var r1 = back.RelativeState(Mu).Position;
         AssertRelativeClose(r0, r1, 1e-8);
+
+        AssertPositionIdenticalAcrossBurn();
     }
 
-    [Fact]
-    public void Position_identical_across_burn()
+    private void AssertPositionIdenticalAcrossBurn()
     {
         var el = new OrbitalElements(2e7, 0.02, 0.1, 0, 0.5, 1.0, 0, ParentId);
         var vessel = new RailsVessel(ParentId, el, 0);

@@ -146,17 +146,9 @@ public sealed class DemoFreePlayRotationTests
             "a craft with a resolvable assembly and a physics config must not fall back to the "
             + "kinematic rotation path");
         Assert.True(session.MomentOfInertiaAboutCom > 0);
-    }
-
-    [Fact]
-    public void Moment_of_inertia_is_a_craft_scale_number_not_an_orbital_one()
-    {
         // Computing I about the vessel's INERTIAL position instead of its centre of mass gives
         // ~mass × (600 km)² ≈ 1e12 kg·m² for this craft, which zeroes every torque in the sim.
         // A two-part craft a couple of metres long is nowhere near that.
-        var session = CreateSession();
-        HoldPitch(session, rate: 0.5, steps: 1);
-
         Assert.InRange(session.MomentOfInertiaAboutCom, 0, 1e6);
     }
 
@@ -177,16 +169,9 @@ public sealed class DemoFreePlayRotationTests
         Assert.True(
             firstStep < rate * dt * 0.5,
             $"first step rotated {firstStep} rad; a kinematic snap would be ~{rate * dt} rad");
-    }
 
-    [Fact]
-    public void Sustained_rotation_command_does_eventually_turn_the_craft()
-    {
-        var session = CreateSession();
-        var start = session.EffectiveAttitude;
-
-        HoldPitch(session, rate: 1.0, steps: 200);
-
+        // Sustained: holding the command for longer does eventually turn the craft.
+        HoldPitch(session, rate: 1.0, steps: 199, dt: dt);
         Assert.True(
             AngleBetween(start, session.EffectiveAttitude) > 0.05,
             "holding a rotation command must actually rotate the craft");

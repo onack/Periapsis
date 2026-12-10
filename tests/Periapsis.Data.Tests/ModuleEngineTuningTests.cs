@@ -111,11 +111,8 @@ public class ModuleEngineTuningTests
         var part = PartDefinition.Parse(Vasimr.Replace("\r\n", "\n"));
         Assert.Same(part, part.WithSavedB9(null));
         Assert.Equal((73.5, 6000.0, (double?)null), EngineOf(part, 0));
-    }
 
-    [Fact]
-    public void A_setting_is_written_back_into_the_kept_node_and_replaced_by_the_next()
-    {
+        // A setting is written back into the kept node and replaced by the next.
         var first = ModuleEngineTuning.WithSetting(null, "VariableISPEngine", "CurThrustSetting", 70);
         var second = ModuleEngineTuning.WithSetting(first, "VariableISPEngine", "CurThrustSetting", 80);
         Assert.Single(second);

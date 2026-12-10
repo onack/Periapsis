@@ -211,7 +211,7 @@ public sealed class FerramAerospaceFromDllTests : IDisposable
         var watch = System.Diagnostics.Stopwatch.StartNew();
         var run = System.Threading.Tasks.Task.Run(() =>
         {
-            var data = BootstrapData.Fresh(corpus, parallel: false);
+            var data = InstallData.Read(corpus);
             var s = FlightSessionBootstrap.Create(new FlightSessionRequest
             {
                 InstallRoot = corpus, CraftPath = Path.Combine(corpus, "Ships", "VAB", "Kerbal X.craft"), Data = data, SpawnOnPad = true,
@@ -280,7 +280,7 @@ public sealed class FerramAerospaceFromDllTests : IDisposable
         const System.Reflection.BindingFlags all = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic;
         var run = System.Threading.Tasks.Task.Run(() =>
         {
-            var data = BootstrapData.Fresh(corpus, parallel: false);
+            var data = InstallData.Read(corpus);
             session = FlightSessionBootstrap.Create(new FlightSessionRequest
             {
                 InstallRoot = corpus, CraftPath = Path.Combine(corpus, "Ships", "SPH", "Aeris 4A.craft"), Data = data, SpawnOnPad = true, RequestRunway = true,
@@ -423,7 +423,7 @@ public sealed class FerramAerospaceFromDllTests : IDisposable
                 provider.GuiPass();
             }
         }
-        var catalogue = BootstrapData.Fresh(corpus, parallel: false).Parts.OrThrow().Value!;
+        var catalogue = InstallData.Read(corpus).Parts.OrThrow().Value!;
         var parts = new List<ExternalEditorCraftPart>();
         foreach (var n in new[] { "mk1pod_v2", "fuelTankSmallFlat", "liquidEngine2_v2", "basicFin" })
             if (catalogue.TryGet(n, out var d))
@@ -495,7 +495,7 @@ public sealed class FerramAerospaceFromDllTests : IDisposable
         {
             var run = System.Threading.Tasks.Task.Run(() =>
             {
-                var data = BootstrapData.Fresh(corpus, parallel: false);
+                var data = InstallData.Read(corpus);
                 var s = FlightSessionBootstrap.Create(new FlightSessionRequest
                 {
                     InstallRoot = corpus, CraftPath = Path.Combine(corpus, "Ships", "SPH", "Aeris 4A.craft"), Data = data, SpawnOnPad = true, RequestRunway = true,
@@ -591,7 +591,7 @@ public sealed class FerramAerospaceFromDllTests : IDisposable
             ExternalModules.ReplaceAerodynamics = true;
             var run = System.Threading.Tasks.Task.Run(() =>
             {
-                var data = BootstrapData.Fresh(corpus, parallel: false);
+                var data = InstallData.Read(corpus);
                 var s = FlightSessionBootstrap.Create(new FlightSessionRequest
                 {
                     InstallRoot = corpus, CraftPath = Path.Combine(corpus, "Ships", "SPH", "Aeris 4A.craft"), Data = data, SpawnOnPad = true, RequestRunway = true,
@@ -688,7 +688,7 @@ public sealed class FerramAerospaceFromDllTests : IDisposable
             ExternalModules.ReplaceAerodynamics = true;
             var run = System.Threading.Tasks.Task.Run(() =>
             {
-                var data = BootstrapData.Fresh(corpus, parallel: false);
+                var data = InstallData.Read(corpus);
                 var s = FlightSessionBootstrap.Create(new FlightSessionRequest
                 {
                     InstallRoot = corpus, CraftPath = Path.Combine(corpus, "Ships", "SPH", "Aeris 4A.craft"), Data = data, SpawnOnPad = true, RequestRunway = true,
@@ -1032,7 +1032,7 @@ public sealed class FerramAerospaceFromDllTests : IDisposable
 
     private static DemoFreePlaySession NewPlane(string corpus)
     {
-        var data = BootstrapData.Fresh(corpus, parallel: false);
+        var data = InstallData.Read(corpus);
         return FlightSessionBootstrap.Create(new FlightSessionRequest
         {
             InstallRoot = corpus, CraftPath = Path.Combine(corpus, "Ships", "SPH", "Aeris 4A.craft"), Data = data, SpawnOnPad = true, RequestRunway = true,

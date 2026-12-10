@@ -14,7 +14,7 @@ namespace Periapsis.Sim.Tests;
 internal static class Plane355
 {
     internal static readonly Lazy<Periapsis.Data.Scene.BodyElevationCatalog?> SharedElevation =
-        new(() => Periapsis.Data.Scene.BodyElevationCatalog.Load(Periapsis.Data.Tests.KspCorpus.InstallRoot!));
+        new(() => Periapsis.Sim.Tests.SharedElevation.Get(Periapsis.Data.Tests.KspCorpus.InstallRoot!)); // plan 2218: the run's one catalogue, not a second copy
 
     internal static Quat FromTo(Vec3 a, Vec3 b)
     {
@@ -32,7 +32,7 @@ internal static class Plane355
         if (!File.Exists(craft)) return null;
         var r = FlightSessionBootstrap.Create(new FlightSessionRequest
         {
-            InstallRoot = root, ElevationCatalog = SharedElevation.Value, CraftPath = craft,
+            InstallRoot = root, Data = Periapsis.Sim.Tests.SharedElevation.Data(root), ElevationCatalog = SharedElevation.Value, CraftPath = craft,
             RequestRunway = true, SpawnOnPad = true, AltitudeMetres = 100_000,
         });
         var s = r.Session;

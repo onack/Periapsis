@@ -10,8 +10,7 @@ public class ShoreSand411Tests
     private static readonly double Flat = 1.0;
     private static readonly double Steep = Math.Cos(35.0 * Math.PI / 180.0);
 
-    [Fact]
-    public void No_noise_leaves_the_band_as_plan_351_made_it()
+    private static void No_noise_leaves_the_band_as_plan_351_made_it()
     {
         Assert.Equal(1.0, TerrainShadingRules.ShoreSandWidthFactor(0.0, Flat), 12);
         foreach (var e in new[] { 0.0, 2.0, 4.0, 6.0, 7.5, 8.0, 12.0 })
@@ -21,6 +20,9 @@ public class ShoreSand411Tests
     [Fact]
     public void The_top_of_the_noise_widens_the_band_and_the_bottom_removes_it()
     {
+        // Plan 2218 merge: the no-noise case (was No_noise_leaves_the_band_as_plan_351_made_it) runs first.
+        No_noise_leaves_the_band_as_plan_351_made_it();
+
         // 1 + 3.0 on flat ground at the top, the floor 0.02 at the bottom.
         Assert.Equal(4.0, TerrainShadingRules.ShoreSandWidthFactor(1.0, Flat), 9);
         Assert.Equal(0.02, TerrainShadingRules.ShoreSandWidthFactor(-1.0, Flat), 9);

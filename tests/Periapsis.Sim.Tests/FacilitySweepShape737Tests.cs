@@ -48,7 +48,7 @@ public class FacilitySweepShape737Tests
             return null;
         var result = FlightSessionBootstrap.Create(new FlightSessionRequest
         {
-            InstallRoot = root!,
+            InstallRoot = root!, Data = Periapsis.Sim.Tests.SharedElevation.Data(root!),
             ElevationCatalog = Plane355.SharedElevation.Value,
             CraftPath = craft,
             RequestRunway = false,

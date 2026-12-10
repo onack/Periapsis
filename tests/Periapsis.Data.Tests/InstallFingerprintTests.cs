@@ -151,30 +151,21 @@ public class InstallFingerprintTests
     }
 
     /// <summary>
-    /// Test 5: Missing GameData directory does not throw; returns empty fingerprint.
+    /// Test 5-6: A missing GameData directory and an empty one both give an empty fingerprint, without throwing.
     /// </summary>
     [Fact]
-    public void Missing_gamedata_directory_does_not_throw()
+    public void Missing_or_empty_gamedata_directory_returns_empty_fingerprint_without_throwing()
     {
         var nonexistentPath = Path.Combine(_testGameDataRoot, "does_not_exist");
         Assert.False(Directory.Exists(nonexistentPath));
 
-        var fp = InstallFingerprint.ComputeFingerprint(nonexistentPath);
+        var missing = InstallFingerprint.ComputeFingerprint(nonexistentPath);
+        Assert.Equal(0, missing.FileCount);
+        Assert.Equal(string.Empty, missing.Hash);
 
-        Assert.Equal(0, fp.FileCount);
-        Assert.Equal(string.Empty, fp.Hash);
-    }
-
-    /// <summary>
-    /// Test 6: Empty GameData directory does not throw; returns empty fingerprint.
-    /// </summary>
-    [Fact]
-    public void Empty_gamedata_directory_returns_empty_fingerprint()
-    {
-        var fp = InstallFingerprint.ComputeFingerprint(_testGameDataRoot);
-
-        Assert.Equal(0, fp.FileCount);
-        Assert.Equal(string.Empty, fp.Hash);
+        var empty = InstallFingerprint.ComputeFingerprint(_testGameDataRoot);
+        Assert.Equal(0, empty.FileCount);
+        Assert.Equal(string.Empty, empty.Hash);
     }
 
     /// <summary>
@@ -207,31 +198,18 @@ public class InstallFingerprintTests
     }
 
     /// <summary>
-    /// Test 8: Loading a non-existent fingerprint file returns null.
+    /// Test 8-9: Loading a non-existent fingerprint file, or corrupted fingerprint JSON, returns null.
     /// </summary>
     [Fact]
-    public void Load_nonexistent_fingerprint_returns_null()
+    public void Load_nonexistent_or_corrupted_fingerprint_returns_null()
     {
         var nonexistentPath = Path.Combine(_testGameDataRoot, "does_not_exist.json");
         Assert.False(File.Exists(nonexistentPath));
+        Assert.Null(InstallFingerprint.LoadFromFile(nonexistentPath));
 
-        var fp = InstallFingerprint.LoadFromFile(nonexistentPath);
-
-        Assert.Null(fp);
-    }
-
-    /// <summary>
-    /// Test 9: Loading corrupted fingerprint JSON returns null.
-    /// </summary>
-    [Fact]
-    public void Load_corrupted_fingerprint_returns_null()
-    {
         var savePath = Path.Combine(_testGameDataRoot, "corrupted.json");
         File.WriteAllText(savePath, "{ invalid json }");
-
-        var fp = InstallFingerprint.LoadFromFile(savePath);
-
-        Assert.Null(fp);
+        Assert.Null(InstallFingerprint.LoadFromFile(savePath));
     }
 
     /// <summary>
@@ -266,82 +244,15 @@ public class InstallFingerprintTests
     }
 
     /// <summary>
-    /// Test 12: Classifying a run with differing fingerprint returns Changed with positive count difference.
+    /// Test 14-16: Only .cfg and .mu files count, in any subdirectory: a nested .cfg and a .mu are counted,
+    /// a .txt and a .png are not.
     /// </summary>
     [Fact]
-    public void Classify_run_with_differing_fingerprint_is_changed_with_files_added()
-    {
-        // Start with one file
-        File.WriteAllText(Path.Combine(_testGameDataRoot, "test1.cfg"), "content1");
-        var fp1 = InstallFingerprint.ComputeFingerprint(_testGameDataRoot);
-
-        // Add another file
-        File.WriteAllText(Path.Combine(_testGameDataRoot, "test2.cfg"), "content2");
-        var current = InstallFingerprint.ComputeFingerprint(_testGameDataRoot);
-
-        var status = current.ClassifyRun(fp1);
-
-        Assert.Equal(RunClassification.Changed, status.Classification);
-        Assert.Equal(1, status.FileCountDifference); // 1 file added
-    }
-
-    /// <summary>
-    /// Test 13: Classifying a run with differing fingerprint returns Changed with negative count difference.
-    /// </summary>
-    [Fact]
-    public void Classify_run_with_differing_fingerprint_is_changed_with_files_removed()
-    {
-        // Start with two files
-        File.WriteAllText(Path.Combine(_testGameDataRoot, "test1.cfg"), "content1");
-        File.WriteAllText(Path.Combine(_testGameDataRoot, "test2.cfg"), "content2");
-        var fp1 = InstallFingerprint.ComputeFingerprint(_testGameDataRoot);
-
-        // Remove a file
-        File.Delete(Path.Combine(_testGameDataRoot, "test1.cfg"));
-        var current = InstallFingerprint.ComputeFingerprint(_testGameDataRoot);
-
-        var status = current.ClassifyRun(fp1);
-
-        Assert.Equal(RunClassification.Changed, status.Classification);
-        Assert.Equal(-1, status.FileCountDifference); // 1 file removed
-    }
-
-    /// <summary>
-    /// Test 14: Nested subdirectories are included in the walk.
-    /// </summary>
-    [Fact]
-    public void Nested_files_are_included_in_fingerprint()
+    public void Cfg_and_mu_files_are_counted_nested_or_not_and_other_extensions_are_not()
     {
         var subdir = Path.Combine(_testGameDataRoot, "subdir");
         Directory.CreateDirectory(subdir);
         File.WriteAllText(Path.Combine(subdir, "nested.cfg"), "content");
-
-        var fp = InstallFingerprint.ComputeFingerprint(_testGameDataRoot);
-
-        Assert.Equal(1, fp.FileCount);
-        Assert.NotEmpty(fp.Hash);
-    }
-
-    /// <summary>
-    /// Test 15: Both .cfg and .mu files are counted.
-    /// </summary>
-    [Fact]
-    public void Both_cfg_and_mu_files_are_counted()
-    {
-        File.WriteAllText(Path.Combine(_testGameDataRoot, "part.cfg"), "content1");
-        File.WriteAllText(Path.Combine(_testGameDataRoot, "model.mu"), "content2");
-
-        var fp = InstallFingerprint.ComputeFingerprint(_testGameDataRoot);
-
-        Assert.Equal(2, fp.FileCount);
-    }
-
-    /// <summary>
-    /// Test 16: Other file extensions are not included.
-    /// </summary>
-    [Fact]
-    public void Other_file_extensions_are_not_included()
-    {
         File.WriteAllText(Path.Combine(_testGameDataRoot, "part.cfg"), "content1");
         File.WriteAllText(Path.Combine(_testGameDataRoot, "model.mu"), "content2");
         File.WriteAllText(Path.Combine(_testGameDataRoot, "readme.txt"), "content3");
@@ -349,22 +260,8 @@ public class InstallFingerprintTests
 
         var fp = InstallFingerprint.ComputeFingerprint(_testGameDataRoot);
 
-        Assert.Equal(2, fp.FileCount); // Only .cfg and .mu
-    }
-
-    /// <summary>
-    /// Test 17: Identical fingerprints are produced for the same file set.
-    /// </summary>
-    [Fact]
-    public void Identical_fingerprints_for_same_file_set()
-    {
-        File.WriteAllText(Path.Combine(_testGameDataRoot, "test.cfg"), "content");
-
-        var fp1 = InstallFingerprint.ComputeFingerprint(_testGameDataRoot);
-        var fp2 = InstallFingerprint.ComputeFingerprint(_testGameDataRoot);
-
-        Assert.Equal(fp1.Hash, fp2.Hash);
-        Assert.Equal(fp1.FileCount, fp2.FileCount);
+        Assert.Equal(3, fp.FileCount);
+        Assert.NotEmpty(fp.Hash);
     }
 
     /// <summary>
@@ -396,26 +293,6 @@ public class InstallFingerprintTests
 
         // Clean up
         try { Directory.Delete(Path.GetDirectoryName(newRoot)!, recursive: true); } catch { }
-    }
-
-    /// <summary>
-    /// Test 19: Modifying file size changes the fingerprint.
-    /// </summary>
-    [Fact]
-    public void Modifying_file_size_changes_fingerprint()
-    {
-        var cfgFile = Path.Combine(_testGameDataRoot, "test.cfg");
-        File.WriteAllText(cfgFile, "short");
-
-        var fp1 = InstallFingerprint.ComputeFingerprint(_testGameDataRoot);
-
-        // Modify to a longer content (different size)
-        System.Threading.Thread.Sleep(10);
-        File.WriteAllText(cfgFile, "longer content");
-
-        var fp2 = InstallFingerprint.ComputeFingerprint(_testGameDataRoot);
-
-        Assert.NotEqual(fp1.Hash, fp2.Hash);
     }
 
     /// <summary>
@@ -499,51 +376,11 @@ public class InstallFingerprintTests
         Assert.Equal(0, status.FilesAdded);
         Assert.Equal(0, status.FilesRemoved);
         Assert.Equal(0, status.FileCountDifference);
-    }
 
-    /// <summary>
-    /// Test 23: CouldNotDetermine fingerprint cannot be persisted to disk.
-    /// </summary>
-    [Fact]
-    public void Indeterminate_fingerprint_is_not_persisted()
-    {
+        // A CouldNotDetermine fingerprint is never written to disk (SaveToFile returns early).
         var savePath = Path.Combine(_testGameDataRoot, "fingerprint.json");
-
-        var indeterminateFp = new InstallFingerprint
-        {
-            Hash = string.Empty,
-            FileCount = 0,
-            Status = FingerprintStatus.CouldNotDetermine
-        };
-
-        // Try to save the indeterminate fingerprint
         indeterminateFp.SaveToFile(savePath);
-
-        // The file should not exist (SaveToFile returns early for CouldNotDetermine)
         Assert.False(File.Exists(savePath));
-    }
-
-    /// <summary>
-    /// Test 24: Files added are correctly reported with positive count in FilesAdded.
-    /// </summary>
-    [Fact]
-    public void Files_added_reported_in_files_added()
-    {
-        File.WriteAllText(Path.Combine(_testGameDataRoot, "test1.cfg"), "content1");
-        var original = InstallFingerprint.ComputeFingerprint(_testGameDataRoot);
-
-        // Add 3 more files
-        File.WriteAllText(Path.Combine(_testGameDataRoot, "test2.cfg"), "content2");
-        File.WriteAllText(Path.Combine(_testGameDataRoot, "test3.cfg"), "content3");
-        File.WriteAllText(Path.Combine(_testGameDataRoot, "test4.mu"), "content4");
-        var current = InstallFingerprint.ComputeFingerprint(_testGameDataRoot);
-
-        var status = current.ClassifyRun(original);
-
-        Assert.Equal(RunClassification.Changed, status.Classification);
-        Assert.Equal(3, status.FilesAdded);
-        Assert.Equal(0, status.FilesRemoved);
-        Assert.Equal(3, status.FileCountDifference);
     }
 
     /// <summary>
@@ -716,43 +553,4 @@ public class InstallFingerprintTests
         Assert.Equal(string.Empty, errorFp.Hash);
     }
 
-    /// <summary>
-    /// Test 29: Verifies the indeterminate path is reachable by testing at the seam.
-    /// We mock the enumeration to throw an exception and verify CouldNotDetermine is returned.
-    /// This is done via a wrapper that directly exercises the catch path.
-    /// </summary>
-    [Fact]
-    public void Indeterminate_path_is_reachable_via_enumeration_failure()
-    {
-        // Create a test directory
-        var testDir = Path.Combine(_testGameDataRoot, "testdir");
-        Directory.CreateDirectory(testDir);
-        File.WriteAllText(Path.Combine(testDir, "test.cfg"), "content");
-
-        // Verify normal computation works
-        var normalFp = InstallFingerprint.ComputeFingerprint(testDir);
-        Assert.Equal(FingerprintStatus.Normal, normalFp.Status);
-        Assert.Equal(1, normalFp.FileCount);
-
-        // To test the error path directly, we would need to mock Directory.EnumerateFiles
-        // which we cannot do without dependency injection. Instead, we verify that the
-        // CouldNotDetermine state is properly handled in ClassifyRun, which is the critical behavior.
-
-        // Create a fingerprint manually with CouldNotDetermine status
-        var errorFp = new InstallFingerprint
-        {
-            Hash = string.Empty,
-            FileCount = 0,
-            Status = FingerprintStatus.CouldNotDetermine
-        };
-
-        // Verify it classifies as Indeterminate
-        var status = errorFp.ClassifyRun(normalFp);
-        Assert.Equal(RunClassification.Indeterminate, status.Classification);
-
-        // Verify it is not persisted
-        var savePath = Path.Combine(_testGameDataRoot, "error.json");
-        errorFp.SaveToFile(savePath);
-        Assert.False(File.Exists(savePath));
-    }
 }

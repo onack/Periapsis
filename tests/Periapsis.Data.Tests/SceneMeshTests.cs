@@ -11,8 +11,15 @@ namespace Periapsis.Data.Tests;
 [Trait("Tier", "Install")]
 public class SceneMeshTests
 {
+    // Plan 2218 merge: the structural parse and the sharedassets9 count are one corpus walk's worth of checks; each stays a helper.
     [InstallFact]
-    public void StructuralParse_ExactConsumption()
+    public void StructuralParse_and_sharedassets9_count()
+    {
+        StructuralParse_ExactConsumption();
+        SharedAssets9_MeshCount();
+    }
+
+    private static void StructuralParse_ExactConsumption()
     {
         // 2,156 of 2,156 Mesh objects parse and land exactly on the object's end (docs/20 §2, §13).
         var dataDir = KspCorpus.KspDataDirectoryRequired;
@@ -64,7 +71,15 @@ public class SceneMeshTests
     }
 
     [InstallFact]
-    public void EmptyCompressedMesh_Is164Bytes()
+    public void Plain_mesh_checks_empty_block_submeshes_aabb_and_vertex_stride()
+    {
+        EmptyCompressedMesh_Is164Bytes();
+        SubMeshes_TileIndexBuffer();
+        AABBOracle_BitIdentical();
+        VertexBlockStride_PredictedEqualsStored();
+    }
+
+    private static void EmptyCompressedMesh_Is164Bytes()
     {
         // Empty m_CompressedMesh block is 164 bytes on all plain meshes (docs/20 §8.2).
         var dataDir = KspCorpus.KspDataDirectoryRequired;
@@ -99,8 +114,7 @@ public class SceneMeshTests
         Assert.Equal(plainCount, correctSize);
     }
 
-    [InstallFact]
-    public void SubMeshes_TileIndexBuffer()
+    private static void SubMeshes_TileIndexBuffer()
     {
         // Submeshes tile the index buffer exactly on all non-compressed meshes (docs/20 §4).
         var dataDir = KspCorpus.KspDataDirectoryRequired;
@@ -156,8 +170,7 @@ public class SceneMeshTests
         Assert.Equal(checked_, tiled);
     }
 
-    [InstallFact]
-    public void SharedAssets9_MeshCount()
+    private static void SharedAssets9_MeshCount()
     {
         // sharedassets9.assets holds the most Mesh objects (docs/20 §13).
         var dataDir = KspCorpus.KspDataDirectoryRequired;
@@ -180,8 +193,7 @@ public class SceneMeshTests
         Assert.True(totalBytes > 60_000_000, $"expected >60MB of mesh data, got {totalBytes}");
     }
 
-    [InstallFact]
-    public void AABBOracle_BitIdentical()
+    private static void AABBOracle_BitIdentical()
     {
         // Decoded positions reproduce m_LocalAABB bit-identically on all non-compressed meshes
         // (docs/20 §7). The one compressed mesh agrees within 1e-5 relative.
@@ -234,8 +246,7 @@ public class SceneMeshTests
         Assert.Equal(checked_, withinTolerance);
     }
 
-    [InstallFact]
-    public void VertexBlockStride_PredictedEqualsStored()
+    private static void VertexBlockStride_PredictedEqualsStored()
     {
         // vertexCount × stride == stored vertex block length, exactly (docs/20 §5).
         var dataDir = KspCorpus.KspDataDirectoryRequired;
@@ -305,7 +316,13 @@ public class SceneMeshTests
     }
 
     [InstallFact]
-    public void StreamedMeshes_FileExistsBoundsOkSizeExact()
+    public void Streamed_meshes_file_bounds_size_and_aabb()
+    {
+        StreamedMeshes_FileExistsBoundsOkSizeExact();
+        StreamedMeshes_AABBOracle();
+    }
+
+    private static void StreamedMeshes_FileExistsBoundsOkSizeExact()
     {
         // Streamed meshes: file exists, offset+size within file, size matches predicted (docs/20 §6).
         var dataDir = KspCorpus.KspDataDirectoryRequired;
@@ -369,8 +386,7 @@ public class SceneMeshTests
         Assert.Equal(streamed, sizeExact);
     }
 
-    [InstallFact]
-    public void StreamedMeshes_AABBOracle()
+    private static void StreamedMeshes_AABBOracle()
     {
         // Streamed meshes also pass the AABB oracle when vertex data is read from .resS.
         var dataDir = KspCorpus.KspDataDirectoryRequired;
@@ -412,7 +428,13 @@ public class SceneMeshTests
     }
 
     [InstallFact]
-    public void CompressedMesh_NumItemsTieAndSizesOk()
+    public void Compressed_mesh_numitems_sizes_and_aabb()
+    {
+        CompressedMesh_NumItemsTieAndSizesOk();
+        CompressedMesh_AABBOracle();
+    }
+
+    private static void CompressedMesh_NumItemsTieAndSizesOk()
     {
         // Compressed mesh: packed vector numItems tie to submesh counts, data sizes match (docs/20 §8.3).
         var dataDir = KspCorpus.KspDataDirectoryRequired;
@@ -484,8 +506,7 @@ public class SceneMeshTests
         Assert.Equal(compressed, sizesOk);
     }
 
-    [InstallFact]
-    public void CompressedMesh_AABBOracle()
+    private static void CompressedMesh_AABBOracle()
     {
         // Compressed mesh: decoded positions agree with m_LocalAABB within 1e-5 relative (docs/20 §7).
         var dataDir = KspCorpus.KspDataDirectoryRequired;

@@ -89,6 +89,11 @@ public class LadderData214Tests
         Assert.Equal(28u, chunk.Tag);
         Assert.Equal(box, chunk.Payload);
         Assert.Equal(0, extract.RecoveredObjectHeaders);
+
+        // Only ladder-tagged objects are read: the same box under another tag is not.
+        var untagged = Model("ladder", new float[3], new float[] { 0, 0, 0, 1 }, new float[] { 1, 1, 1 },
+            28, box, tag: "Untagged");
+        Assert.Empty(LadderData.FromModel(untagged, 1.0));
     }
 
     [Fact]
@@ -111,20 +116,13 @@ public class LadderData214Tests
         Assert.Equal(0.3, box.HalfWidthA, 5);
         Assert.Equal(0.2, box.HalfWidthB, 5);
         Assert.False(box.Retractable);
-    }
 
-    [Fact]
-    public void ModelScale_ScalesTheCentreAndTheExtents_NotTheAxes()
-    {
-        var extract = Model("ladder", new float[] { 0, 0, -1 }, new float[] { S, 0, 0, S }, new float[] { 1, 1, 1 },
-            28, Floats(1, 0.6f, 1.5f, 0.4f, 0f, 0f, 0f));
-
-        var box = Assert.Single(LadderData.FromModel(extract, 1.25));
-
-        AssertVector(0, 1.25, 0, box.Centre);
-        AssertVector(0, -1, 0, box.Climb);
-        Assert.Equal(0.75 * 1.25, box.HalfLength, 5);
-        Assert.Equal(0.3 * 1.25, box.HalfWidthA, 5);
+        // A model scale of 1.25 scales the centre and the extents, not the axes.
+        var scaled = Assert.Single(LadderData.FromModel(extract, 1.25));
+        AssertVector(0, 1.25, 0, scaled.Centre);
+        AssertVector(0, -1, 0, scaled.Climb);
+        Assert.Equal(0.75 * 1.25, scaled.HalfLength, 5);
+        Assert.Equal(0.3 * 1.25, scaled.HalfWidthA, 5);
     }
 
     [Fact]
@@ -144,14 +142,11 @@ public class LadderData214Tests
         // Local (0, 0.05, 0) -> body (0, 0, 0.05).
         AssertVector(0, 0, 0.05, box.Centre);
         AssertVector(0, 0, 1, box.Climb);
-    }
 
-    [Fact]
-    public void Capsule_NotAlongY_IsLeftOut()
-    {
-        var extract = Model("odd", new float[3], new float[] { 0, 0, 0, 1 }, new float[] { 1, 1, 1 },
+        // A capsule not running along Y is left out.
+        var odd = Model("odd", new float[3], new float[] { 0, 0, 0, 1 }, new float[] { 1, 1, 1 },
             27, Capsule(0.25f, 1.3f, 0, 0f, 0f, 0f));
-        Assert.Empty(LadderData.FromModel(extract, 1.0));
+        Assert.Empty(LadderData.FromModel(odd, 1.0));
     }
 
     [Fact]
@@ -167,14 +162,6 @@ public class LadderData214Tests
         Assert.Equal(0.15, box.HalfWidthA, 5);
         Assert.Equal(0.15, box.HalfWidthB, 5);
         AssertVector(-1, -3, 2, box.Centre);
-    }
-
-    [Fact]
-    public void OnlyLadderTaggedObjects_AreRead()
-    {
-        var extract = Model("ladder", new float[3], new float[] { 0, 0, 0, 1 }, new float[] { 1, 1, 1 },
-            28, Floats(1, 0.6f, 1.5f, 0.4f, 0f, 0f, 0f), tag: "Untagged");
-        Assert.Empty(LadderData.FromModel(extract, 1.0));
     }
 
     [Fact]
@@ -204,18 +191,14 @@ public class LadderData214Tests
         """;
 
     [Fact]
-    public void RetractableModule_IsFoundAndNamesItsCollider()
+    public void RetractableModule_IsFoundAndNamesItsCollider_AndTheDeployAnimationPlaysTheRetractClipBackwards()
     {
         var def = PartDefinition.Parse(TelescopicPart);
         Assert.True(LadderData.IsRetractable(def));
         Assert.Equal("ladderCollider", LadderData.RetractableColliderName(def));
         Assert.False(LadderData.IsRetractable(PartDefinition.Parse("PART\n{\n    name = test.plain\n    mass = 1\n}")));
-    }
 
-    [Fact]
-    public void DeployAnimation_OfATelescopicLadder_PlaysTheRetractClipBackwards()
-    {
-        Assert.True(DeployAnimationData.TryParse(PartDefinition.Parse(TelescopicPart), out var spec));
+        Assert.True(DeployAnimationData.TryParse(def, out var spec));
         Assert.Equal("Retract", spec!.Value.ClipName);
         // The clip is named for retracting: clip time 0 is the extended pose, so the deployed position is 0.
         Assert.Equal(0.0, spec.Value.DeployedPosition);

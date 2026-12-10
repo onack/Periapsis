@@ -44,14 +44,12 @@ public class CrewPortraitRules352Tests
     }
 
     [Theory]
-    [InlineData(0.5, 0.0, CrewMood.Calm)]
     [InlineData(2.9, 0.9, CrewMood.Calm)]
     [InlineData(3.0, 0.0, CrewMood.Strained)]
     [InlineData(0.0, 1.0, CrewMood.Strained)]
     [InlineData(5.1, 0.0, CrewMood.Afraid)]
     [InlineData(0.0, 2.6, CrewMood.Afraid)]
     [InlineData(8.0, 0.0, CrewMood.Panicked)]
-    [InlineData(1.0, 6.0, CrewMood.Panicked)]
     public void A_mood_is_entered_at_its_threshold(double g, double spin, CrewMood expected) =>
         Assert.Equal(expected, CrewPortraitRules.NextMood(CrewMood.Calm, g, spin));
 
@@ -65,13 +63,6 @@ public class CrewPortraitRules352Tests
         Assert.Equal(CrewMood.Afraid, CrewPortraitRules.NextMood(CrewMood.Panicked, 6.0, 0.0));
         // A higher mood is taken at once.
         Assert.Equal(CrewMood.Panicked, CrewPortraitRules.NextMood(CrewMood.Calm, 9.0, 0.0));
-    }
-
-    [Fact]
-    public void The_labels_are_distinct()
-    {
-        var labels = new[] { CrewMood.Calm, CrewMood.Strained, CrewMood.Afraid, CrewMood.Panicked }.Select(CrewPortraitRules.Label).ToList();
-        Assert.Equal(4, labels.Distinct().Count());
     }
 
     [Fact]

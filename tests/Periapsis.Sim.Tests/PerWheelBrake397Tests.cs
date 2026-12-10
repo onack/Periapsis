@@ -11,15 +11,11 @@ namespace Periapsis.Sim.Tests;
 public sealed class PerWheelBrake397Tests
 {
     [Fact]
-    public void NoList_EveryWheelFollowsTheBrakeInput()
+    public void NoList_EveryWheelFollowsTheBrakeInput_and_a_list_brakes_only_the_listed_wheels_whatever_the_input()
     {
         Assert.True(new DriveCommand(0, 0, true).BrakesWheel("a"));
         Assert.False(new DriveCommand(0, 0, false).BrakesWheel("a"));
-    }
 
-    [Fact]
-    public void AList_BrakesOnlyTheListedWheels_WhateverTheInput()
-    {
         var set = new HashSet<string> { "a" };
         var command = new DriveCommand(0, 0, true, set);
         Assert.True(command.BrakesWheel("a"));

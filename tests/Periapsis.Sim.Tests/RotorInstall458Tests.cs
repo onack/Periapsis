@@ -189,7 +189,7 @@ public class RotorInstall458Tests
 
     private static DemoFreePlaySession? Fly(string craftPath, double altitude)
     {
-        var request = new FlightSessionRequest { InstallRoot = Root!, ElevationCatalog = Plane355.SharedElevation.Value, CraftPath = craftPath, SpawnOnPad = true, AltitudeMetres = altitude };
+        var request = new FlightSessionRequest { InstallRoot = Root!, Data = Periapsis.Sim.Tests.SharedElevation.Data(Root!), ElevationCatalog = Plane355.SharedElevation.Value, CraftPath = craftPath, SpawnOnPad = true, AltitudeMetres = altitude };
         var s = FlightSessionBootstrap.Create(request).Session;
         s.StabilityAssistEnabled = false;
         for (var i = 0; i < 10; i++)
@@ -212,23 +212,28 @@ public class RotorInstall458Tests
     }
 
     [InstallFact]
-    public void The_stock_rotor_crafts_give_every_rotor_its_blades_and_the_blades_normal_stands_along_the_rotor_axis()
+    public void The_stock_rotor_crafts_give_every_rotor_its_blades_on_the_axis_and_a_gyroscopic_term_far_below_the_limit()
     {
         if (Install() is not { } install)
             return;
         var bladeNames = new HashSet<string>(BladeParts(install.Catalogue).Select(p => p.JoinKey), StringComparer.Ordinal);
         var rotorsSeen = 0;
         var bladesSeen = 0;
-        foreach (var file in Directory.EnumerateFiles(Root!, "*.craft", SearchOption.AllDirectories))
+        var measured = 0;
+        var worst = 0.0;
+        var best = 0.0;
+        foreach (var file in Directory.EnumerateFiles(Root!, "*.craft", SearchOption.AllDirectories).OrderBy(f => f, StringComparer.Ordinal))
         {
             var craft = CraftDocument.Parse(File.ReadAllText(file));
             if (!craft.Parts.Any(p => install.Servos.IsRotor(p.GetPartName())))
                 continue;
-            var s = Fly(file, 5_000);
-            if (s is null)
+            var s = Fly(file, 1000);
+            if (s is null || s.World.Vessels[0].AssemblyParts is not { } parts)
                 continue;
-            var parts = s.World.Vessels[0].AssemblyParts!;
             var rig = ServoRig.BuildRotors(parts, s.ServoParts);
+            var mass = parts.Sum(p => p.MassKg ?? 0);
+            var com = parts.Aggregate(Vec3.Zero, (sum, p) => sum + p.MassPoint * (p.MassKg ?? 0)) / mass;
+            var vesselInertia = parts.Sum(p => (p.MassKg ?? 0) * (p.MassPoint - com).SqrMagnitude);
             _output.WriteLine($"{Path.GetFileName(file)}: {rig.Links.Count} rotor(s)");
             foreach (var link in rig.Links)
             {
@@ -243,10 +248,25 @@ public class RotorInstall458Tests
                 _output.WriteLine($"  {parts[link.ServoIndex].PartName}: moving side {moving.Count} parts, {blades.Count} blades, locked {link.Locked}; |axis.X|,|axis.Y|,|axis.Z| of the first blade {(dots.Count > 0 ? $"{System.Math.Abs(dots[0].X):0.00}, {System.Math.Abs(dots[0].Y):0.00}, {System.Math.Abs(dots[0].Z):0.00}" : "-")}; radii {(radii.Count > 0 ? $"{radii.Min():0.00}..{radii.Max():0.00} m" : "-")}");
                 rotorsSeen++;
                 bladesSeen += blades.Count;
+
+                // The gyroscopic term at the rotor's limit: H T / I, the step doc's rule (included above 10 % on the stock rotor parts).
+                var inertia = LinkMass.Of(parts, link.Moving, pivot).AxisInertia(axis);
+                var h = inertia * 460.0 * RotorConstants.RpmToRadPerSecond;
+                // The control law turns a craft in about DefaultResponseTimeSeconds, a turn of rate w taking the torque I w / T; the rotor's gyroscopic torque in that turn is H w. Their ratio: H T / I.
+                var ratio = h * FlightControls.DefaultResponseTimeSeconds / vesselInertia;
+                _output.WriteLine($"{Path.GetFileName(file)}: {parts[link.ServoIndex].PartName} at 460 rpm: moving inertia {inertia:0.0} kg m^2, H {h:0} kg m^2/s, craft inertia {vesselInertia:0} kg m^2, H T / I = {ratio:0.0000}");
+                worst = measured == 0 ? ratio : System.Math.Min(worst, ratio);
+                best = System.Math.Max(best, ratio);
+                measured++;
             }
         }
         _output.WriteLine($"{rotorsSeen} rotors, {bladesSeen} blades on them");
+        _output.WriteLine($"{measured} stock rotors: H T / I from {worst:0.0000} to {best:0.0000} (the step doc includes the gyroscopic term above 0.10)");
         Assert.True(rotorsSeen > 0);
+        Assert.True(measured > 0);
+        // The blades are point masses at their mass points (the convention of the vessel's own inertia).
+        Assert.True(best < 0.10, $"best {best}");
+        Assert.False(RotorConstants.Gyroscopic);
     }
 
     [InstallFact]
@@ -283,44 +303,4 @@ public class RotorInstall458Tests
         }
     }
 
-    [InstallFact]
-    public void The_gyroscopic_momentum_of_a_stock_rotor_at_its_limit_is_far_below_a_tenth_of_what_its_craft_turns_with_so_the_term_is_off()
-    {
-        if (Install() is not { } install)
-            return;
-        var worst = 0.0;
-        var best = 0.0;
-        var measured = 0;
-        foreach (var file in Directory.EnumerateFiles(Root!, "*.craft", SearchOption.AllDirectories).OrderBy(f => f, StringComparer.Ordinal))
-        {
-            var craft = CraftDocument.Parse(File.ReadAllText(file));
-            if (!craft.Parts.Any(p => install.Servos.IsRotor(p.GetPartName())))
-                continue;
-            var s = Fly(file, 1000);
-            if (s is null || s.World.Vessels[0].AssemblyParts is not { } parts)
-                continue;
-            var rig = ServoRig.BuildRotors(parts, s.ServoParts);
-            var mass = parts.Sum(p => p.MassKg ?? 0);
-            var com = parts.Aggregate(Vec3.Zero, (sum, p) => sum + p.MassPoint * (p.MassKg ?? 0)) / mass;
-            var vesselInertia = parts.Sum(p => (p.MassKg ?? 0) * (p.MassPoint - com).SqrMagnitude);
-            foreach (var link in rig.Links)
-            {
-                s.ServoParts.TryGetRotor(parts[link.ServoIndex].PartName, out var rotorPart);
-                var (pivot, axis) = ServoPose.JointInFrame(parts[link.ServoIndex].LocalPose, rotorPart.Geometry);
-                var inertia = LinkMass.Of(parts, link.Moving, pivot).AxisInertia(axis);
-                var h = inertia * 460.0 * RotorConstants.RpmToRadPerSecond;
-                // The control law turns a craft in about DefaultResponseTimeSeconds, a turn of rate w taking the torque I w / T; the rotor's gyroscopic torque in that turn is H w. Their ratio: H T / I.
-                var ratio = h * FlightControls.DefaultResponseTimeSeconds / vesselInertia;
-                _output.WriteLine($"{Path.GetFileName(file)}: {parts[link.ServoIndex].PartName} at 460 rpm: moving inertia {inertia:0.0} kg m^2, H {h:0} kg m^2/s, craft inertia {vesselInertia:0} kg m^2, H T / I = {ratio:0.0000}");
-                worst = measured == 0 ? ratio : System.Math.Min(worst, ratio);
-                best = System.Math.Max(best, ratio);
-                measured++;
-            }
-        }
-        _output.WriteLine($"{measured} stock rotors: H T / I from {worst:0.0000} to {best:0.0000} (the step doc includes the gyroscopic term above 0.10)");
-        Assert.True(measured > 0);
-        // The step doc's rule: included above 10 % on the stock rotor parts, otherwise documented [H] and off. The blades are point masses at their mass points (the convention of the vessel's own inertia).
-        Assert.True(best < 0.10, $"best {best}");
-        Assert.False(RotorConstants.Gyroscopic);
-    }
 }

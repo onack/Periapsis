@@ -73,14 +73,16 @@ PART
     [Fact]
     public void Blocks_name_the_transform_and_size_and_a_part_without_blocks_has_none()
     {
+        // Plan 2218 merge: a part with no points has no nodes (was Without_points_the_part_has_no_nodes) runs here.
+        Without_points_the_part_has_no_nodes();
+
         var part = PartCatalogue.FromText(PartText).ByName["scopeSmall"];
         Assert.Equal(new[] { "top", "bottom", "missing" }, TransformPlacedNodes.BlocksOf(part).Select(b => b.Name));
         Assert.Equal(2, TransformPlacedNodes.BlocksOf(part)[0].Size);
         Assert.Null(TransformPlacedNodes.BlocksOf(part)[2].Size);
     }
 
-    [Fact]
-    public void Without_points_the_part_has_no_nodes()
+    private static void Without_points_the_part_has_no_nodes()
     {
         Assert.Empty(PartCatalogue.FromText(PartText).ByName["scopeSmall"].GetAttachmentNodes());
     }
@@ -88,6 +90,9 @@ PART
     [Fact]
     public void Nodes_stand_at_the_transform_with_the_model_scale_applied_and_point_along_its_forward_axis()
     {
+        // Plan 2218 merge: the same-key line case (was A_node_line_of_the_same_key_keeps_the_line) runs here.
+        A_node_line_of_the_same_key_keeps_the_line();
+
         var nodes = Resolved("scopeSmall").GetAttachmentNodes();
         Assert.Equal(new[] { "node_stack_top", "node_stack_bottom" }, nodes.Select(n => n.Key)); // the block whose object does not exist offers none
         var top = nodes[0];
@@ -100,8 +105,7 @@ PART
         Assert.InRange(bottom.DirY, -1.001, -0.999);
     }
 
-    [Fact]
-    public void A_node_line_of_the_same_key_keeps_the_line()
+    private static void A_node_line_of_the_same_key_keeps_the_line()
     {
         var nodes = Resolved("lineWins").GetAttachmentNodes();
         var top = Assert.Single(nodes);

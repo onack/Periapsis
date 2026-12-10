@@ -18,25 +18,6 @@ public class FacilityDivergenceTests
     private const double StockPadHeightAbovePlateauMetres = 24.835;
 
     [InstallFact]
-    public void DivergenceReport_Built()
-    {
-        // The divergence report can be built from the 0C1973EC direction vector.
-        var dataDir = KspCorpus.KspDataDirectoryRequired;
-
-        var path = Path.Combine(dataDir, "sharedassets9.assets");
-        Assert.True(File.Exists(path), "missing in the install: " + path);
-
-        var bytes = File.ReadAllBytes(path);
-        var sf = SerializedFile.Parse(bytes);
-
-        var report = FacilityDivergenceReport.Build(
-            sf, 600000.0, StockPadLatitudeDegrees, StockPadLongitudeDegrees, StockPadHeightAbovePlateauMetres);
-
-        // The report should be built (we have at least one 0C1973EC with a direction vector)
-        Assert.NotNull(report);
-    }
-
-    [InstallFact]
     public void DivergenceReport_SeparationIsSaneAgainstRealStockConstants()
     {
         // Regression guard for the SceneStaticObjectPlacement magnitude-band bug: with the wrong band
@@ -53,6 +34,7 @@ public class FacilityDivergenceTests
         var bytes = File.ReadAllBytes(path);
         var sf = SerializedFile.Parse(bytes);
 
+        // The divergence report can be built from the 0C1973EC direction vector.
         var report = FacilityDivergenceReport.Build(
             sf, 600000.0, StockPadLatitudeDegrees, StockPadLongitudeDegrees, StockPadHeightAbovePlateauMetres);
         Assert.NotNull(report);
@@ -93,6 +75,7 @@ public class FacilityDivergenceTests
         // SkinnedMeshRenderer (classId 137) objects exist in the corpus (docs/14 §7.19.9).
         // The 12 facility ones are in sharedassets9.assets.
         // Note: the full parse requires the Renderer shared prefix which is not yet implemented.
+        // classId 137 (SkinnedMeshRenderer) objects exist in the corpus; this just confirms the objects are present.
         var dataDir = KspCorpus.KspDataDirectoryRequired;
 
         var path = Path.Combine(dataDir, "sharedassets9.assets");
@@ -106,27 +89,6 @@ public class FacilityDivergenceTests
             total++;
 
         // There should be at least 12 classId 137 objects (the facility cohort)
-        Assert.True(total >= 12, $"expected >=12 classId 137 objects, got {total}");
-    }
-
-    [InstallFact]
-    public void SkinnedMeshRenderer_ClassIdExists()
-    {
-        // classId 137 (SkinnedMeshRenderer) objects exist in the corpus.
-        // Full parse of m_Mesh requires the Renderer shared prefix (not yet implemented).
-        // This test just confirms the objects are present.
-        var dataDir = KspCorpus.KspDataDirectoryRequired;
-
-        var path = Path.Combine(dataDir, "sharedassets9.assets");
-        Assert.True(File.Exists(path), "missing in the install: " + path);
-
-        var bytes = File.ReadAllBytes(path);
-        var sf = SerializedFile.Parse(bytes);
-
-        int total = 0;
-        foreach (var (obj, _) in sf.EnumerateByClassId(137))
-            total++;
-
         Assert.True(total >= 12, $"expected >=12 classId 137 objects, got {total}");
     }
 }

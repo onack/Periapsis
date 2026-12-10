@@ -8,17 +8,7 @@ namespace Periapsis.Sim.Tests;
 public class CameraProjectionTests
 {
     [Fact]
-    public void Identity_when_origin_equals_world()
-    {
-        var p = new Vec3(1e6, 2e6, 3e6);
-        var f = CameraProjection.ProjectToCameraLocal(p, p);
-        Assert.Equal(0f, f.X);
-        Assert.Equal(0f, f.Y);
-        Assert.Equal(0f, f.Z);
-    }
-
-    [Fact]
-    public void Subtracts_origin_then_casts_to_float()
+    public void Subtracts_origin_then_casts_to_float_and_an_origin_equal_to_the_world_point_is_zero()
     {
         var world = new Vec3(100.5, -20.25, 3.0);
         var origin = new Vec3(0.5, -0.25, 1.0);
@@ -26,6 +16,12 @@ public class CameraProjectionTests
         Assert.Equal(100f, f.X);
         Assert.Equal(-20f, f.Y);
         Assert.Equal(2f, f.Z);
+
+        var p = new Vec3(1e6, 2e6, 3e6);
+        var same = CameraProjection.ProjectToCameraLocal(p, p);
+        Assert.Equal(0f, same.X);
+        Assert.Equal(0f, same.Y);
+        Assert.Equal(0f, same.Z);
     }
 
     [Fact]

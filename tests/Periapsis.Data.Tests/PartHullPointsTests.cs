@@ -60,25 +60,22 @@ public class PartHullPointsTests
         cloud.AddRange(cloud.Take(500)); // the same positions again, later in the order
         AssertSame(cloud, 1.0);
         AssertSame(cloud, 0.5);
-    }
 
-    [Fact]
-    public void TiedVerticesKeepTheFirstOfThem()
-    {
-        // A cylinder wall and a flat grid: many vertices share the largest dot of a direction, and the first one in the order must win.
-        var cloud = new List<(double, double, double)>();
+        // Merged from TiedVerticesKeepTheFirstOfThem: a cylinder wall and a flat grid, where many vertices share the largest dot
+        // of a direction, and the first one in the order must win.
+        var tiedCloud = new List<(double, double, double)>();
         for (var ring = 0; ring < 40; ring++)
             for (var k = 0; k < 24; k++)
             {
                 var a = k * Math.PI * 2 / 24;
-                cloud.Add((0.625 * Math.Cos(a), ring * 0.05, 0.625 * Math.Sin(a)));
+                tiedCloud.Add((0.625 * Math.Cos(a), ring * 0.05, 0.625 * Math.Sin(a)));
             }
         for (var i = -10; i <= 10; i++)
             for (var j = -10; j <= 10; j++)
-                cloud.Add((i * 0.1, 2.0, j * 0.1));
-        AssertSame(cloud, 1.0);
-    }
+                tiedCloud.Add((i * 0.1, 2.0, j * 0.1));
+        AssertSame(tiedCloud, 1.0);
 
-    [Fact]
-    public void NoVerticesGiveNoPoints() => Assert.Null(PartHullPoints.FromVertices(Array.Empty<(double, double, double)>()));
+        // Merged from NoVerticesGiveNoPoints.
+        Assert.Null(PartHullPoints.FromVertices(Array.Empty<(double, double, double)>()));
+    }
 }

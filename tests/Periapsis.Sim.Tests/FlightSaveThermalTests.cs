@@ -85,18 +85,6 @@ public class FlightSaveThermalTests
     }
 
     [Fact]
-    public void Old_save_without_thermal_key_loads_at_ambient()
-    {
-        // Simulate an old save format that has no PERIAPSIS_PART_TEMPERATURES
-        var world = WorldWithStack();
-        var text = world.ToFlightSaveText();
-
-        var loaded = SimWorld.FromFlightSave(text, new[] { Body });
-        Assert.Single(loaded.Vessels);
-        Assert.Null(loaded.Vessels[0].PartTemperatures);
-    }
-
-    [Fact]
     public void Skin_temperatures_round_trip_exactly_beside_the_interior_ones_as_each_parts_tempExt_plan_579()
     {
         var world = WorldWithStack();

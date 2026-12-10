@@ -19,7 +19,8 @@ internal static class SharedElevation
 
     /// <summary>
     /// The install-wide reads (part catalogue, densities, physics, drag cubes, localization, definitions) for
-    /// <paramref name="root"/>, read once serially like a default request would and shared by every session after.
+    /// <paramref name="root"/>, read once and shared by every session after. Plan 2218: read the way a head preloads them (parallel), which
+    /// also reads the part models' ladder boxes, hatches and RCS directions once; a serial read leaves those to every session, 1.5 s each.
     /// </summary>
     public static BootstrapData Data(string root)
     {
@@ -27,7 +28,7 @@ internal static class SharedElevation
         {
             if (_data is null || !string.Equals(_dataRoot, root, StringComparison.Ordinal))
             {
-                _data = BootstrapData.Fresh(root, parallel: false);
+                _data = BootstrapData.Fresh(root, parallel: true);
                 _dataRoot = root;
             }
             return _data;

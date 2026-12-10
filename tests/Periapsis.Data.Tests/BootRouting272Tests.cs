@@ -18,7 +18,7 @@ public class BootRouting272Tests
 
     [Trait("Tier", "Install")]
     [InstallFact]
-    public void Empty_folder_and_folder_without_GameData_are_rejected_and_route_to_the_picker()
+    public void Empty_folder_and_folder_without_GameData_are_rejected_and_route_to_the_picker_a_folder_with_GameData_routes_by_the_request()
     {
         var dir = Path.Combine(TestTemp.Root, "periapsis-272-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(dir);
@@ -34,24 +34,19 @@ public class BootRouting272Tests
         {
             Directory.Delete(dir, true);
         }
-    }
 
-    [Trait("Tier", "Install")]
-    [InstallFact]
-    public void Folder_with_GameData_routes_by_the_request()
-    {
-        var dir = Path.Combine(TestTemp.Root, "periapsis-272-" + Guid.NewGuid().ToString("N"));
-        InstallLayoutTests.MakeFakeInstall(dir, InstallLayout.WindowsDataFolderName);
+        var withData = Path.Combine(TestTemp.Root, "periapsis-272-" + Guid.NewGuid().ToString("N"));
+        InstallLayoutTests.MakeFakeInstall(withData, InstallLayout.WindowsDataFolderName);
         try
         {
-            Assert.True(InstallValidator.Validate(dir).IsValid);
-            Assert.Equal(BootDestination.StartMenu, BootRouting.Decide(dir, BootEntry.None));
-            Assert.Equal(BootDestination.Flight, BootRouting.Decide(dir, BootEntry.Flight));
-            Assert.Equal(BootDestination.SpaceCentre, BootRouting.Decide(dir, BootEntry.SpaceCentre));
+            Assert.True(InstallValidator.Validate(withData).IsValid);
+            Assert.Equal(BootDestination.StartMenu, BootRouting.Decide(withData, BootEntry.None));
+            Assert.Equal(BootDestination.Flight, BootRouting.Decide(withData, BootEntry.Flight));
+            Assert.Equal(BootDestination.SpaceCentre, BootRouting.Decide(withData, BootEntry.SpaceCentre));
         }
         finally
         {
-            Directory.Delete(dir, true);
+            Directory.Delete(withData, true);
         }
     }
 

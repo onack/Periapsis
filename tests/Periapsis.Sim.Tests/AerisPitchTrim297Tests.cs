@@ -34,7 +34,7 @@ public class AerisPitchTrim297Tests
         if (!File.Exists(craft)) return null;
         var r = FlightSessionBootstrap.Create(new FlightSessionRequest
         {
-            InstallRoot = root, ElevationCatalog = SharedElevation.Value, CraftPath = craft,
+            InstallRoot = root, Data = Periapsis.Sim.Tests.SharedElevation.Data(root), ElevationCatalog = SharedElevation.Value, CraftPath = craft,
             RequestRunway = true, SpawnOnPad = true, AltitudeMetres = 100_000,
         });
         var s = r.Session;
@@ -118,34 +118,6 @@ public class AerisPitchTrim297Tests
         var axis = Vec3.Cross(c.Rotate(Vec3.UnitZ), c.Rotate(Vec3.UnitY));
         var turned = (Quat.FromAxisAngle(axis.Normalized, aoaDeg * System.Math.PI / 180) * c * s.ControlFrame.Inverse).Normalized;
         s.SetPrimaryAttitude(turned);
-    }
-
-    [Trait("Tier", "Install")]
-    [InstallFact]
-    public void Pitch_moment_vs_aoa_table()
-    {
-        var s = Make();
-        Assert.NotNull(s);
-        s.CaptureDragBreakdown = true;
-        var ci = CultureInfo.InvariantCulture;
-        foreach (var (alt, v) in new[] { (500.0, 100.0), (500.0, 300.0), (5800.0, 300.0), (5800.0, 1050.0) })
-        {
-            var line = $"alt {alt} v {v}: ";
-            foreach (var aoa in new[] { -4.0, 0.0, 4.0 })
-            {
-                Place(s, alt, v, aoa);
-                s.Step(0.02);
-                double cube = 0, surf = 0;
-                var kInv = s.ControlFrame.Inverse;
-                foreach (var p in s.LastDragBreakdown)
-                {
-                    cube += -kInv.Rotate(p.CubeTorque).X;
-                    surf += -kInv.Rotate(p.SurfaceTorque).X;
-                }
-                line += string.Format(ci, "AoA {0}: net {1:F0} (cube {2:F0} surf {3:F0}) N.m; ", aoa, (cube + surf), cube, surf);
-            }
-            _out.WriteLine(line);
-        }
     }
 
     [Trait("Tier", "Install")]
@@ -242,54 +214,5 @@ public class AerisPitchTrim297Tests
         Assert.Equal(0.4, back[1].CoMOffset!.Value.Y, 6);
         Assert.Equal(parts[1].MassPoint.X, back[1].MassPoint.X, 6);
         Assert.Equal(parts[1].MassPoint.Z, back[1].MassPoint.Z, 6);
-    }
-
-    [Trait("Tier", "Install")]
-    [InstallFact]
-    public void Centre_of_mass_shift_by_craft()
-    {
-        var root = Periapsis.Data.Tests.KspCorpus.InstallRootRequired;
-        var (cat, _) = InstallCache.PartCatalogueFrom(Path.Combine(root, "GameData"));
-        var dens = Periapsis.Sim.Config.ResourceDefinitionConfig.DensitiesKgPerUnitFromDirectory(Path.Combine(root, "GameData"));
-        foreach (var (dir, name) in new[] { ("VAB", "Kerbal X"), ("SPH", "Aeris 4A") })
-        {
-            var path = Path.Combine(root, "Ships", dir, name + ".craft");
-            if (!File.Exists(path)) continue;
-            var doc = Periapsis.Data.Craft.CraftDocument.Parse(File.ReadAllText(path));
-            var asm = Periapsis.Sim.Craft.CraftAssembly.Build(doc, cat, dens);
-            double m = 0; var o = Vec3.Zero; var mp = Vec3.Zero; var n = 0;
-            foreach (var p in asm.Parts)
-            {
-                if (p.MassKg is not double mass || mass <= 0) continue;
-                m += mass; o += p.LocalPose.Position * mass; mp += p.MassPoint * mass;
-                if (p.CoMOffset is not null) n++;
-            }
-            var d = mp / m - o / m;
-            _out.WriteLine(string.Format(CultureInfo.InvariantCulture, "{0}: {1} parts with CoMOffset of {2}; CoM shift (assembly x,y,z) {3:F4} {4:F4} {5:F4} m, |{6:F4}| m", name, n, asm.Parts.Count, d.X, d.Y, d.Z, d.Magnitude));
-        }
-    }
-
-    [Trait("Tier", "Install")]
-    [InstallFact]
-    public void Runway_roll_speed_by_time()
-    {
-        var root = Periapsis.Data.Tests.KspCorpus.InstallRootRequired;
-        var craft = Path.Combine(root, "Ships", "SPH", "Aeris 4A.craft");
-        Assert.True(File.Exists(craft), "missing in the install: " + craft);
-        var s = FlightSessionBootstrap.Create(new FlightSessionRequest
-        {
-            InstallRoot = root, ElevationCatalog = SharedElevation.Value, CraftPath = craft, RequestRunway = true, SpawnOnPad = true, AltitudeMetres = 100_000,
-        }).Session;
-        for (var i = 0; i < 120; i++) s.Step(1.0 / 60);
-        var stage = true;
-        var line = "full throttle, no stick, ground speed by 5 s: ";
-        for (var i = 0; i < 60 * 27; i++)
-        {
-            s.SetControls(new FlightControls(1.0, s.CurrentControls.Attitude, 0, 0, 0, StageRequested: stage));
-            stage = false;
-            s.Step(1.0 / 60);
-            if (i % 300 == 299) line += string.Format(CultureInfo.InvariantCulture, "{0:F1} ", s.BuildFlightHudSnapshot()!.Value.SurfaceSpeedMetresPerSecond);
-        }
-        _out.WriteLine(line + " landed=" + s.IsLanded);
     }
 }

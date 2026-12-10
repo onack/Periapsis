@@ -24,58 +24,40 @@ public class DecodedTextureCacheTests
     #region Round-trip tests
 
     [Fact]
-    public void RoundTrip_RawBlockData_PreservesAllFields()
+    public void RoundTrip_RawBlockData_and_RGBA32_PreserveAllFields()
     {
         // Arrange
-        var originalData = new byte[] { 0xFF, 0x00, 0xAA, 0x55, 0x11, 0x22, 0x33, 0x44 };
-        var width = 512;
-        var height = 256;
-        var format = DecodedFormat.RawBlockData;
-        var sourceFormat = 42;
+        var rawData = new byte[] { 0xFF, 0x00, 0xAA, 0x55, 0x11, 0x22, 0x33, 0x44 };
+        var rawTexture = new DecodedTexture(rawData, 512, 256, DecodedFormat.RawBlockData, 42);
+        var rawPath = GetTestFilePath("test_raw.blob");
 
-        var texture = new DecodedTexture(originalData, width, height, format, sourceFormat);
-        var cachePath = GetTestFilePath("test_raw.blob");
-
-        // Act
-        var saved = DecodedTextureCache.SaveTexture(cachePath, texture);
-        var loaded = DecodedTextureCache.LoadTexture(cachePath);
-
-        // Assert
-        Assert.True(saved);
-        Assert.NotNull(loaded);
-        Assert.Equal(width, loaded.Width);
-        Assert.Equal(height, loaded.Height);
-        Assert.Equal(format, loaded.Format);
-        Assert.Equal(sourceFormat, loaded.SourceFormat);
-        Assert.Equal(originalData, loaded.PixelData);
-    }
-
-    [Fact]
-    public void RoundTrip_RGBA32_PreservesAllFields()
-    {
-        // Arrange
-        var originalData = new byte[256 * 4]; // 256 RGBA32 pixels
-        Random.Shared.NextBytes(originalData);
-        var width = 16;
-        var height = 16;
-        var format = DecodedFormat.RGBA32;
-        var sourceFormat = 7;
-
-        var texture = new DecodedTexture(originalData, width, height, format, sourceFormat);
-        var cachePath = GetTestFilePath("test_rgba.blob");
+        var rgbaData = new byte[256 * 4]; // 256 RGBA32 pixels
+        Random.Shared.NextBytes(rgbaData);
+        var rgbaTexture = new DecodedTexture(rgbaData, 16, 16, DecodedFormat.RGBA32, 7);
+        var rgbaPath = GetTestFilePath("test_rgba.blob");
 
         // Act
-        var saved = DecodedTextureCache.SaveTexture(cachePath, texture);
-        var loaded = DecodedTextureCache.LoadTexture(cachePath);
+        var rawSaved = DecodedTextureCache.SaveTexture(rawPath, rawTexture);
+        var rawLoaded = DecodedTextureCache.LoadTexture(rawPath);
+        var rgbaSaved = DecodedTextureCache.SaveTexture(rgbaPath, rgbaTexture);
+        var rgbaLoaded = DecodedTextureCache.LoadTexture(rgbaPath);
 
         // Assert
-        Assert.True(saved);
-        Assert.NotNull(loaded);
-        Assert.Equal(width, loaded.Width);
-        Assert.Equal(height, loaded.Height);
-        Assert.Equal(format, loaded.Format);
-        Assert.Equal(sourceFormat, loaded.SourceFormat);
-        Assert.Equal(originalData, loaded.PixelData);
+        Assert.True(rawSaved);
+        Assert.NotNull(rawLoaded);
+        Assert.Equal(512, rawLoaded.Width);
+        Assert.Equal(256, rawLoaded.Height);
+        Assert.Equal(DecodedFormat.RawBlockData, rawLoaded.Format);
+        Assert.Equal(42, rawLoaded.SourceFormat);
+        Assert.Equal(rawData, rawLoaded.PixelData);
+
+        Assert.True(rgbaSaved);
+        Assert.NotNull(rgbaLoaded);
+        Assert.Equal(16, rgbaLoaded.Width);
+        Assert.Equal(16, rgbaLoaded.Height);
+        Assert.Equal(DecodedFormat.RGBA32, rgbaLoaded.Format);
+        Assert.Equal(7, rgbaLoaded.SourceFormat);
+        Assert.Equal(rgbaData, rgbaLoaded.PixelData);
     }
 
     [Fact]
@@ -251,31 +233,20 @@ public class DecodedTextureCacheTests
     #region Corruption and truncation tests
 
     [Fact]
-    public void CorruptedBlob_BadMagic_ReturnsMiss()
+    public void BadMagic_InvalidFormat_and_TruncatedPayload_ReturnMiss()
     {
-        // Arrange: write a blob with wrong magic bytes
-        var cachePath = GetTestFilePath("test_bad_magic.blob");
-
-        using (var stream = new FileStream(cachePath, FileMode.Create))
+        // Wrong magic bytes
+        var badMagic = GetTestFilePath("test_bad_magic.blob");
+        using (var stream = new FileStream(badMagic, FileMode.Create))
         using (var writer = new BinaryWriter(stream))
         {
             writer.Write(new byte[] { 0xBA, 0xDA, 0xBA, 0xDA }); // Wrong magic
         }
+        Assert.Null(DecodedTextureCache.LoadTexture(badMagic));
 
-        // Act
-        var loaded = DecodedTextureCache.LoadTexture(cachePath);
-
-        // Assert
-        Assert.Null(loaded);
-    }
-
-    [Fact]
-    public void CorruptedBlob_InvalidFormat_ReturnsMiss()
-    {
-        // Arrange: write a blob with an invalid format enum value
-        var cachePath = GetTestFilePath("test_invalid_format.blob");
-
-        using (var stream = new FileStream(cachePath, FileMode.Create))
+        // Correct magic, invalid DecodedFormat enum value
+        var invalidFormat = GetTestFilePath("test_invalid_format.blob");
+        using (var stream = new FileStream(invalidFormat, FileMode.Create))
         using (var writer = new BinaryWriter(stream))
         {
             writer.Write(new byte[] { 0x50, 0x58, 0x54, 0x43 }); // Correct magic
@@ -284,21 +255,11 @@ public class DecodedTextureCacheTests
             writer.Write(64);  // Height
             writer.Write(999); // Invalid DecodedFormat value
         }
+        Assert.Null(DecodedTextureCache.LoadTexture(invalidFormat));
 
-        // Act
-        var loaded = DecodedTextureCache.LoadTexture(cachePath);
-
-        // Assert
-        Assert.Null(loaded);
-    }
-
-    [Fact]
-    public void TruncatedBlob_InsufficientPayload_ReturnsMiss()
-    {
-        // Arrange: write a blob but truncate the payload
-        var cachePath = GetTestFilePath("test_truncated.blob");
-
-        using (var stream = new FileStream(cachePath, FileMode.Create))
+        // Payload length says 100 bytes, only 50 written
+        var truncated = GetTestFilePath("test_truncated.blob");
+        using (var stream = new FileStream(truncated, FileMode.Create))
         using (var writer = new BinaryWriter(stream))
         {
             writer.Write(new byte[] { 0x50, 0x58, 0x54, 0x43 }); // Magic
@@ -310,55 +271,25 @@ public class DecodedTextureCacheTests
             writer.Write(100); // Payload length (say 100 bytes)
             writer.Write(new byte[50]); // But only write 50 bytes (truncated)
         }
-
-        // Act
-        var loaded = DecodedTextureCache.LoadTexture(cachePath);
-
-        // Assert
-        Assert.Null(loaded);
+        Assert.Null(DecodedTextureCache.LoadTexture(truncated));
     }
 
     [Fact]
-    public void GarbageFile_ReturnsMiss()
+    public void Garbage_empty_nonexistent_or_null_path_files_ReturnMiss()
     {
-        // Arrange: write random garbage
-        var cachePath = GetTestFilePath("test_garbage.blob");
+        var garbagePath = GetTestFilePath("test_garbage.blob");
         var garbage = new byte[200];
         Random.Shared.NextBytes(garbage);
-        File.WriteAllBytes(cachePath, garbage);
+        File.WriteAllBytes(garbagePath, garbage);
+        Assert.Null(DecodedTextureCache.LoadTexture(garbagePath));
 
-        // Act
-        var loaded = DecodedTextureCache.LoadTexture(cachePath);
+        var emptyPath = GetTestFilePath("test_empty.blob");
+        File.WriteAllText(emptyPath, string.Empty);
+        Assert.Null(DecodedTextureCache.LoadTexture(emptyPath));
 
-        // Assert
-        Assert.Null(loaded);
-    }
+        Assert.Null(DecodedTextureCache.LoadTexture(GetTestFilePath("nonexistent.blob")));
 
-    [Fact]
-    public void EmptyFile_ReturnsMiss()
-    {
-        // Arrange
-        var cachePath = GetTestFilePath("test_empty.blob");
-        File.WriteAllText(cachePath, string.Empty);
-
-        // Act
-        var loaded = DecodedTextureCache.LoadTexture(cachePath);
-
-        // Assert
-        Assert.Null(loaded);
-    }
-
-    [Fact]
-    public void NonexistentFile_ReturnsMiss()
-    {
-        // Arrange
-        var cachePath = GetTestFilePath("nonexistent.blob");
-
-        // Act
-        var loaded = DecodedTextureCache.LoadTexture(cachePath);
-
-        // Assert
-        Assert.Null(loaded);
+        Assert.Null(DecodedTextureCache.LoadTexture(null!)); // deliberate null
     }
 
     #endregion
@@ -366,49 +297,24 @@ public class DecodedTextureCacheTests
     #region Null and empty input tests
 
     [Fact]
-    public void SaveTexture_NullTexture_ReturnsFalse()
+    public void SaveTexture_NullTextureOrNullPath_ReturnsFalse()
     {
-        // Act
-        var result = DecodedTextureCache.SaveTexture(GetTestFilePath("test.blob"), null!); // deliberate null: the test is about null handling
+        Assert.False(DecodedTextureCache.SaveTexture(GetTestFilePath("test.blob"), null!)); // deliberate null: the test is about null handling
 
-        // Assert
-        Assert.False(result);
-    }
-
-    [Fact]
-    public void SaveTexture_NullPath_ReturnsFalse()
-    {
-        // Arrange
         var texture = new DecodedTexture(new byte[] { 1, 2, 3 }, 1, 1, DecodedFormat.RawBlockData, 0);
-
-        // Act
-        var result = DecodedTextureCache.SaveTexture(null!, texture); // deliberate null
-
-        // Assert
-        Assert.False(result);
-    }
-
-    [Fact]
-    public void LoadTexture_NullPath_ReturnsMiss()
-    {
-        // Act
-        var result = DecodedTextureCache.LoadTexture(null!); // deliberate null
-
-        // Assert
-        Assert.Null(result);
+        Assert.False(DecodedTextureCache.SaveTexture(null!, texture)); // deliberate null
     }
 
     #endregion
 
-    #region Dimension validation tests
+    #region Dimension and payload validation tests
 
     [Fact]
-    public void CorruptedBlob_ZeroWidth_ReturnsMiss()
+    public void CorruptedBlob_ZeroOrNegativeDimensionsOrPayloadLength_ReturnMiss()
     {
-        // Arrange
-        var cachePath = GetTestFilePath("test_zero_width.blob");
-
-        using (var stream = new FileStream(cachePath, FileMode.Create))
+        // Zero width
+        var zeroWidth = GetTestFilePath("test_zero_width.blob");
+        using (var stream = new FileStream(zeroWidth, FileMode.Create))
         using (var writer = new BinaryWriter(stream))
         {
             writer.Write(new byte[] { 0x50, 0x58, 0x54, 0x43 }); // Magic
@@ -416,21 +322,11 @@ public class DecodedTextureCacheTests
             writer.Write(0); // Width = 0 (invalid)
             writer.Write(64); // Height
         }
+        Assert.Null(DecodedTextureCache.LoadTexture(zeroWidth));
 
-        // Act
-        var loaded = DecodedTextureCache.LoadTexture(cachePath);
-
-        // Assert
-        Assert.Null(loaded);
-    }
-
-    [Fact]
-    public void CorruptedBlob_NegativeHeight_ReturnsMiss()
-    {
-        // Arrange
-        var cachePath = GetTestFilePath("test_negative_height.blob");
-
-        using (var stream = new FileStream(cachePath, FileMode.Create))
+        // Negative height
+        var negativeHeight = GetTestFilePath("test_negative_height.blob");
+        using (var stream = new FileStream(negativeHeight, FileMode.Create))
         using (var writer = new BinaryWriter(stream))
         {
             writer.Write(new byte[] { 0x50, 0x58, 0x54, 0x43 }); // Magic
@@ -438,25 +334,11 @@ public class DecodedTextureCacheTests
             writer.Write(128); // Width
             writer.Write(-64); // Height = negative (invalid)
         }
+        Assert.Null(DecodedTextureCache.LoadTexture(negativeHeight));
 
-        // Act
-        var loaded = DecodedTextureCache.LoadTexture(cachePath);
-
-        // Assert
-        Assert.Null(loaded);
-    }
-
-    #endregion
-
-    #region Payload length validation tests
-
-    [Fact]
-    public void CorruptedBlob_ZeroPayloadLength_ReturnsMiss()
-    {
-        // Arrange
-        var cachePath = GetTestFilePath("test_zero_payload.blob");
-
-        using (var stream = new FileStream(cachePath, FileMode.Create))
+        // Zero and negative payload length
+        var zeroPayload = GetTestFilePath("test_zero_payload.blob");
+        using (var stream = new FileStream(zeroPayload, FileMode.Create))
         using (var writer = new BinaryWriter(stream))
         {
             writer.Write(new byte[] { 0x50, 0x58, 0x54, 0x43 }); // Magic
@@ -467,21 +349,10 @@ public class DecodedTextureCacheTests
             writer.Write(10); // Source format
             writer.Write(0); // Payload length = 0 (invalid)
         }
+        Assert.Null(DecodedTextureCache.LoadTexture(zeroPayload));
 
-        // Act
-        var loaded = DecodedTextureCache.LoadTexture(cachePath);
-
-        // Assert
-        Assert.Null(loaded);
-    }
-
-    [Fact]
-    public void CorruptedBlob_NegativePayloadLength_ReturnsMiss()
-    {
-        // Arrange
-        var cachePath = GetTestFilePath("test_negative_payload.blob");
-
-        using (var stream = new FileStream(cachePath, FileMode.Create))
+        var negativePayload = GetTestFilePath("test_negative_payload.blob");
+        using (var stream = new FileStream(negativePayload, FileMode.Create))
         using (var writer = new BinaryWriter(stream))
         {
             writer.Write(new byte[] { 0x50, 0x58, 0x54, 0x43 }); // Magic
@@ -492,12 +363,7 @@ public class DecodedTextureCacheTests
             writer.Write(10); // Source format
             writer.Write(-1); // Payload length = negative (invalid)
         }
-
-        // Act
-        var loaded = DecodedTextureCache.LoadTexture(cachePath);
-
-        // Assert
-        Assert.Null(loaded);
+        Assert.Null(DecodedTextureCache.LoadTexture(negativePayload));
     }
 
     #endregion

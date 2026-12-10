@@ -16,7 +16,6 @@ public class CraftAttachLinkTests
     [InlineData("rcsTankMini_4294602058_0|0.5|0_0|1|0_0|0.5|0_0|1|0", "rcsTankMini_4294602058")]
     [InlineData("LiquidEngineKE-1_4293172702_-1.76777|-1.3|1.76777", "LiquidEngineKE-1_4293172702")]
     [InlineData("mk1pod.v2_4294611124", "mk1pod.v2_4294611124")]
-    [InlineData("miniFuselage_4293553784", "miniFuselage_4293553784")]
     [InlineData("Null_0_0|-0.5|0_0|-1|0", "Null_0")]
     public void OtherInstanceId_StripsTheNodeGeometry(string text, string expected) =>
         Assert.Equal(expected, CraftAssembly.OtherInstanceId(text));

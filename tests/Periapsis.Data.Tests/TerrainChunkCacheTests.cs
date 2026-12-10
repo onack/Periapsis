@@ -91,8 +91,7 @@ public class TerrainChunkCacheTests : IDisposable
         Assert.True(fresh.Contains(freshKey));
     }
 
-    [Fact]
-    public void ApproxBytes_CountsAllocatedSizePerFile()
+    private void ApproxBytes_CountsAllocatedSizePerFile()
     {
         const int allocatedPerChunk = 8192; // FileBytes (4,392) rounds up to two 4 KiB units
         var cache = new TerrainChunkCache(Path.Combine(_root, "alloc"));
@@ -106,8 +105,11 @@ public class TerrainChunkCacheTests : IDisposable
     }
 
     [Fact]
-    public void Cap_IsEnforcedInAllocatedUnits()
+    public void Cap_IsEnforcedInAllocatedUnits_and_ApproxBytes_counts_allocated_size()
     {
+        // Plan 2218 merge: the allocated-size count (was ApproxBytes_CountsAllocatedSizePerFile) runs first.
+        ApproxBytes_CountsAllocatedSizePerFile();
+
         const int allocatedPerChunk = 8192;
         var dir = Path.Combine(_root, "cap");
         var cache = new TerrainChunkCache(dir, capBytes: 10L * allocatedPerChunk);

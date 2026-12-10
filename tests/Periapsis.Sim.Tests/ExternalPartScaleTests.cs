@@ -12,6 +12,7 @@ namespace Periapsis.Sim.Tests;
 /// Plan 1761: a part a mod resizes reports its size, mass and resource capacities back to the editor through the provider's
 /// <see cref="IExternalModuleProvider.PartScale"/>; with no provider, or one that reports nothing, the config's numbers stand.
 /// </summary>
+[Collection(SerialCollection.Name)] // sets the static ExternalModules.Provider
 public sealed class ExternalPartScaleTests : IDisposable
 {
     public void Dispose() => ExternalModules.Provider = null;
@@ -35,11 +36,8 @@ PART
     {
         ExternalModules.Provider = null;
         Assert.Null(ExternalModules.PartScale(Tank(), null));
-    }
 
-    [Fact]
-    public void A_provider_that_reports_nothing_leaves_the_config_numbers()
-    {
+        // A provider that reports nothing leaves the config numbers.
         ExternalModules.Provider = new ScalingProvider(null);
         Assert.Null(ExternalModules.PartScale(Tank(), null));
     }
@@ -56,18 +54,14 @@ PART
         Assert.Same(report, got);
         Assert.Same(part, provider.LastDefinition);
         Assert.Same(modules, provider.LastModules);
-    }
 
-    [Fact]
-    public void A_scaled_part_reports_its_mass_and_capacities_in_the_units_the_draft_keeps()
-    {
-        // The mass is the config's tonnes (the draft's MassTonnes), the capacity the resource's own units.
-        var got = new ScalingProvider(new ExternalPartScale(2.0, 2.0, new Dictionary<string, double> { ["LiquidFuel"] = 3200 }))
+        // A scaled part reports its mass and capacities in the units the draft keeps: the mass the config's tonnes (the draft's MassTonnes), the capacity the resource's own units.
+        var scaled = new ScalingProvider(new ExternalPartScale(2.0, 2.0, new Dictionary<string, double> { ["LiquidFuel"] = 3200 }))
             .PartScale(Tank(), null);
-        Assert.NotNull(got);
-        Assert.True(System.Math.Abs(got!.ScaleRatio - 2.0) < 1e-9);
-        Assert.True(System.Math.Abs(got.MassTonnes - 2.0) < 1e-9);
-        Assert.True(System.Math.Abs(got.ResourceMaxAmounts["LiquidFuel"] - 3200) < 1e-9);
+        Assert.NotNull(scaled);
+        Assert.True(System.Math.Abs(scaled!.ScaleRatio - 2.0) < 1e-9);
+        Assert.True(System.Math.Abs(scaled.MassTonnes - 2.0) < 1e-9);
+        Assert.True(System.Math.Abs(scaled.ResourceMaxAmounts["LiquidFuel"] - 3200) < 1e-9);
     }
 
     private sealed class ScalingProvider : IExternalModuleProvider

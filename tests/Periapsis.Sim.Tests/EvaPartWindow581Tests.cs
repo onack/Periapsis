@@ -48,13 +48,23 @@ public class EvaPartWindow581Tests
         // Take data through the window's own action path: run, then take.
         Assert.Null(s.ExecuteAction(craft, thermo, run.ActionId));
         s.DismissScienceDialog();
-        var take = s.GetAvailableActions(craft, thermo).First(a => a.ActionId.StartsWith(DemoFreePlaySession.ActionScienceTakePrefix, StringComparison.Ordinal));
+        // After a run the window offers Take data once, no Reset, and the Review entry.
+        var menu = s.GetAvailableActions(craft, thermo);
+        Assert.Single(menu, a => a.ActionId.StartsWith(DemoFreePlaySession.ActionScienceTakePrefix, StringComparison.Ordinal));
+        Assert.DoesNotContain(menu, a => a.ActionId.StartsWith(DemoFreePlaySession.ActionScienceResetPrefix, StringComparison.Ordinal));
+        Assert.Single(menu, a => a.ActionId.StartsWith(DemoFreePlaySession.ActionScienceReviewPrefix, StringComparison.Ordinal));
+        var take = menu.First(a => a.ActionId.StartsWith(DemoFreePlaySession.ActionScienceTakePrefix, StringComparison.Ordinal));
         Assert.True(take.Enabled, take.DisabledReason);
         Assert.Null(s.ExecuteAction(craft, thermo, take.ActionId));
 
         var gooActions = s.GetAvailableActions(craft, goo);
         Assert.DoesNotContain(gooActions, a => a.DisabledReason == "not controlled");
         Assert.Contains(gooActions, a => a.ActionId.StartsWith(DemoFreePlaySession.ActionScienceRunPrefix, StringComparison.Ordinal));
+
+        // The cockpit (a container) offers the container's Take data once as well.
+        var pod = s.World.Vessels[craft].AssemblyParts!.First(p => p.PartName.StartsWith("mk1pod", StringComparison.Ordinal)).PartInstanceId;
+        Assert.Null(s.PlaceEvaNearPart(craft, pod, 0.4));
+        Assert.Single(s.GetAvailableActions(craft, pod), a => a.ActionId == DemoFreePlaySession.ActionScienceContainerCollect);
     }
 
     /// <summary>
@@ -80,6 +90,14 @@ public class EvaPartWindow581Tests
         var thermoActions = s.GetAvailableActions(craft, thermo);
         Assert.DoesNotContain(thermoActions, a => a.DisabledReason == ActionText.NotControlled);
         Assert.Contains(thermoActions, a => a.ActionId.StartsWith(DemoFreePlaySession.ActionScienceRunPrefix, StringComparison.Ordinal));
+
+        // And no deploy or stage action of any part of the craft reads "not controlled" to the person outside.
+        foreach (var part in s.World.Vessels[craft].AssemblyParts!)
+        {
+            Assert.Null(s.PlaceEvaNearPart(craft, part.PartInstanceId, 0.4));
+            foreach (var a in s.GetAvailableActions(craft, part.PartInstanceId))
+                Assert.NotEqual("not controlled", a.DisabledReason);
+        }
     }
 
     [InstallFact]
@@ -96,20 +114,6 @@ public class EvaPartWindow581Tests
         var run = s.GetAvailableActions(craft, thermo).First(a => a.ActionId.StartsWith(DemoFreePlaySession.ActionScienceRunPrefix, StringComparison.Ordinal));
         Assert.False(run.Enabled);
         Assert.Equal(ActionText.TooFar, run.DisabledReason);
-    }
-
-    [InstallFact]
-    public void Install_DeployAndStageActions_AreReachGatedOrSayWhy()
-    {
-        if (Fixture() is not { } f)
-            return;
-        var (s, craft, _, _) = f;
-        foreach (var part in s.World.Vessels[craft].AssemblyParts!)
-        {
-            Assert.Null(s.PlaceEvaNearPart(craft, part.PartInstanceId, 0.4));
-            foreach (var a in s.GetAvailableActions(craft, part.PartInstanceId))
-                Assert.NotEqual("not controlled", a.DisabledReason);
-        }
     }
 
     /// <summary>
@@ -146,24 +150,4 @@ public class EvaPartWindow581Tests
     /// <summary>
     /// Plan 2167 (owner): a pod or experiment of the craft shows Take data once to a person in reach, and no Discard entry for the result it holds (the Review window has Reset).
     /// </summary>
-    [InstallFact]
-    public void Install_CraftPartShowsTakeDataOnce_AndNoDiscardEntry_ToAPersonInReach()
-    {
-        if (Fixture() is not { } f)
-            return;
-        var (s, craft, _, thermo) = f;
-        Assert.Null(s.PlaceEvaNearPart(craft, thermo, 0.4));
-        var run = s.GetAvailableActions(craft, thermo).First(a => a.ActionId.StartsWith(DemoFreePlaySession.ActionScienceRunPrefix, StringComparison.Ordinal));
-        Assert.Null(s.ExecuteAction(craft, thermo, run.ActionId));
-        s.DismissScienceDialog();
-        var menu = s.GetAvailableActions(craft, thermo);
-        Assert.Single(menu, a => a.ActionId.StartsWith(DemoFreePlaySession.ActionScienceTakePrefix, StringComparison.Ordinal));
-        Assert.DoesNotContain(menu, a => a.ActionId.StartsWith(DemoFreePlaySession.ActionScienceResetPrefix, StringComparison.Ordinal));
-        Assert.Single(menu, a => a.ActionId.StartsWith(DemoFreePlaySession.ActionScienceReviewPrefix, StringComparison.Ordinal));
-
-        // The cockpit (a container) offers the container's Take data once as well.
-        var pod = s.World.Vessels[craft].AssemblyParts!.First(p => p.PartName.StartsWith("mk1pod", StringComparison.Ordinal)).PartInstanceId;
-        Assert.Null(s.PlaceEvaNearPart(craft, pod, 0.4));
-        Assert.Single(s.GetAvailableActions(craft, pod), a => a.ActionId == DemoFreePlaySession.ActionScienceContainerCollect);
-    }
 }

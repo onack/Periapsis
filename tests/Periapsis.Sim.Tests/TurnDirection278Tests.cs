@@ -39,7 +39,7 @@ public class TurnDirection278Tests
         if (!File.Exists(craft)) return null;
         return FlightSessionBootstrap.Create(new FlightSessionRequest
         {
-            InstallRoot = root,
+            InstallRoot = root, Data = Periapsis.Sim.Tests.SharedElevation.Data(root),
             ElevationCatalog = SharedElevation.Value,
             CraftPath = craft,
             RequestRunway = runway,
@@ -135,9 +135,13 @@ public class TurnDirection278Tests
     }
 
     /// <summary>Plan 330: a rocket on the pad has its pilot's right to the east: the HUD reads heading 090 and a yaw-right command tips the nose east (it read 270 and tipped west).</summary>
+    /// <summary>
+    /// Plan 330: a rocket on the pad has its pilot's right to the east (the HUD reads heading 090 and a yaw-right command tips the nose east, it read 270 and tipped west);
+    /// launched from the pad, holding D leans the rocket east (the nose's horizontal part points east, heading 090); it leaned west before.
+    /// </summary>
     [Trait("Tier", "Install")]
     [InstallFact]
-    public void Rocket_on_the_pad_reads_heading_090_and_its_right_is_east()
+    public void Rocket_on_the_pad_reads_heading_090_and_its_right_is_east_and_holding_D_leans_it_east()
     {
         var result = Create(Path.Combine("Ships", "VAB", "Kerbal X.craft"), runway: false, onPad: true);
         Assert.NotNull(result);
@@ -154,19 +158,8 @@ public class TurnDirection278Tests
         Assert.True(Vec3.Dot(nose, up) > 0.999);
         Assert.True(Vec3.Dot(right, east) > 0.99, "the pilot's right (nose x up) must be east on the pad, so D tips the rocket east");
         Assert.InRange(hud.HeadingDegrees, 89.0, 91.0);
-    }
 
-    /// <summary>Plan 330: launched from the pad, holding D leans the rocket east (the nose's horizontal part points east, heading 090); it leaned west before.</summary>
-    [Trait("Tier", "Install")]
-    [InstallFact]
-    public void Holding_D_after_lift_off_leans_the_pad_rocket_east()
-    {
-        var result = Create(Path.Combine("Ships", "VAB", "Kerbal X.craft"), runway: false, onPad: true);
-        Assert.NotNull(result);
-        var session = result.Session;
         session.StabilityAssistEnabled = false;
-        for (var i = 0; i < 60; i++)
-            session.Step(Dt);
         var yaw = FlightInputYaw();
         var stage = true;
         for (var i = 0; i < 60 * 12; i++)
@@ -175,12 +168,12 @@ public class TurnDirection278Tests
             stage = false;
             session.Step(Dt);
         }
-        Assert.True(session.TryGetPrimaryRelativeState(out var state, out _));
-        var up = state.Position.Normalized;
-        var north = (Vec3.UnitZ - up * Vec3.Dot(Vec3.UnitZ, up)).Normalized;
-        var east = Vec3.Cross(north, up);
-        var (nose, _, _) = ControlAxes(session);
-        var hud = session.BuildFlightHudSnapshot()!.Value;
+        Assert.True(session.TryGetPrimaryRelativeState(out state, out _));
+        up = state.Position.Normalized;
+        north = (Vec3.UnitZ - up * Vec3.Dot(Vec3.UnitZ, up)).Normalized;
+        east = Vec3.Cross(north, up);
+        (nose, _, _) = ControlAxes(session);
+        hud = session.BuildFlightHudSnapshot()!.Value;
         var towardEast = Vec3.Dot(nose, east);
         var towardNorth = Vec3.Dot(nose, north);
         _out.WriteLine($"after 12 s (D from 5 s): nose east {towardEast:F4}, north {towardNorth:F4}; HUD heading {hud.HeadingDegrees:F1} pitch {hud.PitchDegrees:F1}");
@@ -228,6 +221,7 @@ public class TurnDirection278Tests
         return (state.Velocity, axes, expected);
     }
 
+    [Trait("Tier", "Install")]
     [Theory]
     [InlineData("right")]
     [InlineData("up")]

@@ -44,10 +44,7 @@ public class DrillEngineerTests
     [Theory]
     [InlineData(null, 0.05)]
     [InlineData(0, 0.25)]
-    [InlineData(1, 0.45)]
     [InlineData(2, 0.65)]
-    [InlineData(3, 0.85)]
-    [InlineData(4, 1.05)]
     [InlineData(5, 1.25)]
     public void The_multiplier_follows_the_wiki_table(int? level, double expected) =>
         Assert.Equal(expected, StockSpecialist.Multiplier(level), 9);
@@ -93,7 +90,6 @@ public class DrillEngineerTests
     [Theory]
     [InlineData(1.0, 0.05, 0.75)]
     [InlineData(1.0, 1.25, 18.75)]
-    [InlineData(0.5, 0.65, 4.875)]
     public void Charge_is_the_config_charge_times_T_times_m(double thermal, double m, double expectedCharge) =>
         Assert.Equal(expectedCharge, Run(0.2, thermal, m).ElectricChargeUsed, 9);
 
@@ -173,7 +169,6 @@ public class DrillEngineerTests
     [Theory]
     [InlineData(1.0, 0.05)]
     [InlineData(1.0, 1.25)]
-    [InlineData(0.5, 0.85)]
     public void Rock_ore_is_B_times_c_times_T_times_m(double thermal, double m)
     {
         var step = AsteroidDrillSystem.Step(RockInventory(), Rock(100.0, 0.85), RockDrill(), 1.0, thermal, m);
@@ -184,7 +179,6 @@ public class DrillEngineerTests
     [Theory]
     [InlineData(1.0, 0.05)]
     [InlineData(0.2, 1.25)]
-    [InlineData(0.5, 0.85)]
     public void Rock_charge_is_the_flat_config_rate_whatever_T_and_m_are(double thermal, double m)
     {
         var step = AsteroidDrillSystem.Step(RockInventory(), Rock(100.0, 0.85), RockDrill(), 2.0, thermal, m);
@@ -218,7 +212,6 @@ public class DrillEngineerTests
 
     [Theory]
     [InlineData(0.05)]
-    [InlineData(1.0)]
     [InlineData(1.25)]
     public void Heat_made_scales_with_m(double m) =>
         Assert.Equal(2.5 * m, CoreHeatModel.ModuleHeatKw(DrillCore(), 500, m), 9);

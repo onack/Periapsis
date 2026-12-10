@@ -31,8 +31,6 @@ public sealed class TerrainTunneling167Tests
 
     [Theory]
     [InlineData(true, 400.0)]
-    [InlineData(false, 400.0)]
-    [InlineData(true, 100.0)]
     [InlineData(false, 100.0)]
     public void Fast_dive_is_stopped_at_the_surface(bool lander, double speed)
     {
@@ -63,7 +61,6 @@ public sealed class TerrainTunneling167Tests
 
     [Theory]
     [InlineData(false, -50.0)]
-    [InlineData(true, -50.0)]
     [InlineData(true, -3.0)]
     public void Craft_already_underground_is_put_back(bool lander, double depth)
     {

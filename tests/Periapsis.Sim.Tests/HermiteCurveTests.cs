@@ -32,22 +32,12 @@ public class HermiteCurveTests
     });
 
     [Fact]
-    public void FourField_interior_points_match_hand_computed_hermite_values()
+    public void FourField_interior_exact_and_clamped_values()
     {
         Assert.Equal(0.75, FourField.Evaluate(1), precision: 9);
         Assert.Equal(0.4375, FourField.Evaluate(0.5), precision: 9);
-    }
-
-    [Fact]
-    public void FourField_exact_keyframe_times_return_exact_values()
-    {
         Assert.Equal(0.0, FourField.Evaluate(0));
         Assert.Equal(1.0, FourField.Evaluate(2));
-    }
-
-    [Fact]
-    public void FourField_outside_range_clamps_to_boundary_value()
-    {
         Assert.Equal(0.0, FourField.Evaluate(-5));
         Assert.Equal(1.0, FourField.Evaluate(10));
     }
@@ -74,23 +64,13 @@ public class HermiteCurveTests
     });
 
     [Fact]
-    public void TwoField_interior_points_match_hand_computed_central_difference_tangents()
+    public void TwoField_central_difference_interior_exact_and_clamped_values()
     {
         Assert.Equal(1 - 1.0 / 24.0, TwoField.Evaluate(0.5), precision: 9);
         Assert.Equal(1 + 1.0 / 12.0 + 0.5, TwoField.Evaluate(2), precision: 9);
-    }
-
-    [Fact]
-    public void TwoField_exact_keyframe_times_return_exact_values()
-    {
         Assert.Equal(0.0, TwoField.Evaluate(0));
         Assert.Equal(2.0, TwoField.Evaluate(1));
         Assert.Equal(1.0, TwoField.Evaluate(3));
-    }
-
-    [Fact]
-    public void TwoField_outside_range_clamps_to_boundary_value()
-    {
         Assert.Equal(0.0, TwoField.Evaluate(-100));
         Assert.Equal(1.0, TwoField.Evaluate(100));
     }
@@ -121,31 +101,19 @@ public class HermiteCurveTests
     });
 
     [Fact]
-    public void Extrapolate_past_last_key_follows_out_tangent()
+    public void Extrapolate_follows_out_tangent_past_last_key_and_clamps_elsewhere()
     {
         // At t=6.5 (past last key t=1, tangent=1): value = 1 + 1*(6.5-1) = 6.5
         Assert.Equal(6.5, DragCdLike.Evaluate(6.5, extrapolate: true), precision: 9);
         Assert.Equal(8.6, DragCdLike.Evaluate(8.6, extrapolate: true), precision: 9);
-    }
 
-    [Fact]
-    public void Extrapolate_before_first_key_still_clamps()
-    {
         // Only the high end extrapolates; below the first key the value clamps.
         Assert.Equal(0.0025, DragCdLike.Evaluate(-1.0, extrapolate: true), precision: 9);
-    }
 
-    [Fact]
-    public void Extrapolate_false_still_clamps_to_boundary()
-    {
         // Default behaviour unchanged: clamp.
         Assert.Equal(1.0, DragCdLike.Evaluate(6.5));
         Assert.Equal(0.0025, DragCdLike.Evaluate(-1.0));
-    }
 
-    [Fact]
-    public void Extrapolate_inside_range_matches_normal_evaluate()
-    {
         // Inside the key range, extrapolation mode makes no difference.
         Assert.Equal(DragCdLike.Evaluate(0.5), DragCdLike.Evaluate(0.5, extrapolate: true), precision: 12);
         Assert.Equal(DragCdLike.Evaluate(0.05), DragCdLike.Evaluate(0.05, extrapolate: true), precision: 12);

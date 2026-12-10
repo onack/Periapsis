@@ -101,26 +101,20 @@ public class Fairing485Tests
 
     [Trait("Tier", "Install")]
     [InstallFact]
-    public void Corpus_a_base_with_no_shell_saves_and_loads_as_its_bare_ring()
+    public void Corpus_a_base_saves_and_loads_as_its_bare_ring_and_a_built_shell_and_variant_survive_save_and_load()
     {
         if (Catalogue() is not { } catalogue) { _out.WriteLine("no install"); return; }
-        var draft = new EditorAssemblyDraft();
-        draft.PlaceRoot("fairingSize2", massTonnes: 0.175);
-        var text = EditorAssemblyDraftCraftWriter.Write(draft, catalogue, "Bare").ToConfigString();
-        var doc = CraftDocument.Parse(ConfigParser.Parse(text).File!);
-        var part = Assert.Single(doc.Parts);
-        Assert.Null(FairingShell.FromCraftPart(part));
-        Assert.Contains("ModuleProceduralFairing", text);
-        Assert.DoesNotContain("XSECTION", text);
-        var load = Assert.IsType<EditorAssemblyDraftCraftLoader.LoadResult.Success>(EditorAssemblyDraftCraftLoader.Load(doc, catalogue));
-        Assert.Null(load.Draft.Entries[0].LaunchSettings?.Fairing);
-    }
+        // A base with no shell saves as its bare ring.
+        var bare = new EditorAssemblyDraft();
+        bare.PlaceRoot("fairingSize2", massTonnes: 0.175);
+        var bareText = EditorAssemblyDraftCraftWriter.Write(bare, catalogue, "Bare").ToConfigString();
+        var bareDoc = CraftDocument.Parse(ConfigParser.Parse(bareText).File!);
+        Assert.Null(FairingShell.FromCraftPart(Assert.Single(bareDoc.Parts)));
+        Assert.Contains("ModuleProceduralFairing", bareText);
+        Assert.DoesNotContain("XSECTION", bareText);
+        var bareLoad = Assert.IsType<EditorAssemblyDraftCraftLoader.LoadResult.Success>(EditorAssemblyDraftCraftLoader.Load(bareDoc, catalogue));
+        Assert.Null(bareLoad.Draft.Entries[0].LaunchSettings?.Fairing);
 
-    [Trait("Tier", "Install")]
-    [InstallFact]
-    public void Corpus_a_built_shell_and_a_variant_survive_save_and_load()
-    {
-        if (Catalogue() is not { } catalogue) { _out.WriteLine("no install"); return; }
         var draft = new EditorAssemblyDraft();
         var id = draft.PlaceRoot("fairingSize2", massTonnes: 0.175);
         var sections = new List<FairingSection> { FairingBuild.FirstSection(Spec), new(1.5, 1.25), new(3.0, 1.0), new(4.5, 0.5) };

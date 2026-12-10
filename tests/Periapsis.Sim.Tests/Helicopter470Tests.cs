@@ -64,7 +64,7 @@ public class Helicopter470Tests
         var file = Directory.EnumerateFiles(root, "Val-Thopter.craft", SearchOption.AllDirectories).FirstOrDefault();
         if (file is null)
             return null;
-        var request = new FlightSessionRequest { InstallRoot = root, ElevationCatalog = Plane355.SharedElevation.Value, CraftPath = file, SpawnOnPad = true, AltitudeMetres = 1000 };
+        var request = new FlightSessionRequest { InstallRoot = root, Data = Periapsis.Sim.Tests.SharedElevation.Data(root), ElevationCatalog = Plane355.SharedElevation.Value, CraftPath = file, SpawnOnPad = true, AltitudeMetres = 1000 };
         var s = FlightSessionBootstrap.Create(request).Session;
         for (var i = 0; i < 10; i++)
             s.Step(1.0 / 60);
@@ -169,7 +169,7 @@ public class Helicopter470Tests
 
     [Trait("Tier", "Install")]
     [InstallFact]
-    public void The_two_rear_rotors_push_against_each_other_and_the_lift_is_the_side_rotors()
+    public void The_two_rear_rotors_push_against_each_other_and_the_steering_authority_matches_the_blades()
     {
         var s = StartAloft(false, true);
         if (s is null)
@@ -188,15 +188,8 @@ public class Helicopter470Tests
         Assert.All(four, f => Assert.True(f > 2500.0, $"a side rotor gives {f:0} N"));
         Assert.True(two.Min() < 0.0 && two.Max() > 0.0, "one rear rotor pushes down");
         Assert.True(System.Math.Abs(two.Sum()) < 0.25 * four.Min(), $"the rear rotors' net {two.Sum():0} N against a side rotor's {four.Min():0}");
-    }
 
-    [Trait("Tier", "Install")]
-    [InstallFact]
-    public void The_steering_authority_told_to_the_control_law_is_what_the_blades_give_at_their_pitch()
-    {
-        var s = StartAloft(false, true);
-        if (s is null)
-            return;
+        // The steering authority told to the control law is what the blades give at their pitch (same spun craft, merged).
         s.SetControls(new FlightControls(0.05, s.CurrentControls.Attitude));
         for (var i = 0; i < 25; i++)
             s.Step(0.02);

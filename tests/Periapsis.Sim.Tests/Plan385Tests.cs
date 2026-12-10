@@ -33,17 +33,14 @@ public class Plan385Tests
         // The old rule (widest anywhere below the transform) read the flange.
         Assert.True(ExhaustRules.TryMeasureBellExit(vertices, 0.311, out _, out var widest, widestAnywhere: true));
         Near(0.47, widest);
-    }
 
-    [Fact]
-    public void Bell_that_widens_to_its_lip_is_read_the_same_either_way()
-    {
-        var vertices = new (double Below, double Lateral)[] { (0.3, 0.5), (0.9, 0.8), (1.5, 1.0), (1.77, 1.109), (1.77, 1.1) };
-        Assert.True(ExhaustRules.TryMeasureBellExit(vertices, 0.82, out var offset, out var radius));
-        Near(1.77, offset);
-        Near(1.109, radius);
-        Assert.True(ExhaustRules.TryMeasureBellExit(vertices, 0.82, out _, out var widest, widestAnywhere: true));
-        Near(1.109, widest);
+        // A bell that widens to its lip is read the same either way.
+        var lipVertices = new (double Below, double Lateral)[] { (0.3, 0.5), (0.9, 0.8), (1.5, 1.0), (1.77, 1.109), (1.77, 1.1) };
+        Assert.True(ExhaustRules.TryMeasureBellExit(lipVertices, 0.82, out var lipOffset, out var lipRadius));
+        Near(1.77, lipOffset);
+        Near(1.109, lipRadius);
+        Assert.True(ExhaustRules.TryMeasureBellExit(lipVertices, 0.82, out _, out var lipWidest, widestAnywhere: true));
+        Near(1.109, lipWidest);
     }
 
     [Fact]
@@ -69,7 +66,7 @@ public class Plan385Tests
         1800.0);
 
     [Fact]
-    public void Burn_is_split_over_the_stages_each_with_its_own_mass_flow_and_exhaust_velocity()
+    public void Burn_is_split_over_the_stages_each_with_its_own_mass_flow_and_exhaust_velocity_and_a_burn_beyond_them_leaves_a_shortfall()
     {
         var shares = FlightStageAnalysis.BurnStageShares(TwoStages(), 1500.0, out var shortfall);
         Assert.Equal(2, shares.Count);
@@ -83,16 +80,13 @@ public class Plan385Tests
         // 4000 / 20 * (1 - exp(-500 / 3500)) = 200 * 0.1331222 = 26.62444
         Near(26.62444, shares[1].Seconds, 1e-4);
         Near(83.31818, FlightStageAnalysis.BurnDurationSeconds(TwoStages(), 1500.0)!.Value, 1e-4);
-    }
 
-    [Fact]
-    public void Burn_beyond_every_stage_leaves_a_shortfall_and_staging_mid_burn_drops_the_spent_stage()
-    {
-        FlightStageAnalysis.BurnStageShares(TwoStages(), 2000.0, out var shortfall);
+        // Burn beyond every stage leaves a shortfall.
+        FlightStageAnalysis.BurnStageShares(TwoStages(), 2000.0, out shortfall);
         Near(200.0, shortfall);
         // The first stage staged away mid-burn: the analysis then has the second stage's row only, and the 500 m/s still to fly is all its.
         var after = new FlightStageAnalysis.FlightAnalysisResult(new[] { TwoStages().Rows[1] }, 800.0);
-        var shares = FlightStageAnalysis.BurnStageShares(after, 500.0, out shortfall);
+        shares = FlightStageAnalysis.BurnStageShares(after, 500.0, out shortfall);
         var only = Assert.Single(shares);
         Assert.Equal(1, only.Stage);
         Near(26.62444, only.Seconds, 1e-4);
@@ -162,7 +156,7 @@ public class Plan385Tests
     // ---- item 3: the node-drag cadence ------------------------------------------------------------------------------------------------
 
     [Fact]
-    public void Rebuild_interval_keeps_the_average_cost_within_the_per_frame_budget()
+    public void Rebuild_interval_keeps_the_average_cost_within_the_per_frame_budget_and_the_drag_budget_follows_the_preset()
     {
         const double frame = 1.0 / 60.0;
         Near(0.0, OrbitLines.MinRebuildIntervalSeconds(2.0, 3.0, frame));      // fits: every frame
@@ -172,11 +166,7 @@ public class Plan385Tests
         Near(2.5 * frame, OrbitLines.MinRebuildIntervalSeconds(7.0, 3.0, frame));   // ceil(7 / 3) = 3 frames
         Near(9.5 * frame, OrbitLines.MinRebuildIntervalSeconds(30.0, 3.0, frame));  // an interplanetary chain at ten times the budget: every tenth frame
         Near(0.0, OrbitLines.MinRebuildIntervalSeconds(30.0, 0.0, frame));     // no budget given: no cadence of its own
-    }
 
-    [Fact]
-    public void Drag_budget_by_graphics_preset()
-    {
         Near(2.0, GraphicsQualityRules.NodeDragBudgetMs(GraphicsQualityRules.Low));
         Near(3.0, GraphicsQualityRules.NodeDragBudgetMs(GraphicsQualityRules.Medium));
         Near(5.0, GraphicsQualityRules.NodeDragBudgetMs(GraphicsQualityRules.High));

@@ -130,21 +130,6 @@ public class FlightSessionBootstrapTests
     }
 
     [InstallFact]
-    public void Legacy_demo_body_id_is_remapped_to_the_home_body()
-    {
-        var root = Periapsis.Data.Tests.KspCorpus.InstallRootRequired;
-
-        var result = Build(root, r =>
-        {
-            r.BodyId = FlightSessionBootstrap.LegacyDemoBodyId;
-            r.SpawnOnPad = true;
-        });
-
-        Assert.Equal(KerbinBodyId, result.BodyId);
-        Assert.Equal(KerbinBodyId, FlightSessionBootstrap.HomeBodyId);
-    }
-
-    [InstallFact]
     public void Space_centre_entry_ignores_the_craft_and_spawns_no_vessel()
     {
         var corpus = KerbalX();
@@ -174,5 +159,14 @@ public class FlightSessionBootstrapTests
         });
 
         Assert.Null(result.ResolvedCraftPath);
+
+        // The legacy demo body id is remapped to the home body.
+        var legacy = Build(root, r =>
+        {
+            r.BodyId = FlightSessionBootstrap.LegacyDemoBodyId;
+            r.SpawnOnPad = true;
+        });
+        Assert.Equal(KerbinBodyId, legacy.BodyId);
+        Assert.Equal(KerbinBodyId, FlightSessionBootstrap.HomeBodyId);
     }
 }

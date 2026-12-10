@@ -91,27 +91,30 @@ public class FuelLineIntoEngineTank1280Tests
         Assert.True(System.Math.Abs(coreMin - coreMax) < 1e-6, $"the core's own tank drew fuel ({coreMax - coreMin:F1} units) while an outer tank still held some");
     }
 
-    [InstallTheory]
-    [InlineData(true, 1)]
-    [InlineData(false, 1)]
-    public void Line_outer_to_core_drains_the_outer_tanks_first_and_keeps_the_core_full(bool boar, int decouplerStage) =>
-        BurnAll(outerToCore: true, boar, decouplerStage);
+    [InstallFact]
+    public void Line_outer_to_core_drains_the_outer_tanks_first_and_keeps_the_core_full()
+    {
+        // Both core variants (Twin-Boar, and an ordinary tank with its own engine), decoupler stage 1.
+        foreach (var boar in new[] { true, false })
+            BurnAll(outerToCore: true, boar, decouplerStage: 1);
+    }
 
-    [InstallTheory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public void Line_core_to_outer_does_not_let_the_core_reach_the_outer_tanks(bool boar)
+    [InstallFact]
+    public void Line_core_to_outer_does_not_let_the_core_reach_the_outer_tanks()
     {
         var cat = Load().Cat;
-        var craft = CraftDocument.Parse(Craft(false, boar, 1));
-        var asm = CraftAssembly.Build(craft, cat, Dens);
-        var inv = CraftResourceBuilder.BuildInventory(craft, cat, Dens, currentStage: 3).Inventory;
         var decouplers = new PartCrossfeed.DecouplerNameSet(cat.Parts.Where(Periapsis.Sim.Presentation.PartStagingEligibility.IsDecouplerOrClamp));
-        var coreEngine = boar ? "Size2LFB_2" : "liquidEngine2_11";
-        var groups = ActiveEngines.BuildThrusterGroups(asm.Parts.ToList(), new HashSet<string>(StringComparer.Ordinal) { coreEngine }, cat.ByName, decouplers, inv, Dens);
-        var core = Assert.Single(groups);
-        var owners = core.FeedTankIndices.Select(i => inv.Tanks[i].OwnerPartInstanceId).Where(o => o!.StartsWith("fuelTank_long") || o.StartsWith("Size2LFB")).ToHashSet();
-        Assert.DoesNotContain("fuelTank_long_5", owners);
-        Assert.DoesNotContain("fuelTank_long_6", owners);
+        foreach (var boar in new[] { true, false })
+        {
+            var craft = CraftDocument.Parse(Craft(false, boar, 1));
+            var asm = CraftAssembly.Build(craft, cat, Dens);
+            var inv = CraftResourceBuilder.BuildInventory(craft, cat, Dens, currentStage: 3).Inventory;
+            var coreEngine = boar ? "Size2LFB_2" : "liquidEngine2_11";
+            var groups = ActiveEngines.BuildThrusterGroups(asm.Parts.ToList(), new HashSet<string>(StringComparer.Ordinal) { coreEngine }, cat.ByName, decouplers, inv, Dens);
+            var core = Assert.Single(groups);
+            var owners = core.FeedTankIndices.Select(i => inv.Tanks[i].OwnerPartInstanceId).Where(o => o!.StartsWith("fuelTank_long") || o.StartsWith("Size2LFB")).ToHashSet();
+            Assert.DoesNotContain("fuelTank_long_5", owners);
+            Assert.DoesNotContain("fuelTank_long_6", owners);
+        }
     }
 }

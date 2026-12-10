@@ -123,29 +123,21 @@ public class ActiveEnginesTests
         Assert.Equal(250_000, thruster.ThrustForceNewtons, precision: 0);
         // Isp = 350 s
         Assert.Equal(350, thruster.SpecificImpulseSeconds, precision: 1);
-    }
 
-    [Fact]
-    public void BuildThruster_two_engines_sum_thrust()
-    {
-        var catalogue = MakeCatalogue();
-        var parts = new[]
+        // Two identical engines: 2 x 250 kN = 500 kN, with the same Isp.
+        var pair = new[]
         {
             new CraftAssemblyPart("eng1", "engineA", new Pose(Vec3.Zero, Quat.Identity), 1.0, Stage: 1),
             new CraftAssemblyPart("eng2", "engineA", new Pose(new Vec3(0, -2, 0), Quat.Identity), 1.0, Stage: 1),
         };
-        var activated = new HashSet<string>(StringComparer.Ordinal) { "eng1", "eng2" };
-
-        var thruster = ActiveEngines.BuildThruster(parts, activated, catalogue.ByName);
-        Assert.NotNull(thruster);
-        // Two engines: 2 × 250 kN = 500 kN
-        Assert.Equal(500_000, thruster!.ThrustForceNewtons, precision: 0);
-        // Same Isp since both engines are identical
-        Assert.Equal(350, thruster.SpecificImpulseSeconds, precision: 1);
+        var both = ActiveEngines.BuildThruster(pair, new HashSet<string>(StringComparer.Ordinal) { "eng1", "eng2" }, catalogue.ByName);
+        Assert.NotNull(both);
+        Assert.Equal(500_000, both!.ThrustForceNewtons, precision: 0);
+        Assert.Equal(350, both.SpecificImpulseSeconds, precision: 1);
     }
 
     [Fact]
-    public void BuildThruster_mixed_engines_combined_isp()
+    public void BuildThruster_mixed_engines_combine_and_non_activated_engines_are_ignored()
     {
         var catalogue = MakeCatalogue();
         var parts = new[]
@@ -162,6 +154,11 @@ public class ActiveEnginesTests
         // Combined Isp = F / (Σṁ · g₀) — must be between the two individual Isps
         Assert.True(thruster.SpecificImpulseSeconds > 250 && thruster.SpecificImpulseSeconds < 350,
             $"Combined Isp {thruster.SpecificImpulseSeconds} should be between 250 and 350");
+
+        // Only eng1 activated: only its 250 kN burns.
+        var onlyFirst = ActiveEngines.BuildThruster(parts, new HashSet<string>(StringComparer.Ordinal) { "eng1" }, catalogue.ByName);
+        Assert.NotNull(onlyFirst);
+        Assert.Equal(250_000, onlyFirst!.ThrustForceNewtons, precision: 0);
     }
 
     [Fact]
@@ -182,45 +179,20 @@ public class ActiveEnginesTests
     }
 
     [Fact]
-    public void BuildThruster_ignores_non_activated_engines()
+    public void AnyEngineHasValidStage_is_true_only_when_an_engine_has_a_stage()
     {
         var catalogue = MakeCatalogue();
-        var parts = new[]
-        {
-            new CraftAssemblyPart("eng1", "engineA", new Pose(Vec3.Zero, Quat.Identity), 1.0, Stage: 1),
-            new CraftAssemblyPart("eng2", "engineB", new Pose(new Vec3(0, -2, 0), Quat.Identity), 1.0, Stage: 0),
-        };
-        // Only eng1 activated
-        var activated = new HashSet<string>(StringComparer.Ordinal) { "eng1" };
-
-        var thruster = ActiveEngines.BuildThruster(parts, activated, catalogue.ByName);
-        Assert.NotNull(thruster);
-        // Only eng1's thrust: 250 kN
-        Assert.Equal(250_000, thruster!.ThrustForceNewtons, precision: 0);
-    }
-
-    [Fact]
-    public void AnyEngineHasValidStage_true_when_engine_has_stage()
-    {
-        var catalogue = MakeCatalogue();
-        var parts = new[]
+        var staged = new[]
         {
             new CraftAssemblyPart("eng1", "engineA", new Pose(Vec3.Zero, Quat.Identity), 1.0, Stage: 1),
         };
+        Assert.True(ActiveEngines.AnyEngineHasValidStage(staged, catalogue.ByName));
 
-        Assert.True(ActiveEngines.AnyEngineHasValidStage(parts, catalogue.ByName));
-    }
-
-    [Fact]
-    public void AnyEngineHasValidStage_false_when_no_stage()
-    {
-        var catalogue = MakeCatalogue();
-        var parts = new[]
+        var unstaged = new[]
         {
             new CraftAssemblyPart("eng1", "demoEng", new Pose(Vec3.Zero, Quat.Identity), 1.0, Stage: null),
         };
-
-        Assert.False(ActiveEngines.AnyEngineHasValidStage(parts, catalogue.ByName));
+        Assert.False(ActiveEngines.AnyEngineHasValidStage(unstaged, catalogue.ByName));
     }
 
     [Fact]

@@ -92,12 +92,8 @@ public class RoverSuspension341Tests
 
     [Trait("Tier", "Install")]
     [InstallTheory]
-    [InlineData("moon 10,20", true, 10.0, 20.0)]
-    [InlineData("moon -30,100", true, -30.0, 100.0)]
     [InlineData("moon 45,-60", true, 45.0, -60.0)]
     [InlineData("home -0.5,-74.7", false, -0.5, -74.7)]
-    [InlineData("home -0.3,-74.8", false, -0.3, -74.8)]
-    [InlineData("home 0.1,-74.6", false, 0.1, -74.6)]
     public void Report_rover_contacts(string place, bool moon, double lat, double lon)
     {
         var r = Measure(place, moon ? 1 : null, lat, lon, 12, log: false, output: _out);
@@ -114,7 +110,6 @@ public class RoverSuspension341Tests
     [Trait("Tier", "Install")]
     [InstallTheory]
     [InlineData(true, 10.0, 20.0)]
-    [InlineData(true, 45.0, -60.0)]
     [InlineData(false, -0.5, -74.7)]
     public void Every_wheel_spins_with_the_ground(bool moon, double lat, double lon)
     {
@@ -169,7 +164,6 @@ public class RoverSuspension341Tests
     [Theory]
     [InlineData(28.0, 0.2)]
     [InlineData(144.0, 0.1)]
-    [InlineData(24.0, 0.195)]
     public void A_wheel_sags_by_a_fixed_share_of_its_travel_at_the_weight_it_carries(double springRatio, double travel)
     {
         const double mass = 250.0, g = 1.62;

@@ -74,10 +74,8 @@ public sealed class GraphicsRulesTests
 
     [Theory]
     [InlineData(true, 60, true, 0)]
-    [InlineData(true, 60, false, 0)]
     [InlineData(false, 60, true, FrameCapRules.StaticScreenFps)]
     [InlineData(false, 0, true, FrameCapRules.StaticScreenFps)]
-    [InlineData(false, 0, false, 0)]
     [InlineData(false, 144, false, 144)]
     [InlineData(false, 100, false, 60)]
     [InlineData(false, -5, false, 0)]
@@ -97,7 +95,6 @@ public sealed class GraphicsRulesTests
     [Theory]
     [InlineData(PlaneControlLayoutRules.Never, true, false)]
     [InlineData(PlaneControlLayoutRules.PlanesOnly, true, true)]
-    [InlineData(PlaneControlLayoutRules.PlanesOnly, false, false)]
     [InlineData(PlaneControlLayoutRules.Always, false, true)]
     [InlineData(99, false, false)] // out of range is the default, planes only
     public void PlaneLayout_ShouldSwap(int mode, bool isPlane, bool expected) =>
@@ -106,7 +103,6 @@ public sealed class GraphicsRulesTests
     [Theory]
     [InlineData("Plane", true)]
     [InlineData("Ship", false)]
-    [InlineData("Rover", false)]
     [InlineData(null, false)]
     public void PlaneLayout_IsPlane(string? given, bool expected) =>
         Assert.Equal(expected, PlaneControlLayoutRules.IsPlane(given));

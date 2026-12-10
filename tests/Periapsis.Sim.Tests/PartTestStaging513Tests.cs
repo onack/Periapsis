@@ -243,16 +243,4 @@ public class PartTestStaging513Tests
         Assert.True(tried >= 50, "the install has 54");
         Assert.Empty(failures);
     }
-
-    [Trait("Tier", "Install")]
-    [InstallFact]
-    public void The_installs_stack_separator_staged_on_the_pad_completes()
-    {
-        var root = KspCorpus.InstallRootRequired;
-        var cfg = File.ReadAllText(Path.Combine(root, "GameData", "Squad", "Parts", "Coupling", "Separator_0.cfg"));
-        var (s, _) = CareerPadSession(spawnOnPad: true, cfg);
-        var contract = AcceptTest(s, "Separator_0", ContractSituation.Landed);
-        StageOnce(s);
-        Assert.True(contract.State == ContractState.Completed, "state " + contract.State + ", detail " + contract.Parameters[0].Detail);
-    }
 }

@@ -150,16 +150,12 @@ public class AlarmClockTests
 
         clock.Settings.WarpChangeTimeSafetyMultiplier = 2.0; // the multiplier is the original's setting
         Assert.Equal(60.0 / 2.0, clock.LimitWarpRate(100000.0, 940.0), 1e-9);
-    }
 
-    [Fact]
-    public void A_step_is_cut_so_that_it_ends_on_the_next_alarm()
-    {
-        var clock = new AlarmClock();
-        Assert.Equal(5000.0, clock.LimitStepSeconds(5000.0, 0.0), Eps);
-        clock.AddRaw("x", 100.0);
-        var step = clock.LimitStepSeconds(5000.0, 40.0);
-        Assert.InRange(step, 60.0, 60.01);
+        // A step is cut so that it ends on the next alarm.
+        var stepping = new AlarmClock();
+        Assert.Equal(5000.0, stepping.LimitStepSeconds(5000.0, 0.0), Eps);
+        stepping.AddRaw("x", 100.0);
+        Assert.InRange(stepping.LimitStepSeconds(5000.0, 40.0), 60.0, 60.01);
     }
 
     private const string BodiesText = """
@@ -254,12 +250,8 @@ public class AlarmClockTests
         alarm.VesselId = "gone";
         Assert.Equal(-1, session.AlarmVesselIndex(alarm));
         Assert.Equal("the vessel is gone", session.AlarmSwitchRefusal(alarm));
-    }
 
-    [Fact]
-    public void Warp_to_an_alarm_is_refused_when_it_fired_or_is_due_and_allowed_for_a_pending_one()
-    {
-        var session = Session();
+        // Warp to an alarm is refused when it fired or is due, and allowed for a pending one.
         var pending = session.AddManualAlarm("Later", 300.0);
         Assert.Null(session.AlarmWarpRefusal(pending));
         var due = session.AddManualAlarm("Now", 0.0);
@@ -330,6 +322,7 @@ public class AlarmClockTests
         Assert.NotNull(reason);
     }
 
+    [Trait("Tier", "Slow")]
     [Fact]
     public void A_manoeuvre_alarm_takes_the_node_and_its_burn_start_from_the_plan()
     {

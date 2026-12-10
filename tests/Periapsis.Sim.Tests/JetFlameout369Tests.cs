@@ -30,10 +30,12 @@ public class JetFlameout369Tests
         Assert.True(JetFlameout.Next(true, 0.0699));
         Assert.False(JetFlameout.Next(true, 0.07));
         Assert.Equal(0.0, JetThrust.EngineScale(new JetEngineTerm(1.0, null, null, null, FlamedOut: true), new JetConditions(1, 1)));
+
+        AssertTextOfTheJetAirRow();
     }
 
-    [InstallFact]
-    public void Text_of_the_jet_air_row()
+    // Text of the jet air row (called from the flame-out rule test).
+    private static void AssertTextOfTheJetAirRow()
     {
         Assert.Equal("12% of rated", ResourceRows.JetAirText(new JetAirInfo(0.12, 2, 0)));
         Assert.Equal("6% of rated, 1 flamed out", ResourceRows.JetAirText(new JetAirInfo(0.06, 2, 1)));

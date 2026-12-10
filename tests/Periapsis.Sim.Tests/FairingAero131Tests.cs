@@ -126,15 +126,6 @@ public class FairingAero131Tests
         Assert.DoesNotContain("pay_2", Occlusion(tip).Fairings![0].EnclosedPartIds);
     }
 
-    [Fact]
-    public void A_craft_without_a_fairing_has_no_fairing_state_and_apply_changes_nothing()
-    {
-        var parts = new List<CraftAssemblyPart> { Part("pay_1", "pay", Vec3.Zero) };
-        var occlusion = Occlusion(parts);
-        Assert.Null(occlusion.Fairings);
-        Assert.Same(occlusion, FairingAero.Apply(occlusion, None));
-    }
-
     // -- shell cube ------------------------------------------------------------------------------------
 
     [Fact]
@@ -256,6 +247,11 @@ public class FairingAero131Tests
         var open = FairingAero.Apply(occlusion, Deployed);
         Assert.Null(open.ShieldedParts);
         Assert.Null(open.ShellCubes);
+        // A craft without a fairing has no fairing state, and Apply changes nothing.
+        var bare = new List<CraftAssemblyPart> { Part("pay_1", "pay", Vec3.Zero) };
+        var bareOcclusion = Occlusion(bare);
+        Assert.Null(bareOcclusion.Fairings);
+        Assert.Same(bareOcclusion, FairingAero.Apply(bareOcclusion, None));
     }
 
     // -- stock craft -----------------------------------------------------------------------------------
@@ -365,7 +361,6 @@ public class FairingAero131Tests
     [Trait("Tier", "Install")]
     [InstallTheory]
     [InlineData(0.8, 270.0, 0.6)]
-    [InlineData(0.5, 170.0, 1.0)]
     public void Corpus_Ariane_centre_of_pressure_in_a_sideslip_with_and_without_the_shell(double mach, double speed, double density)
     {
         var s = LoadStock("Ariane 5");

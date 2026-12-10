@@ -72,17 +72,14 @@ public class Contracts742Tests
         return (outside, cabin);
     }
 
+    /// <summary>Without a cabin pool every rescue puts the person outside; with one, a rescue is outside or in a listed part and is placed that way.</summary>
+    [Trait("Tier", "Slow")]
     [Fact]
-    public void Without_a_cabin_pool_every_rescue_puts_the_person_outside()
+    public void Without_a_cabin_pool_every_rescue_puts_the_person_outside_and_with_one_a_rescue_is_outside_or_in_a_listed_part()
     {
-        var (outside, cabin) = Sweep(false, (_, _) => { });
-        Assert.True(outside > 20, $"outside {outside}");
-        Assert.Equal(0, cabin);
-    }
-
-    [Fact]
-    public void With_a_cabin_pool_a_rescue_is_outside_or_in_a_listed_part_and_is_placed_that_way()
-    {
+        var (outsideOnly, cabinOnly) = Sweep(false, (_, _) => { });
+        Assert.True(outsideOnly > 20, $"outside {outsideOnly}");
+        Assert.Equal(0, cabinOnly);
         var (outside, cabin) = Sweep(true);
         _output.WriteLine($"seeds 1..400: {outside} outside, {cabin} in a cabin");
         Assert.True(outside > 10 && cabin > 10, $"outside {outside}, cabin {cabin}");

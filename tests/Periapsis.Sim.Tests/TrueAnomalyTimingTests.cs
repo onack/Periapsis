@@ -18,6 +18,10 @@ public class TrueAnomalyTimingTests
 
         var dt = TrueAnomalyTiming.TimeToTrueAnomaly(el, Mu, nuTarget);
         Assert.Equal(nuTarget / n, dt, precision: 9);
+
+        // Already at the target (periapsis, M = 0, nu = 0): no time to wait.
+        var periapsis = new OrbitalElements(1.5e7, 0.1, 0, 0, 0, MeanAnomaly: 0, Epoch: 0, BodyRefId: 1);
+        Assert.Equal(0, TrueAnomalyTiming.TimeToTrueAnomaly(periapsis, Mu, 0), precision: 12);
     }
 
     [Fact]
@@ -30,16 +34,6 @@ public class TrueAnomalyTimingTests
         var T = TwoBody.Period(Mu, a);
         var dt = TrueAnomalyTiming.TimeToTrueAnomaly(el, Mu, System.Math.PI);
         Assert.Equal(T / 2.0, dt, precision: 6);
-    }
-
-    [Fact]
-    public void Already_at_target_returns_zero()
-    {
-        const double a = 1.5e7;
-        var el = new OrbitalElements(a, 0.1, 0, 0, 0, MeanAnomaly: 0, Epoch: 0, BodyRefId: 1);
-        // ν = 0 at periapsis when M = 0
-        var dt = TrueAnomalyTiming.TimeToTrueAnomaly(el, Mu, 0);
-        Assert.Equal(0, dt, precision: 12);
     }
 
     [Fact]

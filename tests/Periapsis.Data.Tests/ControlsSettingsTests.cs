@@ -12,22 +12,17 @@ public class ControlsSettingsTests
     #region Empty / defaults
 
     [Fact]
-    public void Empty_HasNoOverrides()
+    public void Empty_and_a_new_instance_have_no_overrides()
     {
         var controls = ControlsSettings.Empty;
 
         Assert.True(controls.IsEmpty);
         Assert.Equal(0, controls.Count);
         Assert.Empty(controls.Bindings);
-    }
 
-    [Fact]
-    public void NewInstance_BehavesLikeEmpty()
-    {
-        var controls = new ControlsSettings();
-
-        Assert.True(controls.IsEmpty);
-        Assert.False(controls.TryGetKeyName("flight.pitch_up", out _));
+        var fresh = new ControlsSettings();
+        Assert.True(fresh.IsEmpty);
+        Assert.False(fresh.TryGetKeyName("flight.pitch_up", out _));
     }
 
     [Fact]
@@ -163,9 +158,12 @@ public class ControlsSettingsTests
     #region FromBindings
 
     [Fact]
-    public void FromBindings_Null_ReturnsEmpty()
+    public void FromBindings_Null_or_only_blank_entries_ReturnsEmpty()
     {
         Assert.Same(ControlsSettings.Empty, ControlsSettings.FromBindings(null));
+
+        var source = new Dictionary<string, string> { [""] = "K", ["flight.stage"] = "" };
+        Assert.Same(ControlsSettings.Empty, ControlsSettings.FromBindings(source));
     }
 
     [Fact]
@@ -200,14 +198,6 @@ public class ControlsSettingsTests
 
         Assert.Equal(1, controls.Count);
         Assert.Equal("I", Get(controls, "flight.pitch_up"));
-    }
-
-    [Fact]
-    public void FromBindings_OnlyBlankEntries_ReturnsEmpty()
-    {
-        var source = new Dictionary<string, string> { [""] = "K", ["flight.stage"] = "" };
-
-        Assert.Same(ControlsSettings.Empty, ControlsSettings.FromBindings(source));
     }
 
     [Fact]

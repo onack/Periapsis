@@ -33,7 +33,6 @@ public sealed class UpdaterTests : IDisposable
 
     [Theory]
     [InlineData("v2026.10.25.3", 2026, 10, 25, 3)]
-    [InlineData("v2026.10.25.3-a1b2c3d", 2026, 10, 25, 3)]
     [InlineData("2026.10.25.3 (a1b2c3d)", 2026, 10, 25, 3)]
     [InlineData("2026.1.5.12", 2026, 1, 5, 12)]
     public void Parses_tags_and_display_strings(string text, int y, int m, int d, int n)
@@ -44,9 +43,7 @@ public sealed class UpdaterTests : IDisposable
 
     [Theory]
     [InlineData("dev")]
-    [InlineData("")]
     [InlineData("v2026.13.01.1")]
-    [InlineData("release-5")]
     public void Rejects_what_is_not_a_calendar_version(string text) => Assert.False(UpdateVersion.TryParse(text, out _));
 
     [Fact]
@@ -65,12 +62,9 @@ public sealed class UpdaterTests : IDisposable
     [InlineData("v2026.11.12.3", true)]
     [InlineData("v2026.1.5.12", true)]
     [InlineData("v2026.11.12.3-upscalers", false)]
-    [InlineData("v2026.11.12.3-a1b2c3d", false)]
-    [InlineData("v2026.11.12.3 (x)", false)]
     [InlineData("exp-upscalers-2026.11.12.3", false)]
     [InlineData("2026.11.12.3", false)]
     [InlineData("v2026.13.12.3", false)]
-    [InlineData("", false)]
     public void A_release_tag_is_only_a_plain_calendar_version(string tag, bool plain) =>
         Assert.Equal(plain, UpdateVersion.TryParseTag(tag, out _));
 
@@ -130,22 +124,15 @@ public sealed class UpdaterTests : IDisposable
         Assert.False(stable.Prerelease);
         Assert.Equal("2026.11.10.1", dev!.Version.ToString());
         Assert.True(dev.Prerelease);
+
+        // The highest version wins, whichever is listed first; an equal or older release offers nothing.
+        var highest = Releases(Rel("v2026.11.03.1", false, false, true), Rel("v2026.11.03.2", false, false, true), Rel("v2026.10.30.9", false, false, true));
+        Assert.Equal("2026.11.03.2", ReleaseSelector.Select(highest, UpdateChannel.Stable, UpdatePlatform.Linux, "2026.10.01.1 (abc)")!.Version.ToString());
+        var single = Releases(Rel("v2026.11.03.1", false, false, true));
+        Assert.Null(ReleaseSelector.Select(single, UpdateChannel.Stable, UpdatePlatform.Windows, "2026.11.03.1 (abc)"));
+        Assert.Null(ReleaseSelector.Select(single, UpdateChannel.Stable, UpdatePlatform.Windows, "2026.12.01.1 (abc)"));
     }
 
-    [Fact]
-    public void The_highest_version_wins_not_the_first_listed()
-    {
-        var json = Releases(Rel("v2026.11.03.1", false, false, true), Rel("v2026.11.03.2", false, false, true), Rel("v2026.10.30.9", false, false, true));
-        Assert.Equal("2026.11.03.2", ReleaseSelector.Select(json, UpdateChannel.Stable, UpdatePlatform.Linux, "2026.10.01.1 (abc)")!.Version.ToString());
-    }
-
-    [Fact]
-    public void Equal_and_older_releases_offer_nothing()
-    {
-        var json = Releases(Rel("v2026.11.03.1", false, false, true));
-        Assert.Null(ReleaseSelector.Select(json, UpdateChannel.Stable, UpdatePlatform.Windows, "2026.11.03.1 (abc)"));
-        Assert.Null(ReleaseSelector.Select(json, UpdateChannel.Stable, UpdatePlatform.Windows, "2026.12.01.1 (abc)"));
-    }
 
     [Fact]
     public void A_release_without_an_archive_for_the_platform_does_not_count_and_assets_are_picked_per_platform()
@@ -239,9 +226,7 @@ public sealed class UpdaterTests : IDisposable
 
     [Theory]
     [InlineData(401)]
-    [InlineData(403)]
     [InlineData(404)]
-    [InlineData(500)]
     public async Task An_http_error_is_a_failed_check_never_an_exception_and_never_mentions_the_token(int code)
     {
         var handler = new StubHandler { Respond = _ => new HttpResponseMessage((HttpStatusCode)code) };

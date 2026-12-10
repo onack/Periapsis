@@ -150,20 +150,14 @@ public class EditorLoosePartsTests
         Assert.Empty(error);
         Assert.Empty(warnings);
         AssertWorkspaceBack(back!);
-    }
 
-    [Fact]
-    public void An_autosave_writes_and_reads_back_the_loose_parts_of_its_building()
-    {
-        var (draft, _, _) = Workspace();
-        var dir = NewFolder();
-        var path = EditorCraftFiles.WriteAutosave(draft, Catalogue, dir, "Rocket");
-
-        Assert.Equal(Path.Combine(dir, "autosave-VAB.loose.craft"), EditorLooseParts.SidecarPathFor(path));
-        var back = EditorCraftFiles.LoadAutosave(dir, draft.Facility, Catalogue, out _, out var error);
-        Assert.NotNull(back);
-        Assert.Empty(error);
-        AssertWorkspaceBack(back!);
+        // The autosave writes and reads back the loose parts of its building the same way.
+        var autosave = EditorCraftFiles.WriteAutosave(draft, Catalogue, dir, "Rocket");
+        Assert.Equal(Path.Combine(dir, "autosave-VAB.loose.craft"), EditorLooseParts.SidecarPathFor(autosave));
+        var autoBack = EditorCraftFiles.LoadAutosave(dir, draft.Facility, Catalogue, out _, out var autoError);
+        Assert.NotNull(autoBack);
+        Assert.Empty(autoError);
+        AssertWorkspaceBack(autoBack!);
     }
 
     [Fact]

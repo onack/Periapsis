@@ -22,9 +22,14 @@ public class ParachuteDataTests
         Assert.Equal(0, data.TotalModuleParts);
     }
 
+    /// <summary>
+    /// The stock chutes read from one catalogue: every ModuleParachute part is parsed (plan 050), the large chute's values
+    /// are pinned, the canopy thermal keys match the census table (plan 119 §1), and every chute's named canopy, cap,
+    /// clip and transform exist in its model (plan 054). Merged from four tests that each read the same catalogue.
+    /// </summary>
     [Trait("Tier", "Install")]
     [InstallFact]
-    public void Corpus_resolves_every_stock_chute()
+    public void Corpus_resolves_every_stock_chute_its_thermal_keys_and_its_visual_spec()
     {
         var root = KspCorpus.InstallRootRequired;
         var partsPath = System.IO.Path.Combine(root, "GameData", "Squad", "Parts");
@@ -55,21 +60,8 @@ public class ParachuteDataTests
         Assert.Equal(0.5, large.SemiDeploymentSpeed, 9);
         Assert.Equal(0.12, large.DeploymentSpeed, 9);
         Assert.Equal(0.5, large.AutoCutSpeed, 9);
-    }
-    /// <summary>
-    /// Plan 119 §1: the canopy thermal keys, against the census table. Denominator: parts carrying
-    /// <c>ModuleParachute</c> (5 of 5 stock chutes).
-    /// </summary>
-    [Trait("Tier", "Install")]
-    [InstallFact]
-    public void Corpus_canopy_thermal_keys_match_the_census()
-    {
-        var root = KspCorpus.InstallRootRequired;
-        var partsPath = System.IO.Path.Combine(root, "GameData", "Squad", "Parts");
-        if (!System.IO.Directory.Exists(partsPath)) { _out.WriteLine("no parts dir"); return; }
 
-        var (catalogue, _) = InstallCache.PartCatalogueFrom(partsPath);
-        var data = ParachuteData.Build(catalogue.Parts);
+        // Plan 119 §1: the canopy thermal keys.
         foreach (var e in data.Entries)
             _out.WriteLine($"  {e.PartName}: max={e.CanopyMaxTempKelvin} machMult={e.MachHeatMultBase} massPerArea={e.CanopyThermalMassPerArea}");
         _out.WriteLine($"canopy keys read for {data.Entries.Count} chutes");
@@ -90,27 +82,15 @@ public class ParachuteDataTests
             Assert.Equal(mach, e.MachHeatMultBase, 9);
             Assert.Equal(mass, e.CanopyThermalMassPerArea, 9);
         }
-    }
 
-    /// <summary>
-    /// Plan 054: every stock chute names a canopy, and each named clip and transform exists in its
-    /// model. Denominator: parts carrying <c>ModuleParachute</c>.
-    /// </summary>
-    [Trait("Tier", "Install")]
-    [InstallFact]
-    public void Corpus_every_chute_visual_spec_resolves_in_its_model()
-    {
-        var root = KspCorpus.InstallRootRequired;
-        var partsPath = System.IO.Path.Combine(root, "GameData", "Squad", "Parts");
-        var (catalogue, _) = InstallCache.PartCatalogueFrom(partsPath);
-
-        int withModule = 0, resolved = 0;
+        // Plan 054: every stock chute names a canopy, and each named clip and transform exists in its model.
+        int visualWithModule = 0, resolved = 0;
         foreach (var part in catalogue.Parts)
         {
             if (!part.SourceNode.Nodes.Any(n => n.Name == ParachuteData.ModuleNodeName
-                    && n.GetValues("name") is { Count: > 0 } names && names[0] == ParachuteData.ModuleName))
+                    && n.GetValues("name") is { Count: > 0 } moduleNames && moduleNames[0] == ParachuteData.ModuleName))
                 continue;
-            withModule++;
+            visualWithModule++;
             Assert.True(ParachuteData.TryParseVisual(part, out var spec), part.JoinKey);
 
             // The cfg whose part name matches sits beside its model.mu.
@@ -131,7 +111,8 @@ public class ParachuteDataTests
                 + $"full={spec.FullyDeployedAnimation} invert={spec.InvertCanopy} resolved={ok}");
             if (ok) resolved++;
         }
-        _out.WriteLine($"visual spec resolved: {resolved} of {withModule}");
-        Assert.Equal(withModule, resolved);
+        _out.WriteLine($"visual spec resolved: {resolved} of {visualWithModule}");
+        Assert.Equal(withModule, visualWithModule);
+        Assert.Equal(visualWithModule, resolved);
     }
 }

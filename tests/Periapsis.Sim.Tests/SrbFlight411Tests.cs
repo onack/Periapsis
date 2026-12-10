@@ -51,7 +51,7 @@ public class SrbFlight411Tests
         {
             var path = Path.Combine(dir, "srb.craft");
             File.WriteAllText(path, Craft);
-            var s = FlightSessionBootstrap.Create(new FlightSessionRequest { InstallRoot = root, CraftPath = path, RequestRunway = false, SpawnOnPad = true }).Session;
+            var s = FlightSessionBootstrap.Create(new FlightSessionRequest { InstallRoot = root, Data = Periapsis.Sim.Tests.SharedElevation.Data(root), ElevationCatalog = Periapsis.Sim.Tests.SharedElevation.Get(root), CraftPath = path, RequestRunway = false, SpawnOnPad = true }).Session;
             for (var i = 0; i < 50; i++)
                 s.Step(0.02);
             var booster = s.World.Vessels[DemoFreePlaySession.PrimaryVesselIndex].AssemblyParts!.First(p => p.PartName.StartsWith("solidBooster")).PartInstanceId;

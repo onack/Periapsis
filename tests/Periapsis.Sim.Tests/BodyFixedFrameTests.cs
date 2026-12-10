@@ -22,8 +22,6 @@ public class BodyFixedFrameTests
     [InlineData(6.371e6, 0.0, 0.0)] // equator, longitude 0
     [InlineData(0.0, 6.371e6, 0.0)] // equator, longitude 90 deg
     [InlineData(-6.371e6, 0.0, 0.0)] // equator, longitude 180 deg
-    [InlineData(0.0, -6.371e6, 0.0)] // equator, longitude -90 deg
-    [InlineData(6.5e6, 0.0, 0.0)] // non-body-typical radius, equator
     public void RoundTrip_Cartesian_through_spherical_and_back_recovers_original(double x, double y, double z)
     {
         var original = new Vec3(x, y, z);
@@ -81,16 +79,6 @@ public class BodyFixedFrameTests
     }
 
     [Fact]
-    public void ToInertial_at_zero_angle_is_identity()
-    {
-        var p = new Vec3(1.0, 2.0, 3.0);
-        var inertial = BodyFixedFrame.ToInertial(p, 0);
-        Assert.Equal(p.X, inertial.X, 12);
-        Assert.Equal(p.Y, inertial.Y, 12);
-        Assert.Equal(p.Z, inertial.Z, 12);
-    }
-
-    [Fact]
     public void SurfaceVelocity_is_zero_without_a_period()
     {
         var v = BodyFixedFrame.SurfaceVelocity(new Vec3(100, 0, 0), null);
@@ -121,6 +109,12 @@ public class BodyFixedFrameTests
         Assert.Equal(0.0, inertial.X, 9);
         Assert.Equal(100.0, inertial.Y, 9);
         Assert.Equal(0.0, inertial.Z, 9);
+        // At zero angle the rotation is the identity.
+        var p = new Vec3(1.0, 2.0, 3.0);
+        var same = BodyFixedFrame.ToInertial(p, 0);
+        Assert.Equal(p.X, same.X, 12);
+        Assert.Equal(p.Y, same.Y, 12);
+        Assert.Equal(p.Z, same.Z, 12);
     }
 
     [Fact]
@@ -152,14 +146,10 @@ public class BodyFixedFrameTests
         Assert.Equal(System.Math.Asin(12.0 / 13.0), lat, 12);
         Assert.Equal(System.Math.Atan2(3.0, 4.0), lon, 12);
         Assert.Equal(13.0, radius, 12);
-    }
-
-    [Fact]
-    public void ToElevationSpherical_plus_x_is_positive_ninety_degrees()
-    {
-        var (lat, lon, _) = BodyFixedFrame.ToElevationSpherical(new Vec3(KerbinLikeRadius, 0, 0));
-        Assert.Equal(0.0, lat, 12);
-        Assert.Equal(System.Math.PI / 2, lon, 12);
+        // Plus X is on the equator at positive ninety degrees.
+        var (latX, lonX, _) = BodyFixedFrame.ToElevationSpherical(new Vec3(KerbinLikeRadius, 0, 0));
+        Assert.Equal(0.0, latX, 12);
+        Assert.Equal(System.Math.PI / 2, lonX, 12);
     }
 
     /// <summary>

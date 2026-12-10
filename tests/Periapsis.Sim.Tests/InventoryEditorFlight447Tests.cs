@@ -169,10 +169,11 @@ public class InventoryEditorFlight447Tests
         var before = Row(draft, unit).Summary;
         Assert.Equal("no free slot", PartWindowModel.ApplyEditor(draft, pod, Def("pod1"), PartWindowModel.EditorActionInvTransferPrefix + unit + ":1:0", 0.0, null, Context()));
         Assert.Equal(before, Row(draft, unit).Summary);
+
+        AssertTransferFromAPartNotInTheDraftIsRefused();
     }
 
-    [Fact]
-    public void A_transfer_from_a_part_that_is_not_in_the_draft_is_refused()
+    private static void AssertTransferFromAPartNotInTheDraftIsRefused()
     {
         var (draft, unit) = Single("unit3");
         Assert.Equal("no such part in the draft", PartWindowModel.ApplyEditor(draft, unit, Def("unit3"), PartWindowModel.EditorActionInvTransferPrefix + "nope:0:0", 0.0, null, Context()));
@@ -413,25 +414,19 @@ public class InventoryEditorFlight447Tests
 
     [Trait("Tier", "Install")]
     [InstallFact]
-    public void A_craft_launches_with_what_its_parts_store()
-    {
-        var root = Periapsis.Data.Tests.KspCorpus.InstallRootRequired;
-        using var rig = Launched(root)!;
-        var (vessel, part) = rig.Pod();
-        var row = rig.Session.InventoryRowOf(vessel, part)!;
-        Assert.Equal("evaRepairKit", row.Cells[0].PartName);
-        Assert.Equal(2, row.Cells[0].Quantity);
-        _out.WriteLine(row.Summary);
-        Assert.Equal("1 of 1 slots, volume 10 of 50", row.Summary); // 2 kits at 5 each in the pod's 50 [C]
-    }
-
-    [Trait("Tier", "Install")]
-    [InstallFact]
     public void A_person_outside_has_the_chute_and_jetpack_in_two_of_two_slots_and_the_jetpack_follows_the_item()
     {
         var root = Periapsis.Data.Tests.KspCorpus.InstallRootRequired;
         using var rig = Launched(root)!;
         var s = rig.Session;
+        // The pod's own row, before anyone gets out: two repair kits (stack of 2, 5 each) in its one slot.
+        var (podVessel, podPart) = rig.Pod();
+        var podRow = s.InventoryRowOf(podVessel, podPart)!;
+        Assert.Equal("evaRepairKit", podRow.Cells[0].PartName);
+        Assert.Equal(2, podRow.Cells[0].Quantity);
+        _out.WriteLine(podRow.Summary);
+        Assert.Equal("1 of 1 slots, volume 10 of 50", podRow.Summary); // 2 kits at 5 each in the pod's 50 [C]
+
         Assert.Null(s.GoEva(rig.Name));
         Assert.Equal(new[] { "evaChute", "evaJetpack" }, s.CarriedItems().ToArray());
         var own = s.CarriedRow()!;
@@ -504,20 +499,9 @@ public class InventoryEditorFlight447Tests
         Assert.Equal(new[] { "evaChute", "evaJetpack" }, member.Inventory!.Stored.Select(i => i.PartName).OrderBy(n => n, StringComparer.Ordinal).ToArray());
         Assert.Null(s.GoEva(rig.Name));
         Assert.Equal(2, s.CarriedItems().Count);
-    }
 
-    [Trait("Tier", "Install")]
-    [InstallFact]
-    public void A_person_out_of_reach_of_the_pod_cannot_move_items()
-    {
-        var root = Periapsis.Data.Tests.KspCorpus.InstallRootRequired;
-        using var rig = Launched(root)!;
-        var s = rig.Session;
-        Assert.Null(s.GoEva(rig.Name));
-        var person = s.World.Vessels[DemoFreePlaySession.PrimaryVesselIndex].AssemblyParts![0].PartInstanceId;
-        var (vessel, part) = rig.Pod();
+        // Put the person 200 m away from the pod: no items move.
         s.World.SetInventoryStates(vessel, null);
-        // Put the person 200 m away from the pod.
         s.TryPrimaryPhys(out var phys, out _);
         s.SetPrimaryPhysics(phys with { Position = phys.Position + phys.Position.Normalized * 200.0 });
         Assert.Equal(ActionText.TooFar, s.TransferItem(DemoFreePlaySession.PrimaryVesselIndex, person, 1, vessel, part));

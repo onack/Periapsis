@@ -83,16 +83,13 @@ public class DrainBatchTests
         batch.DrainMix(new[] { new PropellantMixEntry("MonoPropellant", 1.0) }, 10, new FeedTankSet { 0, 1 });
         batch.DrainMix(new[] { new PropellantMixEntry("LiquidFuel", 1.0) }, 0, new FeedTankSet { 0, 1 });
         Assert.Same(inventory, batch.Result);
-    }
 
-    [Fact]
-    public void BatchDoesNotChangeTheSourceInventory()
-    {
-        var inventory = MakeInventory(new Random(9), 10);
-        var before = inventory.Tanks.Select(t => t.Amount).ToArray();
-        var batch = new ResourceInventory.DrainBatch(inventory);
-        batch.DrainMix(new[] { new PropellantMixEntry("LiquidFuel", 1.0) }, 20, new FeedTankSet { 0, 2, 4, 6 });
-        _ = batch.Result;
-        Assert.Equal(before, inventory.Tanks.Select(t => t.Amount).ToArray());
+        // A batch that does take fuel does not change the source inventory.
+        var source = MakeInventory(new Random(9), 10);
+        var before = source.Tanks.Select(t => t.Amount).ToArray();
+        var drained = new ResourceInventory.DrainBatch(source);
+        drained.DrainMix(new[] { new PropellantMixEntry("LiquidFuel", 1.0) }, 20, new FeedTankSet { 0, 2, 4, 6 });
+        _ = drained.Result;
+        Assert.Equal(before, source.Tanks.Select(t => t.Amount).ToArray());
     }
 }

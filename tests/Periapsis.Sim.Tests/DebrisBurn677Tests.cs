@@ -148,7 +148,7 @@ public class DebrisBurn677Tests
     }
 
     [InstallFact]
-    public void A_dropped_liquid_stage_left_burning_thrusts_and_uses_its_propellant_and_one_left_at_zero_throttle_coasts()
+    public void A_dropped_liquid_stage_left_burning_thrusts_and_uses_its_propellant_and_one_left_at_zero_throttle_coasts_and_a_solid_motor_keeps_full_thrust()
     {
         Assert.NotNull(Periapsis.Data.Tests.KspCorpus.InstallRoot);
         var burning = Fly("liquid", 1.0, 3.0);
@@ -159,16 +159,13 @@ public class DebrisBurn677Tests
         Assert.True(burning.MassDrop > 5.0, $"propellant used {burning.MassDrop:F2} kg");
         Assert.False(cold.Burning);
         Assert.True(cold.SpeedGain < 1.0 && cold.MassDrop < 1e-6, $"a stage left at zero throttle gained {cold.SpeedGain:F3} m/s and used {cold.MassDrop:F3} kg");
+
+        // A solid motor left burning keeps its full thrust whatever the throttle was.
+        var solid = Fly("srb", 0.0, 3.0);
+        _out.WriteLine($"solid motor at throttle 0: gain {solid.SpeedGain:F2} m/s, used {solid.MassDrop:F2} kg, plume set {solid.Burning}");
+        Assert.True(solid.Burning);
+        Assert.True(solid.SpeedGain > 10.0, $"gain {solid.SpeedGain:F2} m/s");
+        Assert.True(solid.MassDrop > 5.0, $"used {solid.MassDrop:F2} kg");
     }
 
-    [InstallFact]
-    public void A_solid_motor_left_burning_keeps_its_full_thrust_whatever_the_throttle_was()
-    {
-        Assert.NotNull(Periapsis.Data.Tests.KspCorpus.InstallRoot);
-        var r = Fly("srb", 0.0, 3.0);
-        _out.WriteLine($"solid motor at throttle 0: gain {r.SpeedGain:F2} m/s, used {r.MassDrop:F2} kg, plume set {r.Burning}");
-        Assert.True(r.Burning);
-        Assert.True(r.SpeedGain > 10.0, $"gain {r.SpeedGain:F2} m/s");
-        Assert.True(r.MassDrop > 5.0, $"used {r.MassDrop:F2} kg");
-    }
 }

@@ -21,11 +21,17 @@ public class TimeWarpTests
         """;
 
     [Fact]
-    public void EffectiveDeltaTime_scales_dt()
+    public void EffectiveDeltaTime_scales_dt_and_rails_max_rate_still_accepts_large_values()
     {
         Assert.Equal(1.0, TimeWarp.EffectiveDeltaTime(1.0, 1.0), precision: 12);
         Assert.Equal(10.0, TimeWarp.EffectiveDeltaTime(1.0, 10.0), precision: 12);
         Assert.Equal(60.0, TimeWarp.EffectiveDeltaTime(1.0, 60.0), precision: 12);
+        TimeWarp.ValidateRate(10.0);
+        TimeWarp.ValidateRate(60.0);
+        TimeWarp.ValidateRate(TimeWarp.MaxRate);
+        Assert.Equal(1e6, TimeWarp.EffectiveDeltaTime(1.0, TimeWarp.MaxRate), precision: 6);
+        // Large rails rates remain invalid for physics.
+        Assert.Throws<ArgumentOutOfRangeException>(() => TimeWarp.ValidatePhysicsRate(10.0));
     }
 
     [Fact]
@@ -37,6 +43,12 @@ public class TimeWarpTests
         Assert.Throws<ArgumentOutOfRangeException>(() => TimeWarp.ValidateRate(TimeWarp.MaxRate + 1));
         Assert.Throws<ArgumentOutOfRangeException>(() => TimeWarp.EffectiveDeltaTime(1, 0));
         Assert.Throws<ArgumentOutOfRangeException>(() => TimeWarp.EffectiveDeltaTime(0, 1));
+
+        // Physics warp: above 5x and below 1x are refused.
+        Assert.Throws<ArgumentOutOfRangeException>(() => TimeWarp.ValidatePhysicsRate(6.0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => TimeWarp.EffectiveDeltaTimePhysics(1.0, 6.0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => TimeWarp.ValidatePhysicsRate(0.5));
+        Assert.Throws<ArgumentOutOfRangeException>(() => TimeWarp.EffectiveDeltaTimePhysics(0, 1.0));
     }
 
     [Fact]
@@ -47,15 +59,6 @@ public class TimeWarpTests
         Assert.Equal(1.0, TimeWarp.EffectiveDeltaTimePhysics(1.0, 1.0), precision: 12);
         Assert.Equal(5.0, TimeWarp.EffectiveDeltaTimePhysics(1.0, 5.0), precision: 12);
         Assert.Equal(2.5, TimeWarp.EffectiveDeltaTimePhysics(0.5, 5.0), precision: 12);
-    }
-
-    [Fact]
-    public void Physics_warp_rate_6_throws()
-    {
-        Assert.Throws<ArgumentOutOfRangeException>(() => TimeWarp.ValidatePhysicsRate(6.0));
-        Assert.Throws<ArgumentOutOfRangeException>(() => TimeWarp.EffectiveDeltaTimePhysics(1.0, 6.0));
-        Assert.Throws<ArgumentOutOfRangeException>(() => TimeWarp.ValidatePhysicsRate(0.5));
-        Assert.Throws<ArgumentOutOfRangeException>(() => TimeWarp.EffectiveDeltaTimePhysics(0, 1.0));
     }
 
     [Fact]
@@ -76,19 +79,7 @@ public class TimeWarpTests
     }
 
     [Fact]
-    public void Rails_MaxRate_still_accepts_large_values()
-    {
-        TimeWarp.ValidateRate(10.0);
-        TimeWarp.ValidateRate(60.0);
-        TimeWarp.ValidateRate(TimeWarp.MaxRate);
-        Assert.Equal(60.0, TimeWarp.EffectiveDeltaTime(1.0, 60.0), precision: 12);
-        Assert.Equal(1e6, TimeWarp.EffectiveDeltaTime(1.0, TimeWarp.MaxRate), precision: 6);
-        // Large rails rates remain invalid for physics.
-        Assert.Throws<ArgumentOutOfRangeException>(() => TimeWarp.ValidatePhysicsRate(10.0));
-    }
-
-    [Fact]
-    public void Headless_warp_advances_ut_by_dt_times_rate()
+    public void Headless_warp_advances_ut_by_dt_times_rate_and_tags_the_line_only_when_warped()
     {
         var w1 = HeadlessSession.Create(bodiesConfigText: TestBodies, preferDemoCraft: true, warpRate: 1);
         var w10 = HeadlessSession.Create(bodiesConfigText: TestBodies, preferDemoCraft: true, warpRate: 10);
@@ -104,11 +95,13 @@ public class TimeWarpTests
         var a0 = w10.CurrentElements!.Value.SemiMajorAxis;
         w10.Step(1.0);
         Assert.Equal(a0, w10.CurrentElements!.Value.SemiMajorAxis, precision: 3);
-    }
 
-    [Fact]
-    public void Headless_ten_steps_warp_60_ut_about_600()
-    {
+        // Warp 1 (the default) carries no tag on the line; warp 10 does.
+        Assert.Equal(1.0, w1.WarpRate, precision: 12);
+        Assert.DoesNotContain("warp=", w1.FormatLine());
+        Assert.Contains("warp=10", w10.FormatLine());
+
+        // Ten steps at warp 60: 600 s of UT.
         var session = HeadlessSession.Create(bodiesConfigText: TestBodies, preferDemoCraft: true, warpRate: 60);
         for (var i = 0; i < 10; i++)
             session.Step(1.0);
@@ -127,16 +120,6 @@ public class TimeWarpTests
                 burnSeconds: 0,
                 enableHandoff: false,
                 warpRate: 10));
-    }
-
-    [Fact]
-    public void Default_warp_one_no_tag_on_line()
-    {
-        var session = HeadlessSession.Create(bodiesConfigText: TestBodies, preferDemoCraft: true);
-        Assert.Equal(1.0, session.WarpRate, precision: 12);
-        session.Step(1.0);
-        Assert.Equal(1.0, session.CurrentUniversalTime, precision: 9);
-        Assert.DoesNotContain("warp=", session.FormatLine());
     }
 
     [Fact]

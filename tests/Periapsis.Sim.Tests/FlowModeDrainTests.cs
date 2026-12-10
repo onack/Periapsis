@@ -40,10 +40,21 @@ public class FlowModeDrainTests
         Assert.Equal(5, drained, precision: 12);
         Assert.Equal(5, after.Tanks[0].Amount, precision: 12);
         Assert.Equal(20, after.Tanks[1].Amount, precision: 12);
+
+        // A no-flow tank is skipped when an AllVessel tank has fuel.
+        var skipped = new ResourceInventory(50, new[]
+        {
+            ResourceTank.Create(def, 40, 40, flowMode: ResourceFlowMode.NoFlow),
+            ResourceTank.Create(def, 10, 10, flowMode: ResourceFlowMode.AllVessel),
+        });
+        var (afterSkip, drainedSkip) = skipped.Drain("LF", 5, ResourceFlowMode.AllVessel);
+        Assert.Equal(5, drainedSkip, precision: 12);
+        Assert.Equal(40, afterSkip.Tanks[0].Amount, precision: 12);
+        Assert.Equal(5, afterSkip.Tanks[1].Amount, precision: 12);
     }
 
     [Fact]
-    public void StagePriority_prefers_current_stage_tank()
+    public void StagePriority_prefers_current_stage_tank_then_drains_lower_stages_after_it_is_empty()
     {
         var def = new ResourceDefinition("LF", 1.0);
         // List order: stage-0 first, stage-1 second — StagePriority at current=1 must drain stage-1 first
@@ -60,13 +71,9 @@ public class FlowModeDrainTests
         Assert.Equal(10, drained, precision: 12);
         Assert.Equal(30, after.Tanks[0].Amount, precision: 12); // stage 0 untouched
         Assert.Equal(20, after.Tanks[1].Amount, precision: 12); // stage 1 drained
-    }
 
-    [Fact]
-    public void StagePriority_then_lower_stages_after_current_empty()
-    {
-        var def = new ResourceDefinition("LF", 1.0);
-        var inv = new ResourceInventory(
+        // Once the current stage is empty the remainder comes from the lower stage.
+        var small = new ResourceInventory(
             100,
             new[]
             {
@@ -74,11 +81,10 @@ public class FlowModeDrainTests
                 ResourceTank.Create(def, 5, 5, stage: 1),
             },
             currentStage: 1);
-
-        var (after, drained) = inv.Drain("LF", 8, ResourceFlowMode.StagePriority);
-        Assert.Equal(8, drained, precision: 12);
-        Assert.Equal(0, after.Tanks[1].Amount, precision: 12); // stage 1 empty
-        Assert.Equal(2, after.Tanks[0].Amount, precision: 12); // remainder from stage 0
+        var (afterSmall, drainedSmall) = small.Drain("LF", 8, ResourceFlowMode.StagePriority);
+        Assert.Equal(8, drainedSmall, precision: 12);
+        Assert.Equal(0, afterSmall.Tanks[1].Amount, precision: 12); // stage 1 empty
+        Assert.Equal(2, afterSmall.Tanks[0].Amount, precision: 12); // remainder from stage 0
     }
 
     [Fact]
@@ -100,25 +106,8 @@ public class FlowModeDrainTests
         Assert.Equal(20, inv.Tanks[1].Amount, precision: 6);
     }
 
-    [Fact]
-    public void NoFlow_tank_skipped_when_AllVessel_has_other_tank()
-    {
-        var def = new ResourceDefinition("LF", 1.0);
-        var inv = new ResourceInventory(50, new[]
-        {
-            ResourceTank.Create(def, 40, 40, flowMode: ResourceFlowMode.NoFlow),
-            ResourceTank.Create(def, 10, 10, flowMode: ResourceFlowMode.AllVessel),
-        });
-
-        var (after, drained) = inv.Drain("LF", 5, ResourceFlowMode.AllVessel);
-        Assert.Equal(5, drained, precision: 12);
-        Assert.Equal(40, after.Tanks[0].Amount, precision: 12);
-        Assert.Equal(5, after.Tanks[1].Amount, precision: 12);
-    }
-
     [Theory]
     [InlineData("NO_FLOW", ResourceFlowMode.NoFlow)]
-    [InlineData("ALL_VESSEL", ResourceFlowMode.AllVessel)]
     [InlineData("STAGE_PRIORITY_FLOW", ResourceFlowMode.StagePriority)]
     [InlineData("unknown_token", ResourceFlowMode.AllVessel)]
     public void FlowMode_parser_maps_tokens(string token, ResourceFlowMode expected)

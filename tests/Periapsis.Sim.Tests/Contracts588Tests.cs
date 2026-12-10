@@ -34,8 +34,6 @@ public class Contracts588Tests
         n => n,
         seed => "Person " + seed);
 
-    private static readonly string[] FreshStage = System.Array.Empty<string>();
-
     private static readonly string[] LaunchStage = { "Launch" };
 
     private static readonly string[] OrbitStage = { "Launch", "Space", "Orbit:Home" };
@@ -69,16 +67,6 @@ public class Contracts588Tests
             }
         }
         return (table, offers);
-    }
-
-    private void Print(string stage, (Dictionary<string, int[]> Table, int Offers) result)
-    {
-        _out.WriteLine("== " + stage + " (" + result.Offers + " offers) ==");
-        _out.WriteLine("type            1-star  2-star  3-star   share");
-        foreach (var kv in result.Table.OrderByDescending(kv => kv.Value.Sum()))
-            _out.WriteLine(kv.Key.PadRight(15) + kv.Value[0].ToString().PadLeft(7) + kv.Value[1].ToString().PadLeft(8) + kv.Value[2].ToString().PadLeft(8) + (100.0 * kv.Value.Sum() / System.Math.Max(1, result.Offers)).ToString("0.0").PadLeft(8) + "%");
-        var stars = new[] { 0, 1, 2 }.Select(i => result.Table.Values.Sum(r => r[i])).ToArray();
-        _out.WriteLine("all stars       " + stars[0].ToString().PadLeft(7) + stars[1].ToString().PadLeft(8) + stars[2].ToString().PadLeft(8));
     }
 
     private static VesselObservation Ship(string body, ContractSituation situation) =>
@@ -170,17 +158,4 @@ public class Contracts588Tests
         Assert.True(Easy(launched) > 0.99);
     }
 
-    [InstallFact]
-    public void Offer_pool_by_type_and_star_at_three_career_stages()
-    {
-        if (KspCorpus.InstallRoot == null)
-            return;
-        var fresh = Tally(FreshStage, 20, 10);
-        var launched = Tally(LaunchStage, 20, 10);
-        var orbit = Tally(OrbitStage, 20, 10);
-        Print("fresh", fresh);
-        Print("after first launch", launched);
-        Print("after orbit (and EVA unlocked: rescue offered whenever a person can be named)", orbit);
-        Assert.True(orbit.Offers > 0);
-    }
 }

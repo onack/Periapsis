@@ -87,7 +87,7 @@ public class EngineSoundCensusTests
         + "MODULE\n{\n name = ModuleEnginesFX\n engineID = Wet\n runningEffectName = run_wet\n}\n";
 
     [Fact]
-    public void ADualModeEngineMakesOnlyTheSoundOfItsActiveMode()
+    public void ADualModeEngineMakesOnlyTheSoundOfItsActiveMode_AndAOneModuleEngineKeepsEveryVoice()
     {
         var def = Part(Group("run_dry", "c_dry", true) + Group("run_wet", "c_wet", true), TwoMode);
         var source = EngineSoundSource.From(def)!;
@@ -100,15 +100,11 @@ public class EngineSoundCensusTests
         }
         Assert.Equal(new[] { "c_dry" }, Clips(false));
         Assert.Equal(new[] { "c_wet" }, Clips(true));
-    }
 
-    [Fact]
-    public void AnEngineWithOneModuleKeepsEveryVoiceInEveryMode()
-    {
-        var def = Part(Group("running", "c_run", true), PlainFx);
-        var source = EngineSoundSource.From(def)!;
-        Assert.All(source.Spec.Voices, v => Assert.Equal(-1, v.Mode));
-        var frame = new FlightSoundDirector().Step(new[] { new EngineSoundInput("e", source, true, 1.0, Secondary: true) }, 1.0, 0.0, 0, 0);
+        // A one-module engine has no mode to pick: every voice is untagged and the loop sounds in either mode.
+        var single = EngineSoundSource.From(Part(Group("running", "c_run", true), PlainFx))!;
+        Assert.All(single.Spec.Voices, v => Assert.Equal(-1, v.Mode));
+        var frame = new FlightSoundDirector().Step(new[] { new EngineSoundInput("e", single, true, 1.0, Secondary: true) }, 1.0, 0.0, 0, 0);
         Assert.Single(frame.Loops);
     }
 

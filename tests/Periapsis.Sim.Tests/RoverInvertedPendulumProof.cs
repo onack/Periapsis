@@ -91,6 +91,23 @@ public class RoverInvertedPendulumProof
         // Each wheel contributes non-zero torque (verify individually).
         Assert.True(NormalForceXTorque(fr, F_n) != 0.0, "FR has non-zero torque.");
         Assert.True(NormalForceXTorque(br, F_n) != 0.0, "BR has non-zero torque.");
+
+        // Both CoM positions (wheel line above or below the CoM) amplify with the same sign: the rigid-body model has no restoring configuration
+        // (the contacts are body-fixed, so the RigidBodyModel finding of plan 039c holds for both).
+        double TorqueSum(double yw)
+        {
+            var wf = new Vec3(L, yw * c - W * s, yw * s + W * c);
+            var wl = new Vec3(-L, yw * c - W * s, yw * s + W * c);
+            var wbr = new Vec3(L, yw * c + W * s, yw * s - W * c);
+            var wbl = new Vec3(-L, yw * c + W * s, yw * s - W * c);
+            return NormalForceXTorque(wf, F_n) + NormalForceXTorque(wl, F_n) + NormalForceXTorque(wbr, F_n) + NormalForceXTorque(wbl, F_n);
+        }
+        var aboveTq = TorqueSum(-1.5);  // CoM above wheel line
+        var belowTq = TorqueSum(-0.5);  // CoM below wheel line (inverted config)
+        Assert.True(System.Math.Abs(aboveTq) > 1.0 && System.Math.Abs(belowTq) > 1.0,
+            $"Both CoM positions amplify: above={aboveTq:F1}, below={belowTq:F1} N·m.");
+        Assert.True(aboveTq > 0 && belowTq > 0,
+            $"Same SIGN: above={aboveTq:F1}, below={belowTq:F1}. No configuration restores.");
     }
 
     [Fact]
@@ -134,47 +151,6 @@ public class RoverInvertedPendulumProof
         // Non-trivial torque at moderate angles.
         Assert.True(System.Math.Abs(tqs[4].torque) > 1.0,
             $"At 20°, amplifying torque = {tqs[4].torque:F1} N·m (non-trivial).");
-    }
-
-    [Fact]
-    public void RigidBodyModel_ContactAboveAndBelow_IdenticalAmplification()
-    {
-        // Key finding: in this rigid-body model, the contact points are FIXED to the body frame
-        // (they equal wheelCenter − CoM in body orientation). They ROTATE WITH the body regardless
-        // of whether CoM is above or below the wheel axle line. Therefore BOTH configurations
-        // produce amplifying torque — neither is stabilizing.
-        //
-        // Real vehicles avoid this because contact points shift LATERALLY on the ground plane as
-        // the body rolls — producing a restoring torque. Our model misses this because contacts
-        // are body-frame-fixed, not ground-plane-sliding.
-        const double thetaRad = 30.0 * System.Math.PI / 180.0;
-        var c = System.Math.Cos(thetaRad);
-        var s = System.Math.Sin(thetaRad);
-        const double F_n = 10.0;
-        const double L = 0.5;
-        const double W = 1.0;
-
-        double TorqueSum(double yw)
-        {
-            var fr = new Vec3(L, yw * c - W * s, yw * s + W * c);
-            var fl = new Vec3(-L, yw * c - W * s, yw * s + W * c);
-            var br = new Vec3(L, yw * c + W * s, yw * s - W * c);
-            var bl = new Vec3(-L, yw * c + W * s, yw * s - W * c);
-            return NormalForceXTorque(fr, F_n)
-                 + NormalForceXTorque(fl, F_n)
-                 + NormalForceXTorque(br, F_n)
-                 + NormalForceXTorque(bl, F_n);
-        }
-
-        var aboveTq = TorqueSum(-1.5);  // CoM above wheel line
-        var belowTq = TorqueSum(-0.5);  // CoM below wheel line (inverted config)
-
-        // BOTH amplify (positive torque), just at different magnitudes. Larger |y_wheel|
-        // increases the Z-shift during roll → larger lever arm → more amplification.
-        Assert.True(System.Math.Abs(aboveTq) > 1.0 && System.Math.Abs(belowTq) > 1.0,
-            $"Both CoM positions amplify: above={aboveTq:F1}, below={belowTq:F1} N·m.");
-        Assert.True(aboveTq > 0 && belowTq > 0,
-            $"Same SIGN: above={aboveTq:F1}, below={belowTq:F1}. No configuration restores.");
     }
 
     [Fact]

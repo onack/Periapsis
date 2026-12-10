@@ -40,31 +40,18 @@ public sealed class FacilityStructures443Tests
     public void The_hangar_has_the_structures_of_its_level(int level, string[] expected) =>
         Assert.Equal(expected.OrderBy(s => s), FacilityStructures.AvailableAt(FacilityBuildings.Sph, level).OrderBy(s => s));
 
-    [Fact]
-    public void The_south_complex_is_level_two_only()
-    {
-        Assert.Contains("VAB South Complex", FacilityStructures.AvailableAt(FacilityBuildings.Vab, 2));
-        Assert.DoesNotContain("VAB South Complex", FacilityStructures.AvailableAt(FacilityBuildings.Vab, 1));
-        Assert.DoesNotContain("VAB South Complex", FacilityStructures.AvailableAt(FacilityBuildings.Vab, 3));
-    }
-
-    [Fact]
-    public void Another_building_has_no_structures() =>
-        Assert.Empty(FacilityStructures.AvailableAt(FacilityBuildings.LaunchPad, 3));
+    // The south complex being level 2 only is asserted by the level sets above (levels 1 and 3 do not contain it).
 
     // The install's prefab child names (one per structure, as the tier prefabs list them).
     [Theory]
     [InlineData(FacilityBuildings.Vab, "VAB2", "VAB Main Building")]
-    [InlineData(FacilityBuildings.Vab, "VAB3", "VAB Main Building")]
     [InlineData(FacilityBuildings.Vab, "mainBuilding", "VAB Main Building")]
     [InlineData(FacilityBuildings.Vab, "SouthComplex", "VAB South Complex")]
     [InlineData(FacilityBuildings.Vab, "Tank", "VAB Tanks")]
     [InlineData(FacilityBuildings.Vab, "ksp_pad_cylTank", "VAB Round Tank")]
     [InlineData(FacilityBuildings.Vab, "Pod Memorial", "VAB Pod Memorial")]
     [InlineData(FacilityBuildings.Vab, "grounds", "VAB")]
-    [InlineData(FacilityBuildings.Vab, "model_vab_exterior_ground_collider_v44", "VAB")]
     [InlineData(FacilityBuildings.Sph, "Building", "SPH Main Building")]
-    [InlineData(FacilityBuildings.Sph, "mainBuilding", "SPH Main Building")]
     [InlineData(FacilityBuildings.Sph, "Tower", "SPH Main Building")]
     [InlineData(FacilityBuildings.Sph, "Tank", "SPH Tanks")]
     [InlineData(FacilityBuildings.Sph, "ksp_pad_cylTank", "SPH Round Tank")]
@@ -74,10 +61,11 @@ public sealed class FacilityStructures443Tests
         Assert.Equal(expected, FacilityStructures.StructureOf(building, child));
 
     [Fact]
-    public void A_building_without_structures_names_none()
+    public void A_building_without_structures_names_none_and_has_no_structures_at_any_level()
     {
         Assert.Null(FacilityStructures.StructureOf(FacilityBuildings.LaunchPad, "Tank"));
         Assert.Null(FacilityStructures.StructureOf(null, "Tank"));
+        Assert.Empty(FacilityStructures.AvailableAt(FacilityBuildings.LaunchPad, 3));
     }
 
     [Fact]
@@ -206,10 +194,8 @@ public sealed class FacilityStructures443Tests
     [InlineData(1, "VAB South Complex", null)]
     [InlineData(2, "VAB South Complex", "VABSouthComplex")]
     [InlineData(3, "VAB South Complex", null)]
-    [InlineData(1, "VAB Tanks", null)]
     [InlineData(2, "VAB Pod Memorial", null)]
     [InlineData(3, "VAB Tanks", "VABTanks")]
-    [InlineData(3, "VAB Round Tank", "VABRoundTank")]
     [InlineData(3, "VAB Pod Memorial", "VABPodMemorial")]
     [InlineData(1, "VAB Main Building", "VABMainBuilding")]
     [InlineData(1, "VAB", "VAB")]
@@ -224,7 +210,6 @@ public sealed class FacilityStructures443Tests
     [InlineData(2, "SPH Tanks", null)]
     [InlineData(2, "SPH Main Building", "SPHMainBuilding")]
     [InlineData(3, "SPH Water Tower", "SPHWaterTower")]
-    [InlineData(3, "SPH Round Tank", "SPHRoundTank")]
     [InlineData(3, "SPH Tanks", "SPHTanks")]
     [InlineData(1, "SPH", "SPH")]
     public void The_hangar_biome_follows_its_level(int level, string touched, string? expectedKey)

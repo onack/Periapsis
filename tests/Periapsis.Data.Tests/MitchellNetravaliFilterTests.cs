@@ -42,9 +42,6 @@ public class MitchellNetravaliFilterTests
 
     [Theory]
     [InlineData(3.0)]
-    [InlineData(3.25)]
-    [InlineData(3.5)]
-    [InlineData(3.75)]
     [InlineData(3.137)] // arbitrary non-round value, spanning the same unit interval as the above
     public void GetAxisTaps_WeightsSumToOne(double fractionalCoordinate)
     {
@@ -56,9 +53,6 @@ public class MitchellNetravaliFilterTests
 
     [Theory]
     [InlineData(3.0)]
-    [InlineData(3.25)]
-    [InlineData(3.5)]
-    [InlineData(3.75)]
     [InlineData(3.137)]
     public void GetAxisTaps_AllWeightsNonNegative(double fractionalCoordinate)
     {

@@ -68,13 +68,8 @@ public class WheelMotorEcDataTests
 
         Assert.Equal(2.5, byName["test_motorWheel"].EcRatePerSecond, 9);
         Assert.Equal(5.0, byName["test_steerMotorWheel"].EcRatePerSecond, 9);
-    }
 
-    [Fact]
-    public void Parts_without_a_motor_or_without_an_EC_rate_are_absent()
-    {
-        var byName = WheelMotorEcData.BuildByPartName(PartCatalogue.FromText(Parts).Parts);
-
+        // Parts without a motor, or without an EC rate, are absent.
         Assert.False(byName.ContainsKey("test_freeWheel"));
         Assert.False(byName.ContainsKey("test_otherResourceMotor"));
     }

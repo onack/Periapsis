@@ -138,6 +138,10 @@ CONTRACT_TYPE
         Assert.Equal(0.8, shown[1].Width, 1e-9);
         Assert.Equal("LEFT", shown[1].Position);
         Assert.Equal("Done.", shown[2].Blocks[0].Text);
+
+        // Shown dialogs are remembered by the save (merged from Shown_dialogs_are_remembered_by_the_save).
+        f.Engine.Book.CopyFrom(ContractBook.FromJson(f.Engine.Book.ToJson()));
+        Assert.Contains("dialog:CONTRACT_ACCEPTED:", f.Engine.Book.Find(offer.Id)!.Config!.Fired);
     }
 
     [Fact]
@@ -157,15 +161,4 @@ CONTRACT_TYPE
         Assert.Empty(shown); // the accept's box has the bad adviser
     }
 
-    [Fact]
-    public void Shown_dialogs_are_remembered_by_the_save()
-    {
-        var shown = new List<ContractDialog>();
-        var f = Rig(Story, shown);
-        f.Engine.RefreshOffers(f.Ut, replace: true);
-        var offer = f.Engine.Offered.First(c => c.TypeName == "Story");
-        f.Engine.Accept(offer.Id, f.Ut, Array.Empty<VesselObservation>());
-        f.Engine.Book.CopyFrom(ContractBook.FromJson(f.Engine.Book.ToJson()));
-        Assert.Contains("dialog:CONTRACT_ACCEPTED:", f.Engine.Book.Find(offer.Id)!.Config!.Fired);
-    }
 }

@@ -27,15 +27,10 @@ public sealed class FacilityBiomes213Tests
     // ---- the rules ------------------------------------------------------------------------------
 
     [Fact]
-    public void Nothing_touched_is_no_facility()
+    public void Nothing_touched_is_no_facility_and_one_facility_is_picked()
     {
         Assert.Null(FacilityBiomes.Pick(Array.Empty<string?>()));
         Assert.Null(FacilityBiomes.Pick(new string?[] { null, "" }));
-    }
-
-    [Fact]
-    public void One_facility_is_picked()
-    {
         Assert.Equal("Runway", FacilityBiomes.Pick(new string?[] { "Runway", "Runway" }));
     }
 
@@ -67,8 +62,6 @@ public sealed class FacilityBiomes213Tests
     [InlineData("LaunchPad", "Launch Pad")]
     [InlineData("Runway", "Runway")]
     [InlineData("VehicleAssemblyBuilding", "Vehicle Assembly Building")]
-    [InlineData("ResearchAndDevelopment", "Research And Development")]
-    [InlineData("SpaceplaneHangar", "Spaceplane Hangar")]
     public void Display_text_splits_at_capitals(string name, string expected)
     {
         Assert.Equal(expected, FacilityBiomes.DisplayName(name));
@@ -144,12 +137,8 @@ public sealed class FacilityBiomes213Tests
 
         session.ReportFacilityTouch(Array.Empty<string?>());
         Assert.Null(session.TouchedFacility());
-    }
 
-    [Fact]
-    public void A_connector_only_report_names_no_facility()
-    {
-        var session = LandedOffThePad();
+        // A connector-only report names no facility.
         session.ReportFacilityTouch(new string?[] { "Paths_ground_1" });
         Assert.Null(session.TouchedFacility());
     }

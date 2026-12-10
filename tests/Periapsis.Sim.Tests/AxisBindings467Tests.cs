@@ -106,7 +106,7 @@ public class AxisBindings467Tests
         if (file is null)
             return 0.0;
         var lastTarget = 0.0;
-        var request = new FlightSessionRequest { InstallRoot = root, ElevationCatalog = Plane355.SharedElevation.Value, CraftPath = file, SpawnOnPad = true, RequestRunway = true };
+        var request = new FlightSessionRequest { InstallRoot = root, Data = Periapsis.Sim.Tests.SharedElevation.Data(root), ElevationCatalog = Plane355.SharedElevation.Value, CraftPath = file, SpawnOnPad = true, RequestRunway = true };
         var s = FlightSessionBootstrap.Create(request).Session;
         var attitude = s.CurrentControls.Attitude;
         s.SetControls(new FlightControls(1.0, attitude));
@@ -155,7 +155,7 @@ public class AxisBindings467Tests
         var file = Directory.EnumerateFiles(root, "Seahawk.craft", SearchOption.AllDirectories).FirstOrDefault();
         if (file is null)
             return;
-        var request = new FlightSessionRequest { InstallRoot = root, ElevationCatalog = Plane355.SharedElevation.Value, CraftPath = file, SpawnOnPad = true, AltitudeMetres = 1000 };
+        var request = new FlightSessionRequest { InstallRoot = root, Data = Periapsis.Sim.Tests.SharedElevation.Data(root), ElevationCatalog = Plane355.SharedElevation.Value, CraftPath = file, SpawnOnPad = true, AltitudeMetres = 1000 };
         var s = FlightSessionBootstrap.Create(request).Session;
         var rotor = s.World.Vessels[0].AssemblyParts!.First(p => s.ServoParts.IsRotor(p.PartName)).PartInstanceId;
         double PitchAt(double translateForward)
@@ -183,7 +183,7 @@ public class AxisBindings467Tests
         var file = Directory.EnumerateFiles(root, "Arrow-E.craft", SearchOption.AllDirectories).FirstOrDefault();
         if (file is null)
             return;
-        var request = new FlightSessionRequest { InstallRoot = root, ElevationCatalog = Plane355.SharedElevation.Value, CraftPath = file, SpawnOnPad = true, AltitudeMetres = 1000 };
+        var request = new FlightSessionRequest { InstallRoot = root, Data = Periapsis.Sim.Tests.SharedElevation.Data(root), ElevationCatalog = Plane355.SharedElevation.Value, CraftPath = file, SpawnOnPad = true, AltitudeMetres = 1000 };
         var s = FlightSessionBootstrap.Create(request).Session;
         s.UnlimitedPropellant = true;
         var rotors = s.World.Vessels[0].AssemblyParts!.Where(p => s.ServoParts.IsRotor(p.PartName)).Select(p => p.PartInstanceId).ToList();

@@ -44,6 +44,9 @@ public class ImpactResolutionTests
 
         Assert.Equal(ImpactVerdict.None, result.Verdict);
         Assert.Empty(result.Destroyed);
+
+        AssertSeparatingVelocityBreaksNothing();
+        AssertEmptySpheresNothingBreaks();
     }
 
     /// <summary>
@@ -100,13 +103,14 @@ public class ImpactResolutionTests
         Assert.Equal(ImpactVerdict.Partial, result.Verdict);
         Assert.Single(result.Destroyed);
         Assert.Equal("engine", result.Destroyed[0].PartInstanceId);
+
+        AssertMixedLayerOneBreaksOneSurvivesCascadeStops();
     }
 
     /// <summary>
     /// Mixed layer: one part breaks, one survives → cascade stops.
     /// </summary>
-    [Fact]
-    public void Mixed_layer_one_breaks_one_survives_cascade_stops()
+    private static void AssertMixedLayerOneBreaksOneSurvivesCascadeStops()
     {
         // Two parts at the same height, different tolerances.
         var spheres = new[]
@@ -188,13 +192,14 @@ public class ImpactResolutionTests
         // −X: the engine breaks (8 > 7), the pod survives (8 < 14), so the cascade stops there.
         Assert.Equal(ImpactVerdict.Partial, result.Verdict);
         Assert.Equal(new[] { "tank", "engine" }, result.Destroyed.Select(d => d.PartInstanceId).ToArray());
+
+        AssertLowestPartAlongTheNormalIsTestedFirst();
     }
 
     /// <summary>
     /// A roof or ground contact starts at the lowest part, even when a higher part is larger.
     /// </summary>
-    [Fact]
-    public void Lowest_part_along_the_normal_is_tested_first()
+    private static void AssertLowestPartAlongTheNormalIsTestedFirst()
     {
         var spheres = new[]
         {
@@ -218,8 +223,7 @@ public class ImpactResolutionTests
     /// <summary>
     /// Separating velocity (moving away from surface) → nothing breaks.
     /// </summary>
-    [Fact]
-    public void Separating_velocity_breaks_nothing()
+    private static void AssertSeparatingVelocityBreaksNothing()
     {
         var spheres = new[]
         {
@@ -242,8 +246,7 @@ public class ImpactResolutionTests
     /// <summary>
     /// Empty sphere list → no verdict.
     /// </summary>
-    [Fact]
-    public void Empty_spheres_nothing_breaks()
+    private static void AssertEmptySpheresNothingBreaks()
     {
         var result = ImpactResolution.Resolve(
             Array.Empty<CollisionSphere>(),

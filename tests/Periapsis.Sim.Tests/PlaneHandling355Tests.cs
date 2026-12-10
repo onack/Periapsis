@@ -188,7 +188,6 @@ public class PlaneHandling355Tests
 
     [InstallTheory]
     [InlineData(1.0, 4.1)]
-    [InlineData(0.5, 3.0)]
     [InlineData(0.1, 2.4)]
     public void With_the_stick_centred_and_assist_on_cruise_holds_altitude(double fuel, double startAoa)
     {

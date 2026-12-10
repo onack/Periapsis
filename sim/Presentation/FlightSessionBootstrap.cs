@@ -35,18 +35,19 @@ public static class FlightSessionBootstrap
     /// <exception cref="StockBodiesLoadException">The stock body catalogue could not be built from the install.</exception>
     public static FlightSessionBootstrapResult Create(FlightSessionRequest request)
     {
-        // DemoFreePlaySession.Create reads the install root from a process-wide environment variable (physics config,
-        // ladders, RCS). Set it only for this call and put the previous value back: left set, it leaks into every later
-        // session in the process, which broke ControlFrame089Tests' "no physics config" fixture in the full suite
-        // (CoastingHoldTests documents the same trap).
-        var previous = Environment.GetEnvironmentVariable(DemoFreePlaySession.InstallRootEnvironmentVariable);
+        // DemoFreePlaySession.Create reads the install root from a setting outside its arguments (physics config,
+        // ladders, RCS). Name it only for this call and put the previous value back: left set, it leaks into every later
+        // session, which broke ControlFrame089Tests' "no physics config" fixture in the full suite (CoastingHoldTests
+        // documents the same trap). Plan 2218: it is named for this call's own thread and tasks, not in the process-wide
+        // environment variable, so a session another thread builds at the same time does not read it.
+        var previous = DemoFreePlaySession.InstallRootForCreate.Value;
         try
         {
             return CreateCore(request);
         }
         finally
         {
-            Environment.SetEnvironmentVariable(DemoFreePlaySession.InstallRootEnvironmentVariable, previous);
+            DemoFreePlaySession.InstallRootForCreate.Value = previous;
         }
     }
 
@@ -70,7 +71,7 @@ public static class FlightSessionBootstrap
         var resume = request.Resume;
 
         // Make the install root visible to the DemoFreePlaySession physics config loader (restored by Create).
-        Environment.SetEnvironmentVariable(DemoFreePlaySession.InstallRootEnvironmentVariable, root);
+        DemoFreePlaySession.InstallRootForCreate.Value = root;
 
         // Plan 420: the install-wide reads (body catalogue, part catalogue, densities, physics, drag cubes, localization, the definitions) come from a BootstrapData: preloaded by the head while
         // the player picked a game, or started now, all at once on threads of their own. With neither (the default, and every unit test) they run one after another here, as before the plan.
@@ -119,7 +120,9 @@ public static class FlightSessionBootstrap
             // over a hole, which is expensive to diagnose from the symptom alone.
             log.Warn("[Periapsis] KSC site flatten NOT registered: no elevation sampler yet (height-map catalogue did not load).");
         }
-        else if (sampler.SiteFlattens.Count > 0)
+        // Plan 2218: under the sampler's lock, because a catalogue is shared (two sessions made at once on one catalogue both saw "no flatten yet", or one
+        // read the ground while the other had registered the first site and not the rest).
+        else lock (sampler) if (sampler.SiteFlattens.Count > 0)
         {
             log.Warn("[Periapsis] KSC site flatten already present (" + sampler.SiteFlattens.Count + ") - not re-registering.");
         }

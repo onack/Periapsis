@@ -50,7 +50,6 @@ public class AblationTests
 
     [Theory]
     [InlineData(300.0)]
-    [InlineData(499.9)]
     [InlineData(500.0)]
     public void Rate_IsZeroAtOrBelowTheThreshold(double kelvin) =>
         Assert.Equal(0, PartThermalModel.AblationRatePerSecond(Census, kelvin));

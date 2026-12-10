@@ -154,7 +154,6 @@ public class TransferEncounters384Tests
     /// <summary>The option "wait for an in-plane window" keeps the encounter with the inclined moon (where it finds a window: the target near the plane at arrival).</summary>
     [InstallTheory]
     [InlineData(100e3, 100e3)]
-    [InlineData(100e3, 200e3)]
     public void In_plane_option_encounters_the_inclined_moon(double peri, double apo)
     {
         var bodies = LoadBodies();

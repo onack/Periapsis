@@ -59,7 +59,7 @@ public sealed class SmokeScreenEffectsTests : IDisposable
             + "PART\n{\n\tpart = mk1pod.v2_100\n\tpos = 0,0,0\n\trot = 0,0,0,1\n\tlink = fuelTank_200\n\tattN = bottom,fuelTank_200_0|0|0\n}\n\n"
             + "PART\n{\n\tpart = fuelTank_200\n\tpos = 0,-1.4,0\n\trot = 0,0,0,1\n\tlink = " + Pod + "_300\n\tattN = top,mk1pod.v2_100_0|0|0\n\tattN = bottom," + Pod + "_300_0|0|0\n}\n\n"
             + "PART\n{\n\tpart = " + Pod + "_300\n\tpos = 0,-3.0,0\n\trot = 0,0,0,1\n\tistg = 0\n\tattN = top,fuelTank_200_0|0|0\n}\n\n");
-        _data ??= BootstrapData.Fresh(root, parallel: false);
+        _data ??= InstallData.Read(root);
         var s = FlightSessionBootstrap.Create(new FlightSessionRequest { InstallRoot = root, CraftPath = craft, Data = _data, SpawnOnPad = true }).Session!;
         s.Step(0.02);
         var world = provider.World!;
@@ -157,7 +157,7 @@ public sealed class SmokeScreenEffectsTests : IDisposable
             + "PART\n{\n\tpart = mk1pod.v2_100\n\tpos = 0,0,0\n\trot = 0,0,0,1\n\tlink = fuelTank_200\n\tattN = bottom,fuelTank_200_0|0|0\n}\n\n"
             + "PART\n{\n\tpart = fuelTank_200\n\tpos = 0,-1.9,0\n\trot = 0,0,0,1\n\tlink = B9_Engine_VS1_300\n\tattN = top,mk1pod.v2_100_0|0|0\n\tattN = bottom,B9_Engine_VS1_300_0|0|0\n}\n\n"
             + "PART\n{\n\tpart = B9_Engine_VS1_300\n\tpos = 0,-4.2,0\n\trot = 0,0,0,1\n\tistg = 0\n\tattN = top,fuelTank_200_0|0|0\n}\n\n");
-        _data ??= BootstrapData.Fresh(root, parallel: false);
+        _data ??= InstallData.Read(root);
         var s = FlightSessionBootstrap.Create(new FlightSessionRequest { InstallRoot = root, CraftPath = craft, Data = _data, SpawnOnPad = true }).Session!;
         s.Step(0.02);
         var world = provider.World!;

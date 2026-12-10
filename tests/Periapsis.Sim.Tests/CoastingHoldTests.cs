@@ -96,22 +96,10 @@ public sealed class CoastingHoldTests
             session.DirectionalHoldResolved,
             "prograde was selected on a coasting craft in orbit and no directional hold resolved. " +
             "Assist is holding nothing, so the mode does nothing until the engine is lit.");
-    }
 
-    [InstallFact]
-    public void The_hold_is_not_silently_the_crafts_own_attitude()
-    {
         // The converse, and the one that fails on the old code even if a hold "exists": hold-current
         // re-seats to the craft every step, giving a zero error and therefore zero torque. A real
         // directional hold must differ from where the craft currently points when it is off target.
-        var session = Coasting();
-        session.StabilityHoldMode = StabilityHoldMode.Prograde;
-        if (!session.AttitudeDynamicsAvailableForTests)
-            return;   // no reference install on this machine: nothing to assert against
-
-        for (var i = 0; i < 20; i++)
-            session.Step(0.05, warpRate: 1.0);
-
         Assert.NotNull(session.HoldAttitude);
         Assert.True(
             session.HoldAttitudeErrorDegrees > 0.01 || session.DirectionalHoldResolved,

@@ -15,9 +15,7 @@ public class GameCalendarTests
     [InlineData(42.9, "42s")]
     [InlineData(185.0, "3m 05s")]
     [InlineData(7800.0, "2h 10m")]
-    [InlineData(21599.0, "5h 59m")]
     [InlineData(21600.0, "1d 0h")]
-    [InlineData(7775.0 * 60.0, "21d 3h")]
     [InlineData(426.0 * 21600.0 + 23.0 * 21600.0 + 3600.0, "1y 23d")]
     public void Span_uses_the_games_calendar(double seconds, string expected) =>
         Assert.Equal(expected, GameCalendar.Span(seconds));

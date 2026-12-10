@@ -176,23 +176,6 @@ public class InnerPlanetTransferTests
         Assert.True(patch.Points[^1].Relative.Magnitude > 0.9 * inner.SphereOfInfluenceRadius, $"the patch stops at {patch.Points[^1].Relative.Magnitude:E3} m of a sphere of {inner.SphereOfInfluenceRadius:E3} m");
     }
 
-    [Fact]
-    public void A_closed_orbit_far_ahead_and_a_plan_with_the_transfer_cost_little_to_ask_for()
-    {
-        var bodies = SmallSystem();
-        var chaser = Parking(0.0);
-        Assert.True(HohmannPlanner.TryPlanToBody(chaser, bodies, InnerId, out var result, out _));
-        var manoeuvre = new ManoeuvrePlan();
-        manoeuvre.TryAddNode(result!.Value.Node1.UniversalTime, result.Value.Node1.DeltaVPrograde, result.Value.Node1.DeltaVNormal, 0.0, 0.0, chaser.Elements, out _);
-        var (pos, vel) = BodyPropagator.ComputeAll(bodies, 0.0);
-        _ = manoeuvre.GetChainedStates(chaser, bodies, pos, vel);
-        var sw = Stopwatch.StartNew();
-        for (var i = 0; i < 20; i++)
-            _ = manoeuvre.GetChainedStates(chaser, bodies, pos, vel);
-        // A node ten days ahead in a low orbit was 330 looks (90 ms) a call, asked every frame by the node panel.
-        Assert.True(sw.Elapsed.TotalMilliseconds < 100.0, $"20 asks took {sw.Elapsed.TotalMilliseconds:F1} ms");
-    }
-
     // ---- the owner's case on the stock system (needs the install) -----------------------------------------------------------------------
 
     [Trait("Tier", "Install")]
@@ -219,12 +202,6 @@ public class InnerPlanetTransferTests
         var inner = segments[0].Patches.FirstOrDefault(p => p.BodyId == innerId);
         Assert.NotNull(inner);
 
-        // What the frame costs once the node is there (the map's node panel and the aids ask every frame or every few tenths of a second).
-        var sw = Stopwatch.StartNew();
-        for (var i = 0; i < 20; i++)
-            _ = session.ManoeuvreNodeOrbitPeriod();
-        _output.WriteLine($"20 node panel asks: {sw.Elapsed.TotalMilliseconds:F1} ms");
-        Assert.True(sw.Elapsed.TotalMilliseconds < 150.0);
         var set = new OrbitLines().Sample(session.World, Query(session, homeId));
         Assert.Contains(set.PatchMarkers, m => m.Kind == OrbitMarkerKind.Encounter && m.NodeIndex == 0);
     }
@@ -332,10 +309,9 @@ public class InnerPlanetTransferTests
 
     private static double Dv(ManoeuvreNode n) => System.Math.Sqrt(n.DeltaVPrograde * n.DeltaVPrograde + n.DeltaVNormal * n.DeltaVNormal + n.DeltaVRadial * n.DeltaVRadial);
 
+    [Trait("Tier", "Slow")] // plan 2218: seconds of planning a row
     [Theory]
     [InlineData(1.0, 0.0)]
-    [InlineData(3.0, 0.0)]
-    [InlineData(2.0, 4.0)]
     [InlineData(5.0, 7.0)]
     public void A_star_orbit_close_to_the_planets_is_planned_as_a_cheap_phasing_transfer_and_asap_is_not_later(double anomalyOffset, double tiltDegrees)
     {

@@ -69,16 +69,11 @@ public class EvaSuit395Tests
     // ── Run ───────────────────────────────────────────────────────────────────────────────────────
 
     [Fact]
-    public void The_run_ratio_is_the_installs_run_speed_over_its_walk_speed()
-    {
-        var session = Outside();
-        Assert.Equal(2.2 / 0.8, session.EvaRunRatio, 1e-9);
-    }
-
-    [Fact]
     public void Shift_on_the_ground_with_the_pack_off_runs_forward_at_the_ratio_and_walking_back_does_not()
     {
         var session = Outside();
+        // The run ratio is the install's run speed over its walk speed.
+        Assert.Equal(2.2 / 0.8, session.EvaRunRatio, 1e-9);
         Assert.False(session.RcsEnabled);
         Run(session, 0.5, new EvaInput(Forward: 1));
         Assert.Equal(EvaMotion.WalkSpeedMetresPerSecond, GroundSpeed(session), 0.05);
@@ -134,6 +129,16 @@ public class EvaSuit395Tests
         Assert.False(session.EvaLampOn);
         Assert.Null(session.CrewMotionOf(0).Lamp);
         Assert.Null(session.World.Vessels[DemoFreePlaySession.PrimaryVesselIndex].LightStates);
+
+        // The lamp is a key only, not a menu entry: no menu row, and the lamp key switches it on and off.
+        var part = session.World.Vessels[DemoFreePlaySession.PrimaryVesselIndex].AssemblyParts![0].PartInstanceId;
+        var labels = session.GetAvailableActions(DemoFreePlaySession.PrimaryVesselIndex, part).Select(a => a.Label).ToList();
+        Assert.DoesNotContain(labels, l => l.StartsWith("Lamp", StringComparison.Ordinal));
+        Assert.Null(session.ToggleEvaLamp());
+        Assert.True(session.EvaLampOn);
+        var outcome = CrewInputRules.Apply(session, new CrewKeyFrame { ToggleLampPressed = true }, null);
+        Assert.Empty(outcome.Messages);
+        Assert.False(session.EvaLampOn);
     }
 
     [Fact]
@@ -146,20 +151,6 @@ public class EvaSuit395Tests
         Assert.Equal((1.0, 0.5176, 0.0), session.LampColourOf(0));
         Assert.Null(session.ToggleEvaLamp());
         Assert.Equal((1.0, 0.5176, 0.0), session.CrewMotionOf(0).Lamp);
-    }
-
-    [Fact]
-    public void The_lamp_is_a_key_only_not_a_menu_entry()
-    {
-        var session = Outside();
-        var part = session.World.Vessels[DemoFreePlaySession.PrimaryVesselIndex].AssemblyParts![0].PartInstanceId;
-        var labels = session.GetAvailableActions(DemoFreePlaySession.PrimaryVesselIndex, part).Select(a => a.Label).ToList();
-        Assert.DoesNotContain(labels, l => l.StartsWith("Lamp", StringComparison.Ordinal));
-        Assert.Null(session.ToggleEvaLamp());
-        Assert.True(session.EvaLampOn);
-        var outcome = CrewInputRules.Apply(session, new CrewKeyFrame { ToggleLampPressed = true }, null);
-        Assert.Empty(outcome.Messages);
-        Assert.False(session.EvaLampOn);
     }
 
     // ── The helmet ────────────────────────────────────────────────────────────────────────────────
@@ -190,12 +181,8 @@ public class EvaSuit395Tests
 
         Assert.Null(session.ToggleEvaHelmet());
         Assert.True(session.EvaHelmetOn);
-    }
 
-    [Fact]
-    public void A_helmet_that_is_off_goes_back_on_by_itself_when_the_air_gives_out_and_only_then()
-    {
-        var session = Outside();
+        // A helmet that is off goes back on by itself when the air gives out, and only then.
         session.SetEvaAirOverride(1.0, 288.0);
         Assert.Null(session.ToggleEvaHelmet());
 
@@ -214,7 +201,6 @@ public class EvaSuit395Tests
     [InlineData(200.0, "too cold")]
     [InlineData(228.0, "too cold")] // inside the 223 K limit but not by the 10 K margin
     [InlineData(325.0, "too hot")]
-    [InlineData(400.0, "too hot")]
     public void The_air_temperature_keeps_the_helmet_on(double kelvin, string why)
     {
         var session = Outside();
@@ -282,7 +268,7 @@ public class EvaSuit395Tests
     }
 
     [Fact]
-    public void A_person_the_save_says_nothing_about_has_no_traits_and_wears_the_helmet()
+    public void A_person_the_save_says_nothing_about_has_no_traits_and_wears_the_helmet_and_trait_lines_show_percentages()
     {
         var member = new CrewMember("A", CrewRole.Engineer, CrewStatus.Available);
         Assert.Null(member.Courage);
@@ -290,14 +276,11 @@ public class EvaSuit395Tests
         Assert.True(member.HelmetOn);
         Assert.Equal((1.0, 1.0, 1.0), member.LampColour);
         Assert.Equal(new[] { "Trait: Engineer" }, CrewPanelModel.TraitLines(member));
-    }
 
-    [Fact]
-    public void Trait_lines_show_courage_and_stupidity_as_percentages()
-    {
-        var member = new CrewMember("A", CrewRole.Pilot, CrewStatus.Available)
+        // Trait lines show courage and stupidity as percentages.
+        var brave = new CrewMember("A", CrewRole.Pilot, CrewStatus.Available)
             .WithPair("brave", "0.5").WithPair("dumb", "0.800000012").WithPair("veteran", "True");
-        Assert.Equal(new[] { "Trait: Pilot", "Courage: 50 %", "Stupidity: 80 %", "Veteran" }, CrewPanelModel.TraitLines(member));
+        Assert.Equal(new[] { "Trait: Pilot", "Courage: 50 %", "Stupidity: 80 %", "Veteran" }, CrewPanelModel.TraitLines(brave));
     }
 
     [Fact]

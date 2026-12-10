@@ -57,37 +57,28 @@ public class IonEngine082Tests
 
         // The thruster constructor is what used to throw "Mass fraction must be positive".
         _ = new SimpleThruster(mix, 4200, FullMassFlowKgPerSec);
-    }
 
-    [Fact]
-    public void EcPerKg_OfTheIonEngine_Is180()
-    {
+        // The EC per kg of the ion engine is 180 (1.8 / (0.1 * 0.1)).
         Assert.True(System.Math.Abs(DemoEngineModule.ElectricChargePerKg(IonPropellants, Densities) - 180.0) < Eps);
+
+        // Without densities the fallback never picks electric charge.
+        var fallback = DemoEngineModule.BuildPropellantMix(IonPropellants, null);
+        Assert.Equal("XenonGas", Assert.Single(fallback).Name);
     }
 
     [Fact]
-    public void EcPerKg_IsZero_ForChemicalEngines_AndWithoutDensities()
-    {
-        var chem = new[] { new PropellantEntry("LiquidFuel", 0.9), new PropellantEntry("Oxidizer", 1.1) };
-        Assert.True(DemoEngineModule.ElectricChargePerKg(chem, Densities) < Eps);
-        Assert.True(DemoEngineModule.ElectricChargePerKg(IonPropellants, null) < Eps);
-    }
-
-    [Fact]
-    public void ChemicalMix_IsUnchanged()
+    public void ChemicalMix_IsUnchanged_and_has_no_EC_per_kg()
     {
         var mix = DemoEngineModule.BuildPropellantMix(
             new[] { new PropellantEntry("LiquidFuel", 0.9), new PropellantEntry("Oxidizer", 1.1) }, Densities);
         Assert.Equal(2, mix.Count);
         Assert.True(System.Math.Abs(mix[0].MassFraction - 0.45) < Eps);
         Assert.True(System.Math.Abs(mix[1].MassFraction - 0.55) < Eps);
-    }
 
-    [Fact]
-    public void WithoutDensities_TheFallbackNeverPicksElectricCharge()
-    {
-        var mix = DemoEngineModule.BuildPropellantMix(IonPropellants, null);
-        Assert.Equal("XenonGas", Assert.Single(mix).Name);
+        // EC per kg is zero for chemical engines, and without densities.
+        var chem = new[] { new PropellantEntry("LiquidFuel", 0.9), new PropellantEntry("Oxidizer", 1.1) };
+        Assert.True(DemoEngineModule.ElectricChargePerKg(chem, Densities) < Eps);
+        Assert.True(DemoEngineModule.ElectricChargePerKg(IonPropellants, null) < Eps);
     }
 
     private const string PartsText = """
@@ -266,11 +257,8 @@ public class IonEngine082Tests
     {
         Assert.True(System.Math.Abs(Draw(new Dictionary<string, double> { ["ion_1"] = 1.0 }) - 8.74) < 0.01);
         Assert.True(System.Math.Abs(Draw(new Dictionary<string, double> { ["ion_1"] = 0.5 }) - 4.37) < 0.01);
-    }
 
-    [Fact]
-    public void StepPool_DrawsNothing_WhenNotBurningOrClampHeld()
-    {
+        // Nothing is drawn when not burning, or when clamp-held.
         Assert.True(Draw(null) < Eps);
         Assert.True(Draw(new Dictionary<string, double>()) < Eps);
         Assert.True(Draw(new Dictionary<string, double> { ["other"] = 1.0 }) < Eps);
@@ -279,8 +267,7 @@ public class IonEngine082Tests
 
     // ── Block C: no charge, no thrust ─────────────────────────────────────────
 
-    [Fact]
-    public void GroupNeedingEc_IsNotLive_WhenThePoolIsEmpty()
+    private static void AssertGroupNeedingEcIsNotLiveWhenThePoolIsEmpty()
     {
         ResourceInventory Inv(double ec) => new(1.0, new[]
         {
@@ -322,6 +309,8 @@ public class IonEngine082Tests
         Assert.Equal(0.1748, stepCost, 3);
         Assert.False(ActiveEngines.IsGroupLive(ion, Inv(0.03)));
         Assert.True(ActiveEngines.IsGroupLive(ion, Inv(0.18)));
+
+        AssertGroupNeedingEcIsNotLiveWhenThePoolIsEmpty();
     }
 
     private const string CraftText = """

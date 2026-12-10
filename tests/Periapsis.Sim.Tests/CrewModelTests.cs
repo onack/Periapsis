@@ -19,20 +19,14 @@ public class CrewModelTests
     #region CrewNames Tests
 
     [Fact]
-    public void CrewNames_deterministic_for_seed()
+    public void CrewNames_are_deterministic_for_a_seed_and_generate_distinct_names()
     {
         var names1 = CrewNames.Generate(seed: 42, count: 5);
         var names2 = CrewNames.Generate(seed: 42, count: 5);
-
         Assert.Equal(names1, names2);
-    }
 
-    [Fact]
-    public void CrewNames_generates_distinct_names()
-    {
         var count = 100;
         var names = CrewNames.Generate(seed: 71, count);
-
         Assert.Equal(count, names.Count);
         Assert.Equal(count, names.Distinct().Count());
     }
@@ -159,18 +153,12 @@ public class CrewModelTests
         var written = CrewRosterConfig.Write(roster);
         var state = written.Nodes.Single().GetValues("state").FirstOrDefault();
         Assert.Equal("Dead", state);
-    }
 
-    [Fact]
-    public void CrewRosterConfig_Eva_writes_as_Assigned()
-    {
-        var roster = new CrewRoster();
-        roster.Add(new CrewMember("EvaCrew", CrewRole.Pilot, CrewStatus.Eva));
-
-        var node = CrewRosterConfig.Write(roster);
-        var state = node.Nodes.Single().GetValues("state").FirstOrDefault();
-
-        Assert.Equal("Assigned", state);
+        // An EVA crew member is written as Assigned.
+        var eva = new CrewRoster();
+        eva.Add(new CrewMember("EvaCrew", CrewRole.Pilot, CrewStatus.Eva));
+        var evaState = CrewRosterConfig.Write(eva).Nodes.Single().GetValues("state").FirstOrDefault();
+        Assert.Equal("Assigned", evaState);
     }
 
     [Fact]
@@ -187,31 +175,6 @@ public class CrewModelTests
                 new ConfigPair("state", "Available"),
                 new ConfigPair("brave", "0.5"),
                 new ConfigPair("idx", "3"),
-            }),
-        });
-
-        var roster = CrewRosterConfig.Read(node);
-        var written = CrewRosterConfig.Write(roster);
-
-        // Check that extra pairs are preserved (brave, idx)
-        var member = roster.Members[0];
-        Assert.NotNull(member.Preserved);
-        Assert.Contains(member.Preserved!, p => p is ConfigPair pair && pair.Key == "brave" && pair.Value == "0.5");
-        Assert.Contains(member.Preserved!, p => p is ConfigPair pair && pair.Key == "idx" && pair.Value == "3");
-    }
-
-    [Fact]
-    public void CrewRosterConfig_preserves_child_nodes_verbatim()
-    {
-        var node = new ConfigNode(CrewRosterConfig.RosterNode, new List<ConfigElement>
-        {
-            new ConfigNode(CrewRosterConfig.EntryNode, new List<ConfigElement>
-            {
-                new ConfigPair("name", "TestCrew"),
-                new ConfigPair("gender", "Male"),
-                new ConfigPair("type", "Crew"),
-                new ConfigPair("trait", "Pilot"),
-                new ConfigPair("state", "Available"),
                 new ConfigNode("CAREER_LOG", new List<ConfigElement>
                 {
                     new ConfigPair("flight", "0"),
@@ -222,8 +185,11 @@ public class CrewModelTests
         var roster = CrewRosterConfig.Read(node);
         var written = CrewRosterConfig.Write(roster);
 
+        // Extra pairs (brave, idx) and child nodes (CAREER_LOG) are preserved verbatim.
         var member = roster.Members[0];
         Assert.NotNull(member.Preserved);
+        Assert.Contains(member.Preserved!, p => p is ConfigPair pair && pair.Key == "brave" && pair.Value == "0.5");
+        Assert.Contains(member.Preserved!, p => p is ConfigPair pair && pair.Key == "idx" && pair.Value == "3");
         Assert.Contains(member.Preserved!, p => p is ConfigNode n && n.Name == "CAREER_LOG");
     }
 
@@ -315,60 +281,46 @@ public class CrewModelTests
     }
 
     [Fact]
-    public void CrewAssignment_DefaultFill_omits_zero_capacity_parts()
+    public void CrewAssignment_DefaultFill_omits_zero_capacity_and_unseated_parts_and_an_empty_roster_fills_nothing()
     {
-        var roster = new CrewRoster();
-        roster.Add(new CrewMember("Alice", CrewRole.Pilot, CrewStatus.Available));
-
-        var parts = new List<SeatPart>
         {
-            new("zero_cap", 0, IsRoot: false),
-            new("root", 1, IsRoot: true),
-        };
-
-        var occupancy = CrewAssignment.DefaultFill(parts, roster);
-
-        Assert.Single(occupancy);
-        Assert.False(occupancy.ContainsKey("zero_cap"));
-        Assert.Contains("root", occupancy.Keys);
+            var roster = new CrewRoster();
+            roster.Add(new CrewMember("Alice", CrewRole.Pilot, CrewStatus.Available));
+            var parts = new List<SeatPart>
+            {
+                new("zero_cap", 0, IsRoot: false),
+                new("root", 1, IsRoot: true),
+            };
+            var occupancy = CrewAssignment.DefaultFill(parts, roster);
+            Assert.Single(occupancy);
+            Assert.False(occupancy.ContainsKey("zero_cap"));
+            Assert.Contains("root", occupancy.Keys);
+        }
+        {
+            var roster = new CrewRoster();
+            roster.Add(new CrewMember("Alice", CrewRole.Pilot, CrewStatus.Available));
+            var parts = new List<SeatPart>
+            {
+                new("root", 1, IsRoot: true),
+                new("module1", 5, IsRoot: false),
+            };
+            var occupancy = CrewAssignment.DefaultFill(parts, roster);
+            Assert.Single(occupancy);
+            Assert.Contains("root", occupancy.Keys);
+            Assert.False(occupancy.ContainsKey("module1"));
+        }
+        {
+            var parts = new List<SeatPart>
+            {
+                new("root", 2, IsRoot: true),
+                new("module1", 3, IsRoot: false),
+            };
+            Assert.Empty(CrewAssignment.DefaultFill(parts, new CrewRoster()));
+        }
     }
 
     [Fact]
-    public void CrewAssignment_DefaultFill_omits_unseated_parts()
-    {
-        var roster = new CrewRoster();
-        roster.Add(new CrewMember("Alice", CrewRole.Pilot, CrewStatus.Available));
-
-        var parts = new List<SeatPart>
-        {
-            new("root", 1, IsRoot: true),
-            new("module1", 5, IsRoot: false),
-        };
-
-        var occupancy = CrewAssignment.DefaultFill(parts, roster);
-
-        Assert.Single(occupancy);
-        Assert.Contains("root", occupancy.Keys);
-        Assert.False(occupancy.ContainsKey("module1"));
-    }
-
-    [Fact]
-    public void CrewAssignment_DefaultFill_empty_roster_returns_empty()
-    {
-        var roster = new CrewRoster();
-        var parts = new List<SeatPart>
-        {
-            new("root", 2, IsRoot: true),
-            new("module1", 3, IsRoot: false),
-        };
-
-        var occupancy = CrewAssignment.DefaultFill(parts, roster);
-
-        Assert.Empty(occupancy);
-    }
-
-    [Fact]
-    public void CrewAssignment_DefaultFill_sum_of_seated_within_limits()
+    public void CrewAssignment_DefaultFill_keeps_seated_within_capacity_and_assignable_limits_with_no_duplicates()
     {
         var roster = new CrewRoster();
         for (var i = 0; i < 5; i++)
@@ -376,86 +328,60 @@ public class CrewModelTests
             roster.Add(new CrewMember($"Member{i}", CrewRole.Pilot, CrewStatus.Available));
         }
 
-        var parts = new List<SeatPart>
         {
-            new("root", 2, IsRoot: true),
-            new("module1", 3, IsRoot: false),
-        };
-
-        var occupancy = CrewAssignment.DefaultFill(parts, roster);
-
-        var seatedCount = occupancy.Values.Sum(names => names.Count);
-        var totalCapacity = parts.Sum(p => p.Capacity);
-        var assignableCount = roster.Assignable.Count();
-
-        Assert.True(seatedCount <= totalCapacity);
-        Assert.True(seatedCount <= assignableCount);
-    }
-
-    [Fact]
-    public void CrewAssignment_DefaultFill_no_duplicates()
-    {
-        var roster = new CrewRoster();
-        for (var i = 0; i < 5; i++)
-        {
-            roster.Add(new CrewMember($"Member{i}", CrewRole.Pilot, CrewStatus.Available));
+            var parts = new List<SeatPart>
+            {
+                new("root", 2, IsRoot: true),
+                new("module1", 3, IsRoot: false),
+            };
+            var occupancy = CrewAssignment.DefaultFill(parts, roster);
+            var seatedCount = occupancy.Values.Sum(names => names.Count);
+            Assert.True(seatedCount <= parts.Sum(p => p.Capacity));
+            Assert.True(seatedCount <= roster.Assignable.Count());
         }
-
-        var parts = new List<SeatPart>
         {
-            new("root", 3, IsRoot: true),
-            new("module1", 3, IsRoot: false),
-        };
-
-        var occupancy = CrewAssignment.DefaultFill(parts, roster);
-
-        var allNames = occupancy.Values.SelectMany(names => names).ToList();
-        Assert.Equal(allNames.Count, allNames.Distinct().Count());
+            var parts = new List<SeatPart>
+            {
+                new("root", 3, IsRoot: true),
+                new("module1", 3, IsRoot: false),
+            };
+            var occupancy = CrewAssignment.DefaultFill(parts, roster);
+            var allNames = occupancy.Values.SelectMany(names => names).ToList();
+            Assert.Equal(allNames.Count, allNames.Distinct().Count());
+        }
     }
 
     [Fact]
-    public void CrewAssignment_ApplyManifest_drops_unknown_names()
+    public void CrewAssignment_ApplyManifest_drops_unknown_and_unavailable_names()
     {
-        var roster = new CrewRoster();
-        roster.Add(new CrewMember("Alice", CrewRole.Pilot, CrewStatus.Available));
-
         var parts = new List<SeatPart>
         {
             new("root", 2, IsRoot: true),
         };
 
-        var manifest = new Dictionary<string, IReadOnlyList<string>>
         {
-            { "root", new[] { "Alice", "Unknown" } },
-        };
-
-        var occupancy = CrewAssignment.ApplyManifest(parts, roster, manifest);
-
-        Assert.Single(occupancy["root"]);
-        Assert.Equal("Alice", occupancy["root"][0]);
-    }
-
-    [Fact]
-    public void CrewAssignment_ApplyManifest_drops_unavailable_names()
-    {
-        var roster = new CrewRoster();
-        roster.Add(new CrewMember("Alice", CrewRole.Pilot, CrewStatus.Available));
-        roster.Add(new CrewMember("Bob", CrewRole.Engineer, CrewStatus.Assigned)); // Not available
-
-        var parts = new List<SeatPart>
+            var roster = new CrewRoster();
+            roster.Add(new CrewMember("Alice", CrewRole.Pilot, CrewStatus.Available));
+            var manifest = new Dictionary<string, IReadOnlyList<string>>
+            {
+                { "root", new[] { "Alice", "Unknown" } },
+            };
+            var occupancy = CrewAssignment.ApplyManifest(parts, roster, manifest);
+            Assert.Single(occupancy["root"]);
+            Assert.Equal("Alice", occupancy["root"][0]);
+        }
         {
-            new("root", 2, IsRoot: true),
-        };
-
-        var manifest = new Dictionary<string, IReadOnlyList<string>>
-        {
-            { "root", new[] { "Alice", "Bob" } },
-        };
-
-        var occupancy = CrewAssignment.ApplyManifest(parts, roster, manifest);
-
-        Assert.Single(occupancy["root"]);
-        Assert.Equal("Alice", occupancy["root"][0]);
+            var roster = new CrewRoster();
+            roster.Add(new CrewMember("Alice", CrewRole.Pilot, CrewStatus.Available));
+            roster.Add(new CrewMember("Bob", CrewRole.Engineer, CrewStatus.Assigned)); // Not available
+            var manifest = new Dictionary<string, IReadOnlyList<string>>
+            {
+                { "root", new[] { "Alice", "Bob" } },
+            };
+            var occupancy = CrewAssignment.ApplyManifest(parts, roster, manifest);
+            Assert.Single(occupancy["root"]);
+            Assert.Equal("Alice", occupancy["root"][0]);
+        }
     }
 
     [Fact]

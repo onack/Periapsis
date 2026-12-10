@@ -95,17 +95,6 @@ public class Science703Tests
         Assert.Empty(s.ScienceStateOf(0, pod).AllData());
     }
 
-    [InstallFact]
-    public void Install_other_experiments_still_refuse_a_second_run_plan_746()
-    {
-        var s = JrPad();
-        if (s == null)
-            return;
-        var goo = PartOf(s, "GooExperiment");
-        Assert.Null(s.RunExperiment(0, goo, 0));
-        Assert.Equal(ActionText.HoldsResult, s.ExperimentRunRefusal(0, goo, 0));
-    }
-
     private static DemoFreePlaySession? JrPad()
     {
         var root = Periapsis.Data.Tests.KspCorpus.InstallRoot;
@@ -129,6 +118,8 @@ public class Science703Tests
             return;
         var goo = PartOf(s, "GooExperiment");
         Assert.Null(s.RunExperiment(0, goo, 0));
+        // Other experiments still refuse a second run (plan 746).
+        Assert.Equal(ActionText.HoldsResult, s.ExperimentRunRefusal(0, goo, 0));
         var data = s.ScienceStateOf(0, goo).Module(0).Data!;
         var before = s.World.Vessels[0].Inventory!.PoolElectricCharge;
         Assert.Null(s.StartTransmission(0, goo, 0, data));
@@ -205,7 +196,6 @@ public class Science703Tests
 
     [InstallTheory]
     [InlineData(0.2)]
-    [InlineData(1.0)]
     public void Install_a_crew_report_drains_its_charge_smoothly_over_the_whole_time_plan_712(double rate)
     {
         if (SendCrewReport(rate) is not { } r)

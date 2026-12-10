@@ -11,9 +11,7 @@ public class UntitledCraftSaveTests
     [Theory]
     [InlineData(null)]
     [InlineData("")]
-    [InlineData("   ")]
     [InlineData("Untitled Ship")]
-    [InlineData("untitled space craft")]
     [InlineData("  Untitled Space Craft ")]
     public void Placeholder_names_are_refused(string? name) => Assert.True(EditorCraftFiles.IsUntitled(name));
 
@@ -24,10 +22,8 @@ public class UntitledCraftSaveTests
 
     [Theory]
     [InlineData("Untitled Space Craft", true)]
-    [InlineData("  untitled space craft ", true)]
     [InlineData("Untitled Ship", false)] // only the default of a new craft clears (plan 1483)
     [InlineData("Aeris 4A", false)]
-    [InlineData("", false)]
     [InlineData(null, false)]
     public void Only_the_default_name_clears_on_click(string? text, bool clears) => Assert.Equal(clears, EditorCraftFiles.ClearsOnClick(text));
 

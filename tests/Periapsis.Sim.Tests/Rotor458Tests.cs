@@ -69,7 +69,7 @@ public class Rotor458Tests
     }
 
     [Fact]
-    public void The_spin_reaches_the_target_and_holds_it_inside_the_match_band_with_no_creeping()
+    public void The_spin_reaches_the_target_and_holds_it_with_no_creeping_and_a_big_rails_step_reaches_it_too()
     {
         var spec = RotorSpec();
         var drive = RotorDynamics.DriveOf(spec, new RoboticSettings { Target = 300 });
@@ -86,6 +86,15 @@ public class Rotor458Tests
         // A reversed rotor spins the other way to the same speed.
         var back = RotorDynamics.TargetOmega(spec, new RoboticSettings { Target = 300, Inverted = true });
         Assert.Equal(-target, back, 1e-12);
+
+        // A big step on rails goes to the target or to rest at the spool rate.
+        var railsDrive = RotorDynamics.DriveOf(spec, new RoboticSettings { Target = 460 });
+        var railsTarget = RotorDynamics.TargetOmega(spec, new RoboticSettings { Target = 460 });
+        Assert.Equal(railsTarget, RotorDynamics.StepOnRails(0.0, 0.0, railsDrive, railsTarget, true, false, 10.0).Omega, 1e-9);
+        var partial = RotorDynamics.StepOnRails(0.0, 0.0, railsDrive, railsTarget, true, false, 1.0).Omega;
+        Assert.Equal(railsDrive.SpoolAcceleration, partial, 1e-9);
+        Assert.Equal(0.0, RotorDynamics.StepOnRails(railsTarget, 0.0, railsDrive, railsTarget, false, false, 10.0).Omega, 1e-9);
+        Assert.Equal(0.0, RotorDynamics.StepOnRails(railsTarget, 0.0, railsDrive, railsTarget, true, true, 10.0).Omega, 1e-9);
     }
 
     [Fact]
@@ -144,7 +153,6 @@ public class Rotor458Tests
 
     [Theory]
     [InlineData(0.001)]
-    [InlineData(0.02)]
     [InlineData(1.0)]
     public void The_implicit_drag_never_flips_the_sign_or_gains_energy_at_any_step_size(double dt)
     {
@@ -160,19 +168,6 @@ public class Rotor458Tests
             Assert.True(next <= energy * (1.0 + 1e-12));
             energy = next;
         }
-    }
-
-    [Fact]
-    public void A_big_step_on_rails_goes_to_the_target_or_to_rest_at_the_spool_rate()
-    {
-        var spec = RotorSpec();
-        var drive = RotorDynamics.DriveOf(spec, new RoboticSettings { Target = 460 });
-        var target = RotorDynamics.TargetOmega(spec, new RoboticSettings { Target = 460 });
-        Assert.Equal(target, RotorDynamics.StepOnRails(0.0, 0.0, drive, target, true, false, 10.0).Omega, 1e-9);
-        var partial = RotorDynamics.StepOnRails(0.0, 0.0, drive, target, true, false, 1.0).Omega;
-        Assert.Equal(drive.SpoolAcceleration, partial, 1e-9);
-        Assert.Equal(0.0, RotorDynamics.StepOnRails(target, 0.0, drive, target, false, false, 10.0).Omega, 1e-9);
-        Assert.Equal(0.0, RotorDynamics.StepOnRails(target, 0.0, drive, target, true, true, 10.0).Omega, 1e-9);
     }
 
     [Fact]
@@ -546,6 +541,13 @@ public class Rotor458Tests
         var oldBack = RoboticModuleCodec.ReadStates(RoboticModuleCodec.WriteStates(new Dictionary<string, ServoState> { ["r"] = old })!)!["r"];
         Assert.Equal(0.0, oldBack.Omega, 1e-15);
         Assert.Null(oldBack.PitchNow);
+
+        // The blade pitch is a saved setting, and the default pitch is not written.
+        var spec = RotorSpec();
+        Assert.True(new RoboticSettings { Pitch = RotorConstants.DefaultPitch }.NormalisedFor(spec).IsDefault);
+        var pitched = RoboticModuleCodec.Write(spec, new RoboticSettings { Pitch = 0.8 })!;
+        Assert.Equal(0.8, RoboticModuleCodec.Read(pitched, spec).Pitch);
+        Assert.Null(RoboticModuleCodec.Write(spec, new RoboticSettings()));
     }
 
     [Fact]

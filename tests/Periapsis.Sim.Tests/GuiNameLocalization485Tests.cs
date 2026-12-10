@@ -11,7 +11,7 @@ namespace Periapsis.Sim.Tests;
 /// Plan 485: a label read straight from a part config (<c>startEventGUIName</c>, <c>endEventGUIName</c>, <c>actionGUIName</c>) is a localization key in the install
 /// (<c>#autoLOC_502050</c>); it is resolved through the install's dictionary where it is read, and no raw key reaches the interface.
 /// </summary>
-[Collection("Ambient localization")]
+[Collection(SerialCollection.Name)] // sets the ambient localization
 public class GuiNameLocalization485Tests
 {
     private static PartDefinition Part(params (string Key, string Value)[] names)

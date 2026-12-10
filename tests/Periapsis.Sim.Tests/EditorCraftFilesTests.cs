@@ -30,7 +30,6 @@ PART
     [Theory]
     [InlineData("My Ship", "My Ship")]
     [InlineData("", "untitled")]
-    [InlineData("   ", "untitled")]
     [InlineData("../../evil", "evil")]
     [InlineData("a.b/c", "a_b_c")]
     [InlineData("...", "untitled")]

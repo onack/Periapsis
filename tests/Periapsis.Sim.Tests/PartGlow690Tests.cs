@@ -35,18 +35,14 @@ public class PartGlow690Tests
     }
 
     [Fact]
-    public void Lag_warms_up_faster_and_cools_down_slower_than_the_configs_own_time_constant()
+    public void Lag_warms_up_faster_and_cools_down_slower_and_the_own_clip_is_dark_at_rest_and_brightens_to_white_yellow()
     {
         // The stock 0.001 is 16.67 s: 2.5 s up, 6.67 s down. A near-instant clip (0.5, 0.033 s) is left alone.
         Assert.Equal(1.0 / (2.5 * 60.0), GlowDesign.EffectiveSpeed(0.001, true), 12);
         Assert.Equal(1.0 / (50.0 / 7.5 * 60.0), GlowDesign.EffectiveSpeed(0.001, false), 12);
         Assert.Equal(0.5, GlowDesign.EffectiveSpeed(0.5, true), 12);
         Assert.True(GlowDesign.EffectiveSpeed(0.001, true) > GlowDesign.EffectiveSpeed(0.001, false));
-    }
 
-    [Fact]
-    public void Own_clip_is_dark_at_rest_and_brightens_to_white_yellow()
-    {
         var clip = GlowDesign.OwnClip();
         Assert.Equal(3, clip.Curves.Count);
         Assert.Equal(1.0, clip.Duration, 6);
@@ -106,36 +102,31 @@ public class PartGlow690Tests
         var after = channel.ColorOf(target);
         _out.WriteLine($"4 s: {warm}  5 s after cut-off: {after}  position {channel.Position:F3}");
         Assert.True(after.R > 0.2f && after.R < warm.R, "still a visible red after 5 s");
-    }
 
-    [Trait("Tier", "Install")]
-    [InstallFact]
-    public void Fan_spins_with_the_throttle_idles_while_running_and_slows_after_cut_off()
-    {
-        if (Stock() is not { } stock) return;
-        Assert.True(stock.Catalogue.TryGet("turboFanSize2", out var def));
-        var glow = PartGlow.Create(def!, ModelOf(def!, stock.GameData)!.Animations)!;
-        var fan = glow.Motions.Single(m => m.Spins);
+        // The fan spins with the throttle, idles while running at zero throttle and slows after cut-off.
+        Assert.True(stock.Catalogue.TryGet("turboFanSize2", out var fanDef));
+        var fanGlow = PartGlow.Create(fanDef!, ModelOf(fanDef!, stock.GameData)!.Animations)!;
+        var fan = fanGlow.Motions.Single(m => m.Spins);
         Assert.Equal(0.0, fan.SpinSpeed, 12);
 
         for (var i = 0; i < 60 * 10; i++)
-            glow.Step(1.0 / 60.0, new GlowInputs(true, 0.0, 0.0));
+            fanGlow.Step(1.0 / 60.0, new GlowInputs(true, 0.0, 0.0));
         Assert.Equal(GlowDesign.FanSpinIdleFraction, fan.SpinSpeed, 2);
 
         for (var i = 0; i < 60 * 10; i++)
-            glow.Step(1.0 / 60.0, new GlowInputs(true, 1.0, 0.0));
+            fanGlow.Step(1.0 / 60.0, new GlowInputs(true, 1.0, 0.0));
         Assert.True(fan.SpinSpeed > 0.99);
-        var before = fan.Position;
-        glow.Step(1.0 / 60.0, new GlowInputs(true, 1.0, 0.0));
-        var step = fan.Position - before;
-        if (step < 0) step += 1.0;
-        Assert.Equal(GlowDesign.FanSpinLoopsPerSecondAtFull / 60.0, step, 3);
+        var fanBefore = fan.Position;
+        fanGlow.Step(1.0 / 60.0, new GlowInputs(true, 1.0, 0.0));
+        var fanStep = fan.Position - fanBefore;
+        if (fanStep < 0) fanStep += 1.0;
+        Assert.Equal(GlowDesign.FanSpinLoopsPerSecondAtFull / 60.0, fanStep, 3);
 
         for (var i = 0; i < 60 * 4; i++)
-            glow.Step(1.0 / 60.0, new GlowInputs(false, 0.0, 0.0));
+            fanGlow.Step(1.0 / 60.0, new GlowInputs(false, 0.0, 0.0));
         Assert.Equal(SysMath.Exp(-1.0), fan.SpinSpeed, 2);
         for (var i = 0; i < 60 * 60; i++)
-            glow.Step(1.0 / 60.0, new GlowInputs(false, 0.0, 0.0));
+            fanGlow.Step(1.0 / 60.0, new GlowInputs(false, 0.0, 0.0));
         Assert.Equal(0.0, fan.SpinSpeed, 12);
     }
 }

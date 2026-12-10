@@ -45,29 +45,20 @@ public sealed class CraftNames097Tests
     // -- resolver ---------------------------------------------------------------------------------
 
     [Fact]
-    public void Key_present_resolves_to_the_dictionary_value()
+    public void Key_present_resolves_to_the_dictionary_value_and_a_missing_key_falls_back_to_the_file_name_without_extension()
     {
         Assert.Equal(Display, DemoFreePlaySession.ResolveVesselName(Key, Dictionary, "C:/x/some-craft.craft"));
-    }
-
-    [Fact]
-    public void Key_missing_falls_back_to_the_craft_file_name_without_extension()
-    {
         Assert.Equal("some-craft",
             DemoFreePlaySession.ResolveVesselName("#autoLOC_424242", Dictionary, "C:/x/some-craft.craft"));
     }
 
+    /// <summary>With no dictionary, or a missing key without a file name, the key is kept (the file name is used when there is one).</summary>
     [Fact]
-    public void Key_missing_without_a_file_name_keeps_the_key()
-    {
-        Assert.Equal("#autoLOC_424242", DemoFreePlaySession.ResolveVesselName("#autoLOC_424242", Dictionary, null));
-    }
-
-    [Fact]
-    public void Null_dictionary_uses_the_file_name_or_keeps_the_key()
+    public void Null_dictionary_uses_the_file_name_or_keeps_the_key_and_a_missing_key_without_a_file_name_keeps_the_key()
     {
         Assert.Equal("some-craft", DemoFreePlaySession.ResolveVesselName(Key, null, "C:/x/some-craft.craft"));
         Assert.Equal(Key, DemoFreePlaySession.ResolveVesselName(Key, null, null));
+        Assert.Equal("#autoLOC_424242", DemoFreePlaySession.ResolveVesselName("#autoLOC_424242", Dictionary, null));
     }
 
     [Fact]
@@ -104,18 +95,13 @@ public sealed class CraftNames097Tests
     }
 
     [Fact]
-    public void Pad_spawn_names_the_vessel_by_the_dictionary_value()
+    public void Pad_and_orbital_spawns_name_the_vessel_by_the_dictionary_value()
     {
         var session = CreateWithKeyedCraft(spawnOnPad: true, Dictionary, out _);
         Assert.Equal(Display, session.World.Vessels[DemoFreePlaySession.PrimaryVesselIndex].Vessel.Name);
         Assert.NotNull(session.Localization);
-    }
-
-    [Fact]
-    public void Orbital_spawn_names_the_vessel_by_the_dictionary_value()
-    {
-        var session = CreateWithKeyedCraft(spawnOnPad: false, Dictionary, out _);
-        Assert.Equal(Display, session.World.Vessels[DemoFreePlaySession.PrimaryVesselIndex].Vessel.Name);
+        var orbital = CreateWithKeyedCraft(spawnOnPad: false, Dictionary, out _);
+        Assert.Equal(Display, orbital.World.Vessels[DemoFreePlaySession.PrimaryVesselIndex].Vessel.Name);
     }
 
     [Fact]

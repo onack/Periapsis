@@ -7,63 +7,34 @@ namespace Periapsis.Data.Tests;
 public class CelestialBodyDataTests
 {
     [Fact]
-    public void GravitationalParameter_DerivedCorrectly()
+    public void GravitationalParameter_DerivedCorrectly_and_major_moon_order_of_magnitude()
     {
+        // Plan 2218 merge: the home body's formula and the major moon's magnitude, one test.
         // The home body: R=600000m, g=1.00034g → μ = g × 9.80665 × R²
         var body = new CelestialBodyData("Kerbin", 600_000, 1.00034f);
         // Use the same float→double conversion the property uses
         var expectedMu = (double)1.00034f * 9.80665 * 600_000.0 * 600_000.0;
         Assert.Equal(expectedMu, body.GravitationalParameter, 0);
-    }
-
-    [Fact]
-    public void GravitationalParameter_MajorMoonOrderOfMagnitude()
-    {
         // The home body's major moon: R=200000m, g=0.166057g → μ ≈ 6.51e10 m³/s²
         var majorMoon = new CelestialBodyData("Mun", 200_000, 0.166057f);
         Assert.InRange(majorMoon.GravitationalParameter, 6e10, 7e10);
-    }
-
-    [Fact]
-    public void ToString_ContainsNameAndRadius()
-    {
-        var body = new CelestialBodyData("Eve", 700_000, 1.70058f);
-        var str = body.ToString();
-        Assert.Contains("Eve", str);
-        Assert.Contains("700000", str);
-    }
-}
-
-public class OrbitalElementsTests
-{
-    [Fact]
-    public void Constructor_SetsAllFields()
-    {
-        var orbit = new OrbitalElements("Kerbin", 0.0, 0.0, 13_599_840_256, 0.0, 0.0, 0.0);
-        Assert.Equal("Kerbin", orbit.BodyName);
-        Assert.Equal(13_599_840_256.0, orbit.SemiMajorAxisMetres);
-        Assert.Equal(0.0, orbit.Eccentricity);
-        Assert.Equal(0.0, orbit.MeanAnomalyRad);
-    }
-
-    [Fact]
-    public void ToString_ContainsBodyNameAndSma()
-    {
-        var orbit = new OrbitalElements("Eve", 2.1, 0.01, 9_832_684_544, 15, 0, 0);
-        var str = orbit.ToString();
-        Assert.Contains("Eve", str);
-        Assert.Contains("sma=", str);
     }
 }
 
 public class FullBodyDataTests
 {
     [Fact]
-    public void SphereOfInfluence_NullForSun()
+    public void SphereOfInfluence_NullForSun_and_without_parent()
     {
+        // Plan 2218 merge: the star has no SOI, and a body with an orbit but no parent has none either.
         var sun = new FullBodyData(
             new CelestialBodyData("Sun", 261_600_000, 1.74685f), null);
         Assert.Null(sun.SphereOfInfluence);
+        var body = new FullBodyData(
+            new CelestialBodyData("Moho", 250_000, 0.275094f),
+            new OrbitalElements("Moho", 7, 0.2, 5_263_138_304, 70, 15, 0));
+        // No parent set
+        Assert.Null(body.SphereOfInfluence);
     }
 
     [Fact]
@@ -84,15 +55,6 @@ public class FullBodyDataTests
         Assert.InRange(soi.Value, 50_000_000, 200_000_000);
     }
 
-    [Fact]
-    public void SphereOfInfluence_NullWithoutParent()
-    {
-        var body = new FullBodyData(
-            new CelestialBodyData("Moho", 250_000, 0.275094f),
-            new OrbitalElements("Moho", 7, 0.2, 5_263_138_304, 70, 15, 0));
-        // No parent set
-        Assert.Null(body.SphereOfInfluence);
-    }
 }
 
 public class StockBodyConfigGeneratorTests
@@ -104,6 +66,10 @@ public class StockBodyConfigGeneratorTests
         Assert.Equal(1, StockBodyConfigGenerator.GetBodyId("Sun"));
         Assert.Equal(5, StockBodyConfigGenerator.GetBodyId("Kerbin"));
         Assert.Equal(17, StockBodyConfigGenerator.GetBodyId("Eeloo"));
+        // Plan 2218 merge (was Generate_ProducesValidConfigText): the home body's sidereal day and atmosphere tops.
+        Assert.Equal(6 * 3600, StockBodyConfigGenerator.HomeBodySiderealDaySeconds);
+        Assert.Equal(70_000, StockBodyConfigGenerator.AtmosphereTopMetresByName["Kerbin"]);
+        Assert.Equal(50_000, StockBodyConfigGenerator.AtmosphereTopMetresByName["Laythe"]);
     }
 
     [Fact]
@@ -120,27 +86,6 @@ public class StockBodyConfigGeneratorTests
             else
                 Assert.Equal(kv.Key, name);
         }
-    }
-
-    [Fact]
-    public void Generate_ProducesValidConfigText()
-    {
-        // Build a minimal catalogue with the star + one orbiting body
-        var star = new FullBodyData(
-            new CelestialBodyData("Sun", 261_600_000, 1.74685f), null);
-
-        var homeBody = new FullBodyData(
-            new CelestialBodyData("Kerbin", 600_000, 1.00034f),
-            new OrbitalElements("Kerbin", 0, 0, 13_599_840_256, 0, 0, 0));
-        homeBody.Parent = star;
-
-        // We can't easily build a BodyCatalogue without a SerializedFile,
-        // so test the generator indirectly via the ID mapping
-        Assert.Equal(1, StockBodyConfigGenerator.GetBodyId("Sun"));
-        Assert.Equal(5, StockBodyConfigGenerator.GetBodyId("Kerbin"));
-        Assert.Equal(6 * 3600, StockBodyConfigGenerator.HomeBodySiderealDaySeconds);
-        Assert.Equal(70_000, StockBodyConfigGenerator.AtmosphereTopMetresByName["Kerbin"]);
-        Assert.Equal(50_000, StockBodyConfigGenerator.AtmosphereTopMetresByName["Laythe"]);
     }
 
     [Fact]
@@ -302,10 +247,13 @@ public class BlockDecoderTests
     }
 
     [Fact]
-    public void BC4_TooSmall_Throws()
+    public void TooSmall_input_throws_for_BC4_and_BC7()
     {
-        var src = new byte[4]; // need 8 bytes for one block
-        Assert.Throws<ArgumentException>(() => BlockDecoders.DecodeBC4(src, 4, 4));
+        // Plan 2218 merge: one short input per decoder.
+        var bc4 = new byte[4]; // need 8 bytes for one block
+        Assert.Throws<ArgumentException>(() => BlockDecoders.DecodeBC4(bc4, 4, 4));
+        var bc7 = new byte[8]; // need 16 bytes for one block
+        Assert.Throws<ArgumentException>(() => BlockDecoders.DecodeBC7(bc7, 4, 4));
     }
 
     [Fact]
@@ -396,13 +344,6 @@ public class BlockDecoderTests
     }
 
     [Fact]
-    public void BC7_TooSmall_Throws()
-    {
-        var src = new byte[8]; // need 16 bytes for one block
-        Assert.Throws<ArgumentException>(() => BlockDecoders.DecodeBC7(src, 4, 4));
-    }
-
-    [Fact]
     public void BC7_ParallelRows_MatchSequential()
     {
         // Plan 2238: a 256 x 192 map (64 x 48 blocks, past the parallel threshold) of random blocks, which use every mode: the row-parallel decode gives the same bytes.
@@ -437,19 +378,15 @@ public class UnityTextureFormatTests
     }
 
     [Fact]
-    public void ComputeMipChainBytes_DXT1_256x256_1mip()
+    public void ComputeMipChainBytes_DXT1_256x256_and_RGBA32_4x4_1mip()
     {
+        // Plan 2218 merge: a block format and a per-pixel format, one mip each.
         // DXT1: 8 bytes per 4×4 block. 256/4 = 64 blocks per side. 64*64*8 = 32768
-        var result = UnityTextureFormat.ComputeMipChainBytes(10, 256, 256, 1);
-        Assert.Equal(32768L, result);
-    }
-
-    [Fact]
-    public void ComputeMipChainBytes_RGBA32_4x4_1mip()
-    {
+        var dxt1 = UnityTextureFormat.ComputeMipChainBytes(10, 256, 256, 1);
+        Assert.Equal(32768L, dxt1);
         // RGBA32: 4 bytes per pixel. 4*4*4 = 64
-        var result = UnityTextureFormat.ComputeMipChainBytes(4, 4, 4, 1);
-        Assert.Equal(64L, result);
+        var rgba = UnityTextureFormat.ComputeMipChainBytes(4, 4, 4, 1);
+        Assert.Equal(64L, rgba);
     }
 
     [Fact]

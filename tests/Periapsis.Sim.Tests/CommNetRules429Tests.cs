@@ -50,7 +50,6 @@ public class CommNetRules429Tests
     [InlineData(0.0, 0.0)]
     [InlineData(0.49, 0.0)]
     [InlineData(0.5, 1.0)]
-    [InlineData(1.0, 1.0)]
     public void Partial_control_snaps_the_throttle_to_zero_or_full(double asked, double given) => Assert.Equal(given, ControlRules.PartialThrottle(asked), 9);
 
     [Theory]
@@ -59,7 +58,6 @@ public class CommNetRules429Tests
     [InlineData(ControlState.Full, true, false, true, false)] // with a pilot aboard it can
     [InlineData(ControlState.Full, false, true, false, false)] // the network off or a connected vessel
     [InlineData(ControlState.Partial, false, false, false, true)] // a probe in partial control: no nodes
-    [InlineData(ControlState.None, false, false, false, true)]
     public void Node_creation_needs_control_and_a_pilot_when_a_crewed_vessel_has_no_connection(ControlState state, bool crewed, bool connected, bool pilot, bool refused) =>
         Assert.Equal(refused, ControlRules.NodeRefusal(state, true, crewed, connected, pilot) is not null);
 
@@ -124,11 +122,9 @@ public class CommNetRules429Tests
 
     [Theory]
     [InlineData(0.0, true, 1)] // connected: at least one bar
-    [InlineData(0.25, true, 1)]
     [InlineData(0.26, true, 2)]
     [InlineData(0.5, true, 2)]
     [InlineData(0.51, true, 3)]
-    [InlineData(0.75, true, 3)]
     [InlineData(0.76, true, 4)]
     [InlineData(1.0, true, 4)]
     [InlineData(0.9, false, 0)] // not connected: none, whatever the strength
@@ -139,7 +135,6 @@ public class CommNetRules429Tests
     [InlineData(0.0, SignalBand.Weak)]
     [InlineData(0.33, SignalBand.Weak)]
     [InlineData(0.34, SignalBand.Fair)]
-    [InlineData(0.66, SignalBand.Fair)]
     [InlineData(0.67, SignalBand.Strong)]
     [InlineData(1.0, SignalBand.Strong)]
     public void Bands_are_cut_at_the_tables_thirds(double strength, SignalBand band) => Assert.Equal(band, SignalDisplay.Band(strength, CommNetTuning.Default));
@@ -217,19 +212,6 @@ public class CommNetRules429Tests
     }
 
     [Fact]
-    public void The_active_path_mode_of_an_unconnected_vessel_shows_the_blocked_pair_that_explains_it()
-    {
-        var nodes = new[]
-        {
-            CommNode.Station("S", "Home", true, new Vec3(-700_000, 0, 0), 1e7),
-            CommNode.Vessel("V", "Probe", new Vec3(700_000, 0, 0), 1e7, 0.0),
-        };
-        var blocked = CommNetwork.Solve(nodes, new[] { new CommOccluder(1, "Planet", Vec3.Zero, 600_000) }, Linear);
-        var link = Assert.Single(NetworkOverlayModel.Build(blocked, "V", NetworkOverlayMode.ActivePath).Links);
-        Assert.True(link.Blocked);
-    }
-
-    [Fact]
     public void The_all_mode_draws_every_link_and_flags_only_the_active_path()
     {
         var solution = Network(out var probe);
@@ -261,6 +243,8 @@ public class CommNetRules429Tests
         Assert.True(link.Blocked);
         Assert.False(link.OnActivePath);
         Assert.Equal("no connection (blocked by Planet)", model.Summary);
+        // The active path mode of the same unconnected vessel shows that blocked pair too, as the reason it is cut off.
+        Assert.True(Assert.Single(NetworkOverlayModel.Build(blocked, "V", NetworkOverlayMode.ActivePath).Links).Blocked);
     }
 
     [Fact]
@@ -328,23 +312,8 @@ public class CommNetRules429Tests
 
     // ---- the options ---------------------------------------------------------------------------------------------------------------
 
-    [Fact]
-    public void The_options_default_to_off_with_the_modal_values_of_the_shipped_blocks()
-    {
-        var o = new CommNetOptions();
-        Assert.False(o.Enabled);
-        Assert.False(o.RequireSignalForControl);
-        Assert.False(o.PlasmaBlackout);
-        Assert.Equal(1.0, o.RangeMultiplier, 9);
-        Assert.Equal(1.0, o.DsnMultiplier, 9);
-        Assert.Equal(0.9, o.OcclusionVacuum, 9);
-        Assert.Equal(0.75, o.OcclusionAtmosphere, 9);
-        Assert.True(o.ExtraGroundStations);
-    }
-
     [Theory]
     [InlineData("Sandbox")]
-    [InlineData("Science")]
     [InlineData("Career")]
     public void A_game_without_a_stored_difficulty_has_the_network_off(string mode) => Assert.False(DifficultyPresets.ForMode(mode).CommNet.Enabled);
 

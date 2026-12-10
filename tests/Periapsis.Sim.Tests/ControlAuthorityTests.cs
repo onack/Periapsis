@@ -96,18 +96,14 @@ public sealed class ControlAuthorityTests
         };
 
     [Fact]
-    public void Rcs_disabled_contributes_no_torque_and_no_propellant()
+    public void Rcs_disabled_contributes_no_torque_and_no_propellant_and_enabled_produces_bounded_torque_and_costs_propellant()
     {
-        var result = FlightControls.ControlTorque(
+        var off = FlightControls.ControlTorque(
             RollCommand(1.0), AtRest, 5000, default, FourBlocks(), rcsEnabled: false);
 
-        Assert.Equal(0, result.Torque.Magnitude);
-        Assert.Equal(0, result.RcsPropellantMassFlowKgPerSec);
-    }
+        Assert.Equal(0, off.Torque.Magnitude);
+        Assert.Equal(0, off.RcsPropellantMassFlowKgPerSec);
 
-    [Fact]
-    public void Rcs_enabled_produces_bounded_torque_and_costs_propellant()
-    {
         var result = FlightControls.ControlTorque(
             RollCommand(1.0), AtRest, 5000, default, FourBlocks(), rcsEnabled: true);
 
@@ -120,7 +116,7 @@ public sealed class ControlAuthorityTests
     }
 
     [Fact]
-    public void Rcs_is_used_before_wheels_when_rcs_is_enabled()
+    public void Rcs_is_used_before_wheels_when_rcs_is_enabled_and_wheels_take_the_demand_when_it_is_disabled()
     {
         var wheels = new ReactionWheelData.TorquePerAxis(1e6, 1e6, 1e6);
 
@@ -132,39 +128,16 @@ public sealed class ControlAuthorityTests
         Assert.True(result.Torque.Magnitude > 0);
         Assert.True(result.RcsPropellantMassFlowKgPerSec > 0, "RCS should fire when enabled");
         Assert.Equal(0, result.ReactionWheelTorque.Magnitude, 6);
-    }
-
-    [Fact]
-    public void Wheels_are_used_when_rcs_is_disabled()
-    {
-        var wheels = new ReactionWheelData.TorquePerAxis(1e6, 1e6, 1e6);
 
         // With RCS disabled, wheels take the demand as before.
-        var result = FlightControls.ControlTorque(
+        var wheelsOnly = FlightControls.ControlTorque(
             RollCommand(0.01), AtRest, 1000, wheels, FourBlocks(), rcsEnabled: false);
 
-        Assert.True(result.Torque.Magnitude > 0);
-        Assert.Equal(0, result.RcsPropellantMassFlowKgPerSec);
+        Assert.True(wheelsOnly.Torque.Magnitude > 0);
+        Assert.Equal(0, wheelsOnly.RcsPropellantMassFlowKgPerSec);
     }
 
     // ---- stability assist -------------------------------------------------------------------
-
-    [Fact]
-    public void Without_stability_assist_an_uncommanded_axis_produces_no_torque()
-    {
-        // The defect this covers: wheels acted as permanently-engaged SAS, so releasing the
-        // controls mid-flip spent full capacity opposing the rotation and no aerodynamic departure
-        // could ever build.
-        var wheels = new ReactionWheelData.TorquePerAxis(5000, 5000, 5000);
-        var tumbling = new AttitudeState(Quat.Identity, new Vec3(0.5, 0, 0));
-        var noInput = new FlightControls(Throttle: 0, Attitude: Quat.Identity);
-
-        var free = FlightControls.ControlTorque(
-            noInput, tumbling, momentOfInertia: 80_000, wheels, null, rcsEnabled: false,
-            stabilityAssist: false);
-
-        Assert.Equal(0, free.Torque.Magnitude);
-    }
 
     [Fact]
     public void With_stability_assist_an_uncommanded_axis_is_damped()
@@ -340,6 +313,21 @@ public sealed class ControlAuthorityTests
 
         foreach (var (name, torque) in byName)
             Assert.False(torque.IsZero, $"{name} matched ModuleReactionWheel but has no torque on any axis");
+
+        // One vessel built from a single wheel-bearing part must get that part's capacity —
+        // not the sum over every part in the game, which is what `Build(catalogue.Parts)` returned.
+        if (byName.Count >= 2)
+        {
+            var first = byName.First();
+            var one = ReactionWheelData.SumForParts(byName, new[] { first.Key });
+            Assert.Equal(first.Value.Pitch, one.Pitch, 9);
+            Assert.Equal(first.Value.Yaw, one.Yaw, 9);
+            Assert.Equal(first.Value.Roll, one.Roll, 9);
+
+            // And two of the same part get twice as much.
+            var two = ReactionWheelData.SumForParts(byName, new[] { first.Key, first.Key });
+            Assert.Equal(first.Value.Pitch * 2, two.Pitch, 9);
+        }
     }
 
     [Trait("Tier", "Install")]
@@ -364,32 +352,6 @@ public sealed class ControlAuthorityTests
             Assert.True(entry.VacuumIspSeconds > 0, $"{name} has non-positive RCS Isp");
             Assert.False(string.IsNullOrEmpty(entry.ResourceName));
         }
-    }
-
-    [Trait("Tier", "Install")]
-    [InstallFact]
-    public void Reaction_wheel_capacity_sums_per_vessel_not_per_catalogue()
-    {
-        var catalogue = StockParts();
-        if (catalogue is null)
-            return;
-
-        var byName = ReactionWheelData.BuildByPartName(catalogue.Parts);
-        if (byName.Count < 2)
-            return;
-
-        // One vessel built from a single wheel-bearing part must get that part's capacity —
-        // not the sum over every part in the game, which is what `Build(catalogue.Parts)` returned.
-        var first = byName.First();
-        var one = ReactionWheelData.SumForParts(byName, new[] { first.Key });
-
-        Assert.Equal(first.Value.Pitch, one.Pitch, 9);
-        Assert.Equal(first.Value.Yaw, one.Yaw, 9);
-        Assert.Equal(first.Value.Roll, one.Roll, 9);
-
-        // And two of the same part get twice as much.
-        var two = ReactionWheelData.SumForParts(byName, new[] { first.Key, first.Key });
-        Assert.Equal(first.Value.Pitch * 2, two.Pitch, 9);
     }
 
     // ---- control authority saturation (plan 026) --------------------------------------------
@@ -576,7 +538,17 @@ public sealed class ControlAuthorityTests
         // are not a permanently-engaged SAS, so an aerodynamic departure is free to build. Asserted
         // from a state that is BOTH off its hold attitude and already rotating — either condition
         // alone would pass against a controller that damps rate unconditionally.
+        // The defect this covers: wheels acted as permanently-engaged SAS, so releasing the
+        // controls mid-flip spent full capacity opposing the rotation and no aerodynamic departure
+        // could ever build.
         var tumbling = new AttitudeState(Quat.Identity, new Vec3(0.4, -0.3, 0.2));
+
+        // With no attitude hold asked for, the same toggle holds too.
+        var noInput = new FlightControls(Throttle: 0, Attitude: Quat.Identity);
+        var free = FlightControls.ControlTorque(
+            noInput, new AttitudeState(Quat.Identity, new Vec3(0.5, 0, 0)), momentOfInertia: 80_000,
+            new ReactionWheelData.TorquePerAxis(5000, 5000, 5000), null, rcsEnabled: false, stabilityAssist: false);
+        Assert.Equal(0, free.Torque.Magnitude);
 
         var off = HoldAt(PodInertia, PodWheelTorque, FortyFiveDegreesOffAboutX, tumbling,
             stabilityAssist: false);

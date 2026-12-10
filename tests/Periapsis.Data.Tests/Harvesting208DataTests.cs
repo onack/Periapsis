@@ -91,15 +91,8 @@ public class Harvesting208DataTests
         Assert.Equal("Deploy", groups["MiniDrill"].DeployAnimationName);
         Assert.Equal("Drill_Deploy", groups["RadialDrill"].DeployAnimationName);
         Assert.Null(groups["ISRU"].DeployAnimationName);
-    }
 
-    [InstallFact]
-    public void The_ore_distribution_gives_eight_percent_everywhere_except_the_two_zeroed_bodies()
-    {
-        var root = KspCorpus.InstallRootRequired;
-        var gameData = Path.Combine(root, "GameData");
-        Assert.True(Directory.Exists(gameData), "missing in the install: " + gameData);
-
+        // The ore distribution gives 8 % everywhere except the two zeroed bodies.
         var table = ResourceAbundanceTable.FromDirectory(gameData);
         Assert.Equal(3, table.Count); // 1 global and 2 planetary entries name Ore (docs/25 §5)
         Assert.Equal(0.08, table.Fraction("Ore", null), 9);

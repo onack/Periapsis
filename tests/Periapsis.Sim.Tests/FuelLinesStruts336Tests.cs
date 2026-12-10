@@ -65,24 +65,19 @@ public class FuelLinesStruts336Tests
         };
 
     [Fact]
-    public void A_line_between_two_tanks_stands()
+    public void A_line_between_two_tanks_stands_and_one_through_a_third_part_is_blocked_while_one_through_its_own_part_is_not()
     {
-        var cast = CylinderCast(("a", new Vec3(-2, 0, 0), 0.5, 1), ("b", new Vec3(2, 0, 0), 0.5, 1));
-        var v = EditorCompoundLink.Evaluate("a", "b", new Vec3(-1.5, 0, 0), new Vec3(1.5, 0, 0), 10, cast);
+        var clear = CylinderCast(("a", new Vec3(-2, 0, 0), 0.5, 1), ("b", new Vec3(2, 0, 0), 0.5, 1));
+        var v = EditorCompoundLink.Evaluate("a", "b", new Vec3(-1.5, 0, 0), new Vec3(1.5, 0, 0), 10, clear);
         Assert.True(v.Ok, v.Reason);
         Assert.True(System.Math.Abs(v.Length - 3) < 1e-9);
-    }
 
-    [Fact]
-    public void A_line_through_a_third_part_is_blocked_and_one_through_its_own_part_is_not()
-    {
         var cast = CylinderCast(("a", new Vec3(-2, 0, 0), 0.5, 1), ("mid", new Vec3(0, 0, 0), 0.3, 1), ("b", new Vec3(2, 0, 0), 0.5, 1));
         var blocked = EditorCompoundLink.Evaluate("a", "b", new Vec3(-1.5, 0, 0), new Vec3(1.5, 0, 0), 10, cast);
         Assert.False(blocked.Ok);
         Assert.Contains("passes through", blocked.Reason);
 
         // From the far side of its own part (the line crosses part "a", as the original game allows), to "b", with nothing else between.
-        var clear = CylinderCast(("a", new Vec3(-2, 0, 0), 0.5, 1), ("b", new Vec3(2, 0, 0), 0.5, 1));
         var through = EditorCompoundLink.Evaluate("a", "b", new Vec3(-2.5, 0, 0), new Vec3(1.5, 0, 0), 10, clear);
         Assert.True(through.Ok, through.Reason);
     }
@@ -215,19 +210,6 @@ public class FuelLinesStruts336Tests
         Assert.True(System.Math.Abs(new Vec3(onAxis.X, 0, onAxis.Z).Magnitude - 0.6) < 1e-9);
     }
 
-    [Fact]
-    public void A_ring_of_lines_turns_about_the_part_that_is_not_in_the_ring()
-    {
-        var draft = new EditorAssemblyDraft();
-        var core = draft.PlaceRoot("tank", Pose.Identity, 1);
-        var a = draft.PlaceFree("tank", P0(2), 1);
-        var b = draft.PlaceFree("tank", P0(-2), 1);
-        draft.FormGroup(new[] { a, b });
-        // A line mounted on one of the ring reaches the core: the core is the centre. A line mounted on the core reaches a member of the ring: the core is the centre again.
-        Assert.Equal(core, EditorCompoundLink.SweepCentre(draft, a, core));
-        Assert.Equal(core, EditorCompoundLink.SweepCentre(draft, core, a));
-    }
-
     // ---- plan 1589: a copy's line reaches the counterpart of the target, also when the target is in a ring of its own --------
 
     private const string LineAndTankParts = """
@@ -275,7 +257,6 @@ public class FuelLinesStruts336Tests
 
     [Theory]
     [InlineData(3)]
-    [InlineData(4)]
     [InlineData(6)]
     public void A_ring_of_lines_each_tank_to_the_next_reaches_the_next_tank_for_every_copy(int count)
     {
@@ -328,6 +309,9 @@ public class FuelLinesStruts336Tests
         draft.FormGroup(new[] { a, b });
         Assert.Equal(core, EditorCompoundLink.SweepCentre(draft, a, b, c)); // target in another ring: still the core
         Assert.Equal(core, EditorCompoundLink.SweepCentre(draft, core, core, a)); // shared mount, not in a ring: the mount
+        // A line mounted on one of the ring reaches the core: the core is the centre. A line mounted on the core reaches a member of the ring: the core is the centre again.
+        Assert.Equal(core, EditorCompoundLink.SweepCentre(draft, a, core));
+        Assert.Equal(core, EditorCompoundLink.SweepCentre(draft, core, a));
     }
 
     [Fact]
@@ -517,7 +501,7 @@ public class FuelLinesStruts336Tests
     }
 
     [Fact]
-    public void A_decoupler_cut_removes_the_lines_that_cross_it_and_keeps_the_ones_that_do_not()
+    public void A_decoupler_cut_removes_the_lines_that_cross_it_and_destroying_a_lines_target_destroys_the_line()
     {
         var (world, _) = CutWorld();
         var debris = world.DecouplerSplit(0, new[] { "dec_2" });
@@ -531,14 +515,11 @@ public class FuelLinesStruts336Tests
         Assert.Contains("strutNear_7", kept);
         Assert.Contains("sideA_4", kept);
         Assert.Contains("booster_3", dropped);
-    }
 
-    [Fact]
-    public void Destroying_a_lines_target_destroys_the_line()
-    {
-        var (world, _) = CutWorld();
-        world.RemoveParts(0, new[] { "sideA_4" });
-        var ids = world.Vessels[0].AssemblyParts!.Select(p => p.PartInstanceId).ToList();
+        // A fresh craft: destroying a line's target removes the line that points at it.
+        var (destroyed, _) = CutWorld();
+        destroyed.RemoveParts(0, new[] { "sideA_4" });
+        var ids = destroyed.Vessels[0].AssemblyParts!.Select(p => p.PartInstanceId).ToList();
         Assert.DoesNotContain("strutNear_7", ids);
         Assert.Contains("strutAcross_5", ids);
         Assert.Contains("lineAcross_6", ids);

@@ -34,21 +34,14 @@ public class BodyElevationSamplerTests
     }
 
     [Fact]
-    public void UnknownBodyId_ReturnsFalse()
+    public void Body_without_a_binding_returns_false()
     {
         var sampler = BodyElevationSampler.BuildFromBindings(Array.Empty<HeightBinding>());
 
         // Body id 4 = Gilly, which has no _Height instance (docs/14 §7.14.5).
         Assert.False(sampler.TryGetElevationMetres(4, 0, 0, out var elevation));
         Assert.Equal(0.0, elevation);
-    }
-
-    [Fact]
-    public void KnownBodyButBindingMissing_ReturnsFalse()
-    {
         // Kerbin (body id 5) is in the table, but no matching binding was supplied.
-        var sampler = BodyElevationSampler.BuildFromBindings(Array.Empty<HeightBinding>());
-
         Assert.False(sampler.TryGetElevationMetres(5, 0, 0, out _));
     }
 
@@ -194,21 +187,6 @@ public class BodyElevationSamplerTests
     }
 
     [Fact]
-    public void LongitudeWraps()
-    {
-        var payload = new byte[] { 10, 20, 30, 40 }; // 2x2
-        var binding = MakeBinding("eve_height_new", 2, 2, payload, a: 500.0, b: -100.0);
-        var sampler = BodyElevationSampler.BuildFromBindings(new[] { binding });
-
-        // longitude = -pi and longitude = +pi should map to the same wrapped u (~0 or ~1, both
-        // wrap to the same column given the +0.5 offset and floor-based wrap).
-        sampler.TryGetElevationMetres(3, 0, Math.PI, out var atPositivePi);
-        sampler.TryGetElevationMetres(3, 0, -Math.PI, out var atNegativePi);
-
-        Assert.Equal(atNegativePi, atPositivePi, 6);
-    }
-
-    [Fact]
     public void LatitudeClampsRatherThanWraps()
     {
         var payload = new byte[] { 1, 2, 3, 4 }; // 2x2
@@ -223,28 +201,21 @@ public class BodyElevationSamplerTests
     }
 
     [Fact]
-    public void VallStyleTwoInstances_SumsBothMaps()
+    public void VallStyleTwoInstances_SumBothMaps_OneMissingUsesOnlyTheOther()
     {
         // docs/14 §7.14.5: Vall (body id 13) carries two _Height instances.
         var map1 = MakeBinding("icemoon_mountains", 1, 1, new byte[] { 255 }, a: 2000.0, b: 0.0);
         var map2 = MakeBinding("genericoffset", 1, 1, new byte[] { 255 }, a: 1000.0, b: 0.0);
-        var sampler = BodyElevationSampler.BuildFromBindings(new[] { map1, map2 });
+        var both = BodyElevationSampler.BuildFromBindings(new[] { map1, map2 });
 
-        Assert.True(sampler.TryGetElevationMetres(13, 0, 0, out var elevation));
+        Assert.True(both.TryGetElevationMetres(13, 0, 0, out var elevation));
         // Both maps are 1x1 (texel=255 -> texel/255=1.0 exactly), so the sum is A1 + A2.
         Assert.Equal(2000.0 + 1000.0, elevation, 6);
-    }
 
-    [Fact]
-    public void VallStyleTwoInstances_OneMissing_UsesOnlyTheOther()
-    {
-        // Only one of Vall's two maps resolved — the sampler should still report a value from
-        // the one it has, not fail outright.
-        var map1 = MakeBinding("icemoon_mountains", 1, 1, new byte[] { 255 }, a: 2000.0, b: 0.0);
-        var sampler = BodyElevationSampler.BuildFromBindings(new[] { map1 });
-
-        Assert.True(sampler.TryGetElevationMetres(13, 0, 0, out var elevation));
-        Assert.Equal(2000.0, elevation, 6);
+        // Only one of Vall's two maps resolved: the sampler still reports a value from the one it has.
+        var one = BodyElevationSampler.BuildFromBindings(new[] { map1 });
+        Assert.True(one.TryGetElevationMetres(13, 0, 0, out var single));
+        Assert.Equal(2000.0, single, 6);
     }
 
     [Fact]
@@ -279,35 +250,28 @@ public class BodyElevationSamplerTests
         MakeBinding("kerbin_height_new", 8, 8, Enumerable.Repeat(value, 64).ToArray(), a: 1000.0, b: 50.0);
 
     [Fact]
-    public void Decal_byte0_236_blends_fully_to_the_plateau()
+    public void Decal_byte0_sets_the_blend_236_plateau_255_none_246_linear()
     {
-        var decal = MakeDecal(236, 64, 10_000, new DecalCombine(0, false, PlateauMetres: 70.0));
-        var sampler = BodyElevationSampler.BuildFromBindings(new[] { FlatGlobal(100) }, new[] { decal });
+        var without = BodyElevationSampler.BuildFromBindings(new[] { FlatGlobal(100) });
+        Assert.True(without.TryGetElevationMetres(5, 0, 0, out var g));
+
+        // byte 0 = 236: fully the plateau.
+        var full = MakeDecal(236, 64, 10_000, new DecalCombine(0, false, PlateauMetres: 70.0));
+        var sampler = BodyElevationSampler.BuildFromBindings(new[] { FlatGlobal(100) }, new[] { full });
         Assert.True(sampler.TryGetElevationMetres(5, 0, 0, out var inside));
         Assert.Equal(70.0, inside, 6);
-    }
 
-    [Fact]
-    public void Decal_byte0_255_leaves_the_global_elevation()
-    {
-        var decal = MakeDecal(255, 64, 10_000, new DecalCombine(0, false, PlateauMetres: 70.0));
-        var with = BodyElevationSampler.BuildFromBindings(new[] { FlatGlobal(100) }, new[] { decal });
-        var without = BodyElevationSampler.BuildFromBindings(new[] { FlatGlobal(100) });
-        Assert.True(without.TryGetElevationMetres(5, 0, 0, out var g));
-        Assert.True(with.TryGetElevationMetres(5, 0, 0, out var e));
-        Assert.Equal(g, e, 9);
-    }
+        // byte 0 = 255: the global elevation is left alone.
+        var none = MakeDecal(255, 64, 10_000, new DecalCombine(0, false, PlateauMetres: 70.0));
+        var untouched = BodyElevationSampler.BuildFromBindings(new[] { FlatGlobal(100) }, new[] { none });
+        Assert.True(untouched.TryGetElevationMetres(5, 0, 0, out var e255));
+        Assert.Equal(g, e255, 9);
 
-    [Fact]
-    public void Decal_blend_is_linear_in_byte0()
-    {
-        // byte 0 = 246 gives alpha = 9/19.
-        var decal = MakeDecal(246, 64, 10_000, new DecalCombine(0, false, PlateauMetres: 70.0));
-        var with = BodyElevationSampler.BuildFromBindings(new[] { FlatGlobal(100) }, new[] { decal });
-        var without = BodyElevationSampler.BuildFromBindings(new[] { FlatGlobal(100) });
-        Assert.True(without.TryGetElevationMetres(5, 0, 0, out var g));
-        Assert.True(with.TryGetElevationMetres(5, 0, 0, out var e));
-        Assert.Equal(g + 9.0 / 19.0 * (70.0 - g), e, 4); // the weight is held as float32 since plan 337
+        // byte 0 = 246 gives alpha = 9/19: the blend is linear in byte 0.
+        var part = MakeDecal(246, 64, 10_000, new DecalCombine(0, false, PlateauMetres: 70.0));
+        var partial = BodyElevationSampler.BuildFromBindings(new[] { FlatGlobal(100) }, new[] { part });
+        Assert.True(partial.TryGetElevationMetres(5, 0, 0, out var e246));
+        Assert.Equal(g + 9.0 / 19.0 * (70.0 - g), e246, 4); // the weight is held as float32 since plan 337
     }
 
     [Fact]

@@ -206,11 +206,11 @@ public class SmallMoonFlatsTests
         Assert.True(R(0.75) - R(0.25) > 8.0, $"the slopes spread: p25 {R(0.25):F1}, p75 {R(0.75):F1}");
         Assert.True(ramps.Count(s => s > 30) / (double)ramps.Count > 0.02, "some sides are steeper than any before");
         Assert.True(ramps.Count(s => s < 10) / (double)ramps.Count > 0.25, "a good share of sides are gentle");
+        // Plan 2218 merge: the continuity check (plan 1592) runs after this test's slope checks.
+        Flats_edge_height_is_continuous_across_the_raster_cells();
     }
 
-    [Trait("Tier", "Install")]
-    [InstallFact]
-    public void Flats_edge_height_is_continuous_across_the_raster_cells()
+    private void Flats_edge_height_is_continuous_across_the_raster_cells()
     {
         // Plan 1592: no steps and no cell-sized pattern at the edge of a flat (the checkerboard the owner saw after plan 1564): over a 9 km square around a flat's side the height
         // changes by no more than the side's own slope between neighbours 25 m apart, and the slope's change from one 25 m step to the next stays small.

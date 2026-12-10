@@ -35,9 +35,6 @@ public sealed class KisCarryClickTests
     public void A_second_click_at_once_on_the_same_slot_stores_one_cable_bracing() => StoreByClick("KAS.PCB1", gHeld: true, holdFrames: 1, secondClicks: 1);
 
     [KisCorpusFact]
-    public void A_second_click_a_few_frames_later_stores_one_cable_bracing() => StoreByClick("KAS.PCB1", gHeld: true, holdFrames: 1, secondClicks: 1, framesBetweenClicks: 2);
-
-    [KisCorpusFact]
     public void A_click_with_G_let_go_at_the_press_stores_one_cable_bracing() => StoreByClick("KAS.PCB1", gHeld: true, holdFrames: 3, gAtRelease: false);
 
     [KisCorpusFact]
@@ -49,11 +46,8 @@ public sealed class KisCarryClickTests
     [KisCorpusFact]
     public void A_click_held_for_a_while_with_G_held_stores_one_cable_bracing() => StoreByClick("KAS.PCB1", gHeld: true, holdFrames: 15);
 
-    [KisCorpusFact]
-    public void A_click_on_the_persons_window_with_G_held_stores_one_cable_bracing() => StoreByClick("KAS.PCB1", gHeld: true, holdFrames: 1);
-
-    [KisCorpusFact]
-    public void A_click_on_the_persons_window_stores_one_cable_bracing() => StoreByClick("KAS.PCB1", gHeld: false, holdFrames: 1);
+    // Plan 2218: three more rows of the same click were cut (a second click two frames later, G held for a one-frame click, the cable bracing with
+    // no G): the rows above cover each input they varied.
 
     /// <summary>
     /// Grabs <paramref name="partName"/> from the ground into KIS's pointer and clicks the person's empty slot. Exactly one item must end in the inventory
@@ -62,7 +56,7 @@ public sealed class KisCarryClickTests
     private void StoreByClick(string partName, bool gHeld, int holdFrames, bool? gAtRelease = null, int alreadyHeld = 0, int secondClicks = 0, int framesBetweenClicks = 0)
     {
         var root = KasFromDllTests.ModRoot()!;
-        var data = BootstrapData.Fresh(root, parallel: false);
+        var data = InstallData.Read(root);
         var catalogue = data.Parts.OrThrow().Value!;
         PartDefinition? Lookup(string n) => catalogue.TryGet(n, out var d) ? d : null;
         var socket = Lookup(partName) ?? Lookup(partName.Replace('.', '_')) ?? throw new Exception("no " + partName + " in the catalogue");

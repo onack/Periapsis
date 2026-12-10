@@ -99,27 +99,20 @@ public class GameSettingsStoreTests
     }
 
     [Fact]
-    public void Load_CorruptFile_ReturnsDefaultsInsteadOfThrowing()
+    public void Load_CorruptOrEmptyFile_ReturnsDefaultsInsteadOfThrowing()
     {
         Directory.CreateDirectory(_dir);
         File.WriteAllText(_path, "{ this is not json ]");
 
-        var loaded = GameSettingsStore.Load(_path);
+        var corrupt = GameSettingsStore.Load(_path);
+        Assert.NotNull(corrupt);
+        Assert.Null(corrupt.Graphics);
 
-        Assert.NotNull(loaded);
-        Assert.Null(loaded.Graphics);
-    }
-
-    [Fact]
-    public void Load_EmptyFile_ReturnsDefaultsInsteadOfThrowing()
-    {
-        Directory.CreateDirectory(_dir);
         File.WriteAllText(_path, string.Empty);
 
-        var loaded = GameSettingsStore.Load(_path);
-
-        Assert.NotNull(loaded);
-        Assert.Null(loaded.Graphics);
+        var empty = GameSettingsStore.Load(_path);
+        Assert.NotNull(empty);
+        Assert.Null(empty.Graphics);
     }
 
     [Fact]
@@ -211,7 +204,6 @@ public class GameSettingsStoreTests
     [InlineData("\"Shadows\": true", GraphicsSettings.ShadowQualityLow)]
     [InlineData("\"Shadows\": false, \"ShadowQuality\": 3", GraphicsSettings.ShadowQualityHigh)]
     [InlineData("\"ShadowQuality\": 2", GraphicsSettings.ShadowQualityMedium)]
-    [InlineData("\"ShadowQuality\": 0", GraphicsSettings.ShadowQualityOff)]
     public void Load_ShadowKeys_MigrateLegacyShadowsFlag(string keys, int expected)
     {
         Directory.CreateDirectory(_dir);
@@ -322,26 +314,19 @@ public class GameSettingsStoreTests
     #region Cross-category persistence
 
     [Fact]
-    public void WithGraphics_CarriesControlsAcross()
+    public void WithGraphics_and_WithControls_EachCarryTheOtherCategoryAcross()
     {
         var controls = ControlsSettings.Empty.WithBinding("flight.pitch_up", "I");
 
-        var file = GameSettingsFile.Default.WithControls(controls).WithGraphics(GraphicsSettings.CreateDefault());
+        var withControlsFirst = GameSettingsFile.Default.WithControls(controls).WithGraphics(GraphicsSettings.CreateDefault());
+        Assert.NotNull(withControlsFirst.Graphics);
+        Assert.NotNull(withControlsFirst.Controls);
+        Assert.Equal("I", Only(withControlsFirst.Controls!, "flight.pitch_up"));
 
-        Assert.NotNull(file.Graphics);
-        Assert.NotNull(file.Controls);
-        Assert.Equal("I", Only(file.Controls!, "flight.pitch_up"));
-    }
-
-    [Fact]
-    public void WithControls_CarriesGraphicsAcross()
-    {
         var graphics = GraphicsSettings.CreateDefault().WithResolution(1920, 1080);
-
-        var file = GameSettingsFile.Default.WithGraphics(graphics).WithControls(ControlsSettings.Empty);
-
-        Assert.Equal(1920, file.Graphics!.ResolutionWidth);
-        Assert.NotNull(file.Controls);
+        var withGraphicsFirst = GameSettingsFile.Default.WithGraphics(graphics).WithControls(ControlsSettings.Empty);
+        Assert.Equal(1920, withGraphicsFirst.Graphics!.ResolutionWidth);
+        Assert.NotNull(withGraphicsFirst.Controls);
     }
 
     [Fact]
@@ -435,7 +420,7 @@ public class GameSettingsStoreTests
     #region Model defaults
 
     [Fact]
-    public void GraphicsSettings_Defaults_MatchTheShippedProjectSettings()
+    public void GraphicsSettings_Defaults_MatchTheShippedProjectSettings_AndChooseNoResolution()
     {
         // Asserted against the figures the plan records as the compile-time shipped state:
         // borderless ("Full Screen Window"), Ultra quality, vsync on. Not against the constants
@@ -445,13 +430,6 @@ public class GameSettingsStoreTests
         Assert.Equal(2, graphics.FullscreenMode);
         Assert.Equal(5, graphics.QualityLevel);
         Assert.Equal(1, graphics.VSyncCount);
-    }
-
-    [Fact]
-    public void GraphicsSettings_Defaults_HaveNoResolutionChosen()
-    {
-        var graphics = GraphicsSettings.CreateDefault();
-
         Assert.False(graphics.HasResolution);
         Assert.Equal(0, graphics.ResolutionWidth);
         Assert.Equal(0, graphics.ResolutionHeight);

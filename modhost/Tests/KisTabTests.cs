@@ -91,7 +91,7 @@ public sealed class KisTabTests
     private void Scenario(int outings, int flights)
     {
         var root = KasFromDllTests.ModRoot()!;
-        var data = BootstrapData.Fresh(root, parallel: false);
+        var data = InstallData.Read(root);
         var exceptions = new List<string>();
         var provider = NewProvider(exceptions);
         ExternalModules.Provider = provider;

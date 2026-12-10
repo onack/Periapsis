@@ -12,7 +12,7 @@ namespace Periapsis.Sim.Tests;
 public class BodyAtmosphereVisualTests
 {
     [Fact]
-    public void Create_ZeroTriple_UsesThePublishedFallbackAndSaysSo()
+    public void Create_ZeroTriple_UsesThePublishedFallbackAndSaysSo_and_a_set_triple_keeps_the_decoded_values()
     {
         var v = BodyAtmosphereVisual.Create(0, 0, 0, 70_000);
 
@@ -21,17 +21,13 @@ public class BodyAtmosphereVisualTests
         Assert.Equal(BodyAtmosphereVisual.FallbackWavelengthsMicrometres.G, v.WavelengthGMicrometres, 9);
         Assert.Equal(BodyAtmosphereVisual.FallbackWavelengthsMicrometres.B, v.WavelengthBMicrometres, 9);
         Assert.Equal(70_000, v.OuterAltitudeMetres, 9);
-    }
 
-    [Fact]
-    public void Create_SetTriple_KeepsTheDecodedValues()
-    {
-        var v = BodyAtmosphereVisual.Create(0.674510, 0.596078, 0.850980, 200_000);
+        var set = BodyAtmosphereVisual.Create(0.674510, 0.596078, 0.850980, 200_000);
 
-        Assert.False(v.UsedFallbackWavelengths);
-        Assert.Equal(0.674510, v.WavelengthRMicrometres, 9);
-        Assert.Equal(0.596078, v.WavelengthGMicrometres, 9);
-        Assert.Equal(0.850980, v.WavelengthBMicrometres, 9);
+        Assert.False(set.UsedFallbackWavelengths);
+        Assert.Equal(0.674510, set.WavelengthRMicrometres, 9);
+        Assert.Equal(0.596078, set.WavelengthGMicrometres, 9);
+        Assert.Equal(0.850980, set.WavelengthBMicrometres, 9);
     }
 
     [Fact]

@@ -14,6 +14,7 @@ namespace Periapsis.Sim.Tests;
 /// serially and at once must give the same catalogues, the same maps and the same session. The install-backed tests return early without one (the convention of the other bootstrap tests).
 /// </summary>
 [Trait("Tier", "Install")]
+[Collection(SerialCollection.Name)] // reads the static ModelExtractCache's count, which every session being built changes
 public class BootstrapData420Tests
 {
     private static string? Root => Periapsis.Data.Tests.KspCorpus.InstallRoot;
@@ -57,35 +58,6 @@ public class BootstrapData420Tests
         // Nothing but the surface objects (read on first use) and the part models (parallel data only) differs in kind.
         Assert.Null(serial.PartModels);
         Assert.NotNull(parallel.PartModels);
-    }
-
-    [InstallFact]
-    public void Part_models_read_at_once_equal_those_read_one_after_another()
-    {
-        if (Root is not { } root)
-            return;
-        var parts = BootstrapData.Fresh(root, parallel: false).Parts.Value!.Parts;
-        var serial = PartModelData.Build(parts, root, parallel: false);
-        var parallel = PartModelData.Build(parts, root, parallel: true);
-
-        Assert.NotNull(serial.Ladders);
-        Assert.Equal(serial.Ladders!.Keys.OrderBy(k => k, StringComparer.Ordinal), parallel.Ladders!.Keys.OrderBy(k => k, StringComparer.Ordinal));
-        foreach (var (name, ladders) in serial.Ladders)
-        {
-            Assert.Equal(ladders.Boxes.Count, parallel.Ladders[name].Boxes.Count);
-            for (var i = 0; i < ladders.Boxes.Count; i++)
-                Assert.Equal(ladders.Boxes[i], parallel.Ladders[name].Boxes[i]);
-        }
-        Assert.Equal(serial.Airlocks!.Keys.OrderBy(k => k, StringComparer.Ordinal), parallel.Airlocks!.Keys.OrderBy(k => k, StringComparer.Ordinal));
-        foreach (var (name, airlock) in serial.Airlocks)
-            Assert.Equal(airlock, parallel.Airlocks[name]);
-        Assert.Equal(serial.Rcs!.Count, parallel.Rcs!.Count);
-        foreach (var (name, entry) in serial.Rcs)
-            Assert.Equal(entry.Directions?.Count, parallel.Rcs[name].Directions?.Count);
-        Assert.Equal(serial.RcsFailure, parallel.RcsFailure);
-        // The stock install has ladders and hatches: a read that found none would be a broken comparison.
-        Assert.True(serial.Ladders.Count >= 20);
-        Assert.True(serial.Airlocks.Count >= 10);
     }
 
     [InstallFact]
@@ -163,12 +135,9 @@ public class BootstrapData420Tests
             ModelExtractCache.End();
         }
         Assert.Equal(0, ModelExtractCache.Count);
-    }
 
-    [InstallFact]
-    public void The_extract_cache_reads_a_model_that_changed_on_disk_again()
-    {
-        var source = Root is { } root ? Path.Combine(root, "GameData", "Squad", "Parts", "Command", "mk1pod_v2", "Mk1Pod_v2.mu") : null;
+        // Merged from The_extract_cache_reads_a_model_that_changed_on_disk_again: the same bytes under a later write time are a different file, read again.
+        var source = Root is { } r ? Path.Combine(r, "GameData", "Squad", "Parts", "Command", "mk1pod_v2", "Mk1Pod_v2.mu") : null;
         if (source is null || !File.Exists(source))
             return;
         var copy = Path.Combine(TestTemp.Root, "periapsis-extract-" + Guid.NewGuid().ToString("N") + ".mu");
@@ -179,7 +148,6 @@ public class BootstrapData420Tests
             try
             {
                 var first = ModelExtractCache.ExtractFile(copy);
-                // The same bytes under a later write time: a different file as far as the cache can tell, so it is read again.
                 File.SetLastWriteTimeUtc(copy, File.GetLastWriteTimeUtc(copy).AddMinutes(5));
                 var second = ModelExtractCache.ExtractFile(copy);
                 Assert.NotSame(first, second);
@@ -211,7 +179,10 @@ public class BootstrapData420Tests
         }
     }
 
-    /// <summary>Plan 2095: the solar panel table (fans and surfaces) and the deployed hulls the preload reads beside the other model reads are what the session built serially after the catalogue.</summary>
+    /// <summary>
+    /// Plan 2095: the solar panel table (fans and surfaces) and the deployed hulls the preload reads beside the other model reads are what the session built serially after the catalogue.
+    /// Merged with Part_models_read_at_once_equal_those_read_one_after_another: the ladders, airlocks and RCS of the serial and the parallel model reads also agree.
+    /// </summary>
     [InstallFact]
     public void Deployable_geometry_read_ahead_equals_the_serial_build()
     {
@@ -224,9 +195,10 @@ public class BootstrapData420Tests
         var hulls = PartHullPoints.BuildDeployed(parts.Where(part => DeployAnimationData.TryParse(part, out _)).ToList(), root, DeployedSurfacePose.Of);
         Assert.NotEmpty(hulls);
 
-        foreach (var parallel in new[] { false, true })
+        var serialModels = PartModelData.Build(parts, root, parallel: false);
+        var parallelModels = PartModelData.Build(parts, root, parallel: true);
+        foreach (var models in new[] { serialModels, parallelModels })
         {
-            var models = PartModelData.Build(parts, root, parallel);
             Assert.NotNull(models.SolarPanels);
             Assert.NotNull(models.DeployedHulls);
             AssertSameSolarTable(solar, models.SolarPanels!);
@@ -234,6 +206,27 @@ public class BootstrapData420Tests
             foreach (var (name, points) in hulls)
                 Assert.Equal(points, models.DeployedHulls[name]);
         }
+
+        var serial = serialModels;
+        var parallel = parallelModels;
+        Assert.NotNull(serial.Ladders);
+        Assert.Equal(serial.Ladders!.Keys.OrderBy(k => k, StringComparer.Ordinal), parallel.Ladders!.Keys.OrderBy(k => k, StringComparer.Ordinal));
+        foreach (var (name, ladders) in serial.Ladders)
+        {
+            Assert.Equal(ladders.Boxes.Count, parallel.Ladders[name].Boxes.Count);
+            for (var i = 0; i < ladders.Boxes.Count; i++)
+                Assert.Equal(ladders.Boxes[i], parallel.Ladders[name].Boxes[i]);
+        }
+        Assert.Equal(serial.Airlocks!.Keys.OrderBy(k => k, StringComparer.Ordinal), parallel.Airlocks!.Keys.OrderBy(k => k, StringComparer.Ordinal));
+        foreach (var (name, airlock) in serial.Airlocks)
+            Assert.Equal(airlock, parallel.Airlocks[name]);
+        Assert.Equal(serial.Rcs!.Count, parallel.Rcs!.Count);
+        foreach (var (name, entry) in serial.Rcs)
+            Assert.Equal(entry.Directions?.Count, parallel.Rcs[name].Directions?.Count);
+        Assert.Equal(serial.RcsFailure, parallel.RcsFailure);
+        // The stock install has ladders and hatches: a read that found none would be a broken comparison.
+        Assert.True(serial.Ladders.Count >= 20);
+        Assert.True(serial.Airlocks.Count >= 10);
     }
 
     /// <summary>Plan 2095: the sampler built on the read-ahead thread answers as the one built on first use.</summary>

@@ -259,30 +259,23 @@ public class ContractVariantTests
         Assert.NotEmpty(made);
         foreach (var c in made)
         {
-            var mobile = c.Parameters[0].Capabilities.Contains(ContractCapabilities.Motorized);
+            var isMobile = c.Parameters[0].Capabilities.Contains(ContractCapabilities.Motorized);
             // Trivial 0 %, significant and exceptional 100 % in this fixture.
-            Assert.Equal(c.Prestige != ContractPrestige.Trivial, mobile);
+            Assert.Equal(c.Prestige != ContractPrestige.Trivial, isMobile);
         }
         Assert.Contains(made, c => c.Prestige == ContractPrestige.Trivial);
         // Outposts only: a station never asks for wheels.
         Assert.DoesNotContain(Draw(generator, Book("Launch", "Space", "Orbit:Home"), World(), ContractTypes.Station, 100), c => c.Parameters[0].Capabilities.Contains(ContractCapabilities.Motorized));
-    }
-
-    [Fact]
-    public void A_mobile_outpost_pays_the_installs_multiplier_and_is_not_offered_without_a_motorized_wheel_to_build_from()
-    {
-        var generator = Generator();
-        var book = Book("Launch", "Space", "Orbit:Home", "Land:Moon");
-        var world = World();
+        // The mobile outpost pays the install's multiplier (1.5) on the standard build price, and is not offered without a motorized wheel to build from.
         var pricing = generator.Pricing;
-        var mobile = Draw(generator, book, world, ContractTypes.Base, 200).First(c => c.Parameters[0].Capabilities.Contains(ContractCapabilities.Motorized));
+        var mobile = made.First(c => c.Parameters[0].Capabilities.Contains(ContractCapabilities.Motorized));
         var p = mobile.Parameters[0];
-        // The three standard capabilities are priced as before; the wheels are the multiplier (the install's 1.5).
         var standard = p.Capabilities.Count(x => ContractCapabilities.All.Contains(x));
         Assert.Equal(1.5 * pricing.BuildPay(ContractFixture426.Moon, station: false, p.Count!.Value, standard, 0, 0, 0), mobile.Rewards.AdvanceFunds + mobile.Rewards.RewardFunds, 0);
-        var noWheels = world with { HasUnlockedCapability = c => c != ContractCapabilities.Motorized };
+        var noWheels = World() with { HasUnlockedCapability = c => c != ContractCapabilities.Motorized };
         Assert.DoesNotContain(Draw(generator, book, noWheels, ContractTypes.Base, 200), c => c.Parameters[0].Capabilities.Contains(ContractCapabilities.Motorized));
     }
+
 
     [Fact]
     public void An_asteroid_station_needs_a_part_that_grabs_a_rock_and_asks_for_a_captured_asteroid()

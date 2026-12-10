@@ -60,6 +60,9 @@ PART
 
         Assert.Null(entry.ThrusterTransformName);
         Assert.Null(entry.ModelPath);
+        // Merged from ResolvedDirections_returns_empty_list_when_directions_null: no model, so no directions, and never null.
+        Assert.NotNull(entry.ResolvedDirections);
+        Assert.Empty(entry.ResolvedDirections);
     }
 
     [Fact]
@@ -94,33 +97,6 @@ PART
     }
 
     [Fact]
-    public void ResolvedDirections_returns_empty_list_when_directions_null()
-    {
-        var part = PartDefinition.Parse(@"
-PART
-{
-    name = testRcs
-    mass = 0.05
-    MODULE
-    {
-        name = ModuleRCSFX
-        thrusterPower = 1
-        resourceName = MonoPropellant
-        atmosphereCurve
-        {
-            key = 0 240
-        }
-    }
-}");
-        var map = RcsData.BuildByPartName(new[] { part });
-        var entry = Assert.Single(map.Values);
-
-        // ResolvedDirections should never return null.
-        Assert.NotNull(entry.ResolvedDirections);
-        Assert.Empty(entry.ResolvedDirections);
-    }
-
-    [Fact]
     public void BuildByPartName_reads_the_model_from_a_MODEL_child_node()
     {
         // Plan 144: current stock parts declare `MODEL { model = ... }`; reading only the PART key left 6 of 8 stock RCS
@@ -149,27 +125,6 @@ PART
         var entry = Assert.Single(RcsData.BuildByPartName(new[] { part }).Values);
 
         Assert.Equal("Some/Path/rcsModel", entry.ModelPath);
-    }
-
-    [Trait("Tier", "Install")]
-    [InstallFact]
-    public void Corpus_linearRcs_nozzle_position_is_resolved_and_near_the_part_origin()
-    {
-        // Plan 145: each nozzle carries its own position (metres, part body frame).
-        var root = KspCorpus.InstallRootRequired;
-        var gameData = System.IO.Path.Combine(root, "GameData");
-        var (catalogue, _) = InstallCache.PartCatalogueFrom(gameData);
-        var rcs = RcsData.ResolveDirections(RcsData.BuildByPartName(catalogue.Parts), root);
-        var entry = rcs["linearRcs"];
-
-        Assert.NotNull(entry.Positions);
-        Assert.Equal(entry.ResolvedDirections.Count, entry.Positions!.Count);
-        foreach (var p in entry.Positions)
-        {
-            var mag = System.Math.Sqrt(p.X * p.X + p.Y * p.Y + p.Z * p.Z);
-            Assert.True(mag < 0.5, $"nozzle offset {mag:F3} m from the part origin");
-        }
-        System.Console.WriteLine($"linearRcs positions: {string.Join("; ", entry.Positions.Select(p => $"({p.X:F3},{p.Y:F3},{p.Z:F3})"))} modelScale {entry.ModelScale}");
     }
 
     private const string LegacyMeshPart = @"
@@ -298,6 +253,15 @@ PART
             var cos = mag < 1e-9 ? 0 : (p.X * d.X + p.Y * d.Y + p.Z * d.Z) / mag;
             System.Console.WriteLine($"{name}: nozzle ({p.X:F3},{p.Y:F3},{p.Z:F3}) |{mag:F3}| m, push ({d.X:F2},{d.Y:F2},{d.Z:F2}), cos {cos:F2}");
             Assert.True(mag < 0.5, $"{name} nozzle {mag:F3} m from the part origin");
+        }
+        // Merged from Corpus_linearRcs_nozzle_position_is_resolved_and_near_the_part_origin (plan 145): every linearRcs nozzle has a position near the origin.
+        var linear = rcs["linearRcs"];
+        Assert.NotNull(linear.Positions);
+        Assert.Equal(linear.ResolvedDirections.Count, linear.Positions!.Count);
+        foreach (var p in linear.Positions)
+        {
+            var mag = System.Math.Sqrt(p.X * p.X + p.Y * p.Y + p.Z * p.Z);
+            Assert.True(mag < 0.5, $"nozzle offset {mag:F3} m from the part origin");
         }
     }
 }

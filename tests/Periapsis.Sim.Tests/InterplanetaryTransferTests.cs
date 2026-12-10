@@ -81,18 +81,6 @@ public class InterplanetaryTransferTests
     }
 
     [Fact]
-    public void TryPlanToBody_interplanetary_returns_valid_result()
-    {
-        var vessel = MakeVessel();
-        var ok = HohmannPlanner.TryPlanToBody(vessel, Catalogue, TargetId, out var result, out var failure);
-
-        Assert.True(ok, $"Expected success but got failure: {failure}");
-        Assert.NotNull(result);
-        Assert.Null(failure);
-        Assert.Equal(TargetId, result!.Value.TargetBodyId);
-    }
-
-    [Fact]
     public void TryPlanToBody_interplanetary_deltaV_accounts_for_gravity_well()
     {
         // The patched-conic delta-v (from parking orbit) is larger than the
@@ -106,17 +94,21 @@ public class InterplanetaryTransferTests
             $"Patched-conic dV ({expected}) should exceed heliocentric dV ({heliocentricOnly})");
 
         var vessel = MakeVessel();
-        var ok = HohmannPlanner.TryPlanToBody(vessel, Catalogue, TargetId, out var result, out _);
-        Assert.True(ok);
+        var ok = HohmannPlanner.TryPlanToBody(vessel, Catalogue, TargetId, out var result, out var failure);
+        Assert.True(ok, $"Expected success but got failure: {failure}");
+        Assert.NotNull(result);
+        Assert.Null(failure);
+        Assert.Equal(TargetId, result!.Value.TargetBodyId);
 
         var nodeDeltaV = result!.Value.Node1.DeltaVPrograde;
 
         // The node delta-v must match the patched-conic value, not the heliocentric one.
         Assert.Equal(expected, nodeDeltaV, precision: 1);
+
+        AssertPreviewInterplanetaryTransferArcReachesTargetOrbit();
     }
 
-    [Fact]
-    public void Preview_interplanetary_transfer_arc_reaches_target_orbit()
+    private static void AssertPreviewInterplanetaryTransferArcReachesTargetOrbit()
     {
         var vessel = MakeVessel();
         var ok = HohmannPlanner.TryPlanToBody(vessel, Catalogue, TargetId, out var result, out _);

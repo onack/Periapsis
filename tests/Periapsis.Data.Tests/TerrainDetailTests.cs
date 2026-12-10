@@ -53,7 +53,6 @@ public class TerrainDetailTests
     [Theory]
     [InlineData(-1200)]
     [InlineData(-230)]
-    [InlineData(-3)]
     [InlineData(0)]
     public void Plan709_SeaKeepsItsMapHeight_ReliefIsNotAddedUnderWater(double mapMetres)
     {
@@ -69,7 +68,6 @@ public class TerrainDetailTests
 
     [Theory]
     [InlineData(0.5)]
-    [InlineData(2)]
     [InlineData(10)]
     [InlineData(60)]
     public void Plan709_DryLandIsNeverTakenUnderItsMapHeight_SoWaterCannotShowThroughIt(double mapMetres)

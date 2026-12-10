@@ -19,17 +19,19 @@ namespace Periapsis.Sim.Tests;
 public class DemoFreePlaySessionFlightTests
 {
     [Fact]
-    public void Pad_spawn_uses_radial_camera_up()
+    public void Pad_spawn_uses_radial_camera_up_and_a_circular_orbit_spawn_does_not_and_the_pad_seeds_attitude_radial_out()
     {
-        var session = TestCraftHelper.CreateSession(spawnOnPad: true, bodyId: 2);
-        Assert.True(session.PrimaryUsesRadialCameraUp());
-    }
+        var pad = TestCraftHelper.CreateSession(spawnOnPad: true, bodyId: 2);
+        Assert.True(pad.PrimaryUsesRadialCameraUp());
 
-    [Fact]
-    public void Circular_orbit_spawn_does_not_use_radial_camera_up()
-    {
-        var session = TestCraftHelper.CreateSession(bodyId: 2);
-        Assert.False(session.PrimaryUsesRadialCameraUp());
+        var orbit = TestCraftHelper.CreateSession(bodyId: 2);
+        Assert.False(orbit.PrimaryUsesRadialCameraUp());
+
+        // The seeded attitude on the pad points radially out.
+        var forward = pad.CurrentControls.Forward;
+        var radial = pad.PadBodyFixedPosition.Normalized;
+        var alignment = Vec3.Dot(forward.Normalized, radial);
+        Assert.True(alignment > 0.99, $"forward should be radial-out, alignment={alignment}");
     }
 
     [Fact]
@@ -85,6 +87,19 @@ public class DemoFreePlaySessionFlightTests
         Assert.Equal(10.0, session.UniversalTime, precision: 6);
         Assert.Equal(sma0, session.World.Vessels[0].Vessel.Elements.SemiMajorAxis, precision: 6);
         Assert.Equal(mass0, session.PrimaryInventory.TotalMassKg, precision: 9);
+
+        // Rails warp does not run the engine, even at full throttle.
+        var burning = TestCraftHelper.CreateSession(bodyId: 2);
+        var sma1 = burning.World.Vessels[0].Vessel.Elements.SemiMajorAxis;
+        var mass1 = burning.PrimaryInventory!.TotalMassKg;
+        burning.SetControls(burning.CurrentControls with { Throttle = 1 });
+        burning.Step(10.0, warpRate: 10);
+
+        Assert.Equal(FlightMode.Rails, burning.FlightMode);
+        Assert.Equal(10.0, burning.UniversalTime, precision: 6);
+        Assert.Equal(sma1, burning.World.Vessels[0].Vessel.Elements.SemiMajorAxis, precision: 6);
+        Assert.Equal(mass1, burning.PrimaryInventory.TotalMassKg, precision: 9);
+        Assert.Equal(1, burning.CurrentControls.Throttle, precision: 12);
     }
 
     [Fact]
@@ -125,23 +140,6 @@ public class DemoFreePlaySessionFlightTests
         Assert.True(burnedHalf > 0, "half throttle should burn propellant");
         Assert.True(burnedHalf < burnedFull, $"half {burnedHalf} should be less than full {burnedFull}");
         Assert.Equal(0.5, burnedHalf / burnedFull, precision: 2);
-    }
-
-    [Fact]
-    public void Rails_warp_does_not_run_the_engine()
-    {
-        var session = TestCraftHelper.CreateSession(bodyId: 2);
-        var sma0 = session.World.Vessels[0].Vessel.Elements.SemiMajorAxis;
-        var mass0 = session.PrimaryInventory!.TotalMassKg;
-
-        session.SetControls(session.CurrentControls with { Throttle = 1 });
-        session.Step(10.0, warpRate: 10);
-
-        Assert.Equal(FlightMode.Rails, session.FlightMode);
-        Assert.Equal(10.0, session.UniversalTime, precision: 6);
-        Assert.Equal(sma0, session.World.Vessels[0].Vessel.Elements.SemiMajorAxis, precision: 6);
-        Assert.Equal(mass0, session.PrimaryInventory.TotalMassKg, precision: 9);
-        Assert.Equal(1, session.CurrentControls.Throttle, precision: 12);
     }
 
     [Fact]
@@ -215,12 +213,12 @@ public class DemoFreePlaySessionFlightTests
     }
 
     [Fact]
-    public void Pad_spawn_zero_throttle_stays_near_pad()
+    public void Pad_spawn_zero_throttle_stays_near_pad_and_rests_indefinitely()
     {
         var session = TestCraftHelper.CreateSession(spawnOnPad: true, bodyId: 2);
         Assert.True(session.TryGetPrimaryRelativeState(out var before, out _));
 
-        // Several physics frames, no throttle. Must not pick up the near-surface
+        // A few physics frames, no throttle. Must not pick up the near-surface
         // circular-orbit speed AdvanceRails would have applied to the bookkeeping elements,
         // and — with no ground/collider model in sim/ at all — must not free-fall through
         // its own spawn point either; the pad-rest floor holds it exactly at the pad radius.
@@ -232,23 +230,16 @@ public class DemoFreePlaySessionFlightTests
         var moved = (after.Position - before.Position).Magnitude;
         Assert.True(moved < 0.01, $"pad rest should stay put, moved {moved} m");
         Assert.Equal(0, after.Velocity.Magnitude, precision: 9);
-    }
 
-    [Fact]
-    public void Pad_spawn_rests_indefinitely_at_zero_throttle()
-    {
         // Same floor, exercised for much longer (10 s of sim time) — this is the regression
         // for "the craft visibly sinks into the ground before the player can react," which
         // only shows up once free-fall has had enough real time to accumulate.
-        var session = TestCraftHelper.CreateSession(spawnOnPad: true, bodyId: 2);
-        Assert.True(session.TryGetPrimaryRelativeState(out var before, out _));
-
         for (var i = 0; i < 200; i++)
             session.Step(DemoFreePlaySession.PhysicsMaxStep);
 
-        Assert.True(session.TryGetPrimaryRelativeState(out var after, out _));
-        var moved = (after.Position - before.Position).Magnitude;
-        Assert.True(moved < 0.01, $"pad rest should hold indefinitely at zero throttle, moved {moved} m");
+        Assert.True(session.TryGetPrimaryRelativeState(out var rested, out _));
+        var movedLong = (rested.Position - before.Position).Magnitude;
+        Assert.True(movedLong < 0.01, $"pad rest should hold indefinitely at zero throttle, moved {movedLong} m");
     }
 
     [Fact]
@@ -266,16 +257,6 @@ public class DemoFreePlaySessionFlightTests
         var alt1 = after.Position.Magnitude - body.EquatorialRadius!.Value;
         Assert.True(alt1 > alt0, $"burn should raise altitude: {alt0} → {alt1}");
         Assert.True(after.Velocity.Magnitude > before.Velocity.Magnitude);
-    }
-
-    [Fact]
-    public void SeedAttitude_on_pad_points_radial_out()
-    {
-        var session = TestCraftHelper.CreateSession(spawnOnPad: true, bodyId: 2);
-        var forward = session.CurrentControls.Forward;
-        var radial = session.PadBodyFixedPosition.Normalized;
-        var alignment = Vec3.Dot(forward.Normalized, radial);
-        Assert.True(alignment > 0.99, $"forward should be radial-out, alignment={alignment}");
     }
 
     [Fact]

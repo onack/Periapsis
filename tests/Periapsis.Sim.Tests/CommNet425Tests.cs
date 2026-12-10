@@ -30,18 +30,15 @@ public class CommNet425Tests
     // ---- the combination rule (VERIFY: hand-solved from the candidate rule) ---------------------------------------------------------
 
     [Fact]
-    public void One_antenna_is_its_own_power_and_an_empty_group_is_nothing()
+    public void One_antenna_is_its_own_power_an_empty_group_is_nothing_and_identical_combinable_antennas_with_exponent_one_add_up()
     {
         var one = AntennaCombination.Combine(new[] { Antenna(AntennaType.Direct, 500_000) });
         Assert.Equal(500_000, one.CombinedMetres, 6);
         Assert.Equal(500_000, one.StrongestMetres, 6);
         Assert.Equal(1, one.Count);
         Assert.Equal(AntennaGroupPower.None, AntennaCombination.Combine(Array.Empty<AntennaDefinition>()));
-    }
 
-    [Fact]
-    public void Identical_combinable_antennas_with_exponent_one_add_up()
-    {
+        // Merged from Identical_combinable_antennas_with_exponent_one_add_up.
         var two = AntennaCombination.Combine(Enumerable.Repeat(Antenna(AntennaType.Direct, 500_000), 2).ToList());
         var three = AntennaCombination.Combine(Enumerable.Repeat(Antenna(AntennaType.Direct, 500_000), 3).ToList());
         Assert.Equal(1_000_000, two.CombinedMetres, 3);   // 500 km x (1000 / 500)^1
@@ -50,17 +47,7 @@ public class CommNet425Tests
     }
 
     [Fact]
-    public void The_exponent_bends_the_sum()
-    {
-        // Two identical antennas of power 100 with e = 0.5: 100 x 2^0.5; three with e = 0.75: 100 x 3^0.75.
-        Assert.Equal(100.0 * System.Math.Sqrt(2.0), AntennaCombination.Combine(Enumerable.Repeat(Antenna(AntennaType.Relay, 100, exponent: 0.5), 2).ToList()).CombinedMetres, 9);
-        Assert.Equal(100.0 * System.Math.Pow(3.0, 0.75), AntennaCombination.Combine(Enumerable.Repeat(Antenna(AntennaType.Relay, 100, exponent: 0.75), 3).ToList()).CombinedMetres, 9);
-        // Exponent 0: the strongest alone.
-        Assert.Equal(100.0, AntennaCombination.Combine(Enumerable.Repeat(Antenna(AntennaType.Relay, 100, exponent: 0.0), 4).ToList()).CombinedMetres, 9);
-    }
-
-    [Fact]
-    public void A_mixed_set_takes_the_power_weighted_exponent_and_the_sum_of_the_combinable_ones()
+    public void A_mixed_set_takes_the_power_weighted_exponent_and_the_sum_of_the_combinable_ones_and_the_exponent_bends_the_sum()
     {
         // 100 (e 0.5), 50 (e 1) and 10 (e 1): P = 100, S = 160, e = (100 x 0.5 + 50 + 10) / 160 = 0.6875 (plan 444, the wiki's rule), so 100 x 1.6^0.6875.
         var group = AntennaCombination.Combine(new[]
@@ -69,6 +56,12 @@ public class CommNet425Tests
         });
         Assert.Equal(100.0 * System.Math.Pow(1.6, 0.6875), group.CombinedMetres, 9);
         Assert.Equal(100.0, group.StrongestMetres, 9);
+
+        // Merged from The_exponent_bends_the_sum: two identical antennas of power 100 with e = 0.5: 100 x 2^0.5; three with e = 0.75: 100 x 3^0.75.
+        Assert.Equal(100.0 * System.Math.Sqrt(2.0), AntennaCombination.Combine(Enumerable.Repeat(Antenna(AntennaType.Relay, 100, exponent: 0.5), 2).ToList()).CombinedMetres, 9);
+        Assert.Equal(100.0 * System.Math.Pow(3.0, 0.75), AntennaCombination.Combine(Enumerable.Repeat(Antenna(AntennaType.Relay, 100, exponent: 0.75), 3).ToList()).CombinedMetres, 9);
+        // Exponent 0: the strongest alone.
+        Assert.Equal(100.0, AntennaCombination.Combine(Enumerable.Repeat(Antenna(AntennaType.Relay, 100, exponent: 0.0), 4).ToList()).CombinedMetres, 9);
     }
 
     [Fact]
@@ -128,6 +121,13 @@ public class CommNet425Tests
         Assert.Equal(2e9 * System.Math.Pow(1.0 + 1e6 / 2e9, 0.75), s.BestCombinedMetres, 3);
         Assert.Equal(4, s.Antennas.Count);
         Assert.Equal("direct 841 km (2 antennas, 2 combine) | relay 2 Gm | internal 5 km", s.DebugLine);
+
+        // Merged from An_unrecognised_type_is_counted_and_a_vessel_with_no_antennas_reads_as_none.
+        var unknown = VesselAntennas.Summarise(new[] { Part("a", "SATELLITE", 1_000) });
+        Assert.Equal(1, unknown.Unrecognised);
+        Assert.Empty(unknown.Antennas);
+        Assert.Equal(0, unknown.BestCombinedMetres);
+        Assert.Empty(VesselAntennas.Summarise(Array.Empty<VesselAntennaPart>()).Antennas);
     }
 
     [Fact]
@@ -146,16 +146,6 @@ public class CommNet425Tests
         Assert.Equal(2, extended.Antennas.Count);
         // A part that is not deployable works whatever its flag says.
         Assert.Equal(500_000, VesselAntennas.Summarise(new[] { Part("c", "DIRECT", 500_000, deployable: false, extended: false) }).Direct.CombinedMetres, 3);
-    }
-
-    [Fact]
-    public void An_unrecognised_type_is_counted_and_a_vessel_with_no_antennas_reads_as_none()
-    {
-        var s = VesselAntennas.Summarise(new[] { Part("a", "SATELLITE", 1_000) });
-        Assert.Equal(1, s.Unrecognised);
-        Assert.Empty(s.Antennas);
-        Assert.Equal(0, s.BestCombinedMetres);
-        Assert.Empty(VesselAntennas.Summarise(Array.Empty<VesselAntennaPart>()).Antennas);
     }
 
     [Fact]

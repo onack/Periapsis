@@ -229,17 +229,11 @@ public sealed class ConfigDatabase625Tests
             _output.WriteLine("expansion adds " + line);
 
         _output.WriteLine($"stock: {experiments.All.Count} experiments, {tree.All.Count} tech nodes / {tree.EdgeCount} links, {traits.All.Count} traits, {contracts.Types.Count} contract types, {contracts.Agents.Count} agents, {contracts.ConstructionParts.Count} construction parts, {strategies.Strategies.Count} strategies, {strategies.Departments.Count} departments, {checkedKeys} localization keys");
-    }
 
-    /// <summary>Plan 629 task A: the expansion's experiments are read; a part runs one only through a ModuleScienceExperiment that names it, everything else stays unoffered.</summary>
-    [InstallFact]
-    public void Expansion_experiments_are_read_and_stay_inert_without_a_carrying_module()
-    {
-        var root = KspCorpus.InstallRootRequired;
-        var database = ConfigDatabase.ForInstall(root);
-        var experiments = Periapsis.Data.Science.ExperimentCatalogue.FromDatabase(database);
-        var parts = PartCatalogue.FromDatabase(database).Catalogue.Parts.ToList();
-        var byPart = Periapsis.Data.Science.ScienceExperimentModules.BuildByPartName(parts);
+        // Plan 629 task A (merged from Expansion_experiments_are_read_and_stay_inert_without_a_carrying_module): the expansion's experiments are read;
+        // a part runs one only through a ModuleScienceExperiment that names it, everything else stays unoffered.
+        var expansionParts = PartCatalogue.FromDatabase(database).Catalogue.Parts.ToList();
+        var byPart = Periapsis.Data.Science.ScienceExperimentModules.BuildByPartName(expansionParts);
         var modules = byPart.Values.SelectMany(m => m).ToList();
         var carriers = Periapsis.Data.Science.ScienceExperimentModules.CarriersByExperiment(byPart);
         var unresolved = modules.Where(m => experiments.Find(m.ExperimentId) is null).Select(m => m.ExperimentId).Distinct().OrderBy(s => s, StringComparer.Ordinal).ToList();

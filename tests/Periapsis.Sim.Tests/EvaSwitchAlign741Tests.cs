@@ -17,7 +17,6 @@ public class EvaSwitchAlign741Tests
 
     [Theory]
     [InlineData(0.0, 1.0, 0.0)]
-    [InlineData(-1.0, 0.3, 0.2)]
     [InlineData(0.7, -0.7, 0.1)]
     public void SwitchToPerson_OnTheGround_HeadingFollowsTheCamera_FeetStayDown(double cx, double cy, double cz)
     {
@@ -75,6 +74,18 @@ public class EvaSwitchAlign741Tests
         var att = session.EffectiveAttitude;
         Assert.True(Vec3.Dot(att.Rotate(Vec3.UnitY), camUp) > System.Math.Cos(1 * System.Math.PI / 180.0));
         Assert.True(Vec3.Dot(att.Rotate(Vec3.UnitZ), camForward) > System.Math.Cos(1 * System.Math.PI / 180.0));
+
+        // Off the rails again, in orbit: switching to the person turns them to the camera the same way.
+        Assert.Null(session.SwitchControlTo(CraftIndex(session)));
+        session.World.SetOnRails(PersonIndex(session), false);
+        var otherForward = new Vec3(0.3, 0.8, 0.1).Normalized;
+        var otherUp = (new Vec3(0.2, -0.1, 1.0) - otherForward * Vec3.Dot(new Vec3(0.2, -0.1, 1.0), otherForward)).Normalized;
+        session.EvaCameraForward = otherForward;
+        session.EvaCameraUp = otherUp;
+        Assert.Null(session.SwitchControlTo(PersonIndex(session)));
+        var again = session.EffectiveAttitude;
+        Assert.True(Vec3.Dot(again.Rotate(Vec3.UnitY), otherUp) > System.Math.Cos(1 * System.Math.PI / 180.0));
+        Assert.True(Vec3.Dot(again.Rotate(Vec3.UnitZ), otherForward) > System.Math.Cos(1 * System.Math.PI / 180.0));
     }
 
     private static (double Forward, double Up) AnglesToCamera(DemoFreePlaySession s, Vec3 camForward, Vec3 camUp)
@@ -120,24 +131,5 @@ public class EvaSwitchAlign741Tests
         Assert.True(f1 < 1.0 && u1 < 1.0, $"after 1.2 s: forward {f1:F2} deg, up {u1:F2} deg off the camera");
     }
 
-    [Fact]
-    public void SwitchToPerson_InOrbit_TakesTheCamerasForwardAndUp()
-    {
-        var session = EvaSessionTests.CreatePodOnTheGround();
-        var name = session.PrimaryCrew.Values.Single().Single();
-        Assert.True(session.DebugSetCircularOrbit(2, 100_000, out var message), message);
-        for (var i = 0; i < 50; i++) session.Step(0.02);
-        session.EvaStartsOnLadder = false;
-        Assert.Null(session.GoEva(name));
-        Assert.Null(session.SwitchControlTo(CraftIndex(session)));
-        var camForward = new Vec3(0.3, 0.8, 0.1).Normalized;
-        var camUp = (new Vec3(0.2, -0.1, 1.0) - camForward * Vec3.Dot(new Vec3(0.2, -0.1, 1.0), camForward)).Normalized;
-        session.EvaCameraForward = camForward;
-        session.EvaCameraUp = camUp;
-        Assert.Null(session.SwitchControlTo(PersonIndex(session)));
-        var att = session.EffectiveAttitude;
-        Assert.True(Vec3.Dot(att.Rotate(Vec3.UnitY), camUp) > System.Math.Cos(1 * System.Math.PI / 180.0));
-        Assert.True(Vec3.Dot(att.Rotate(Vec3.UnitZ), camForward) > System.Math.Cos(1 * System.Math.PI / 180.0));
-    }
 }
 

@@ -29,7 +29,7 @@ public class VesselCollisionShapeTests
             MassKg: mass, AftExtentBelowOrigin: aftExtent);
 
     [Fact]
-    public void Empty_assembly_yields_single_bounding_sphere()
+    public void Empty_assembly_and_empty_list_yield_single_bounding_sphere()
     {
         var (spheres, level) = VesselCollisionShape.Derive(null);
 
@@ -37,15 +37,10 @@ public class VesselCollisionShapeTests
         Assert.Single(spheres);
         Assert.Equal(Vec3.Zero, spheres[0].CentreBodyMetres);
         Assert.True(spheres[0].RadiusMetres > 0);
-    }
 
-    [Fact]
-    public void Empty_list_yields_single_bounding_sphere()
-    {
-        var (spheres, level) = VesselCollisionShape.Derive(Array.Empty<CraftAssemblyPart>());
-
-        Assert.Equal(VesselCollisionShapeLevel.BoundingSphere, level);
-        Assert.Single(spheres);
+        var (fromEmptyList, emptyLevel) = VesselCollisionShape.Derive(Array.Empty<CraftAssemblyPart>());
+        Assert.Equal(VesselCollisionShapeLevel.BoundingSphere, emptyLevel);
+        Assert.Single(fromEmptyList);
     }
 
     [Fact]
@@ -132,29 +127,23 @@ public class VesselCollisionShapeTests
         Assert.Equal(-5.0, spheres[0].CentreBodyMetres.X, 1e-9);
         // p2 centre relative to CoM: (10,0,0) - (5,0,0) = (5,0,0)
         Assert.Equal(5.0, spheres[1].CentreBodyMetres.X, 1e-9);
-    }
 
-    [Fact]
-    public void Multiple_parts_produce_multiple_spheres()
-    {
-        var parts = new[]
+        // Three parts on a line, collision bounds: one sphere per part.
+        var three = new[]
         {
             MakePart("p1", new Vec3(0, 0, 0)),
             MakePart("p2", new Vec3(5, 0, 0)),
             MakePart("p3", new Vec3(10, 0, 0)),
         };
-
-        var collisionBounds = new Dictionary<string, (Vec3, Vec3)>
+        var threeBounds = new Dictionary<string, (Vec3, Vec3)>
         {
             ["p1"] = (new Vec3(0, 0, 0), new Vec3(1, 1, 1)),
             ["p2"] = (new Vec3(5, 0, 0), new Vec3(2, 2, 2)),
             ["p3"] = (new Vec3(10, 0, 0), new Vec3(1, 1, 1)),
         };
-
-        var (spheres, level) = VesselCollisionShape.Derive(parts, collisionBounds);
-
-        Assert.Equal(VesselCollisionShapeLevel.CollisionMeshBounds, level);
-        Assert.Equal(3, spheres.Count);
+        var (threeSpheres, threeLevel) = VesselCollisionShape.Derive(three, threeBounds);
+        Assert.Equal(VesselCollisionShapeLevel.CollisionMeshBounds, threeLevel);
+        Assert.Equal(3, threeSpheres.Count);
     }
 
     // ---------------------------------------------------------------------------------------

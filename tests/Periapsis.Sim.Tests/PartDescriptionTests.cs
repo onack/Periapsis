@@ -31,16 +31,10 @@ public class PartDescriptionTests
         """);
 
     [Fact]
-    public void Description_resolves_through_the_dictionary_like_the_title()
+    public void Description_resolves_through_the_dictionary_like_the_title_and_literal_or_missing_keys_behave()
     {
         var dict = LocalizationDictionary.Load(DictionaryText);
         Assert.Equal("A small pod for one crew member.", PartNameResolver.ResolveDescription(Part("description = #autoLOC_100"), dict));
-    }
-
-    [Fact]
-    public void Literal_description_is_kept_and_an_unresolved_key_or_none_gives_null()
-    {
-        var dict = LocalizationDictionary.Load(DictionaryText);
         Assert.Equal("Plain words.", PartNameResolver.ResolveDescription(Part("description = Plain words."), null));
         Assert.Null(PartNameResolver.ResolveDescription(Part("description = #autoLOC_404"), dict));
         Assert.Null(PartNameResolver.ResolveDescription(Part(""), dict));

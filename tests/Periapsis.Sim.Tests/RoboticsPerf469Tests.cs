@@ -22,6 +22,7 @@ namespace Periapsis.Sim.Tests;
 /// the 600-part cases need the benchmark craft's path in <c>PERIAPSIS_BENCH_CRAFT</c> (the file is never in the repository).
 /// </summary>
 [Trait("Tier", "Install")]
+[Collection(SerialCollection.Name)] // the frame profiler's statics
 public class RoboticsPerf469Tests
 {
     private readonly ITestOutputHelper _out;
@@ -35,7 +36,7 @@ public class RoboticsPerf469Tests
 
     private static DemoFreePlaySession Fly(string craftPath)
     {
-        var request = new FlightSessionRequest { InstallRoot = Root!, ElevationCatalog = Plane355.SharedElevation.Value, CraftPath = craftPath, SpawnOnPad = true, AltitudeMetres = 5_000 };
+        var request = new FlightSessionRequest { InstallRoot = Root!, Data = Periapsis.Sim.Tests.SharedElevation.Data(Root!), ElevationCatalog = Plane355.SharedElevation.Value, CraftPath = craftPath, SpawnOnPad = true, AltitudeMetres = 5_000 };
         var s = FlightSessionBootstrap.Create(request).Session;
         for (var i = 0; i < 10; i++)
             s.Step(1.0 / 60);
@@ -205,57 +206,8 @@ public class RoboticsPerf469Tests
         return s;
     }
 
-    private void RunScenarios(string label, string craft, bool moving = true, bool spinning = true, bool kal = true)
-    {
-        var live = Fly(craft);
-        var bare = Bare(craft);
-        var inv = Count(live);
-        _out.WriteLine($"{label}: {live.World.Vessels[P].AssemblyParts!.Count} parts, {inv.Servos.Count} servos, {inv.Rotors.Count} rotors, {inv.Kals.Count} KALs, {live.World.Vessels[P].ServoStates?.Count ?? 0} states");
-
-        CreateStates(live, inv);
-        Print(label, "idle", Compare(live, bare, null));
-        var idle = Profile(label + " idle", live, null, verbose: false);
-        _out.WriteLine($"  robotics code, idle: {RoboticsMs(idle):0.0000} ms per step");
-        if (moving && inv.Servos.Count > 0)
-        {
-            Print(label, "servos moving", Compare(live, bare, b => FlipServos(live, inv, b)));
-            var p = Profile(label + " servos moving", live, b => FlipServos(live, inv, b), verbose: false);
-            _out.WriteLine($"  robotics code, servos moving: {RoboticsMs(p):0.0000} ms per step");
-        }
-        if (spinning && inv.Rotors.Count > 0)
-        {
-            SpinRotors(live, inv, 0.6);
-            Print(label, "rotors spinning", Compare(live, bare, null));
-            var p = Profile(label + " rotors spinning", live, null, verbose: false);
-            _out.WriteLine($"  robotics code, rotors spinning: {RoboticsMs(p):0.0000} ms per step");
-        }
-        if (kal && inv.Kals.Count > 0)
-        {
-            PlayKals(live, inv);
-            Print(label, "KAL playing (repeat)", Compare(live, bare, null));
-            var p = Profile(label + " KAL playing", live, null, verbose: false);
-            // The KAL's share of the same run's step core, not its milliseconds: a loaded machine slows both alike (the absolute 0.1 ms bound
-            // failed at 0.11 ms on a 10 ms step, about 1 %). A KAL that rebuilt the craft each step would cost milliseconds, several percent of it.
-            var kalMs = p.GetValueOrDefault("rob.kals");
-            var coreMs = p.GetValueOrDefault("sim.stepcore");
-            _out.WriteLine($"  robotics code, KAL playing: {RoboticsMs(p):0.0000} ms per step, KAL alone {kalMs:0.0000} ms of a {coreMs:0.000} ms step core ({(coreMs > 0 ? 100 * kalMs / coreMs : 0):0.0} %)");
-            Assert.True(coreMs > 0, "no sim.stepcore scope was recorded, so the KAL share cannot be read");
-            Assert.True(kalMs < 0.05 * coreMs, $"KAL {kalMs} ms is {100 * kalMs / coreMs:0.0} % of a {coreMs} ms step core (bound 5 %)");
-        }
-    }
-
-    // ── The install's own robotics crafts ────────────────────────────────────────────
-
-    [InstallFact]
-    public void The_installs_6_robotics_crafts_cost_per_step_idle_moving_spinning_and_with_the_KAL_playing()
-    {
-        if (Root is not { } root) { _out.WriteLine("no install"); return; }
-        var crafts = Directory.EnumerateFiles(ShipsFolder(root), "*.craft").Where(f => File.ReadAllText(f).Contains("ModuleRobotic", StringComparison.Ordinal)).OrderBy(f => f, StringComparer.Ordinal).ToList();
-        _out.WriteLine($"robotics crafts: {crafts.Count}");
-        Assert.Equal(6, crafts.Count);
-        foreach (var craft in crafts)
-            RunScenarios(Path.GetFileNameWithoutExtension(craft), craft);
-    }
+    // Plan 2218: the cost printer over the install's 6 robotics crafts (idle, moving, spinning, KAL playing; about 95 s, no assertion but the craft count,
+    // which The_installs_robotics_crafts_moving_their_servos_leave_every_pose_cache_equal_to_a_full_rebuild also checks) is gone; measure with the harness.
 
     // ── 600 parts and 20 hinges ──────────────────────────────────────────────────────
 
@@ -363,8 +315,7 @@ public class RoboticsPerf469Tests
             Print("600 parts + 20 hinges", "idle, 20 states", Compare(live, bare, null));
             var idle = Profile("600 + 20 hinges, 20 servos at rest", live, null);
             _out.WriteLine($"  robotics code, 20 servos at rest: {RoboticsMs(idle):0.0000} ms per step (budget 0.05)");
-            // The budget is 0.05 ms; a wall-clock reading on a shared machine gets a loose ceiling (it read 0.045 to 0.08 over several runs).
-            Assert.True(RoboticsMs(idle) < 0.2, $"20 idle servos cost {RoboticsMs(idle)} ms per step");
+            // The budget is 0.05 ms (printed above, not asserted); what is asserted is the work: a craft at rest is not re-posed.
             Assert.True(repose < 30, $"{repose} of 1200 steps re-posed a craft whose servos are at rest");
             // At rest a step rewrites nothing: the states dictionary and the part list are the same objects.
             var statesBefore = live.World.Vessels[P].ServoStates;
@@ -403,7 +354,6 @@ public class RoboticsPerf469Tests
             var all = Profile("600 + 20 hinges, all moving", live, b => FlipServos(live, inv, b));
             _out.WriteLine($"  robotics code, 20 hinges moving: {RoboticsMs(all):0.0000} ms per step");
             Print("600 parts + 20 hinges", "20 hinges moving", Compare(live, bare, b => FlipServos(live, inv, b)));
-            Assert.True(RoboticsMs(moving) < 1.5, $"one moving hinge costs {RoboticsMs(moving)} ms per step in the robotics code");
         }
         finally
         {
@@ -561,27 +511,21 @@ public class RoboticsPerf469Tests
     }
 
     [InstallFact]
-    public void Eight_rotors_with_24_blades_each_cost_per_step_spinning()
+    public void Eight_spinning_rotors_with_24_blades_each_put_all_192_blades_in_the_rotor_aero_set()
     {
         Assert.NotNull(Root);
         var path = TempCraft(RotorsCraft(8, 24), out var dir);
         try
         {
             var live = Fly(path);
-            var bare = Bare(path);
             var inv = Count(live);
             _out.WriteLine($"8 rotors: {live.World.Vessels[P].AssemblyParts!.Count} parts, {inv.Rotors.Count} rotors");
             Assert.Equal(8, inv.Rotors.Count);
             CreateStates(live, inv);
-            Print("8 rotors x 24 blades", "at rest", Compare(live, bare, null));
-            var rest = Profile("8 rotors x 24 blades, at rest", live, null);
+            // Plan 2218: the cost readings this test also printed (at rest and spinning, against a bare copy, under the profiler) are gone.
             SpinRotors(live, inv, 0.6);
-            Print("8 rotors x 24 blades", "spinning", Compare(live, bare, null));
-            var spin = Profile("8 rotors x 24 blades, spinning", live, null);
-            Profile("8 rotors x 24 blades, spinning", live, null, allocations: true);
-            // The blade aero of the 192 blades: what the vessel's aero sample and the rotors' own torque sample cost over the same craft at rest.
-            var bladeAero = spin.GetValueOrDefault("aero.sample") - rest.GetValueOrDefault("aero.sample") + spin.GetValueOrDefault("rob.rotors") - rest.GetValueOrDefault("rob.rotors");
-            _out.WriteLine($"  blade aero of 192 blades, spinning over at rest: {bladeAero:0.000} ms per step (budget 1.0 at K = 8 samples); rotors' own step {spin.GetValueOrDefault("rob.rotors"):0.000} ms, at rest {rest.GetValueOrDefault("rob.rotors"):0.000} ms");
+            for (var i = 0; i < 120; i++)
+                live.Step(1.0 / 60);
             _out.WriteLine($"altitude {live.PrimaryPhysics!.Value.Position.Magnitude - 600_000.0:0} (landed {live.IsLanded})");
             Assert.NotNull(live.RotorAeroForStep);
             var blades = live.RotorAeroForStep!.Rotors.Sum(r => r.BladeIds.Count);

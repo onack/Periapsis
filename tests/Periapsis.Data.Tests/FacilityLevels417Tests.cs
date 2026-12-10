@@ -32,7 +32,7 @@ public class FacilityLevels417Tests
 
     [Trait("Tier", "Install")]
     [InstallFact]
-    public void EveryBuildingHasThreeLevels_WithRisingPrices()
+    public void EveryBuildingHasThreeLevels_WithRisingPrices_StatKeysAreTheSameAtEveryLevel_AndConnectorsHaveNoLevelList()
     {
         if (Open() is not { } catalogue)
             return;
@@ -46,14 +46,8 @@ public class FacilityLevels417Tests
             Assert.True(node.Levels[0].Cost < node.Levels[1].Cost, name + " base value is below the first upgrade");
             Assert.All(node.Levels, l => Assert.NotEmpty(l.StatKeys));
         }
-    }
 
-    [Trait("Tier", "Install")]
-    [InstallFact]
-    public void StatKeys_AreTheSameAtEveryLevel_AndNameTheLimitsTheStepEnforces()
-    {
-        if (Open() is not { } catalogue)
-            return;
+        // The stat keys are the same at every level and name the limits the step enforces.
         var expected = new Dictionary<string, string[]>
         {
             ["VehicleAssemblyBuilding"] = new[] { "CraftParts", "ActionGroups" },
@@ -72,14 +66,8 @@ public class FacilityLevels417Tests
             foreach (var level in node.Levels!)
                 Assert.Equal(keys, level.StatKeys);
         }
-    }
 
-    [Trait("Tier", "Install")]
-    [InstallFact]
-    public void ConnectorsAndTheFlagPole_HaveNoLevelList()
-    {
-        if (Open() is not { } catalogue)
-            return;
+        // Connectors and the flag pole have no level list.
         foreach (var node in catalogue.Nodes.Where(n => !n.IsUpgradable))
             Assert.Null(node.Levels);
     }

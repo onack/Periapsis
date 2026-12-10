@@ -72,7 +72,7 @@ public sealed class DockingMagnetTests
     }
 
     [Fact]
-    public void Merge_snaps_facing_ports_instead_of_overlaying()
+    public void Merge_snaps_facing_ports_instead_of_overlaying_even_when_rails_are_far()
     {
         var host = TwoPartStack("host");
         var target = TwoPartStack("target");
@@ -101,28 +101,15 @@ public sealed class DockingMagnetTests
         Assert.True(
             System.Math.Abs(targetCore.LocalPose.Position.Y - host[0].LocalPose.Position.Y) > 1.5,
             "target must not overlay the host stack");
-    }
 
-    [Fact]
-    public void Merge_snaps_facing_ports_even_when_rails_are_far()
-    {
-        var host = TwoPartStack("host");
-        var target = TwoPartStack("target");
-        var attHost = Quat.Identity;
-        var attTarget = Quat.FromAxisAngle(Vec3.UnitY, System.Math.PI);
-        var hostCom = new Vec3(700_000, 0, 0);
-        // 13 m along +Z — typical stale-rails gap, outside magnet acquire (2.5 m)
-        // but inside the 20 m dock gate.
-        var targetCom = new Vec3(700_000, 0, 13);
-
-        var merged = DockingMagnet.MergeTargetIntoHost(
-            host, attHost, hostCom, target, attTarget, targetCom);
-        Assert.NotNull(merged);
-        var hostPortY = host[1].LocalPose.Position.Y;
-        var targetPort = merged!.First(p => p.PartInstanceId.StartsWith("target", StringComparison.Ordinal)
+        // 13 m along +Z: a typical stale-rails gap, outside magnet acquire (2.5 m) but inside the 20 m dock gate.
+        var far = DockingMagnet.MergeTargetIntoHost(
+            host, attHost, hostCom, target, attTarget, new Vec3(700_000, 0, 13));
+        Assert.NotNull(far);
+        var farPort = far!.First(p => p.PartInstanceId.StartsWith("target", StringComparison.Ordinal)
             && p.PartInstanceId.Contains("port", StringComparison.Ordinal));
-        Assert.Equal(hostPortY, targetPort.LocalPose.Position.Y, precision: 5);
-        var span = merged.Max(p => p.LocalPose.Position.Y) - merged.Min(p => p.LocalPose.Position.Y);
+        Assert.Equal(hostPortY, farPort.LocalPose.Position.Y, precision: 5);
+        var span = far.Max(p => p.LocalPose.Position.Y) - far.Min(p => p.LocalPose.Position.Y);
         Assert.True(span < 6.0, $"snapped stack should be compact, span={span:F2} m");
     }
 

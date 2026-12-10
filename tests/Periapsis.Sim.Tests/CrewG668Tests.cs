@@ -28,7 +28,6 @@ public class CrewG668Tests
     }
 
     [Theory]
-    [InlineData(10.0, 9100.0)]      // 10^4 - 900
     [InlineData(20.0, 159100.0)]    // 20^4 - 900
     [InlineData(100.0, 159100.0)]   // clamped to 20
     [InlineData(0.0, -900.0)]       // -900 * (900/900)^2

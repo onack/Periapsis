@@ -21,26 +21,16 @@ public class OceanWaterColoursTests
     }
 
     [InstallFact]
-    public void ReadsTheTwoStockSeasButNotTheHomeSea()
+    public void ReadsTheTwoStockSeasButNotTheHomeSea_and_each_is_its_own_material_colour()
     {
+        // Merged from ReadsTheTwoStockSeasButNotTheHomeSea, TheVeiledWorldsSeaIsItsOwnMaterialColour and
+        // TheOceanMoonsSeaIsItsOwnMaterialColour: one read of the install checks the keys and both colours.
         var seas = ReadInstall();
         Assert.Equal(new[] { 3, 12 }, seas.Keys.OrderBy(k => k).ToArray());
-    }
-
-    [InstallFact]
-    public void TheVeiledWorldsSeaIsItsOwnMaterialColour()
-    {
-        var sea = ReadInstall()[3];
-        AssertRgb(new[] { 0.6782, 0.5801, 0.7453 }, sea.Shallow);
-        AssertRgb(new[] { 0.4431, 0.4118, 0.4510 }, sea.Deep);
-    }
-
-    [InstallFact]
-    public void TheOceanMoonsSeaIsItsOwnMaterialColour()
-    {
-        var sea = ReadInstall()[12];
-        AssertRgb(new[] { 0.4138, 0.3871, 0.5149 }, sea.Shallow);
-        AssertRgb(new[] { 0.1169, 0.1265, 0.1569 }, sea.Deep);
+        AssertRgb(new[] { 0.6782, 0.5801, 0.7453 }, seas[3].Shallow);
+        AssertRgb(new[] { 0.4431, 0.4118, 0.4510 }, seas[3].Deep);
+        AssertRgb(new[] { 0.4138, 0.3871, 0.5149 }, seas[12].Shallow);
+        AssertRgb(new[] { 0.1169, 0.1265, 0.1569 }, seas[12].Deep);
     }
 
     [InstallFact]

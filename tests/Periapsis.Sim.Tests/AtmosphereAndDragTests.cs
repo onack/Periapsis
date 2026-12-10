@@ -20,11 +20,12 @@ public class AtmosphereAndDragTests
     private static readonly AeroProfile Aero = AeroProfile.Create(dragCoefficient: 1.0, referenceArea: 2.0);
 
     [Fact]
-    public void Density_at_sea_level_and_top()
+    public void Density_at_sea_level_and_top_and_below_the_surface_clamps_to_sea_level()
     {
         Assert.Equal(1.225, Atm.SampleAltitude(0).Density, precision: 12);
         Assert.Equal(0, Atm.SampleAltitude(100_000).Density, precision: 12);
         Assert.Equal(0, Atm.SampleAltitude(150_000).Density, precision: 12);
+        Assert.Equal(1.225, Atm.SampleAltitude(-100).Density, precision: 12);
     }
 
     [Fact]
@@ -38,12 +39,6 @@ public class AtmosphereAndDragTests
                 Assert.True(rho <= p, $"ρ({h})={rho} should be ≤ ρ(prev)={p}");
             prev = rho;
         }
-    }
-
-    [Fact]
-    public void Below_surface_clamps_to_sea_level_density()
-    {
-        Assert.Equal(1.225, Atm.SampleAltitude(-100).Density, precision: 12);
     }
 
     [Fact]

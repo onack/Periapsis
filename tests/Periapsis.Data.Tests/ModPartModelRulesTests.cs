@@ -52,17 +52,11 @@ public class ModPartModelRulesTests : IDisposable
     }
 
     [Fact]
-    public void A_part_with_no_model_key_and_several_unnamed_models_has_none()
+    public void A_part_with_no_model_key_and_several_unnamed_models_or_no_model_file_has_none()
     {
-        var part = WritePart("Many", "", "a.mu", "b.mu");
-        Assert.Null(PartModelPathResolver.Resolve(part, Path.Combine(_root, "GameData")));
+        var many = WritePart("Many", "", "a.mu", "b.mu");
+        Assert.Null(PartModelPathResolver.Resolve(many, Path.Combine(_root, "GameData")));
+        var none = WritePart("None", "");
+        Assert.Null(PartModelPathResolver.Resolve(none, Path.Combine(_root, "GameData")));
     }
-
-    [Fact]
-    public void A_part_with_no_model_key_and_no_model_file_has_none()
-    {
-        var part = WritePart("None", "");
-        Assert.Null(PartModelPathResolver.Resolve(part, Path.Combine(_root, "GameData")));
-    }
-
 }

@@ -51,10 +51,11 @@ public class SpaceCentreSiteFrameTests
         Assert.True(Math.Abs(f.East.Dot(f.Up)) < 1e-12);
         Assert.True(Math.Abs(f.North.Dot(f.Up)) < 1e-12);
         AssertNear(f.Up, f.East.Cross(f.North), 1e-12, "east x north = up");
+        // Plan 2218 merge: up is the radial direction at the anchor (was Up_IsTheRadialDirectionAtTheAnchor).
+        Up_IsTheRadialDirectionAtTheAnchor();
     }
 
-    [Fact]
-    public void Up_IsTheRadialDirectionAtTheAnchor()
+    private static void Up_IsTheRadialDirectionAtTheAnchor()
     {
         var anchor = Cartesian(PadLatitudeDegrees, PadLongitudeDegrees, PadRadiusMetres);
         var f = SpaceCentreSiteFrame.Create(anchor, PadMarkerLocal);
@@ -106,8 +107,7 @@ public class SpaceCentreSiteFrameTests
         Assert.Equal(-1.0, determinant, 1e-12);
     }
 
-    [Fact]
-    public void TheRunway_FromEnd09ToEnd27_HeadsEast_AndIsAbout2428MetresLong()
+    private static void TheRunway_FromEnd09ToEnd27_HeadsEast_AndIsAbout2428MetresLong()
     {
         var f = PadFrame();
         var d = f.LocalToBodyFixed(End27Local) - f.LocalToBodyFixed(End09Local);
@@ -117,7 +117,14 @@ public class SpaceCentreSiteFrameTests
     }
 
     [Fact]
-    public void ThePad_LiesEastOfTheAssemblyBuilding_AndTheRunwayNorthOfThePad()
+    public void TheRunway_heads_east_and_the_pad_lies_east_of_the_assembly_building_with_the_runway_north_of_it()
+    {
+        // Plan 2218 merge: the pad check (was ThePad_LiesEastOfTheAssemblyBuilding_AndTheRunwayNorthOfThePad) runs after the runway's.
+        TheRunway_FromEnd09ToEnd27_HeadsEast_AndIsAbout2428MetresLong();
+        ThePad_LiesEastOfTheAssemblyBuilding_AndTheRunwayNorthOfThePad();
+    }
+
+    private static void ThePad_LiesEastOfTheAssemblyBuilding_AndTheRunwayNorthOfThePad()
     {
         var f = PadFrame();
         var vab = f.LocalToBodyFixed((-200.0, 24.8, 0.0));

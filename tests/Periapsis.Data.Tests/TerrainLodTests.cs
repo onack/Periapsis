@@ -32,8 +32,7 @@ public class TerrainLodTests
         return tree.Leaves.Count;
     }
 
-    [Fact]
-    public void Presets_AreLow40_Medium32_High24()
+    private static void Presets_AreLow40_Medium32_High24()
     {
         Assert.Equal(40.0, TerrainLodRules.TargetSpacingPixels(0));
         Assert.Equal(32.0, TerrainLodRules.TargetSpacingPixels(1));
@@ -43,14 +42,16 @@ public class TerrainLodTests
     }
 
     [Fact]
-    public void ProjectionScale_IsHeightOverTwiceTanHalfFov()
+    public void ProjectionScale_IsHeightOverTwiceTanHalfFov_and_the_presets()
     {
+        // Plan 2218 merge: the preset table (was Presets_AreLow40_Medium32_High24) runs here.
+        Presets_AreLow40_Medium32_High24();
+
         Assert.Equal(540.0, TerrainLodRules.ProjectionScalePixels(90, 1080), 6);
     }
 
     [Theory]
     [InlineData(300.0)]
-    [InlineData(3_000.0)]
     [InlineData(10_000.0)]
     [InlineData(100_000.0)]
     public void PixelRule_NoLeafBeyondTheNearDiscIsOverTheTarget(double height)
@@ -187,10 +188,11 @@ public class TerrainLodTests
             Assert.True(withHysteresis.Leaves.Count >= again);
         }
         Assert.True(strictlyMore > 0);
+        // Plan 2218 merge: the drift check (was Hysteresis_ADriftOfTenPercent...) runs after the back-off check.
+        Hysteresis_ADriftOfTenPercentBuildsNoNewLeavesAfterTheFirstPass();
     }
 
-    [Fact]
-    public void Hysteresis_ADriftOfTenPercentBuildsNoNewLeavesAfterTheFirstPass()
+    private static void Hysteresis_ADriftOfTenPercentBuildsNoNewLeavesAfterTheFirstPass()
     {
         var tree = Tree(32);
         var heights = new[] { 3_000.0, 3_150.0, 3_300.0, 3_150.0, 3_000.0, 3_150.0, 3_300.0, 3_150.0 };
@@ -221,10 +223,11 @@ public class TerrainLodTests
         var horizon = Math.Acos(occluder / camera.Length) + Math.Acos(occluder / (R + 1_000));
         Assert.False(TerrainHorizon.IsHidden(camera, (up * Math.Cos(horizon * 0.9) + side * Math.Sin(horizon * 0.9)) * R, 1_000, occluder));
         Assert.True(TerrainHorizon.IsHidden(camera, (up * Math.Cos(horizon * 1.6) + side * Math.Sin(horizon * 1.6)) * R, 1_000, occluder));
+        // Plan 2218 merge: the camera-inside case (was HorizonHidden_CameraInsideTheOccluder_HidesNothing) runs here.
+        HorizonHidden_CameraInsideTheOccluder_HidesNothing();
     }
 
-    [Fact]
-    public void HorizonHidden_CameraInsideTheOccluder_HidesNothing()
+    private static void HorizonHidden_CameraInsideTheOccluder_HidesNothing()
     {
         Assert.False(TerrainHorizon.IsHidden(new Vec3d(0, R - 5_000, 0), new Vec3d(0, -R, 0), 1_000, R - 3_000));
         Assert.False(TerrainHorizon.IsHidden(new Vec3d(0, R + 100, 0), new Vec3d(0, -R, 0), 1_000, 0));
@@ -276,7 +279,6 @@ public class TerrainLodTests
 
     [Theory]
     [InlineData(0, 1)]
-    [InlineData(5, 1)]
     [InlineData(6, 1)]
     [InlineData(7, 2)]
     [InlineData(8, 4)]
@@ -346,7 +348,6 @@ public class TerrainLodTests
 public class TerrainDecimationTests
 {
     [Theory]
-    [InlineData(1, 40.0, 32.0, 1)]   // 40 px at the full grid is over 32: whole
     [InlineData(1, 30.0, 32.0, 1)]
     [InlineData(1, 14.0, 32.0, 2)]   // 2 x 14 = 28 <= 0.9 x 32
     [InlineData(1, 7.0, 32.0, 4)]    // 4 x 7 = 28

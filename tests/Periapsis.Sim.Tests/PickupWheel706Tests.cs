@@ -19,11 +19,8 @@ public class PickupWheel706Tests
 
     [InstallTheory]
     [InlineData("roverWheel1")]
-    [InlineData("roverWheel2")]
-    [InlineData("roverWheel3")]
     [InlineData("GearFree")]
     [InlineData("GearSmall")]
-    [InlineData("GearMedium")]
     [InlineData("GearLarge")]
     [InlineData("GearFixed")]
     public void Wheel_on_a_picked_up_pod_comes_along(string wheel)

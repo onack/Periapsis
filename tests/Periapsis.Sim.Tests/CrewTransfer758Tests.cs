@@ -32,15 +32,12 @@ public class CrewTransfer758Tests
         Assert.Equal(new[] { "Val", "Jeb" }, after["lab"]);
         // The input is not changed.
         Assert.Equal(new[] { "Jeb", "Bill" }, crew["pod"]);
-    }
 
-    [Fact]
-    public void The_last_person_leaving_a_part_drops_it_from_the_seat_map()
-    {
-        var crew = Crew(("cabin", new[] { "Bob" }));
-        var after = CrewTransfer.Move(crew, "Bob", "lab");
-        Assert.DoesNotContain("cabin", after.Keys);
-        Assert.Equal(new[] { "Bob" }, after["lab"]);
+        // The last person leaving a part drops it from the seat map.
+        var solo = Crew(("cabin", new[] { "Bob" }));
+        var soloAfter = CrewTransfer.Move(solo, "Bob", "lab");
+        Assert.DoesNotContain("cabin", soloAfter.Keys);
+        Assert.Equal(new[] { "Bob" }, soloAfter["lab"]);
     }
 
     [Fact]
@@ -59,17 +56,13 @@ public class CrewTransfer758Tests
     }
 
     [Fact]
-    public void A_blocked_hatch_at_either_end_refuses_the_move()
+    public void A_blocked_hatch_at_either_end_refuses_the_move_and_the_probe_is_blocked_only_by_another_parts_box()
     {
         var crew = Crew(("pod", new[] { "Jeb" }));
         Assert.Equal("Hatch is obstructed.", CrewTransfer.Refusal(crew, Capacity, "Jeb", "lab", id => id == "lab"));
         Assert.Equal("Hatch is obstructed.", CrewTransfer.Refusal(crew, Capacity, "Jeb", "lab", id => id == "pod"));
         Assert.Null(CrewTransfer.Refusal(crew, Capacity, "Jeb", "lab", _ => false));
-    }
 
-    [Fact]
-    public void The_hatch_probe_is_blocked_only_by_another_parts_box()
-    {
         var box = new OrientedBox(new Vec3(1.0, 0, 0), Vec3.UnitX, Vec3.UnitY, Vec3.UnitZ, new Vec3(0.5, 0.5, 0.5));
         var boxes = new[] { new PartBox("neighbour", box), new PartBox("pod", box with { Centre = Vec3.Zero }) };
         Assert.True(CrewTransfer.HatchBlocked(new Vec3(1.2, 0, 0), boxes, "pod"));

@@ -29,25 +29,17 @@ public class CrewAnimationRules348Tests
     }
 
     [Fact]
-    public void The_sim_walk_speed_is_the_run_clip_at_its_measured_ratio()
+    public void Forward_walk_and_run_pick_their_clip_at_the_measured_rate_and_the_rate_is_clamped()
     {
-        var request = Controller().Update(new CrewMotion(ForwardSpeed: 2.0), 0.02);
-        Assert.Equal("wkC_run", request.Clip);
-        Assert.Equal(2.0 / 1.62, request.Speed, 1e-9);
-        Assert.True(request.Loop);
-    }
+        var run = Controller().Update(new CrewMotion(ForwardSpeed: 2.0), 0.02);
+        Assert.Equal("wkC_run", run.Clip);
+        Assert.Equal(2.0 / 1.62, run.Speed, 1e-9);
+        Assert.True(run.Loop);
 
-    [Fact]
-    public void A_slow_forward_step_is_the_walk_clip_at_its_rate()
-    {
-        var request = Controller().Update(new CrewMotion(ForwardSpeed: 0.5), 0.02);
-        Assert.Equal("wkC_forward", request.Clip);
-        Assert.Equal(0.5 / 0.64, request.Speed, 1e-9);
-    }
+        var walk = Controller().Update(new CrewMotion(ForwardSpeed: 0.5), 0.02);
+        Assert.Equal("wkC_forward", walk.Clip);
+        Assert.Equal(0.5 / 0.64, walk.Speed, 1e-9);
 
-    [Fact]
-    public void Rates_are_clamped()
-    {
         Assert.Equal(CrewClipTable.MinRate, Controller().Update(new CrewMotion(ForwardSpeed: 0.2), 0.02).Speed, 1e-9);
         Assert.Equal(CrewClipTable.MaxRate, Controller().Update(new CrewMotion(ForwardSpeed: 9.0), 0.02).Speed, 1e-9);
     }
@@ -82,7 +74,7 @@ public class CrewAnimationRules348Tests
     }
 
     [Fact]
-    public void An_open_canopy_opens_then_hangs_and_turns()
+    public void An_open_canopy_opens_then_hangs_and_turns_and_a_canopy_on_the_ground_or_cut_is_not_flown()
     {
         var c = Controller();
         var open = new CrewMotion(OnGround: false, Chute: ParachutePhase.SemiDeploying);
@@ -90,25 +82,15 @@ public class CrewAnimationRules348Tests
         Assert.Equal("chute_idle", c.Update(open with { Chute = ParachutePhase.Deployed }, 5.0).Clip);
         Assert.Equal("chute_rightTurn", c.Update(open with { Chute = ParachutePhase.Deployed, TurnInput = 1.0 }, 0.02).Clip);
         Assert.Equal("chute_leftTurn", c.Update(open with { Chute = ParachutePhase.Deployed, TurnInput = -1.0 }, 0.02).Clip);
-    }
-
-    [Fact]
-    public void A_canopy_on_the_ground_or_cut_is_not_flown()
-    {
         Assert.Equal("idle", Controller().Update(new CrewMotion(OnGround: true, Chute: ParachutePhase.Deployed), 0.02).Clip);
         Assert.Equal("suspended", Controller().Update(new CrewMotion(OnGround: false, Chute: ParachutePhase.Cut), 0.02).Clip);
     }
 
     [Fact]
-    public void Floating_is_the_suspended_pose_and_the_jetpack_pose_while_a_key_is_held()
+    public void Floating_is_the_suspended_pose_and_the_jetpack_pose_while_a_key_is_held_and_the_sea_swims()
     {
         Assert.Equal("suspended", Controller().Update(new CrewMotion(OnGround: false), 0.02).Clip);
         Assert.Equal("jp_suspended", Controller().Update(new CrewMotion(OnGround: false, JetpackThrust: true), 0.02).Clip);
-    }
-
-    [Fact]
-    public void The_sea_swims()
-    {
         Assert.Equal("swim_idle", Controller().Update(new CrewMotion(OnGround: false, InWater: true), 0.02).Clip);
         Assert.Equal("swim_forward", Controller().Update(new CrewMotion(OnGround: false, InWater: true, ForwardSpeed: 1.0), 0.02).Clip);
     }
@@ -153,17 +135,7 @@ public class CrewAnimationRules348Tests
     }
 
     [Fact]
-    public void The_same_motions_give_the_same_requests()
-    {
-        var a = Controller();
-        var b = Controller();
-        var motions = new[] { CrewMotion.Standing, new CrewMotion(ForwardSpeed: 2.0), new CrewMotion(OnGround: false, OnLadder: true), new CrewMotion(OnGround: false) };
-        foreach (var m in motions)
-            Assert.Equal(a.Update(m, 0.1), b.Update(m, 0.1));
-    }
-
-    [Fact]
-    public void A_standing_jump_holds_the_start_pose_in_the_air_and_plays_the_end_clip_once_on_landing()
+    public void A_standing_jump_holds_the_start_pose_and_a_moving_jump_uses_the_forward_pair()
     {
         var c = Controller();
         var air = c.Update(new CrewMotion(OnGround: false, Jumping: true, UpSpeed: 4.9), 0.02);
@@ -176,16 +148,12 @@ public class CrewAnimationRules348Tests
         // Held to its length, then the idle.
         Assert.Equal("jumpStill_end", c.Update(CrewMotion.Standing, 0.3).Clip);
         Assert.Equal("idle", c.Update(CrewMotion.Standing, 0.5).Clip);
-    }
 
-    [Fact]
-    public void A_moving_jump_uses_the_forward_pair_and_keeps_the_landing_clip_while_walking_on()
-    {
-        var c = Controller();
-        Assert.Equal("jump_forward_start", c.Update(new CrewMotion(OnGround: false, Jumping: true, ForwardSpeed: 2.0), 0.02).Clip);
-        Assert.Equal("jump_forward_end", c.Update(new CrewMotion(OnGround: true, ForwardSpeed: 2.0), 0.02).Clip);
-        Assert.Equal("jump_forward_end", c.Update(new CrewMotion(OnGround: true, ForwardSpeed: 2.0), 0.3).Clip);
-        Assert.Equal("wkC_run", c.Update(new CrewMotion(OnGround: true, ForwardSpeed: 2.0), 0.5).Clip);
+        var moving = Controller();
+        Assert.Equal("jump_forward_start", moving.Update(new CrewMotion(OnGround: false, Jumping: true, ForwardSpeed: 2.0), 0.02).Clip);
+        Assert.Equal("jump_forward_end", moving.Update(new CrewMotion(OnGround: true, ForwardSpeed: 2.0), 0.02).Clip);
+        Assert.Equal("jump_forward_end", moving.Update(new CrewMotion(OnGround: true, ForwardSpeed: 2.0), 0.3).Clip);
+        Assert.Equal("wkC_run", moving.Update(new CrewMotion(OnGround: true, ForwardSpeed: 2.0), 0.5).Clip);
     }
 
     [Fact]

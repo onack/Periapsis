@@ -60,7 +60,7 @@ public class GroupBurnoutMidStep153Tests
     }
 
     [Fact]
-    public void AdvancePowered_SurvivorKeepsBurningAfterTheOtherGroupRunsDry()
+    public void AdvancePowered_SurvivorKeepsBurningAfterTheOtherGroupRunsDry_and_all_groups_dry_mid_step_coast_the_remainder()
     {
         var (inv, groups) = Fixture(MdotA * 0.01, TankBPlenty);
         var m0 = inv.TotalMassKg;
@@ -74,22 +74,18 @@ public class GroupBurnoutMidStep153Tests
         Assert.True(System.Math.Abs(invAfter.TotalMassKg - (m0 - MdotA * 0.01 - MdotB * Dt)) < 1e-9);
         Assert.True(extra.Z > 0);
         _ = state;
-    }
 
-    [Fact]
-    public void AdvancePowered_AllGroupsDryMidStep_CoastsTheRemainder()
-    {
-        var (inv, groups) = Fixture(MdotA * 0.01, MdotB * 0.01);
-        var m0 = inv.TotalMassKg;
-        var (state, _, extra) = PoweredPhysics.Step(
-            Start(m0), inv, 0, Dt, EngineB(), firing: true, throttle: 1.0,
-            thrustDirectionOverride: Direction, thrusterGroups: groups);
+        var (dryInv, dryGroups) = Fixture(MdotA * 0.01, MdotB * 0.01);
+        var dryM0 = dryInv.TotalMassKg;
+        var (dryState, _, dryExtra) = PoweredPhysics.Step(
+            Start(dryM0), dryInv, 0, Dt, EngineB(), firing: true, throttle: 1.0,
+            thrustDirectionOverride: Direction, thrusterGroups: dryGroups);
 
         var fa = EngineA().ThrustForceNewtonsAtPressure(0);
         var fb = EngineB().ThrustForceNewtonsAtPressure(0);
-        var expected = (fa + fb) / m0 * 0.01;
-        Assert.True(System.Math.Abs(state.Velocity.Z - expected) < 1e-9 * expected);
-        Assert.True(System.Math.Abs(extra.Z) < 1e-9);
+        var dryExpected = (fa + fb) / dryM0 * 0.01;
+        Assert.True(System.Math.Abs(dryState.Velocity.Z - dryExpected) < 1e-9 * dryExpected);
+        Assert.True(System.Math.Abs(dryExtra.Z) < 1e-9);
     }
 
     private static (PhysicsState State, ResourceInventory Inv, Vec3 Extra, Vec3 Thrust) AttitudeStep(
@@ -108,7 +104,7 @@ public class GroupBurnoutMidStep153Tests
     }
 
     [Fact]
-    public void AttitudePath_SurvivorKeepsBurningAfterTheOtherGroupRunsDry()
+    public void AttitudePath_SurvivorKeepsBurningAfterTheOtherGroupRunsDry_and_all_groups_dry_mid_step_coast_the_remainder()
     {
         var (inv, groups) = Fixture(MdotA * 0.01, TankBPlenty);
         var m0 = inv.TotalMassKg;
@@ -119,19 +115,15 @@ public class GroupBurnoutMidStep153Tests
         Assert.True(System.Math.Abs(invAfter.TotalMassKg - (m0 - MdotA * 0.01 - MdotB * Dt)) < 1e-9);
         Assert.True(extra.Z > 0);
         Assert.True(thrust.Z > 0);
-    }
 
-    [Fact]
-    public void AttitudePath_AllGroupsDryMidStep_CoastsTheRemainder()
-    {
-        var (inv, groups) = Fixture(MdotA * 0.01, MdotB * 0.01);
-        var m0 = inv.TotalMassKg;
-        var (state, _, extra, _) = AttitudeStep(inv, groups);
+        var (dryInv, dryGroups) = Fixture(MdotA * 0.01, MdotB * 0.01);
+        var dryM0 = dryInv.TotalMassKg;
+        var (dryState, _, dryExtra, _) = AttitudeStep(dryInv, dryGroups);
 
         var fa = EngineA().ThrustForceNewtonsAtPressure(0);
         var fb = EngineB().ThrustForceNewtonsAtPressure(0);
-        var expected = (fa + fb) / m0 * 0.01;
-        Assert.True(System.Math.Abs(state.Velocity.Z - expected) < 1e-9 * expected);
-        Assert.True(System.Math.Abs(extra.Z) < 1e-9);
+        var dryExpected = (fa + fb) / dryM0 * 0.01;
+        Assert.True(System.Math.Abs(dryState.Velocity.Z - dryExpected) < 1e-9 * dryExpected);
+        Assert.True(System.Math.Abs(dryExtra.Z) < 1e-9);
     }
 }

@@ -58,19 +58,18 @@ public class EditorInteriorLayoutTests
         Assert.True(Math.Abs(expected - actual) < eps, $"expected {expected}, got {actual}");
 
     [Fact]
-    public void The_floor_is_the_highest_upward_face_under_the_origin_not_the_foundation_the_roof_the_backdrop_or_a_decal()
+    public void The_room_floor_is_the_highest_upward_face_and_the_room_leaves_out_the_backdrop_and_is_centred_on_the_origin()
     {
+        // The floor is the highest upward face under the origin, not the foundation, the roof, the backdrop or a decal.
         var plan = EditorInteriorLayout.Plan(Room(), EditorFacility.VAB);
         Assert.True(plan.HasRoom);
         Assert.True(plan.FloorFromSurface);
         Near(2.0, plan.FloorHeight);
         Near(-2.0, plan.OffsetY);
-    }
 
-    [Fact]
-    public void The_room_leaves_out_the_backdrop_and_is_centred_on_the_origin()
-    {
-        var plan = EditorInteriorLayout.Plan(Room(), EditorFacility.VAB);
+        Near(8.0, plan.AnchorY); // the assembly origin stands at the build volume's centre height
+        Near(0.0, EditorInteriorLayout.Plan(Room(withVolume: false), EditorFacility.VAB).AnchorY);
+
         Near(-10, plan.RoomMin.X);
         Near(1.2, plan.RoomMin.Y);
         Near(14, plan.RoomMax.X);
@@ -100,13 +99,6 @@ public class EditorInteriorLayoutTests
         Assert.True(EditorInteriorLayout.IsBackdrop("ShadowPlane"));
         Assert.False(EditorInteriorLayout.IsBackdrop("VAB_floor"));
         Assert.False(EditorInteriorLayout.IsBackdrop(""));
-    }
-
-    [Fact]
-    public void The_assembly_origin_stands_at_the_build_volumes_centre_height()
-    {
-        Near(8.0, EditorInteriorLayout.Plan(Room(), EditorFacility.VAB).AnchorY);
-        Near(0.0, EditorInteriorLayout.Plan(Room(withVolume: false), EditorFacility.VAB).AnchorY);
     }
 
     [Fact]

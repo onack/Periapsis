@@ -36,7 +36,7 @@ public class OldFormatMaterialCorpusTests
         var root = KspCorpus.InstallRootRequired;
 
         var files = Directory.GetFiles(Path.Combine(root, "GameData"), "*.mu", SearchOption.AllDirectories);
-        int totalOld = 0, oldFormatFiles = 0;
+        int totalOld = 0, oldFormatFiles = 0, totalSlots = 0, invalidSlots = 0, nonFiniteScale = 0;
         var perIndex = new Dictionary<int, int>();
         var failures = new List<string>();
 
@@ -51,6 +51,7 @@ public class OldFormatMaterialCorpusTests
             }
 
             var fileHasOld = false;
+            var texCount = extract.TextureRefs.Count;
             foreach (var mat in extract.Materials)
             {
                 if (mat.ShaderIndex == null) continue;
@@ -67,6 +68,23 @@ public class OldFormatMaterialCorpusTests
                     if (mat.Properties.Count != expected)
                         failures.Add($"{mat.Name}: index {idx} expected {expected} props, got {mat.Properties.Count}");
                 }
+
+                // Merged from All_texture_slots_are_valid: every texture slot points inside the model's texture table.
+                foreach (var prop in mat.Properties)
+                {
+                    if (prop.Kind != MaterialPropertyKind.Texture) continue;
+                    totalSlots++;
+                    var texIdx = prop.TextureIndex;
+                    if (texIdx == null) continue;
+                    if (texIdx < 0 || texIdx >= texCount)
+                    {
+                        invalidSlots++;
+                        failures.Add($"{Path.GetFileName(Path.GetDirectoryName(f))}/{mat.Name}: {prop.Name} idx={texIdx} but texCount={texCount}");
+                        continue;
+                    }
+                    if (prop.Floats != null && prop.Floats.Length >= 4 && prop.Floats.Take(4).Any(v => !float.IsFinite(v)))
+                        nonFiniteScale++;
+                }
             }
 
             if (fileHasOld) oldFormatFiles++;
@@ -79,75 +97,11 @@ public class OldFormatMaterialCorpusTests
         _out.WriteLine($"{failures.Count} failures");
         foreach (var x in failures.Take(20)) _out.WriteLine("  " + x);
 
+        _out.WriteLine($"{totalSlots} texture slots total, {invalidSlots} invalid, {nonFiniteScale} non-finite scale/offset values");
         Assert.Empty(failures);
-        Assert.True(totalOld >= 370, $"expected at least 370 old-format materials, got {totalOld}");
-    }
-
-    [InstallFact]
-    public void All_texture_slots_are_valid()
-    {
-        var root = KspCorpus.InstallRootRequired;
-
-        var files = Directory.GetFiles(Path.Combine(root, "GameData"), "*.mu", SearchOption.AllDirectories);
-        int totalSlots = 0, validSlots = 0, invalidSlots = 0;
-        int nonFiniteScale = 0;
-        var invalidDetails = new List<string>();
-
-        foreach (var f in files)
-        {
-            ModelExtract extract;
-            try { extract = InstallCache.MuExtract(f); }
-            catch { continue; }
-
-            var texCount = extract.TextureRefs.Count;
-            var fileName = Path.GetFileName(Path.GetDirectoryName(f));
-
-            foreach (var mat in extract.Materials)
-            {
-                if (mat.ShaderIndex == null) continue;
-                foreach (var prop in mat.Properties)
-                {
-                    if (prop.Kind != MaterialPropertyKind.Texture) continue;
-                    totalSlots++;
-
-                    var texIdx = prop.TextureIndex;
-                    if (texIdx == null)
-                    {
-                        validSlots++;
-                        continue;
-                    }
-
-                    if (texIdx < 0 || texIdx >= texCount)
-                    {
-                        invalidSlots++;
-                        if (invalidDetails.Count < 10)
-                            invalidDetails.Add($"{fileName}/{mat.Name}: {prop.Name} idx={texIdx} but texCount={texCount}");
-                        continue;
-                    }
-
-                    if (prop.Floats != null && prop.Floats.Length >= 4)
-                    {
-                        for (var i = 0; i < 4; i++)
-                        {
-                            if (!float.IsFinite(prop.Floats[i]))
-                            {
-                                nonFiniteScale++;
-                                break;
-                            }
-                        }
-                    }
-
-                    validSlots++;
-                }
-            }
-        }
-
-        _out.WriteLine($"{totalSlots} texture slots total, {validSlots} valid, {invalidSlots} invalid");
-        _out.WriteLine($"{nonFiniteScale} non-finite scale/offset values");
-        foreach (var d in invalidDetails) _out.WriteLine("  " + d);
-
         Assert.Equal(0, invalidSlots);
         Assert.Equal(0, nonFiniteScale);
+        Assert.True(totalOld >= 370, $"expected at least 370 old-format materials, got {totalOld}");
     }
 
     /// <summary>

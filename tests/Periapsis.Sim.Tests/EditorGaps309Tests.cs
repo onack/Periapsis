@@ -43,6 +43,13 @@ public class EditorGaps309Tests
         Assert.Equal(-3.0, centres.CentreOfThrust!.Value.Y, 9);
         Assert.Equal(0.0, centres.CentreOfThrust.Value.X, 9);
         Assert.Equal(-7.0 / 3.0, centres.CentreOfMass.Y, 9);
+
+        // A draft without an engine has no thrust centre, and its centre of mass is the pod's.
+        var podOnly = new EditorAssemblyDraft();
+        podOnly.PlaceRoot("pod", 1.0);
+        var podCentres = EditorCentres.Compute(podOnly, Catalogue());
+        Assert.Null(podCentres.CentreOfThrust);
+        Assert.Equal(0.0, podCentres.CentreOfMass.Y, 9);
     }
 
     [Fact]
@@ -82,73 +89,12 @@ public class EditorGaps309Tests
     }
 
     [Fact]
-    public void A_draft_without_an_engine_has_no_thrust_centre()
-    {
-        var draft = new EditorAssemblyDraft();
-        draft.PlaceRoot("pod", 1.0);
-        var centres = EditorCentres.Compute(draft, Catalogue());
-        Assert.Null(centres.CentreOfThrust);
-        Assert.Equal(0.0, centres.CentreOfMass.Y, 9);
-    }
-
-    [Fact]
-    public void Autosave_name_and_place_are_per_building_in_the_editor_folder()
+    public void Autosave_name_place_restored_name_and_round_trip_with_the_launch_copy()
     {
         Assert.Equal("autosave-VAB.craft", EditorCraftFiles.AutosaveFileName(EditorFacility.VAB));
         Assert.Equal("autosave-SPH.craft", EditorCraftFiles.AutosaveFileName(EditorFacility.SPH));
         Assert.Equal(Path.Combine("x", "Editor", "autosave-SPH.craft"), EditorCraftFiles.AutosavePath(Path.Combine("x", "Editor"), EditorFacility.SPH));
-    }
 
-    [Fact]
-    public void Plan804_a_placeholder_autosave_takes_the_name_of_the_last_launch()
-    {
-        var dir = Path.Combine(TestTemp.Root, "periapsis-autosave-fallback-" + Guid.NewGuid().ToString("N"));
-        try
-        {
-            var path = EditorCraftFiles.WriteAutosave(ThreePart(), Catalogue(), dir, null);
-            var text = File.ReadAllText(path);
-            Assert.Equal("Duna Lander", EditorCraftFiles.RestoredShipName(text, " Duna Lander "));
-            Assert.Equal("", EditorCraftFiles.RestoredShipName(text, null));
-            Assert.Equal("", EditorCraftFiles.RestoredShipName(text, EditorCraftFiles.LaunchShipName));
-            Assert.Equal("", EditorCraftFiles.RestoredShipName(text, EditorCraftFiles.UntitledShipName));
-            var named = File.ReadAllText(EditorCraftFiles.WriteAutosave(ThreePart(), Catalogue(), dir, "Own Name"));
-            Assert.Equal("Own Name", EditorCraftFiles.RestoredShipName(named, "Other"));
-        }
-        finally
-        {
-            if (Directory.Exists(dir))
-                Directory.Delete(dir, true);
-        }
-    }
-
-    [Fact]
-    public void Autosave_keeps_the_craft_name_and_description_and_an_unnamed_craft_restores_with_no_name()
-    {
-        var dir = Path.Combine(TestTemp.Root, "periapsis-autosave-name-" + Guid.NewGuid().ToString("N"));
-        try
-        {
-            var catalogue = Catalogue();
-            var draft = ThreePart();
-            var path = EditorCraftFiles.WriteAutosave(draft, catalogue, dir, "  My Rocket ", "A test craft");
-            var text = File.ReadAllText(path);
-            Assert.Equal("My Rocket", EditorCraftFiles.RestoredShipName(text));
-            Assert.Contains("A test craft", text);
-
-            EditorCraftFiles.WriteAutosave(draft, catalogue, dir, null);
-            Assert.Equal("", EditorCraftFiles.RestoredShipName(File.ReadAllText(path)));
-            EditorCraftFiles.WriteAutosave(draft, catalogue, dir, EditorCraftFiles.UntitledShipName);
-            Assert.Equal("", EditorCraftFiles.RestoredShipName(File.ReadAllText(path)));
-        }
-        finally
-        {
-            if (Directory.Exists(dir))
-                Directory.Delete(dir, true);
-        }
-    }
-
-    [Fact]
-    public void Autosave_writes_and_loads_back_an_equal_draft_and_launch_copies_to_it()
-    {
         var dir = Path.Combine(TestTemp.Root, "periapsis-309-" + Guid.NewGuid().ToString("N"));
         try
         {
@@ -156,8 +102,29 @@ public class EditorGaps309Tests
             Assert.Null(EditorCraftFiles.LoadAutosave(dir, EditorFacility.VAB, catalogue, out _, out var none));
             Assert.Equal("", none);
 
+            // Plan 804: a placeholder autosave takes the name of the last launch.
+            var fallback = EditorCraftFiles.WriteAutosave(ThreePart(), catalogue, dir, null);
+            var fallbackText = File.ReadAllText(fallback);
+            Assert.Equal("Duna Lander", EditorCraftFiles.RestoredShipName(fallbackText, " Duna Lander "));
+            Assert.Equal("", EditorCraftFiles.RestoredShipName(fallbackText, null));
+            Assert.Equal("", EditorCraftFiles.RestoredShipName(fallbackText, EditorCraftFiles.LaunchShipName));
+            Assert.Equal("", EditorCraftFiles.RestoredShipName(fallbackText, EditorCraftFiles.UntitledShipName));
+            var named = File.ReadAllText(EditorCraftFiles.WriteAutosave(ThreePart(), catalogue, dir, "Own Name"));
+            Assert.Equal("Own Name", EditorCraftFiles.RestoredShipName(named, "Other"));
+
+            // The craft name and description are kept; an unnamed craft restores with no name.
             var draft = ThreePart();
-            var path = EditorCraftFiles.WriteAutosave(draft, catalogue, dir);
+            var path = EditorCraftFiles.WriteAutosave(draft, catalogue, dir, "  My Rocket ", "A test craft");
+            var text = File.ReadAllText(path);
+            Assert.Equal("My Rocket", EditorCraftFiles.RestoredShipName(text));
+            Assert.Contains("A test craft", text);
+            EditorCraftFiles.WriteAutosave(draft, catalogue, dir, null);
+            Assert.Equal("", EditorCraftFiles.RestoredShipName(File.ReadAllText(path)));
+            EditorCraftFiles.WriteAutosave(draft, catalogue, dir, EditorCraftFiles.UntitledShipName);
+            Assert.Equal("", EditorCraftFiles.RestoredShipName(File.ReadAllText(path)));
+
+            // Writes and loads back an equal draft, and the launch copies to it.
+            path = EditorCraftFiles.WriteAutosave(draft, catalogue, dir);
             Assert.Equal(EditorCraftFiles.AutosavePath(dir, EditorFacility.VAB), path);
             var loaded = EditorCraftFiles.LoadAutosave(dir, EditorFacility.VAB, catalogue, out _, out var error);
             Assert.True(loaded is not null, error);

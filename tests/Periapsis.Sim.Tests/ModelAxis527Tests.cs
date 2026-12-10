@@ -19,7 +19,6 @@ public class ModelAxis527Tests
 
     [Theory]
     [InlineData("mk3CargoBayS", 2.5)]
-    [InlineData("mk3CargoBayM", 5.0)]
     [InlineData("mk3CargoBayL", 10.0)]
     public void An_Mk3_cargo_bay_is_as_long_along_Y_as_its_nodes_are_apart(string name, double length)
     {

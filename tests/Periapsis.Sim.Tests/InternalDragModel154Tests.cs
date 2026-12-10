@@ -46,11 +46,8 @@ public class InternalDragModel154Tests
         // Lift force is identical either way; the net differs by exactly the cube force.
         Assert.True((surface.LiftForce - cube.LiftForce).Magnitude < 1e-9);
         Assert.True((cube.NetForce - surface.NetForce - cube.DragForce).Magnitude < 1e-6);
-    }
 
-    [Fact]
-    public void A_disabled_surface_keeps_its_cube()
-    {
+        // A disabled surface keeps its cube drag.
         var plain = Run(false, disabled: true);
         var internalDisabled = Run(true, disabled: true);
         Assert.True((plain.DragForce - internalDisabled.DragForce).Magnitude < 1e-9);

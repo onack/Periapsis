@@ -41,17 +41,14 @@ public class BurnEstimateTests
         // exp(−100/1961.33) = exp(−0.05098) = 0.95030
         // t = (1000/10) × (1 − 0.95030) = 100 × 0.04970 = 4.970
         Assert.InRange(result.DurationSeconds, 4.96, 4.98);
-    }
 
-    /// <summary>
-    /// Thrust consistency: F = vₑ · ṁ for the thruster.
-    /// </summary>
-    [Fact]
-    public void Thrust_force_equals_ve_times_mdot()
-    {
-        var thruster = MakeThruster(isp: 300, mdot: 5);
+        // Thrust consistency, merged from Thrust_force_equals_ve_times_mdot: F = vₑ · ṁ for the thruster.
+        var other = MakeThruster(isp: 300, mdot: 5);
         var ve = 300 * SimpleThruster.StandardGravity;
-        Assert.True(System.Math.Abs(thruster.ThrustForceNewtons - ve * 5) < 1e-6);
+        Assert.True(System.Math.Abs(other.ThrustForceNewtons - ve * 5) < 1e-6);
+
+        // Burn start is centred on the node: t_start = t_node − t/2 (merged from Burn_start_is_centred_on_node).
+        Assert.Equal(990.0, BurnEstimate.BurnStartUniversalTime(1000.0, 20.0));
     }
 
     /// <summary>
@@ -90,51 +87,17 @@ public class BurnEstimateTests
 
         // Δv_max = 1961.33 × ln(2) ≈ 1359.2
         Assert.InRange(result.StageDeltaVCapacity, 1358, 1360);
-    }
 
-    /// <summary>
-    /// Staging-required flag: set exactly when Δv exceeds capacity; duration flagged as lower bound.
-    /// </summary>
-    [Fact]
-    public void Staging_required_when_dv_exceeds_capacity()
-    {
-        var thruster = MakeThruster(200, 10);
-        var inventory = MakeInventory(dryMass: 500, propellantKg: 500);
-        // Capacity ≈ 1359 m/s
-
+        // Staging-required flag, merged from Staging_required_when_dv_exceeds_capacity (capacity ≈ 1359 m/s):
+        // set exactly when Δv exceeds capacity.
         var under = BurnEstimate.Compute(thruster, inventory, deltaVMagnitude: 1000);
         Assert.False(under.StagingRequired);
-
         var over = BurnEstimate.Compute(thruster, inventory, deltaVMagnitude: 2000);
         Assert.True(over.StagingRequired);
-    }
 
-    /// <summary>
-    /// Zero Δv returns zero duration with no staging flag.
-    /// </summary>
-    [Fact]
-    public void Zero_dv_returns_zero_duration()
-    {
-        var thruster = MakeThruster(200, 10);
-        var inventory = MakeInventory(dryMass: 500, propellantKg: 500);
-
-        var result = BurnEstimate.Compute(thruster, inventory, deltaVMagnitude: 0);
-
-        Assert.Equal(0, result.DurationSeconds);
-        Assert.False(result.StagingRequired);
-    }
-
-    /// <summary>
-    /// Burn start is centred on the node: t_start = t_node − t/2.
-    /// </summary>
-    [Fact]
-    public void Burn_start_is_centred_on_node()
-    {
-        var nodeUt = 1000.0;
-        var duration = 20.0;
-
-        var startUt = BurnEstimate.BurnStartUniversalTime(nodeUt, duration);
-
-        Assert.Equal(990.0, startUt);
+        // Zero Δv returns zero duration with no staging flag (merged from Zero_dv_returns_zero_duration).
+        var zero = BurnEstimate.Compute(thruster, inventory, deltaVMagnitude: 0);
+        Assert.Equal(0, zero.DurationSeconds);
+        Assert.False(zero.StagingRequired);
     }
 }

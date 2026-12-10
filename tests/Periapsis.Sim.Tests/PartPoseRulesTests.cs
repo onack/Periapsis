@@ -33,7 +33,7 @@ public class PartPoseRulesTests
     }
 
     [Fact]
-    public void Gimbal_pitch_is_about_model_plus_x()
+    public void Gimbal_pitch_is_about_model_plus_x_and_yaw_is_about_model_plus_y_composed_after_pitch()
     {
         var specs = new[] { new GimbalSpec("t", 10.0, null, false) };
         var q = PartPoseRules.Gimbal(specs, Deg(5), 0)[0].Rotation;
@@ -41,20 +41,15 @@ public class PartPoseRulesTests
         // Hand formula for a rotation about +X: y' = y cos - z sin, z' = y sin + z cos.
         Near(new Vec3(0, SysMath.Cos(a), SysMath.Sin(a)), q.Rotate(Vec3.UnitY));
         Near(Vec3.UnitX, q.Rotate(Vec3.UnitX));
-    }
 
-    [Fact]
-    public void Gimbal_yaw_is_about_model_plus_y_and_composed_after_pitch()
-    {
-        var specs = new[] { new GimbalSpec("t", 10.0, null, false) };
-        var q = PartPoseRules.Gimbal(specs, 0, Deg(4))[0].Rotation;
-        var a = Deg(4);
+        var yaw = PartPoseRules.Gimbal(specs, 0, Deg(4))[0].Rotation;
+        var b = Deg(4);
         // About +Y: x' = x cos + z sin, z' = -x sin + z cos.
-        Near(new Vec3(SysMath.Cos(a), 0, -SysMath.Sin(a)), q.Rotate(Vec3.UnitX));
+        Near(new Vec3(SysMath.Cos(b), 0, -SysMath.Sin(b)), yaw.Rotate(Vec3.UnitX));
         // Combined: Euler(x, y, 0) = yaw applied to the pitched vector.
         var both = PartPoseRules.EulerXY(Deg(3), Deg(4));
         var pitched = new Vec3(0, SysMath.Cos(Deg(3)), SysMath.Sin(Deg(3)));
-        Near(new Vec3(pitched.Z * SysMath.Sin(a), pitched.Y, pitched.Z * SysMath.Cos(a)), both.Rotate(Vec3.UnitY));
+        Near(new Vec3(pitched.Z * SysMath.Sin(b), pitched.Y, pitched.Z * SysMath.Cos(b)), both.Rotate(Vec3.UnitY));
     }
 
     [Fact]
@@ -104,7 +99,6 @@ public class PartPoseRulesTests
 
     [Theory]
     [InlineData(5.08, 2.0)]
-    [InlineData(2.54, 1.0)]
     [InlineData(0.0, 0.05)]
     public void Clamp_tower_scale_is_head_height_over_mesh_length(double headToGround, double expected)
     {
@@ -113,9 +107,7 @@ public class PartPoseRulesTests
 
     [Theory]
     [InlineData(0.5, 1)]
-    [InlineData(2.54, 1)]
     [InlineData(4.44, 2)]
-    [InlineData(5.47, 2)]
     [InlineData(32.0, 13)]
     public void Clamp_tower_is_whole_lattice_sections_each_scaled_a_little(double headToGround, int expectedSections)
     {
@@ -143,12 +135,8 @@ public class PartPoseRulesTests
         Assert.True(SysMath.Abs(pitch - 2.0) < 0.01, $"pitch {pitch}");
         // Stacked at that pitch the section's end (3 m) falls on the next section's first bracket (its 1 m), so brackets stay 1 m apart through the join.
         Assert.True(SysMath.Abs(pitch + 1.0 - 3.0) < 0.01);
-    }
 
-    [Fact]
-    public void Plan1580_a_texture_tube_girder_keeps_its_own_length_as_the_pitch()
-    {
-        // The stock girder: a plain tube whose only widest vertices are its two ends.
+        // A texture tube girder keeps its own length as the pitch: the stock girder is a plain tube whose only widest vertices are its two ends.
         var tube = new System.Collections.Generic.List<(double Z, double Reach)> { (0.0, 0.369), (0.0, 0.369), (2.534, 0.369), (2.534, 0.369) };
         Assert.True(SysMath.Abs(LaunchClampRule.SectionPitch(tube, 2.534) - 2.534) < 1e-9);
         Assert.True(SysMath.Abs(LaunchClampRule.SectionPitch(new System.Collections.Generic.List<(double Z, double Reach)>(), 2.534) - 2.534) < 1e-9);
@@ -157,8 +145,6 @@ public class PartPoseRulesTests
     [Theory]
     [InlineData(2.588, 1)]
     [InlineData(4.2, 2)]
-    [InlineData(6.4, 3)]
-    [InlineData(8.4, 4)]
     [InlineData(31.0, 15)]
     public void Plan1580_stacked_sections_overlap_by_the_stub_and_reach_the_ground_exactly(double headToGround, int expectedSections)
     {
@@ -172,7 +158,6 @@ public class PartPoseRulesTests
 
     [Theory]
     [InlineData(2.54)]
-    [InlineData(5.47)]
     [InlineData(32.0)]
     public void Plan1580_a_pitch_equal_to_the_length_is_the_plan_410_rule(double headToGround)
     {

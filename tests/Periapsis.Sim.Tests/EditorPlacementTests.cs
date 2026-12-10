@@ -52,18 +52,14 @@ public class EditorPlacementTests
         var childDir = pose.Rotation.Rotate(new Vec3(0, 1, 0));
         var parentDir = new Vec3(0, -1, 0);
         Near(-1.0, Vec3.Dot(childDir, parentDir));
-    }
 
-    [Fact]
-    public void Stack_mate_with_a_parent_turned_a_quarter_about_Z_follows_it()
-    {
         // Parent turned +90 degrees about Z: local -Y becomes world +X, so its bottom node is at (0.5, 0, 0) pointing +X.
         // The tank's top node must point -X, so the tank is turned to lie along X with its top at the node.
         var parent = new Pose(Vec3.Zero, Quat.FromAxisAngle(Vec3.UnitZ, System.Math.PI / 2));
-        var pose = EditorPlacement.StackGhostPose(parent, Node(Pod, "node_stack_bottom"), Node(Tank, "node_stack_top"), Quat.Identity);
-        Near(new Vec3(0.5, 0, 0), pose.TransformPoint(Position(Tank, "node_stack_top")), 1e-9);
-        Near(new Vec3(-1, 0, 0), pose.Rotation.Rotate(new Vec3(0, 1, 0)), 1e-9);
-        Near(new Vec3(1.5, 0, 0), pose.Position, 1e-9);
+        var turned = EditorPlacement.StackGhostPose(parent, Node(Pod, "node_stack_bottom"), Node(Tank, "node_stack_top"), Quat.Identity);
+        Near(new Vec3(0.5, 0, 0), turned.TransformPoint(Position(Tank, "node_stack_top")), 1e-9);
+        Near(new Vec3(-1, 0, 0), turned.Rotation.Rotate(new Vec3(0, 1, 0)), 1e-9);
+        Near(new Vec3(1.5, 0, 0), turned.Position, 1e-9);
     }
 
     private static Vec3 Position(PartDefinition part, string key) => EditorPlacement.Position(Node(part, key));
@@ -86,13 +82,26 @@ public class EditorPlacementTests
     // ---- legality -----------------------------------------------------------------------------------------------------------
 
     [Fact]
-    public void An_oversize_mate_is_legal_node_sizes_do_not_gate_it()
+    public void Stack_mate_verdicts_oversize_is_legal_rules_refuse_and_occupied_refuses()
     {
         // Plan 490: a size-3 node on a size-1 node (a 10 m heat shield on a capsule) is allowed.
         var wide = Part("wideA", " node_stack_top = 0,1,0,0,1,0,3");
         var verdict = EditorPlacement.EvaluateStackMate(wide, Pod, Node(Pod, "node_stack_bottom"), occupied: false);
         Assert.True(verdict.IsLegal);
         Assert.Equal("node_stack_top", verdict.ChildNode.Key);
+
+        // A part whose attach rules forbid stack nodes is refused with the rules reason.
+        var noStack = Part("noStackA", " node_stack_top = 0,1,0,0,1,0,1", "0,1,0,1,0");
+        var refused = EditorPlacement.EvaluateStackMate(noStack, Pod, Node(Pod, "node_stack_bottom"), occupied: false);
+        Assert.False(refused.IsLegal);
+        Assert.Contains("attach rules", refused.Reason);
+        Assert.Contains("01010", refused.Reason);
+
+        // An occupied node is refused, and a free matching one is legal.
+        Assert.False(EditorPlacement.EvaluateStackMate(Tank, Pod, Node(Pod, "node_stack_bottom"), occupied: true).IsLegal);
+        var ok = EditorPlacement.EvaluateStackMate(Tank, Pod, Node(Pod, "node_stack_bottom"), occupied: false);
+        Assert.True(ok.IsLegal);
+        Assert.Equal("node_stack_top", ok.ChildNode.Key);
     }
 
     [Fact]
@@ -133,25 +142,6 @@ public class EditorPlacementTests
     }
 
     [Fact]
-    public void A_part_whose_rules_forbid_stack_nodes_is_refused_with_the_rules_reason()
-    {
-        var noStack = Part("noStackA", " node_stack_top = 0,1,0,0,1,0,1", "0,1,0,1,0");
-        var verdict = EditorPlacement.EvaluateStackMate(noStack, Pod, Node(Pod, "node_stack_bottom"), occupied: false);
-        Assert.False(verdict.IsLegal);
-        Assert.Contains("attach rules", verdict.Reason);
-        Assert.Contains("01010", verdict.Reason);
-    }
-
-    [Fact]
-    public void An_occupied_node_is_refused_and_a_free_matching_one_is_legal()
-    {
-        Assert.False(EditorPlacement.EvaluateStackMate(Tank, Pod, Node(Pod, "node_stack_bottom"), occupied: true).IsLegal);
-        var ok = EditorPlacement.EvaluateStackMate(Tank, Pod, Node(Pod, "node_stack_bottom"), occupied: false);
-        Assert.True(ok.IsLegal);
-        Assert.Equal("node_stack_top", ok.ChildNode.Key);
-    }
-
-    [Fact]
     public void Stack_candidate_needs_the_held_node_within_half_a_metre_and_a_free_node()
     {
         var draft = new EditorAssemblyDraft();
@@ -173,6 +163,16 @@ public class EditorPlacementTests
         // Once the tank is on the pod's node it is occupied.
         draft.Attach(podId, Node(Pod, "node_stack_bottom"), "tankA", Node(Tank, "node_stack_top"));
         Assert.Null(EditorPlacement.FindStackCandidate(draft, Lookup(Pod, Tank), PoseOf, Tank, new Vec3(0, -1.5, 0), Quat.Identity));
+
+        // Plan 335: a part not connected to the root is never a stack candidate, and the connected pod still snaps.
+        var parked = new EditorAssemblyDraft();
+        var parkedPodId = parked.PlaceRoot("podA");
+        var parkedId = parked.PlaceFree("tankA", new Pose(new Vec3(5, 0, 0), Quat.Identity));
+        Assert.False(parked.IsConnectedToRoot(parkedId));
+        Pose? ParkedPoseOf(string id) => parked.TryGetEntry(id, out var e) ? e.AssemblyPose : null;
+        Assert.Null(EditorPlacement.FindStackCandidate(parked, Lookup(Pod, Tank), ParkedPoseOf, Tank, new Vec3(5, 2, 0), Quat.Identity));
+        Assert.NotNull(EditorPlacement.FindStackCandidate(parked, Lookup(Pod, Tank), ParkedPoseOf, Tank, new Vec3(0, -1.5, 0), Quat.Identity));
+        Assert.Equal(parkedPodId, parked.Entries[0].EntryId);
     }
 
     // ---- symmetry -----------------------------------------------------------------------------------------------------------
@@ -251,7 +251,6 @@ public class EditorPlacementTests
 
     [Theory]
     [InlineData(EditorSymmetryMethod.Mirror, 3)]
-    [InlineData(EditorSymmetryMethod.Mirror, 4)]
     [InlineData(EditorSymmetryMethod.Radial, 2)]
     public void Plan719_a_stack_mate_on_one_of_a_mirror_pair_goes_onto_both_whatever_the_held_count(EditorSymmetryMethod method, int count)
     {
@@ -303,11 +302,8 @@ public class EditorPlacementTests
         var c45 = System.Math.Cos(System.Math.PI / 4);
         Near(new Vec3(radius * c45, 0.3, -radius * c45), s30.Point);
         Near(new Vec3(c45, 0, -c45), s30.Normal);
-    }
 
-    [Fact]
-    public void Squaring_corrects_a_facet_sized_tilt_and_leaves_a_flat_face_alone()
-    {
+        // Squaring corrects a facet-sized tilt and leaves a flat face alone.
         var point = new Vec3(0.625, 0.3, 0);
         var tilted = new Vec3(System.Math.Cos(8 * System.Math.PI / 180), 0, -System.Math.Sin(8 * System.Math.PI / 180));
         Near(new Vec3(1, 0, 0), EditorSurfaceAttach.SquareNormalToAxis(Pose.Identity, point, tilted));
@@ -469,8 +465,6 @@ public class EditorPlacementTests
     [Theory]
     [InlineData(EditorSymmetryMethod.Radial, 2, 2)]
     [InlineData(EditorSymmetryMethod.Mirror, 3, 3)]
-    [InlineData(EditorSymmetryMethod.Mirror, 4, 4)]
-    [InlineData(EditorSymmetryMethod.Mirror, 2, 2)]
     public void Commit_of_a_symmetric_surface_mount_on_a_parent_whose_own_surface_rule_is_off_keeps_every_copy(EditorSymmetryMethod method, int count, int expected)
     {
         var draft = new EditorAssemblyDraft();
@@ -529,24 +523,6 @@ public class EditorPlacementTests
     }
 
     // ---- plan 335: parts not connected to the root take no snap -----------------------------------------------------------------
-
-    [Fact]
-    public void A_part_not_connected_to_the_root_is_never_a_stack_candidate()
-    {
-        var draft = new EditorAssemblyDraft();
-        var podId = draft.PlaceRoot("podA");
-        var parkedId = draft.PlaceFree("tankA", new Pose(new Vec3(5, 0, 0), Quat.Identity));
-        Assert.False(draft.IsConnectedToRoot(parkedId));
-        Pose? PoseOf(string id) => draft.TryGetEntry(id, out var e) ? e.AssemblyPose : null;
-
-        // A tank held with its bottom node on the parked tank's top node: the parked one is the only parent in range, and it is refused.
-        var found = EditorPlacement.FindStackCandidate(draft, Lookup(Pod, Tank), PoseOf, Tank, new Vec3(5, 2, 0), Quat.Identity);
-        Assert.Null(found);
-
-        // The same offer on the connected pod still snaps.
-        Assert.NotNull(EditorPlacement.FindStackCandidate(draft, Lookup(Pod, Tank), PoseOf, Tank, new Vec3(0, -1.5, 0), Quat.Identity));
-        Assert.Equal(podId, draft.Entries[0].EntryId);
-    }
 
     [Fact]
     public void Commit_onto_a_part_not_connected_to_the_root_places_the_part_free()

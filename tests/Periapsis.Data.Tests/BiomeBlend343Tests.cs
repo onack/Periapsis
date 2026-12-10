@@ -23,7 +23,7 @@ public class BiomeBlend343Tests
     }
 
     [Fact]
-    public void Texel_centre_is_that_biome_alone()
+    public void Texel_centre_is_that_biome_alone_and_border_splits_by_distance_with_weights_summing_to_one()
     {
         var map = Halves();
         // Texel (1, 1): u = 1.5 / 8, v = 1.5 / 4.
@@ -33,14 +33,8 @@ public class BiomeBlend343Tests
         Assert.Equal(1, s.Count);
         Assert.Equal(0, s.Dominant);
         Assert.Equal(1.0, s[0].Weight, 9);
-    }
 
-    [Fact]
-    public void Border_splits_by_distance_and_weights_sum_to_one()
-    {
-        var map = Halves();
         // On the border between x = 3 and x = 4 (u = 0.5): half and half; a quarter texel toward the left: 0.75 and 0.25.
-        var lat = (1.5 / 4.0 - 0.5) * Math.PI;
         var mid = BiomeBlend.Sample(map, lat, 0.5 * 2 * Math.PI)!.Value;
         Assert.Equal(0.5, mid.WeightOf(0), 9);
         Assert.Equal(0.5, mid.WeightOf(1), 9);

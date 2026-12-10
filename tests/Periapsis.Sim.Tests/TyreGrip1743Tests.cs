@@ -56,11 +56,7 @@ public class TyreGrip1743Tests
             - GroundContactDynamics.TyreLoadFactorMax) < Eps);
         Assert.True(System.Math.Abs(GroundContactDynamics.TyreSidewaysGripFactor(1000 * reference, reference, 0.0)
             - GroundContactDynamics.TyreLoadFactorMin) < Eps);
-    }
-
-    [Fact]
-    public void Load_term_is_one_without_a_reference_load()
-    {
+        // Without a reference load the load term is one.
         Assert.True(System.Math.Abs(GroundContactDynamics.TyreSidewaysGripFactor(5000, 0, 0.0) - 1.0) < Eps);
     }
 

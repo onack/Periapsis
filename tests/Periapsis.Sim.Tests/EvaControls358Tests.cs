@@ -161,6 +161,12 @@ public class EvaControls358Tests
         var outcome = CrewInputRules.Apply(session, new CrewKeyFrame { ToggleJetpackPressed = true }, null);
         Assert.True(session.RcsEnabled);
         Assert.Empty(outcome.Messages);
+
+        // The board key is refused far from the hatch, with the jetpack off.
+        session.RcsEnabled = false;
+        Run(session, 3.0, new EvaInput(Forward: -1)); // 6 m further from the pod
+        Assert.NotNull(session.WhyCannotBoard());
+        Assert.NotNull(session.Board());
     }
 
     [Fact]
@@ -240,12 +246,8 @@ public class EvaControls358Tests
         Assert.True(actions.Single(a => a.ActionId == DemoFreePlaySession.ActionEvaPlantFlag).Enabled);
         Assert.Equal("Open parachute", actions.Single(a => a.ActionId == DemoFreePlaySession.ActionEvaChute).Label);
         Assert.DoesNotContain(actions, a => a.ActionId is "Board" or "EvaLadder");
-    }
 
-    [Fact]
-    public void Plant_flag_from_the_menu_plants_one_flag_where_they_stand_and_is_refused_in_the_air()
-    {
-        var session = Outside();
+        // Plant flag from the menu plants one flag where they stand, and is refused in the air.
         var part = PersonPart(session);
         var flagsBefore = session.World.Vessels.Count(v => v.Kind == VesselKind.Flag);
         Assert.Null(session.ExecuteAction(DemoFreePlaySession.PrimaryVesselIndex, part, DemoFreePlaySession.ActionEvaPlantFlag));
@@ -256,19 +258,6 @@ public class EvaControls358Tests
         Assert.False(airborne.Enabled);
         Assert.False(string.IsNullOrEmpty(airborne.DisabledReason));
         Assert.NotNull(session.ExecuteAction(DemoFreePlaySession.PrimaryVesselIndex, part, DemoFreePlaySession.ActionEvaPlantFlag));
-    }
-
-    [Fact]
-    public void The_jetpack_key_flips_the_switch_and_the_board_key_is_refused_far_from_the_hatch()
-    {
-        var session = Outside();
-        Assert.Null(session.ToggleEvaJetpack());
-        Assert.True(session.RcsEnabled);
-        session.RcsEnabled = false;
-
-        Run(session, 3.0, new EvaInput(Forward: -1)); // 6 m further from the pod
-        Assert.NotNull(session.WhyCannotBoard());
-        Assert.NotNull(session.Board());
     }
 
     [Fact]

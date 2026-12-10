@@ -107,10 +107,10 @@ public class DragCubeSetTests
     }
 
     [Fact]
-    public void Parse_rejects_and_counts_a_wrong_arity_line_without_throwing()
+    public void Parse_rejects_and_counts_a_wrong_arity_or_non_numeric_line_without_throwing()
     {
         // 23 numbers, not 24.
-        const string text = """
+        const string arity = """
                             PART
                             {
                             	url = Test/short
@@ -121,19 +121,16 @@ public class DragCubeSetTests
                             }
                             """;
 
-        var set = DragCubeSet.Parse(text);
+        var set = DragCubeSet.Parse(arity);
 
         Assert.Equal(1, set.TotalCubeLines);
         Assert.Equal(0, set.ParsedCubeLines);
         Assert.Empty(set.Parts);
         Assert.Single(set.Rejections);
         Assert.Contains("24", set.Rejections[0]);
-    }
 
-    [Fact]
-    public void Parse_rejects_a_non_numeric_field_without_throwing()
-    {
-        const string text = """
+        // A non-numeric field is rejected the same way.
+        const string nan = """
                             PART
                             {
                             	url = Test/nan
@@ -144,11 +141,11 @@ public class DragCubeSetTests
                             }
                             """;
 
-        var set = DragCubeSet.Parse(text);
+        var nanSet = DragCubeSet.Parse(nan);
 
-        Assert.Equal(1, set.TotalCubeLines);
-        Assert.Equal(0, set.ParsedCubeLines);
-        Assert.Single(set.Rejections);
+        Assert.Equal(1, nanSet.TotalCubeLines);
+        Assert.Equal(0, nanSet.ParsedCubeLines);
+        Assert.Single(nanSet.Rejections);
     }
 
     [Fact]

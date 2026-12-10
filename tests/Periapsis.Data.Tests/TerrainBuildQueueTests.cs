@@ -28,9 +28,14 @@ public class TerrainBuildQueueTests
         }
     }
 
+    /// <summary>How long a test waits for a worker to reach a point (ms): a guard against a hang, not a budget (see <see cref="WaitForResult"/>).</summary>
+    private const int HangGuardMs = 600_000;
+
     private static TerrainBuildQueue.Result WaitForResult(TerrainBuildQueue q)
     {
-        var deadline = DateTime.UtcNow.AddSeconds(10);
+        // Plan 2218: a guard against a hang only, so it is long. The workers run below normal priority and get little time while the other test
+        // projects fill every core.
+        var deadline = DateTime.UtcNow.AddMinutes(10);
         while (DateTime.UtcNow < deadline)
         {
             if (q.TryDequeueResult(out var r))
@@ -74,7 +79,7 @@ public class TerrainBuildQueueTests
         var held = new TerrainQuadtreeKey(0, 3, 0, 0);
         var cancelled = new TerrainQuadtreeKey(0, 3, 1, 1);
         q.Request(held);
-        Assert.True(gated.Entered.Wait(5000));
+        Assert.True(gated.Entered.Wait(HangGuardMs));
         q.Request(cancelled);
         q.Cancel(cancelled);
         gated.Gate.Set();
@@ -92,7 +97,7 @@ public class TerrainBuildQueueTests
         var gated = new GatedSampler();
         using var q = NewQueue(sampler: gated.Sample);
         q.Request(new TerrainQuadtreeKey(2, 2, 0, 0));
-        Assert.True(gated.Entered.Wait(5000));
+        Assert.True(gated.Entered.Wait(HangGuardMs));
         q.Request(new TerrainQuadtreeKey(2, 2, 0, 1)); // stays queued behind the held one
 
         var ran = new ManualResetEventSlim(false);
@@ -100,7 +105,7 @@ public class TerrainBuildQueueTests
         Assert.False(ran.Wait(300)); // urgent work queued: background stands aside
 
         gated.Gate.Set();
-        Assert.True(ran.Wait(10000));
+        Assert.True(ran.Wait(HangGuardMs));
     }
 
     [Fact]
@@ -112,7 +117,9 @@ public class TerrainBuildQueueTests
             var cache = new TerrainChunkCache(dir);
             using var q = NewQueue(workers: 2, cache: cache);
             Assert.Equal(30, q.EnqueuePrebake(1));
-            var deadline = DateTime.UtcNow.AddSeconds(120);
+            // Plan 2218: a guard against a hang only. The prebake thread has the lowest priority: with three test projects filling every core
+            // it once took longer than the 120 s this was (2 to 12 s when the Data tests run alone).
+            var deadline = DateTime.UtcNow.AddMinutes(20);
             while (!q.IsIdle && DateTime.UtcNow < deadline)
                 Thread.Sleep(5);
             Assert.True(q.IsIdle);

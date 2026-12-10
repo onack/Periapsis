@@ -56,6 +56,11 @@ public class TwoBodyTests
         var apoEl = el with { MeanAnomaly = System.Math.PI };
         var apo = TwoBody.StateAtEpoch(Mu, apoEl);
         Assert.Equal(TwoBody.ApoapsisRadius(a, e), apo.Position.Magnitude, precision: 6);
+
+        // A circular orbit: the true-anomaly sample at nu = 0 is the element state at epoch 0.
+        const double bigA = 13_599_840_256.0;
+        var big = new OrbitalElements(bigA, 0, 0, 0, 0, 0, 0, 1);
+        AssertRelativeClose(TwoBody.StateFromElements(Mu, big, 0).Position, TwoBody.StateFromTrueAnomaly(Mu, big, 0).Position, 1e-9);
     }
 
     [Fact]
@@ -107,28 +112,23 @@ public class TwoBodyTests
     }
 
     [Fact]
-    public void Near_circular_does_not_throw_and_freezes_aop()
+    public void Near_circular_freezes_aop_and_near_equatorial_freezes_lan()
     {
         const double a = 7_500_000.0;
-        var el = new OrbitalElements(a, 1e-14, 0.5, 0, 0.8, 0.3, 0, 0);
-        var state = TwoBody.StateAtEpoch(Mu, el);
+        var circular = new OrbitalElements(a, 1e-14, 0.5, 0, 0.8, 0.3, 0, 0);
+        var state = TwoBody.StateAtEpoch(Mu, circular);
         var recovered = TwoBody.ElementsFromState(Mu, state);
         Assert.True(recovered.Eccentricity < 1e-8);
         // Conventional freeze: ω ≈ 0 when circular
         Assert.Equal(0, recovered.ArgumentOfPeriapsis, precision: 6);
         AssertRelativeClose(state.Position, TwoBody.StateAtEpoch(Mu, recovered).Position, 1e-8);
-    }
 
-    [Fact]
-    public void Near_equatorial_does_not_throw_and_freezes_lan()
-    {
-        const double a = 7_500_000.0;
-        var el = new OrbitalElements(a, 0.1, 1e-14, 0.6, 0, 0.2, 0, 0);
-        var state = TwoBody.StateAtEpoch(Mu, el);
-        var recovered = TwoBody.ElementsFromState(Mu, state);
-        Assert.True(recovered.Inclination < 1e-8);
-        Assert.Equal(0, recovered.LongitudeOfAscendingNode, precision: 6);
-        AssertRelativeClose(state.Position, TwoBody.StateAtEpoch(Mu, recovered).Position, 1e-8);
+        var equatorial = new OrbitalElements(a, 0.1, 1e-14, 0.6, 0, 0.2, 0, 0);
+        var eqState = TwoBody.StateAtEpoch(Mu, equatorial);
+        var eqRecovered = TwoBody.ElementsFromState(Mu, eqState);
+        Assert.True(eqRecovered.Inclination < 1e-8);
+        Assert.Equal(0, eqRecovered.LongitudeOfAscendingNode, precision: 6);
+        AssertRelativeClose(eqState.Position, TwoBody.StateAtEpoch(Mu, eqRecovered).Position, 1e-8);
     }
 
     [Fact]
@@ -145,16 +145,6 @@ public class TwoBodyTests
         var expected = TwoBody.StateAtEpoch(Mu, advanced);
         AssertRelativeClose(expected.Position, atQuarter.Position, 1e-9);
         AssertRelativeClose(expected.Velocity, atQuarter.Velocity, 1e-9);
-    }
-
-    [Fact]
-    public void True_anomaly_sample_matches_elements_at_epoch_periapsis()
-    {
-        const double a = 13_599_840_256.0;
-        var el = new OrbitalElements(a, 0, 0, 0, 0, 0, 0, 1);
-        var fromNu = TwoBody.StateFromTrueAnomaly(Mu, el, 0);
-        var fromT = TwoBody.StateFromElements(Mu, el, 0);
-        AssertRelativeClose(fromT.Position, fromNu.Position, 1e-9);
     }
 
     [Fact]

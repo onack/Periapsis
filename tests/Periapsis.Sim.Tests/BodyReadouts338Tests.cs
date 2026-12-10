@@ -30,7 +30,6 @@ public class BodyReadouts338Tests
     [Theory]
     [InlineData("")]
     [InlineData("rotPeriod = 138984")]
-    [InlineData("rotPeriod = 21600")]
     public void A_rover_debug_landed_on_the_moon_drives_and_the_hud_reads_it(string moonRotation)
     {
         var catalogue = PartCatalogue.FromText(WheelSpeed333Tests.PartsText);

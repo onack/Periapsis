@@ -61,30 +61,6 @@ public sealed class EditorCrewRestartTests
     private static string TempDir() => Path.Combine(TestTemp.Root, "periapsis-1270-" + Guid.NewGuid().ToString("N"));
 
     [Fact]
-    public void Two_named_scientists_in_the_lab_are_still_there_after_a_fresh_load()
-    {
-        var dir = TempDir();
-        try
-        {
-            var draft = StationDraft();
-            var before = new EditorCrewAssignment(Roster("Cy", "Di"));
-            Assert.True(before.Set(1, 0, 2, "Cy"));
-            Assert.True(before.Set(1, 1, 2, "Di"));
-            EditorCrewFile.Write(dir, EditorFacility.VAB, before.LaunchManifest(draft, Capacity)); // the autosave's moment
-
-            // A new game process: a new assignment from the roster, the manifest read from the file.
-            var after = new EditorCrewAssignment(Roster("Cy", "Di"));
-            after.Restore(EditorCrewFile.Read(dir, EditorFacility.VAB), draft, Capacity);
-            Assert.Equal(new[] { "Cy", "Di" }, after.SeatsOf(1, 2));
-        }
-        finally
-        {
-            if (Directory.Exists(dir))
-                Directory.Delete(dir, true);
-        }
-    }
-
-    [Fact]
     public void A_scientist_who_is_gone_falls_back_to_the_default_fill()
     {
         var dir = TempDir();

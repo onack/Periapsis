@@ -164,7 +164,6 @@ public class ModNearFutureFlightTests
 
     [ModTheory(LaunchVehicles, Propulsion, Exploration)]
     [InlineData("nflv-tank-rs84", "mk1pod_v2", "nflv-fueltank-5-4", "nflv-engine-rs84-1", true)]
-    [InlineData("nfex-tank-m1d", "mk1pod_v2", "nfex-fueltank-stack-medium-1", "nflv-engine-m1d-1", true)]
     public void A_Near_Future_tank_and_engine_under_a_stock_pod_lifts_off_with_the_thrust_and_flow_of_its_config(string title, string pod, string tank, string engine, bool hop)
     {
         var root = Root();

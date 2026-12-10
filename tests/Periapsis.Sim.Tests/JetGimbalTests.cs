@@ -25,7 +25,7 @@ public class JetGimbalTests
         if (!File.Exists(craft)) return null;
         var r = FlightSessionBootstrap.Create(new FlightSessionRequest
         {
-            InstallRoot = root, ElevationCatalog = Plane355.SharedElevation.Value, CraftPath = craft,
+            InstallRoot = root, Data = Periapsis.Sim.Tests.SharedElevation.Data(root), ElevationCatalog = Plane355.SharedElevation.Value, CraftPath = craft,
             RequestRunway = true, SpawnOnPad = true, AltitudeMetres = 100_000,
         });
         var s = r.Session;

@@ -154,6 +154,13 @@ public class HandoffAndStagingTests
         Assert.Equal(5.0, after.DryMassKg, precision: 12);
         // prop mass only stage-0: 50 * 0.005 = 0.25; dry 5.0 → total 5.25
         Assert.Equal(5.25, after.TotalMassKg, precision: 12);
+
+        // Default form: an owned tank above the new stage is dropped too.
+        var owned = new ResourceInventory(
+            dryMassKg: 5.5,
+            tanks: new[] { ResourceTank.Create(def, 30, 30, stage: 1, ownerPartInstanceId: "tank_2") },
+            currentStage: 1);
+        Assert.Empty(Staging.ActivateStage(owned).Tanks);
     }
 
     [Fact]
@@ -180,32 +187,10 @@ public class HandoffAndStagingTests
     }
 
     [Fact]
-    public void ActivateStage_default_form_still_drops_owned_tanks_above_the_new_stage()
-    {
-        var def = new ResourceDefinition("LiquidFuel", 0.005);
-        var inv = new ResourceInventory(
-            dryMassKg: 5.5,
-            tanks: new[] { ResourceTank.Create(def, 30, 30, stage: 1, ownerPartInstanceId: "tank_2") },
-            currentStage: 1);
-
-        var after = Staging.ActivateStage(inv);
-
-        Assert.Empty(after.Tanks);
-    }
-
-    [Fact]
-    public void ActivateStage_owner_aware_at_zero_is_noop()
+    public void ActivateStage_at_zero_is_noop_in_both_forms()
     {
         var inv = new ResourceInventory(10, Array.Empty<ResourceTank>(), currentStage: 0);
-        var after = Staging.ActivateStage(inv, droppedDryMass: 0, onlyUnownedTanks: true);
-        Assert.Same(inv, after);
-    }
-
-    [Fact]
-    public void ActivateStage_at_zero_is_noop()
-    {
-        var inv = new ResourceInventory(10, Array.Empty<ResourceTank>(), currentStage: 0);
-        var after = Staging.ActivateStage(inv, droppedDryMass: 1);
-        Assert.Same(inv, after);
+        Assert.Same(inv, Staging.ActivateStage(inv, droppedDryMass: 1));
+        Assert.Same(inv, Staging.ActivateStage(inv, droppedDryMass: 0, onlyUnownedTanks: true));
     }
 }

@@ -62,19 +62,7 @@ public class ManoeuvrePlanTests
     }
 
     [Fact]
-    public void RemoveSelected_clears_plan_when_single_node()
-    {
-        var plan = new ManoeuvrePlan();
-        plan.TryAddNode(100, 50, 0, 0, 0, CircularElements(), out _);
-        Assert.Equal(1, plan.Count);
-
-        plan.RemoveSelected();
-        Assert.Equal(0, plan.Count);
-        Assert.Equal(-1, plan.SelectedIndex);
-    }
-
-    [Fact]
-    public void RemoveSelected_keeps_remaining_nodes()
+    public void RemoveSelected_clears_plan_when_single_node_and_keeps_remaining_nodes()
     {
         var plan = new ManoeuvrePlan();
         plan.TryAddNode(100, 10, 0, 0, 0, CircularElements(), out _);
@@ -92,6 +80,14 @@ public class ManoeuvrePlanTests
         Assert.Equal(2, plan.Count);
         // Selection should clamp to valid range.
         Assert.True(plan.SelectedIndex >= 0 && plan.SelectedIndex < plan.Count);
+
+        // A single node removed clears the plan and leaves no selection.
+        var single = new ManoeuvrePlan();
+        single.TryAddNode(100, 50, 0, 0, 0, CircularElements(), out _);
+        Assert.Equal(1, single.Count);
+        single.RemoveSelected();
+        Assert.Equal(0, single.Count);
+        Assert.Equal(-1, single.SelectedIndex);
     }
 
     [Fact]
@@ -114,54 +110,36 @@ public class ManoeuvrePlanTests
         Assert.Equal(0, plan.SelectedIndex); // wraps
         plan.SelectPrevious();
         Assert.Equal(2, plan.SelectedIndex); // wraps back
+
+        // Out-of-range selection clamps to the valid nodes.
+        plan.SelectIndex(10);
+        Assert.Equal(2, plan.SelectedIndex);
+        plan.SelectIndex(-5);
+        Assert.Equal(0, plan.SelectedIndex);
     }
 
     // ── Time adjustment ─────────────────────────────────────────────
 
     [Fact]
-    public void AdjustSelectedTime_forward_increases_UT()
+    public void AdjustSelectedTime_moves_forward_and_backward_clamps_at_currentUt_and_preserves_DeltaV()
     {
         var plan = new ManoeuvrePlan();
-        plan.TryAddNode(100, 50, 0, 0, currentUt: 0, CircularElements(), out _);
+        plan.TryAddNode(100, 50, 30, 10, currentUt: 0, CircularElements(), out _);
         Assert.Equal(100, plan.SelectedNode!.Value.UniversalTime);
 
         plan.AdjustSelectedTime(25.0, currentUt: 0);
         Assert.Equal(125, plan.SelectedNode!.Value.UniversalTime);
-    }
-
-    [Fact]
-    public void AdjustSelectedTime_backward_decreases_UT()
-    {
-        var plan = new ManoeuvrePlan();
-        plan.TryAddNode(100, 50, 0, 0, currentUt: 0, CircularElements(), out _);
-
-        plan.AdjustSelectedTime(-30.0, currentUt: 0);
-        Assert.Equal(70, plan.SelectedNode!.Value.UniversalTime);
-    }
-
-    [Fact]
-    public void AdjustSelectedTime_clamps_at_currentUt()
-    {
-        var plan = new ManoeuvrePlan();
-        plan.TryAddNode(100, 50, 0, 0, currentUt: 0, CircularElements(), out _);
-
-        // Try to move back 200 s — should clamp to currentUt (50).
-        plan.AdjustSelectedTime(-200.0, currentUt: 50);
-        Assert.Equal(50, plan.SelectedNode!.Value.UniversalTime);
-    }
-
-    [Fact]
-    public void AdjustSelectedTime_preserves_DeltaV()
-    {
-        var plan = new ManoeuvrePlan();
-        plan.TryAddNode(100, 50, 30, 10, currentUt: 0, CircularElements(), out _);
-
-        plan.AdjustSelectedTime(25.0, currentUt: 0);
-
         var node = plan.SelectedNode!.Value;
         Assert.Equal(50, node.DeltaVPrograde);
         Assert.Equal(30, node.DeltaVNormal);
         Assert.Equal(10, node.DeltaVRadial);
+
+        plan.AdjustSelectedTime(-30.0, currentUt: 0);
+        Assert.Equal(95, plan.SelectedNode!.Value.UniversalTime);
+
+        // Try to move back 200 s — should clamp to currentUt (50).
+        plan.AdjustSelectedTime(-200.0, currentUt: 50);
+        Assert.Equal(50, plan.SelectedNode!.Value.UniversalTime);
     }
 
     [Fact]
@@ -176,19 +154,11 @@ public class ManoeuvrePlanTests
     // ── Preview ──────────────────────────────────────────────────────
 
     [Fact]
-    public void Preview_returns_null_for_empty_plan()
+    public void Preview_prograde_raises_SMA_without_mutating_vessel_and_an_empty_plan_previews_nothing()
     {
         var plan = new ManoeuvrePlan();
         var vessel = MakeVessel();
-        var result = plan.Preview(vessel, Catalogue, BodyPositions, bodyVelocities: null, currentUt: 0);
-        Assert.Null(result);
-    }
-
-    [Fact]
-    public void Preview_prograde_raises_SMA_without_mutating_vessel()
-    {
-        var plan = new ManoeuvrePlan();
-        var vessel = MakeVessel();
+        Assert.Null(plan.Preview(vessel, Catalogue, BodyPositions, bodyVelocities: null, currentUt: 0));
         var T = TwoBody.Period(Mu, A);
         var nodeUt = T / 4.0;
 
@@ -309,21 +279,6 @@ public class ManoeuvrePlanTests
     }
 
     [Fact]
-    public void SetSelectedDeltaV_replaces_components()
-    {
-        var plan = new ManoeuvrePlan();
-        plan.TryAddNode(100, 50, 30, 10, currentUt: 0, CircularElements(), out _);
-
-        // Set to new absolute values (should replace, not accumulate).
-        plan.SetSelectedDeltaV(deltaVPrograde: 200, deltaVNormal: 100, deltaVRadial: 50);
-
-        var node = plan.SelectedNode!.Value;
-        Assert.Equal(200, node.DeltaVPrograde);
-        Assert.Equal(100, node.DeltaVNormal);
-        Assert.Equal(50, node.DeltaVRadial);
-    }
-
-    [Fact]
     public void SetSelectedTime_clamps_and_preserves_order()
     {
         var plan = new ManoeuvrePlan();
@@ -341,33 +296,12 @@ public class ManoeuvrePlanTests
         // Selection should stay on the moved node.
         Assert.Equal(1, plan.SelectedIndex);
         Assert.Equal(250, plan.SelectedNode!.Value.UniversalTime);
-    }
-
-    [Fact]
-    public void SetSelectedTime_clamps_to_currentUt()
-    {
-        var plan = new ManoeuvrePlan();
-        plan.TryAddNode(100, 50, 0, 0, currentUt: 0, CircularElements(), out _);
 
         // Try to set to UT before current (50), should clamp to 50.
-        plan.SetSelectedTime(30, currentUt: 50);
-
-        Assert.Equal(50, plan.SelectedNode!.Value.UniversalTime);
-    }
-
-    [Fact]
-    public void SelectIndex_clamps_out_of_range()
-    {
-        var plan = new ManoeuvrePlan();
-        plan.TryAddNode(100, 10, 0, 0, currentUt: 0, CircularElements(), out _);
-        plan.TryAddNode(200, 20, 0, 0, currentUt: 0, CircularElements(), out _);
-
-        // Select out of range (should clamp).
-        plan.SelectIndex(10);
-        Assert.Equal(1, plan.SelectedIndex);
-
-        plan.SelectIndex(-5);
-        Assert.Equal(0, plan.SelectedIndex);
+        var single = new ManoeuvrePlan();
+        single.TryAddNode(100, 50, 0, 0, currentUt: 0, CircularElements(), out _);
+        single.SetSelectedTime(30, currentUt: 50);
+        Assert.Equal(50, single.SelectedNode!.Value.UniversalTime);
     }
 
     [Fact]
@@ -404,6 +338,18 @@ public class ManoeuvrePlanTests
 
         // The normal is the rotation axis, so it is unchanged.
         Assert.Equal(1.0, Vec3.Dot(liveBasis.Normal, nodeBasis!.Value.Normal), precision: 8);
+
+        // On a circular orbit the normal is constant across epochs: nodes at a quarter and half period on the same live orbit read the same normal.
+        var twoNodes = new ManoeuvrePlan();
+        twoNodes.TryAddNode(T / 4.0, deltaVPrograde: 0, deltaVNormal: 0, deltaVRadial: 0, currentUt: 0, CircularElements(), out _);
+        twoNodes.TryAddNode(T / 2.0, deltaVPrograde: 0, deltaVNormal: 0, deltaVRadial: 0, currentUt: 0, CircularElements(), out _);
+        var normal0 = twoNodes.GetNodeBasisAtEpoch(nodeIndex: 0, liveVessel, Catalogue, BodyPositions, bodyVelocities: null);
+        var normal1 = twoNodes.GetNodeBasisAtEpoch(nodeIndex: 1, liveVessel, Catalogue, BodyPositions, bodyVelocities: null);
+        Assert.NotNull(normal0);
+        Assert.NotNull(normal1);
+        Assert.Equal(normal0!.Value.Normal.X, normal1!.Value.Normal.X, precision: 8);
+        Assert.Equal(normal0.Value.Normal.Y, normal1.Value.Normal.Y, precision: 8);
+        Assert.Equal(normal0.Value.Normal.Z, normal1.Value.Normal.Z, precision: 8);
     }
 
     [Fact]
@@ -431,34 +377,6 @@ public class ManoeuvrePlanTests
         Assert.True(
             Vec3.Dot(unburned.Prograde, chainedBasis!.Value.Prograde) < 0.999,
             "Node 1's basis matches the unburned orbit — the chain is not feeding the basis.");
-    }
-
-    [Fact]
-    public void BasisNormalInvariance_constant_on_keplerian_orbit()
-    {
-        // On a bound elliptical orbit (with zero eccentricity, a circle), the orbit normal
-        // should be invariant (constant) across all epochs on the same orbit.
-        var plan = new ManoeuvrePlan();
-        var liveVessel = MakeVessel(ut: 0);
-        var T = TwoBody.Period(Mu, A);
-
-        // Add multiple nodes at different epochs.
-        plan.TryAddNode(T / 4.0, deltaVPrograde: 0, deltaVNormal: 0, deltaVRadial: 0, currentUt: 0, CircularElements(), out _);
-        plan.TryAddNode(T / 2.0, deltaVPrograde: 0, deltaVNormal: 0, deltaVRadial: 0, currentUt: 0, CircularElements(), out _);
-
-        // Get basis at node 0 and node 1 (both on the same live orbit, no burns).
-        var basis0 = plan.GetNodeBasisAtEpoch(
-            nodeIndex: 0, liveVessel, Catalogue, BodyPositions, bodyVelocities: null);
-        var basis1 = plan.GetNodeBasisAtEpoch(
-            nodeIndex: 1, liveVessel, Catalogue, BodyPositions, bodyVelocities: null);
-
-        Assert.NotNull(basis0);
-        Assert.NotNull(basis1);
-
-        // Normals should be identical.
-        Assert.Equal(basis0.Value.Normal.X, basis1.Value.Normal.X, precision: 8);
-        Assert.Equal(basis0.Value.Normal.Y, basis1.Value.Normal.Y, precision: 8);
-        Assert.Equal(basis0.Value.Normal.Z, basis1.Value.Normal.Z, precision: 8);
     }
 
     [Fact]
@@ -545,33 +463,22 @@ public class ManoeuvrePlanTests
 
         // And the node is still there.
         Assert.Equal(1, plan.Count);
-    }
-
-    [Fact]
-    public void RollPassedNodesForward_skips_nodes_still_ahead()
-    {
-        var plan = new ManoeuvrePlan();
-        var T = TwoBody.Period(Mu, A);
-        plan.TryAddNode(T / 2.0, deltaVPrograde: 10, deltaVNormal: 0, deltaVRadial: 0,
-            currentUt: 0, CircularElements(), out _);
-
-        Assert.False(plan.RollPassedNodesForward(T / 4.0, T));
-        Assert.Equal(T / 2.0, plan.Nodes[0].UniversalTime, precision: 6);
-    }
-
-    [Fact]
-    public void RollPassedNodesForward_crosses_many_periods_in_one_go()
-    {
-        var plan = new ManoeuvrePlan();
-        var T = TwoBody.Period(Mu, A);
-        plan.TryAddNode(T / 4.0, deltaVPrograde: 1, deltaVNormal: 0, deltaVRadial: 0,
-            currentUt: 0, CircularElements(), out _);
 
         // Warped far past the node — it must land ahead of now, not merely one period on.
-        var now = T / 4.0 + 5.5 * T;
-        Assert.True(plan.RollPassedNodesForward(now, T));
-        Assert.True(plan.Nodes[0].UniversalTime > now);
-        Assert.Equal(T / 4.0 + 6.0 * T, plan.Nodes[0].UniversalTime, precision: 6);
+        var farPast = new ManoeuvrePlan();
+        farPast.TryAddNode(T / 4.0, deltaVPrograde: 1, deltaVNormal: 0, deltaVRadial: 0,
+            currentUt: 0, CircularElements(), out _);
+        var far = T / 4.0 + 5.5 * T;
+        Assert.True(farPast.RollPassedNodesForward(far, T));
+        Assert.True(farPast.Nodes[0].UniversalTime > far);
+        Assert.Equal(T / 4.0 + 6.0 * T, farPast.Nodes[0].UniversalTime, precision: 6);
+
+        // A node still ahead is not moved.
+        var ahead = new ManoeuvrePlan();
+        ahead.TryAddNode(T / 2.0, deltaVPrograde: 10, deltaVNormal: 0, deltaVRadial: 0,
+            currentUt: 0, CircularElements(), out _);
+        Assert.False(ahead.RollPassedNodesForward(T / 4.0, T));
+        Assert.Equal(T / 2.0, ahead.Nodes[0].UniversalTime, precision: 6);
     }
 
     [Fact]

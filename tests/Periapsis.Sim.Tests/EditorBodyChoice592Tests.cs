@@ -150,14 +150,8 @@ public class EditorBodyChoice592Tests
             Assert.True(altitudes[i] >= altitudes[i - 1] - 1e-9);
         Assert.NotNull(EditorStaging.AscentTipText(launch));
         Assert.Null(EditorStaging.AscentTipText(First(sea)));
-    }
 
-    [InstallFact]
-    public void Ascent_profile_reaches_the_top_of_the_atmosphere_when_the_ascent_delta_v_is_spent_1671()
-    {
-        var f = Load();
-        Assert.NotNull(f);
-        var home = f.Bodies[0];
+        // The ascent profile reaches the top of the atmosphere once the ascent delta-v is spent (plan 1671).
         var mun = f.Bodies.Single(b => b.Name == "Mun");
         var top = home.Atmosphere!.Value.TopAltitude;
         Assert.Equal(0.0, home.AscentAltitudeMetres(0), 9);

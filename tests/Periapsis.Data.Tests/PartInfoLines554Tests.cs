@@ -47,6 +47,10 @@ public class PartInfoLines554Tests
         Assert.Contains("Thrust 240 kN", lines);
         Assert.Contains("Isp 310 s vacuum, 265 s sea level", lines);
         Assert.Contains("Burns LiquidFuel, Oxidizer", lines);
+        // Merged from Engine_shows_gimbal_range_and_zero_when_fixed.
+        Assert.Contains("Gimbal 3°", EngineLines("MODULE { name = ModuleGimbal\n gimbalRange = 3 }"));
+        Assert.Contains("Gimbal 0°", EngineLines(""));
+        Assert.Contains("Gimbal 4° / 1.5°", EngineLines("MODULE { name = ModuleGimbal\n gimbalRangeXP = 4\n gimbalRangeXN = 4\n gimbalRangeYP = 1.5\n gimbalRangeYN = 1.5 }"));
     }
 
     [Fact]
@@ -86,32 +90,24 @@ public class PartInfoLines554Tests
     }
 
     [Fact]
-    public void Relay_antenna_says_relay_rating_and_combinable()
+    public void Direct_antenna_is_not_a_relay_and_a_probe_core_internal_antenna_shows_type_and_rating()
     {
-        var lines = Antenna("RELAY", "5000000", "True"); // HG-5 values
-        Assert.Contains("Antenna type Relay", lines);
-        Assert.DoesNotContain("Can act as a relay", lines); // owner 2026-11-08: "Antenna type Relay" already says it
-        Assert.Contains("Antenna Rating 5M", lines);
-        Assert.Contains("Power while transmitting 68.6 EC/s", lines); // 24 EC per packet every 0.35 s
-        Assert.Contains("Combinable yes", lines);
-    }
-
-    [Fact]
-    public void Direct_antenna_is_not_a_relay()
-    {
+        // Merged from Direct_antenna_is_not_a_relay and Probe_core_internal_antenna_shows_type_and_rating.
         var lines = Antenna("DIRECT", "500000", "False"); // Communotron 16 values
         Assert.Contains("Antenna type Direct", lines);
         Assert.DoesNotContain("Can act as a relay", lines);
         Assert.Contains("Antenna Rating 500k", lines);
         Assert.Contains("Combinable no", lines);
-    }
-
-    [Fact]
-    public void Probe_core_internal_antenna_shows_type_and_rating()
-    {
-        var lines = Antenna("INTERNAL", "5000", null);
-        Assert.Contains("Antenna type Internal", lines);
-        Assert.Contains("Antenna Rating 5k", lines);
+        var probe = Antenna("INTERNAL", "5000", null);
+        Assert.Contains("Antenna type Internal", probe);
+        Assert.Contains("Antenna Rating 5k", probe);
+        // Merged from Relay_antenna_says_relay_rating_and_combinable.
+        var relayLines = Antenna("RELAY", "5000000", "True"); // HG-5 values
+        Assert.Contains("Antenna type Relay", relayLines);
+        Assert.DoesNotContain("Can act as a relay", relayLines); // owner 2026-11-08: "Antenna type Relay" already says it
+        Assert.Contains("Antenna Rating 5M", relayLines);
+        Assert.Contains("Power while transmitting 68.6 EC/s", relayLines); // 24 EC per packet every 0.35 s
+        Assert.Contains("Combinable yes", relayLines);
     }
 
     [Fact]
@@ -165,11 +161,4 @@ public class PartInfoLines554Tests
                 maxThrust = 100 }
         """ + gimbalModule + "}"), "Engine");
 
-    [Fact]
-    public void Engine_shows_gimbal_range_and_zero_when_fixed()
-    {
-        Assert.Contains("Gimbal 3°", EngineLines("MODULE { name = ModuleGimbal\n gimbalRange = 3 }"));
-        Assert.Contains("Gimbal 0°", EngineLines(""));
-        Assert.Contains("Gimbal 4° / 1.5°", EngineLines("MODULE { name = ModuleGimbal\n gimbalRangeXP = 4\n gimbalRangeXN = 4\n gimbalRangeYP = 1.5\n gimbalRangeYN = 1.5 }"));
-    }
 }

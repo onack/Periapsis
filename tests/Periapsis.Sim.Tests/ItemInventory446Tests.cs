@@ -46,6 +46,8 @@ public class ItemInventory446Tests
         Assert.Equal(InventoryRefusal.VolumeExceeded, inv.TryAdd(Item("itemMedium")).Refusal); // 27 + 17 over 40
         Assert.Equal(2, inv.ItemCount);
         Assert.Equal(27.0, inv.UsedVolume, 9);
+
+        AssertNotStorablePartIsRefused();
     }
 
     [Fact]
@@ -89,8 +91,8 @@ public class ItemInventory446Tests
         Assert.Equal(5, inv.ItemCount);
     }
 
-    [Fact]
-    public void Not_storable_part_is_refused()
+    // A non-storable part is refused (called from the two-item test).
+    private static void AssertNotStorablePartIsRefused()
     {
         var inv = Person();
         Assert.Equal(InventoryRefusal.NotStorable, inv.TryAdd(Item("notStorable")).Refusal);
@@ -141,6 +143,8 @@ public class ItemInventory446Tests
         Assert.Equal(InventoryRefusal.NoSuchSlot, inv.TryMove(0, 9).Refusal);
         Assert.True(inv.TryRemove(3, 1, out _).Ok);
         Assert.Equal(InventoryRefusal.Empty, inv.TryMove(3, 0).Refusal);
+
+        AssertTotalsFollowEveryChangeThroughTheCache();
     }
 
     [Fact]
@@ -165,8 +169,8 @@ public class ItemInventory446Tests
         Assert.Equal(before, a.ItemCount + b.ItemCount);
     }
 
-    [Fact]
-    public void Totals_follow_every_change_through_the_cache()
+    // Totals follow every change through the cache (called from the remove/move test).
+    private static void AssertTotalsFollowEveryChangeThroughTheCache()
     {
         var inv = new ItemInventory(new InventoryLimits(3, 1000, null), Catalogue());
         Assert.Equal(0.0, inv.UsedVolume, 9);
@@ -353,10 +357,12 @@ public class ItemInventory446Tests
         var again = ItemInventory.FromStored(new InventoryLimits(3, 1000, null), catalogue, back.Stored);
         Assert.Equal(4, again[2]!.Quantity);
         Assert.Null(again[1]);
+
+        AssertSavedItemsBeyondTheSlotCountAreKeptNotDropped();
     }
 
-    [Fact]
-    public void Saved_items_beyond_the_slot_count_are_kept_not_dropped()
+    // Saved items beyond the slot count are kept, not dropped (called from the move test).
+    private static void AssertSavedItemsBeyondTheSlotCountAreKeptNotDropped()
     {
         var state = InventoryStateCodec.ReadModule(Module("one"))!;
         var inv = ItemInventory.FromStored(new InventoryLimits(1, 1000, null), Catalogue(), state.Stored); // slotIndex 1 does not exist

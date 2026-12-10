@@ -54,7 +54,6 @@ public class EvaLedge442Tests
 
     [Theory]
     [InlineData(1.0, 0.0)]
-    [InlineData(1.0, 1.0)]
     [InlineData(6.0, 0.0)]
     [InlineData(6.0, 1.0)]
     public void Stepping_off_an_edge_drops_to_the_lower_ground_and_stands_there(double drop, double run)

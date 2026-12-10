@@ -7,8 +7,11 @@ namespace Periapsis.Data.Tests;
 public class TextureResolverTests
 {
     [Fact]
-    public void Literal_path_wins_when_file_exists()
+    public void Literal_path_wins_when_file_exists_and_a_missing_file_is_unresolved()
     {
+        // Plan 2218 merge: the missing-file case (was Unresolved_when_missing) runs here.
+        Unresolved_when_missing();
+
         using var tmp = new TempDir();
         var path = Path.Combine(tmp.Path, "foo.mbm");
         File.WriteAllBytes(path, [1, 2, 3]);
@@ -19,8 +22,11 @@ public class TextureResolverTests
     }
 
     [Fact]
-    public void Extension_fallback_prefers_dds()
+    public void Extension_fallback_prefers_dds_and_falls_back_to_png()
     {
+        // Plan 2218 merge: the png fallback with no dds (was Extension_fallback_png_when_no_dds) runs here.
+        Extension_fallback_png_when_no_dds();
+
         using var tmp = new TempDir();
         File.WriteAllBytes(Path.Combine(tmp.Path, "bar.dds"), [1]);
         File.WriteAllBytes(Path.Combine(tmp.Path, "bar.png"), [2]);
@@ -31,8 +37,7 @@ public class TextureResolverTests
         Assert.EndsWith("bar.dds", r.ResolvedPath, StringComparison.OrdinalIgnoreCase);
     }
 
-    [Fact]
-    public void Extension_fallback_png_when_no_dds()
+    private static void Extension_fallback_png_when_no_dds()
     {
         using var tmp = new TempDir();
         File.WriteAllBytes(Path.Combine(tmp.Path, "tex.png"), [1]);
@@ -42,8 +47,7 @@ public class TextureResolverTests
         Assert.Equal(".png", r.SubstitutedExtension);
     }
 
-    [Fact]
-    public void Unresolved_when_missing()
+    private static void Unresolved_when_missing()
     {
         using var tmp = new TempDir();
         var r = TextureResolver.Resolve(tmp.Path, "missing.mbm");

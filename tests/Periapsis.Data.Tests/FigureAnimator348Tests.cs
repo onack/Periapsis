@@ -27,43 +27,34 @@ public class FigureAnimator348Tests
     }
 
     [Fact]
-    public void A_hermite_curve_with_matching_slopes_is_linear_between_keys()
+    public void A_position_curve_is_hermite_between_keys_clamps_outside_them_and_holds_on_an_infinite_slope()
     {
-        // 0 at t = 0 and 1 at t = 1, both slopes 1 (a straight line).
-        var curve = Position("a", new[] { 0f, 1f }, new[] { new[] { 0f, 0f, 0f }, new[] { 1f, 2f, 3f } },
+        // Matching slopes of 1 (a straight line): 0 at t = 0 and 1 at t = 1.
+        var line = Position("a", new[] { 0f, 1f }, new[] { new[] { 0f, 0f, 0f }, new[] { 1f, 2f, 3f } },
             new[] { new[] { 0f, 0f, 0f }, new[] { 1f, 2f, 3f } }, new[] { new[] { 1f, 2f, 3f }, new[] { 0f, 0f, 0f } });
         var result = new float[3];
-        curve.Evaluate(0.5f, result);
+        line.Evaluate(0.5f, result);
         Assert.Equal(0.5f, result[0], 1e-6);
         Assert.Equal(1f, result[1], 1e-6);
         Assert.Equal(1.5f, result[2], 1e-6);
-        curve.Evaluate(0.25f, result);
+        line.Evaluate(0.25f, result);
         Assert.Equal(0.25f, result[0], 1e-6);
-    }
 
-    [Fact]
-    public void A_curve_clamps_before_the_first_key_and_after_the_last()
-    {
-        var curve = Position("a", new[] { 0.5f, 1.5f }, new[] { new[] { 2f, 0f, 0f }, new[] { 4f, 0f, 0f } });
-        var result = new float[3];
-        curve.Evaluate(-3f, result);
+        // Clamped before the first key and after the last; zero slopes give the smoothstep midpoint.
+        var clamped = Position("a", new[] { 0.5f, 1.5f }, new[] { new[] { 2f, 0f, 0f }, new[] { 4f, 0f, 0f } });
+        clamped.Evaluate(-3f, result);
         Assert.Equal(2f, result[0], 1e-6);
-        curve.Evaluate(99f, result);
+        clamped.Evaluate(99f, result);
         Assert.Equal(4f, result[0], 1e-6);
-        curve.Evaluate(1.0f, result);
-        // Zero slopes: the smoothstep midpoint.
+        clamped.Evaluate(1.0f, result);
         Assert.Equal(3f, result[0], 1e-6);
-    }
 
-    [Fact]
-    public void An_infinite_slope_holds_the_earlier_key()
-    {
+        // An infinite out-slope holds the earlier key.
         var inf = float.PositiveInfinity;
-        var curve = Position("a", new[] { 0f, 1f }, new[] { new[] { 1f, 0f, 0f }, new[] { 5f, 0f, 0f } }, null, new[] { new[] { inf, inf, inf }, new[] { 0f, 0f, 0f } });
-        var result = new float[3];
-        curve.Evaluate(0.99f, result);
+        var held = Position("a", new[] { 0f, 1f }, new[] { new[] { 1f, 0f, 0f }, new[] { 5f, 0f, 0f } }, null, new[] { new[] { inf, inf, inf }, new[] { 0f, 0f, 0f } });
+        held.Evaluate(0.99f, result);
         Assert.Equal(1f, result[0], 1e-6);
-        curve.Evaluate(1f, result);
+        held.Evaluate(1f, result);
         Assert.Equal(5f, result[0], 1e-6);
     }
 
@@ -76,6 +67,20 @@ public class FigureAnimator348Tests
         curve.Evaluate(0.5f, q);
         Assert.Equal(1f, MathF.Sqrt(q[0] * q[0] + q[1] * q[1] + q[2] * q[2] + q[3] * q[3]), 1e-6);
         Assert.True(q[1] > 0.3f && q[1] < 0.5f);
+
+        // A rotation crossfade takes the short arc: two clips whose rotations are the same orientation with opposite signs,
+        // and the blend must stay that orientation.
+        FigureClip Rot(string name, float w) => new(name, 24f, 0, new[]
+        {
+            new FigureCurve("a", FigureCurveKind.Rotation, 4, new[] { 0f }, new[] { 0f, 0f, 0f, w }, new float[4], new float[4]),
+        });
+        var blend = new FigureAnimator(Figure(Rot("pos", 1f), Rot("neg", -1f)));
+        var blendPose = new FigurePose(blend.NodeCount);
+        blend.Play("pos", true, 1f, 0f);
+        blend.Play("neg", true, 1f, 1f);
+        blend.Advance(0.5f);
+        blend.Evaluate(blendPose);
+        Assert.Equal(1f, MathF.Abs(blendPose.Rotation[1 * 4 + 3]), 1e-4);
     }
 
     // ---- the clip bytes ----
@@ -145,14 +150,11 @@ public class FigureAnimator348Tests
         Assert.Equal("arm/hand", clip.Curves[1].Path);
         Assert.Equal(2f, clip.Length, 1e-6);
         Assert.Equal(2f, clip.Curves[1].Values[6], 1e-6);
-    }
 
-    [Fact]
-    public void A_truncated_clip_reads_as_null()
-    {
-        var bytes = ClipBytes("wave", 24f, 2, Array.Empty<(string, float[], float[][])>(), Array.Empty<(string, float[], float[][])>());
-        Assert.NotNull(FigureClipParser.ParseClip(bytes));
-        Assert.Null(FigureClipParser.ParseClip(bytes[..(bytes.Length - 6)]));
+        // A truncated clip, or no bytes, reads as null.
+        var empty = ClipBytes("wave", 24f, 2, Array.Empty<(string, float[], float[][])>(), Array.Empty<(string, float[], float[][])>());
+        Assert.NotNull(FigureClipParser.ParseClip(empty));
+        Assert.Null(FigureClipParser.ParseClip(empty[..(empty.Length - 6)]));
         Assert.Null(FigureClipParser.ParseClip(Array.Empty<byte>()));
     }
 
@@ -197,7 +199,7 @@ public class FigureAnimator348Tests
         new(name, 24f, 0, new[] { Position(path, new[] { 0f, length }, new[] { new[] { from, 0f, 0f }, new[] { to, 0f, 0f } }, new[] { new[] { 0f, 0f, 0f }, new[] { (to - from) / length, 0f, 0f } }, new[] { new[] { (to - from) / length, 0f, 0f }, new[] { 0f, 0f, 0f } }) });
 
     [Fact]
-    public void An_unplayed_figure_is_at_its_rest_pose()
+    public void An_unplayed_figure_is_at_its_rest_pose_and_a_playing_clip_moves_only_the_node_it_names()
     {
         var animator = new FigureAnimator(Figure(Moving("m", "a", 0f, 4f)));
         var pose = new FigurePose(animator.NodeCount);
@@ -208,13 +210,7 @@ public class FigureAnimator348Tests
         Assert.Equal(-1, animator.NodeIndex("a/zzz"));
         Assert.Equal(1f, pose.Position[1 * 3 + 1], 1e-6);
         Assert.Equal(1f, pose.Rotation[1 * 4 + 3], 1e-6);
-    }
 
-    [Fact]
-    public void A_playing_clip_sets_the_node_it_names_and_leaves_the_others_at_rest()
-    {
-        var animator = new FigureAnimator(Figure(Moving("m", "a", 0f, 4f)));
-        var pose = new FigurePose(animator.NodeCount);
         Assert.True(animator.Play("m", true, 1f, 0f));
         animator.Advance(0.5f);
         animator.Evaluate(pose);
@@ -286,22 +282,5 @@ public class FigureAnimator348Tests
         animator.Evaluate(pose);
         Assert.Equal(1f, pose.Position[1 * 3 + 1], 1e-6);
         Assert.Equal(0f, pose.Position[1 * 3], 1e-6);
-    }
-
-    [Fact]
-    public void A_rotation_crossfade_takes_the_short_arc()
-    {
-        // Two clips whose rotations are the same orientation with opposite signs: the blend must stay that orientation.
-        FigureClip Rot(string name, float w) => new(name, 24f, 0, new[]
-        {
-            new FigureCurve("a", FigureCurveKind.Rotation, 4, new[] { 0f }, new[] { 0f, 0f, 0f, w }, new float[4], new float[4]),
-        });
-        var animator = new FigureAnimator(Figure(Rot("pos", 1f), Rot("neg", -1f)));
-        var pose = new FigurePose(animator.NodeCount);
-        animator.Play("pos", true, 1f, 0f);
-        animator.Play("neg", true, 1f, 1f);
-        animator.Advance(0.5f);
-        animator.Evaluate(pose);
-        Assert.Equal(1f, MathF.Abs(pose.Rotation[1 * 4 + 3]), 1e-4);
     }
 }

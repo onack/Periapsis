@@ -98,11 +98,8 @@ public class SatelliteGate636Tests
         // A landing trip appears only after a landing.
         var landed = TourStops("Space", "Orbit:Home", "Orbit:Moon", "Land:Moon");
         Assert.Contains(landed, p => p.Body == "Moon" && p.Goal == SituationGoal.Landed);
-    }
 
-    [Fact]
-    public void Tourists_also_ask_for_a_suborbital_hop_over_home()
-    {
+        // Tourists also ask for a suborbital hop over home, in some tour offered after Space and Orbit:Home.
         var found = false;
         for (var seed = 1; seed <= 60 && !found; seed++)
         {

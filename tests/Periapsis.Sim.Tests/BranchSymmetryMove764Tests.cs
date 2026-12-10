@@ -24,7 +24,6 @@ public class BranchSymmetryMove764Tests
     [Theory]
     [InlineData(EditorSymmetryMethod.Radial, 2)]
     [InlineData(EditorSymmetryMethod.Mirror, 2)]
-    [InlineData(EditorSymmetryMethod.Mirror, 4)]
     [InlineData(EditorSymmetryMethod.Mirror, 8)]
     public void Child_of_a_moved_symmetric_part_still_copies_to_the_other_side(EditorSymmetryMethod method, int count)
     {

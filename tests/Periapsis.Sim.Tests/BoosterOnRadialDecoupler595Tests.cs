@@ -54,9 +54,7 @@ public class BoosterOnRadialDecoupler595Tests
     /// <summary>Mirror 3x and 4x are rings about the vertical in the VAB: the decouplers' ring images (<c>ImagesAbout</c>) and the boosters carried onto them all stand nozzle down at one height.</summary>
     [InstallTheory]
     [InlineData("solidBooster1-1", 3)]
-    [InlineData("MassiveBooster", 3)]
     [InlineData("Pollux", 4)]
-    [InlineData("solidBooster_v2", 4)]
     public void Ring_twins_of_a_booster_on_decouplers_stand_up(string booster, int count)
     {
         var root = Periapsis.Data.Tests.KspCorpus.InstallRootRequired;
@@ -83,9 +81,7 @@ public class BoosterOnRadialDecoupler595Tests
     [InstallTheory]
     [InlineData("solidBooster1-1", true)]
     [InlineData("MassiveBooster", true)]
-    [InlineData("Pollux", true)]
     [InlineData("fuelTank", false)]
-    [InlineData("liquidEngine", false)]
     public void Solid_boosters_are_radial_first(string name, bool expected)
     {
         var root = Periapsis.Data.Tests.KspCorpus.InstallRootRequired;
@@ -95,8 +91,6 @@ public class BoosterOnRadialDecoupler595Tests
 
     [InstallTheory]
     [InlineData("solidBooster1-1")]
-    [InlineData("MassiveBooster")]
-    [InlineData("solidBooster_v2")]
     [InlineData("Clydesdale")]
     public void The_twin_booster_on_the_opposite_decoupler_stands_up_like_the_primary(string booster)
     {

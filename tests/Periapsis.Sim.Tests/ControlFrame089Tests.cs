@@ -67,20 +67,16 @@ public class ControlFrame089Tests
     // ---- Pure thrust-axis tests -----------------------------------------------------------------------
 
     [Fact]
-    public void Rocket_stack_engine_thrusts_along_body_plus_Z()
+    public void Rocket_stack_engine_thrusts_along_body_plus_Z_and_an_sph_engine_turned_plus_90_about_X_along_body_minus_Y()
     {
         // A VAB engine has identity rotation: its +Y is the stack axis, which is body +Z.
         var axis = Axis(new[] { Engine("e1", Quat.Identity, z: -2) });
         AssertNear(Vec3.UnitZ, axis, "thrust axis");
         Assert.True(System.Math.Abs(axis.Magnitude - 1.0) < Eps, "unit length");
-    }
 
-    [Fact]
-    public void Sph_engine_turned_plus_90_about_assembly_X_thrusts_along_body_minus_Y()
-    {
         // +90 deg about X sends the engine's +Y to assembly +Z (the plane's nose). Assembly +Z is body -Y.
-        var axis = Axis(new[] { Engine("e1", AboutXPlus90, z: -4) });
-        AssertNear(-Vec3.UnitY, axis, "thrust axis");
+        var plane = Axis(new[] { Engine("e1", AboutXPlus90, z: -4) });
+        AssertNear(-Vec3.UnitY, plane, "thrust axis");
     }
 
     [Fact]
@@ -378,22 +374,18 @@ public class ControlFrame089Tests
         ControlFrames.Compute(parts, PartCatalogue.FromText(CommandPartsText).ByName);
 
     [Fact]
-    public void Control_frame_is_identity_for_a_rocket_stack()
+    public void Control_frame_is_identity_for_a_rocket_stack_and_ignores_a_pod_twisted_about_its_own_stack_axis()
     {
         var k = K(Part("p1", "test_pod", Quat.Identity), Part("e1", "test_engine", Quat.Identity, z: -2));
         AssertNear(Vec3.UnitZ, k.Rotate(Vec3.UnitZ), "+Z");
         AssertNear(Vec3.UnitY, k.Rotate(Vec3.UnitY), "+Y");
         AssertNear(Vec3.UnitX, k.Rotate(Vec3.UnitX), "+X");
-    }
 
-    [Fact]
-    public void Control_frame_ignores_a_pod_twisted_90_degrees_about_its_own_stack_axis()
-    {
         // Turning about the part's own +Y does not change where it points: the shortest arc ignores the twist.
         var twist = Quat.FromAxisAngle(Vec3.UnitY, System.Math.PI / 2.0);
-        var k = K(Part("p1", "test_pod", twist), Part("e1", "test_engine", Quat.Identity, z: -2));
-        AssertNear(Vec3.UnitZ, k.Rotate(Vec3.UnitZ), "+Z");
-        AssertNear(Vec3.UnitY, k.Rotate(Vec3.UnitY), "+Y");
+        var twisted = K(Part("p1", "test_pod", twist), Part("e1", "test_engine", Quat.Identity, z: -2));
+        AssertNear(Vec3.UnitZ, twisted.Rotate(Vec3.UnitZ), "+Z");
+        AssertNear(Vec3.UnitY, twisted.Rotate(Vec3.UnitY), "+Y");
     }
 
     [Fact]
@@ -687,12 +679,8 @@ public class ControlFrame089Tests
         Assert.True(
             rollRate.Y < 0 && System.Math.Abs(rollRate.X) < 0.1 * -rollRate.Y && System.Math.Abs(rollRate.Z) < 0.1 * -rollRate.Y,
             $"spin is about the nose (body -Y), got {rollRate}");
-    }
 
-    [Trait("Tier", "Install")]
-    [InstallFact]
-    public void Rocket_yaw_input_is_unchanged_about_body_Y()
-    {
+        // The rocket's yaw stays about body Y, turned to the pilot's right (about -Y, plan 278).
         var rocket = CreateStack(WheelStackPartsText, Stack(false, "test.wheelpod", "test.tank"));
         rocket.SetControls(rocket.CurrentControls with { YawRate = 0.5 });
         Run(rocket, 10);

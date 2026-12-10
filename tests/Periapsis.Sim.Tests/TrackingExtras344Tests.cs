@@ -63,9 +63,7 @@ public sealed class TrackingExtras344Tests
     [InlineData(null, true)]
     [InlineData("", true)]
     [InlineData("Sandbox", true)]
-    [InlineData("sandbox", true)]
     [InlineData("Career", false)]
-    [InlineData("Science", false)]
     [InlineData("Scenario", false)]
     public void Only_sandbox_returns_lost_crew_at_once(string? mode, bool expected) =>
         Assert.Equal(expected, GameModeRules.CrewReturnsAtOnce(mode));

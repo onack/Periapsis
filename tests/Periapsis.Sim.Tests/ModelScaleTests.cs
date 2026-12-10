@@ -18,6 +18,7 @@ namespace Periapsis.Sim.Tests;
 /// Plan 2168: a part a DLL module rescaled (TweakScale) is drawn and given its hull at the size the editor shows. The craft build and a resumed flight carry the module's
 /// size ratio on the part (<see cref="CraftAssemblyPart.ModelScale"/>, which the head scales the model by) and in its extent key (the hull and box tables answer at that size).
 /// </summary>
+[Collection(SerialCollection.Name)] // sets the static ExternalModules.Provider
 public sealed class ModelScaleTests : IDisposable
 {
     public void Dispose() => ExternalModules.Provider = null; // a test puts back the process-wide value it changed (the setter also clears the module hooks)
@@ -68,18 +69,16 @@ PART
         var parts = Build().Parts;
         Assert.True(System.Math.Abs(parts[0].ModelScale - 2.5) < 1e-9);
         Assert.Equal("sz=2.5", parts[0].B9Key);
+        Assert.Equal(2.5, parts[0].ModelScale, 9);
         // The second part saved no module state, so the module gives it no size.
         Assert.True(System.Math.Abs(parts[1].ModelScale - 1.0) < 1e-9);
         Assert.Null(parts[1].B9Key);
-    }
 
-    [Fact]
-    public void Without_a_provider_every_part_is_at_stock_size()
-    {
+        // Without a provider every part is at stock size.
         ExternalModules.Provider = null;
-        var parts = Build().Parts;
-        Assert.All(parts, p => Assert.True(System.Math.Abs(p.ModelScale - 1.0) < 1e-9));
-        Assert.All(parts, p => Assert.Null(p.B9Key));
+        var stockParts = Build().Parts;
+        Assert.All(stockParts, p => Assert.True(System.Math.Abs(p.ModelScale - 1.0) < 1e-9));
+        Assert.All(stockParts, p => Assert.Null(p.B9Key));
     }
 
     [Fact]
@@ -101,16 +100,12 @@ PART
         Assert.Equal("sz=2", sized[0].B9Key);
         Assert.True(System.Math.Abs(sized[1].ModelScale - 1.0) < 1e-9);
         Assert.Equal(saved[1], sized[1]);
-    }
 
-    [Fact]
-    public void A_stock_size_part_leaves_the_list_as_it_was()
-    {
+        // A stock-size part leaves the list as it was.
         ExternalModules.Provider = new Sizing(1.0);
-        var catalogue = PartCatalogue.FromText(PartText);
-        var kept = new List<Periapsis.Data.Config.ConfigNode> { new("MODULE") };
-        var saved = new List<CraftAssemblyPart> { new("a", "booster", new Pose(Vec3.Zero, Quat.Identity), 100.0, KeptModules: kept) };
-        Assert.Same(saved, CraftModuleMass.WithModelScales(saved, catalogue));
+        var stockKept = new List<Periapsis.Data.Config.ConfigNode> { new("MODULE") };
+        var stockSaved = new List<CraftAssemblyPart> { new("a", "booster", new Pose(Vec3.Zero, Quat.Identity), 100.0, KeptModules: stockKept) };
+        Assert.Same(stockSaved, CraftModuleMass.WithModelScales(stockSaved, catalogue));
     }
 
     [Fact]
@@ -212,18 +207,11 @@ PART
         Assert.True(System.Math.Abs(sized.ByLabel["neutral"].Centre.Y - 2.0) < 1e-9);
         Assert.True(System.Math.Abs(sized.ByLabel["fullDeflectionPos"].Extent.X - 2.0) < 1e-9);
         Assert.True(System.Math.Abs(stock.ByLabel["neutral"].Centre.Y - 1.0) < 1e-9); // the stock cubes are untouched
-    }
 
-    [Fact]
-    public void A_rescaled_control_surface_deflects_the_drag_cube_of_its_size()
-    {
-        var table = new ScaledPartTable<PartDragCubes>(
-            new Dictionary<string, PartDragCubes> { ["booster"] = BoosterCubes() }, ScaledPartTable<PartDragCubes>.ScalePartCubes);
-
-        Assert.True(PartExtentKey.TryGetDragCubes(table, "booster", "sz=2", out var sized));
+        // A rescaled control surface deflects the drag cube of its size: the blend of the sized cubes, at its size.
         var deflected = DragCubeBlend.ForDeflection(sized, 0.5, 1.0);
         Assert.NotNull(deflected);
-        Assert.True(System.Math.Abs(deflected!.Extent.X - 2.0) < 1e-9); // the blend of the sized cubes, at its size
+        Assert.True(System.Math.Abs(deflected!.Extent.X - 2.0) < 1e-9);
         Assert.True(System.Math.Abs(deflected.Faces[0].Area - 8.0) < 1e-9);
     }
 

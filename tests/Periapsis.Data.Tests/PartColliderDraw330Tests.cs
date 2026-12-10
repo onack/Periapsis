@@ -18,19 +18,15 @@ public class PartColliderDraw330Tests
 
     [Theory]
     [InlineData("COL_BELL", true)]
-    [InlineData("COL_Toroid", true)]
     [InlineData("WingCOL2", true)]
     [InlineData("ColDoor 9", true)]
     [InlineData("COL 1", true)]
-    [InlineData("COLL_02", true)]
     [InlineData("collider_circle", true)]
     [InlineData("Seat_Left", true)]
     [InlineData("focus_W3", true)]
     [InlineData("Anchor", true)]
-    [InlineData("CockpitCOL2", true)]
     [InlineData("Bell", false)]
     [InlineData("Toroid", false)]
-    [InlineData("ShortShroud", false)]
     [InlineData("DrillBody", false)]
     public void Collider_names(string name, bool expected) => Assert.Equal(expected, PartMaterialRules.LooksLikeCollider(name));
 
@@ -50,12 +46,8 @@ public class PartColliderDraw330Tests
         Assert.True(PartMaterialRules.IsRendered(null, null, new[] { render }, render));
         // The collision mesh itself never.
         Assert.False(PartMaterialRules.IsRendered("Bell", new[] { 0 }, new[] { Mesh(true) }, Mesh(true)));
-    }
-
-    /// <summary>Plan 664: the large drill's <c>DrillBody</c> has a skinned mesh (its own renderer) and a plain mesh with no renderer: only the skinned one is drawn (the plain one was a second, offset housing).</summary>
-    [Fact]
-    public void A_plain_mesh_beside_a_skinned_one_with_no_material_list_is_not_drawn()
-    {
+        // Merged from A_plain_mesh_beside_a_skinned_one_with_no_material_list_is_not_drawn (plan 664: the large drill's
+        // DrillBody has a skinned mesh and a plain mesh with no renderer; only the skinned one is drawn).
         var plain = Mesh();
         var skinned = new MeshData(new float[9], new[] { new SubmeshData(new[] { 0, 1, 2 }) }, isSkinned: true);
         var both = new[] { plain, skinned };

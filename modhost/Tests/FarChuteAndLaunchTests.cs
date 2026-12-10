@@ -281,7 +281,7 @@ public sealed class FarChuteAndLaunchTests : IDisposable
             Console.WriteLine("[2058] PERIAPSIS_PART_DATABASE is not a PartDatabase.cfg file; the test is not run");
             return null;
         }
-        var data = BootstrapData.Fresh(corpus, parallel: false, partDatabasePath: partDatabase);
+        var data = InstallData.Read(corpus, partDatabase);
         return FlightSessionBootstrap.Create(new FlightSessionRequest
         {
             InstallRoot = corpus, CraftPath = craftPath ?? Path.Combine(corpus, "Ships", "VAB", "Kerbal X.craft"), Data = data, SpawnOnPad = true,

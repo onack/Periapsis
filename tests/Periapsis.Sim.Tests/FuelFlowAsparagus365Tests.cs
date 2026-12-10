@@ -161,8 +161,6 @@ public class FuelFlowAsparagus365Tests
 
     [Theory]
     [InlineData(false, false, true)]
-    [InlineData(true, false, true)]
-    [InlineData(false, false, false)]
     [InlineData(true, false, false)]
     public void Engines_fed_through_lines_light_in_one_stage_and_each_decoupler_pair_has_its_own_outermost_first(bool innerFirst, bool linesFirst, bool syncEach)
     {

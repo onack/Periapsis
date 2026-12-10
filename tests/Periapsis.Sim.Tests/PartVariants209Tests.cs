@@ -141,32 +141,22 @@ public class PartVariants209Tests
     // ── Drag ──────────────────────────────────────────────────────────────────────
 
     [Fact]
-    public void A_numeric_cube_part_flies_the_cube_indexed_by_its_variant()
+    public void A_numeric_cube_part_flies_the_cube_indexed_by_its_variant_and_nothing_saved_or_unknown_flies_the_first()
     {
         Assert.Equal("2", Labels("demoTank", "ESA"));
         Assert.Equal("1", Labels("demoTank", "Orange"));
         Assert.Equal("0", Labels("demoTank", "BlackAndWhite"));
-    }
-
-    [Fact]
-    public void Nothing_saved_flies_the_default_variants_cube_and_an_unknown_name_falls_back_to_it()
-    {
         Assert.Equal("0", Labels("demoTank", null));
         Assert.Equal("0", Labels("demoTank", "NoSuchVariant"));
     }
 
     [Fact]
-    public void A_base_variant_that_names_nothing_falls_back_to_the_first_variant()
+    public void A_base_variant_that_names_nothing_falls_back_to_the_first_variant_and_the_fairing_rule_still_wins()
     {
         // engineLargeSkipper_v2 style: baseVariant = Full against Shroud/TrussMount/Bare.
         Assert.Equal("0", Labels("demoSkipper", null));
         Assert.Equal("1", Labels("demoSkipper", "TrussMount"));
         Assert.Equal("2", Labels("demoSkipper", "Bare"));
-    }
-
-    [Fact]
-    public void The_fairing_rule_still_wins_when_something_hangs_off_the_fairing_node()
-    {
         Assert.Equal("Fairing", Labels("demoSkipper", "TrussMount", underFairingNode: true));
     }
 
@@ -192,7 +182,7 @@ public class PartVariants209Tests
         + (variant.Length > 0 ? "selectedVariant = " + variant + "\n" : "") + "}\n";
 
     [Fact]
-    public void The_two_horn_variant_removes_twenty_kilograms_in_the_assembly_and_the_dry_estimate()
+    public void The_two_horn_variant_removes_twenty_kilograms_in_the_assembly_and_the_dry_estimate_and_use_variant_mass_false_keeps_the_base()
     {
         var cat = Catalogue().ByName;
         // Part mass 0.04 t config, delta -0.02 t: 40 kg becomes 20 kg. 5Horn adds 10 kg. Default and no block stay 40 kg.
@@ -201,12 +191,6 @@ public class PartVariants209Tests
         Assert.Equal(40.0, CraftAssembly.Build(CraftWith(Block("Angled")), cat).Parts[0].MassKg!.Value, 9);
         Assert.Equal(40.0, CraftAssembly.Build(CraftWith(""), cat).Parts[0].MassKg!.Value, 9);
         Assert.Equal(0.02, CraftMassEstimate.EstimateDryMass(CraftWith(Block("2Horn")), cat).TotalMassTonnes, 12);
-    }
-
-    [Fact]
-    public void Use_variant_mass_false_keeps_the_base_mass()
-    {
-        var cat = Catalogue().ByName;
         Assert.Equal(40.0, CraftAssembly.Build(CraftWith(Block("2Horn", useMass: "False")), cat).Parts[0].MassKg!.Value, 9);
     }
 
@@ -250,9 +234,16 @@ public class PartVariants209Tests
         + "\nPART\n{\npart = demoRcs_2\npos = 0,-2,0\nrot = 0,0,0,1\nlink = demoTank_1\n" + Block("2Horn") + "}\n";
 
     [Fact]
-    public void The_chosen_variants_ride_on_the_world_vessel_and_survive_a_flight_save()
+    public void The_readout_reports_each_variant_part_with_its_config_mass_and_the_chosen_variants_survive_a_flight_save()
     {
         var s = Session(TwoPartCraft());
+        var rcs = Assert.Single(s.PartVariantReadouts(P), r => r.PartName == "demoRcs");
+        Assert.Equal("2Horn", rcs.Variant);
+        Assert.Equal(2, rcs.VariantIndex);
+        Assert.Equal(20.0, rcs.ConfigDryMassKg!.Value, 9);
+        Assert.Equal(2, s.PartVariantReadouts(P).Count);
+        Assert.Equal("ESA", s.SelectedVariantOf(P, "demoTank_1"));
+
         var v = s.World.Vessels[P].SelectedVariants!;
         Assert.Equal("ESA", v["demoTank_1"]);
         Assert.Equal("2Horn", v["demoRcs_2"]);
@@ -263,18 +254,6 @@ public class PartVariants209Tests
 
         s.World.SetSelectedVariants(P, null);
         Assert.Null(SimWorld.FromFlightSave(s.World.ToFlightSaveText(), s.World.Bodies).Vessels[P].SelectedVariants);
-    }
-
-    [Fact]
-    public void The_readout_reports_each_variant_part_with_its_config_mass()
-    {
-        var s = Session(TwoPartCraft());
-        var rcs = Assert.Single(s.PartVariantReadouts(P), r => r.PartName == "demoRcs");
-        Assert.Equal("2Horn", rcs.Variant);
-        Assert.Equal(2, rcs.VariantIndex);
-        Assert.Equal(20.0, rcs.ConfigDryMassKg!.Value, 9);
-        Assert.Equal(2, s.PartVariantReadouts(P).Count);
-        Assert.Equal("ESA", s.SelectedVariantOf(P, "demoTank_1"));
     }
 
     [Fact]

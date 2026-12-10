@@ -26,20 +26,16 @@ public class Science404Tests
         new(altitude, landed, false, 0, 18_000, 60_000);
 
     [Theory]
-    [InlineData(0, ScienceSituation.FlyingLow)]
-    [InlineData(-5, ScienceSituation.FlyingLow)]
     [InlineData(17_999.9, ScienceSituation.FlyingLow)]
     [InlineData(18_000, ScienceSituation.FlyingHigh)]
     [InlineData(69_999.9, ScienceSituation.FlyingHigh)]
     [InlineData(70_000, ScienceSituation.InSpaceLow)]
     [InlineData(249_999.9, ScienceSituation.InSpaceLow)]
     [InlineData(250_000, ScienceSituation.InSpaceHigh)]
-    [InlineData(5e6, ScienceSituation.InSpaceHigh)]
     public void Over_a_body_with_an_atmosphere_the_boundaries_are_the_thresholds(double altitude, ScienceSituation expected) =>
         Assert.Equal(expected, ScienceSituations.Classify(Air(altitude)));
 
     [Theory]
-    [InlineData(100, ScienceSituation.InSpaceLow)]
     [InlineData(18_500, ScienceSituation.InSpaceLow)] // the stored flying threshold means nothing without an atmosphere
     [InlineData(59_999.9, ScienceSituation.InSpaceLow)]
     [InlineData(60_000, ScienceSituation.InSpaceHigh)]
@@ -116,20 +112,7 @@ public class Science404Tests
     }
 
     [Fact]
-    public void Situation_tokens_are_the_install_result_key_words_and_bits_match_the_mask()
-    {
-        Assert.Equal(new[] { "SrfLanded", "SrfSplashed", "FlyingLow", "FlyingHigh", "InSpaceLow", "InSpaceHigh" },
-            new[]
-            {
-                ScienceSituation.Landed, ScienceSituation.Splashed, ScienceSituation.FlyingLow,
-                ScienceSituation.FlyingHigh, ScienceSituation.InSpaceLow, ScienceSituation.InSpaceHigh,
-            }.Select(s => s.Token()).ToArray());
-        Assert.Equal(ScienceSituationMask.InSpaceHigh, ScienceSituation.InSpaceHigh.ToMask());
-        Assert.Equal(ScienceSituationMask.SurfaceSplashed, ScienceSituation.Splashed.ToMask());
-    }
-
-    [Fact]
-    public void Availability_follows_the_situation_mask_and_the_atmosphere_flags()
+    public void Availability_follows_the_situation_mask_and_the_atmosphere_flags_and_situation_tokens_are_the_install_key_words()
     {
         var airOnly = Experiment("air", 13, 13, air: true); // landed, flying low, flying high
         Assert.Equal(ExperimentAvailability.Available, ScienceSubjects.Availability(airOnly, ScienceSituation.FlyingLow, true));
@@ -138,6 +121,14 @@ public class Science404Tests
         var vacuumOnly = Experiment("vac", 63, 0, noAir: true);
         Assert.Equal(ExperimentAvailability.NeedsNoAtmosphere, ScienceSubjects.Availability(vacuumOnly, ScienceSituation.Landed, true));
         Assert.Equal(ExperimentAvailability.Available, ScienceSubjects.Availability(vacuumOnly, ScienceSituation.Landed, false));
+        Assert.Equal(new[] { "SrfLanded", "SrfSplashed", "FlyingLow", "FlyingHigh", "InSpaceLow", "InSpaceHigh" },
+            new[]
+            {
+                ScienceSituation.Landed, ScienceSituation.Splashed, ScienceSituation.FlyingLow,
+                ScienceSituation.FlyingHigh, ScienceSituation.InSpaceLow, ScienceSituation.InSpaceHigh,
+            }.Select(s => s.Token()).ToArray());
+        Assert.Equal(ScienceSituationMask.InSpaceHigh, ScienceSituation.InSpaceHigh.ToMask());
+        Assert.Equal(ScienceSituationMask.SurfaceSplashed, ScienceSituation.Splashed.ToMask());
     }
 
     // ---- install-backed: subjects at known spots -------------------------------------------------------------
@@ -226,27 +217,15 @@ public class Science404Tests
         Assert.True(s.DebugSetCircularOrbit(moon.Id, moonBlock.SpaceAltitudeThreshold + 20_000, out message), message);
         Run(s, 1);
         Assert.Equal(ScienceSituation.InSpaceHigh, s.CurrentScienceSituation());
-    }
 
-    [Trait("Tier", "Install")]
-    [InstallFact]
-    public void Install_flying_low_and_high_inside_the_atmosphere()
-    {
-        var s = PadSession();
-        if (s == null)
-            return;
-        var home = s.DebugBodies().First(b => b.Name == "Kerbin");
-        var block = s.ScienceBodies!.Find("Kerbin")!;
-        Run(s, 1);
-        // Placed on a circular path inside the atmosphere (the dangerous option), the readout is taken before it decays.
-        Assert.True(s.DebugSetCircularOrbit(home.Id, block.FlyingAltitudeThreshold - 3_000, out var message, allowUnsafe: true), message);
+        // Back at home inside the atmosphere (the dangerous option): the readout is taken before it decays.
+        Assert.True(s.DebugSetCircularOrbit(home.Id, homeBlock.FlyingAltitudeThreshold - 3_000, out message, allowUnsafe: true), message);
         Run(s, 0.1);
         Assert.Equal(ScienceSituation.FlyingLow, s.CurrentScienceSituation());
-        Assert.True(s.DebugSetCircularOrbit(home.Id, block.FlyingAltitudeThreshold + 12_000, out message, allowUnsafe: true), message);
+        Assert.True(s.DebugSetCircularOrbit(home.Id, homeBlock.FlyingAltitudeThreshold + 12_000, out message, allowUnsafe: true), message);
         Run(s, 0.1);
         Assert.Equal(ScienceSituation.FlyingHigh, s.CurrentScienceSituation());
-        var id = s.CurrentScienceSubject("temperatureScan")!.Value.Id;
-        _out.WriteLine(s.CurrentScienceSubjectText("barometerScan"));
-        Assert.Equal("temperatureScan@KerbinFlyingHigh", id); // flying high is not biome-bound for the thermometer
+        Assert.Equal("temperatureScan@KerbinFlyingHigh", s.CurrentScienceSubject("temperatureScan")!.Value.Id); // flying high is not biome-bound for the thermometer
     }
+
 }

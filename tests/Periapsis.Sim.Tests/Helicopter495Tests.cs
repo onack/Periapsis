@@ -31,7 +31,7 @@ public class Helicopter495Tests
         var file = Directory.EnumerateFiles(root, "Val-Thopter.craft", SearchOption.AllDirectories).FirstOrDefault();
         if (file is null)
             return null;
-        var request = new FlightSessionRequest { InstallRoot = root, ElevationCatalog = Plane355.SharedElevation.Value, CraftPath = file, SpawnOnPad = true, AltitudeMetres = 1000 };
+        var request = new FlightSessionRequest { InstallRoot = root, Data = Periapsis.Sim.Tests.SharedElevation.Data(root), ElevationCatalog = Plane355.SharedElevation.Value, CraftPath = file, SpawnOnPad = true, AltitudeMetres = 1000 };
         var s = FlightSessionBootstrap.Create(request).Session;
         for (var i = 0; i < 10; i++)
             s.Step(1.0 / 60);

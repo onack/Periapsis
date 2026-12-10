@@ -58,7 +58,7 @@ public sealed class NearFutureReactorTests : IDisposable
             above = me;
         }
         File.WriteAllText(craft, text);
-        var data = _data ??= BootstrapData.Fresh(root, parallel: false);
+        var data = _data ??= InstallData.Read(root);
         var s = FlightSessionBootstrap.Create(new FlightSessionRequest { InstallRoot = root, CraftPath = craft, Data = data, SpawnOnPad = true }).Session!;
         Step(s, 0.1);
         var ids = parts.Select(p => s.World.Vessels[0].AssemblyParts!.First(a => a.PartName == p).PartInstanceId).ToArray();

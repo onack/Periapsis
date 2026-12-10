@@ -85,7 +85,7 @@ public class PartGlow501Tests
 
     [Trait("Tier", "Install")]
     [InstallFact]
-    public void Ramjet_nozzle_clip_drives_flaps_and_a_light_whose_curves_the_install_gives()
+    public void Ramjet_nozzle_clip_drives_flaps_and_a_light_whose_curves_the_install_gives_and_the_size_2_fan_spins_by_speed()
     {
         if (Stock() is not { } stock) return;
         var glow = GlowOf(stock.Catalogue, stock.GameData, "turboFanEngine", out _);
@@ -113,21 +113,14 @@ public class PartGlow501Tests
         for (var i = 0; i < 600; i++)
             glow.Step(1.0 / 60.0, new GlowInputs(false, 0.0, 0.0));
         Assert.Equal(0.0, nozzle.Position, 6);
-    }
 
-    [Trait("Tier", "Install")]
-    [InstallFact]
-    public void Fan_spin_clip_that_sets_a_speed_and_not_a_position_is_not_played_by_position()
-    {
-        if (Stock() is not { } stock) return;
-        Assert.True(stock.Catalogue.TryGet("turboFanSize2", out var def));
-        var spin = PartGlowData.Parse(def!).Single(s => s.ClipName == "TF2FanSpin");
+        // The size 2 fan's spin clip sets a speed and not a position, so it is not played by position (plan 690: a loop).
+        Assert.True(stock.Catalogue.TryGet("turboFanSize2", out var fanDef));
+        var spin = PartGlowData.Parse(fanDef!).Single(s => s.ClipName == "TF2FanSpin");
         Assert.False(spin.PlaysByPosition);
         Assert.Equal(0.05, spin.ResponseSpeed, 12);
-        var glow = GlowOf(stock.Catalogue, stock.GameData, "turboFanSize2", out _);
-        // Plan 690: the clip is played as a loop whose speed follows the throttle (owner design), not by position.
-        var fan = glow.Motions.Single(m => m.Spec.ClipName == "TF2FanSpin");
-        Assert.True(fan.Spins);
+        var fanGlow = GlowOf(stock.Catalogue, stock.GameData, "turboFanSize2", out _);
+        Assert.True(fanGlow.Motions.Single(m => m.Spec.ClipName == "TF2FanSpin").Spins);
     }
 
     [Trait("Tier", "Install")]

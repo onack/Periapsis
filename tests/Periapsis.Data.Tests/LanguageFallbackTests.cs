@@ -24,24 +24,12 @@ public class LanguageFallbackTests
         """;
 
     [Fact]
-    public void A_key_the_language_holds_comes_from_it()
+    public void A_key_comes_from_the_language_then_from_en_us_and_one_no_language_holds_stays_raw()
     {
         var dict = LocalizationDictionary.Load(Fixture);
         Assert.Equal("Privet", dict.Resolve("ru", "#LOC_a"));
-    }
-
-    [Fact]
-    public void A_key_the_language_lacks_falls_back_to_en_us()
-    {
-        var dict = LocalizationDictionary.Load(Fixture);
         Assert.Equal("Only English", dict.Resolve("ru", "#LOC_b"));
         Assert.True(dict.KeyExists("ru", "#LOC_b"));
-    }
-
-    [Fact]
-    public void A_key_no_language_holds_stays_raw()
-    {
-        var dict = LocalizationDictionary.Load(Fixture);
         Assert.Equal("#LOC_zzz", dict.Resolve("ru", "#LOC_zzz"));
         Assert.False(dict.KeyExists("ru", "#LOC_zzz"));
     }

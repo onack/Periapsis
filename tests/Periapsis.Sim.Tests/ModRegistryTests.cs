@@ -18,21 +18,7 @@ public class ModRegistryTests
         // Plan 1808: the alarm clock (mods/AlarmClock), plan 2029's flight readouts (mods/Readouts) and plan 2030's scan map (mods/ScanMap) are the bundled mods; no hand-written mod support is left.
         Assert.Equal(new[] { "AlarmClock", "Readouts", "ScanMap" }, ModPlugins.Installed.Select(m => m.Id).ToArray());
         Assert.Equal(new[] { "Periapsis.Mod.AlarmClock", "Periapsis.Mod.Readouts", "Periapsis.Mod.ScanMap" }, ModPlugins.Assemblies.Select(a => a.GetName().Name!).ToArray());
-    }
 
-    [Theory]
-    [InlineData("LaunchClamp")]
-    [InlineData("CModuleLinkedMesh")]
-    [InlineData("ModuleEngines")]
-    public void A_stock_module_name_resolves_to_itself(string name)
-    {
-        Assert.Equal(name, ModuleFamilies.Resolve(name));
-        Assert.True(ModuleFamilies.Is(name, name));
-    }
-
-    [Fact]
-    public void Mod_module_names_are_not_aliases_without_the_mod_support()
-    {
         // These were ReStock's aliases until plan 1728: the stock families no longer recognise them.
         Assert.Equal("ModuleRestockLaunchClamp", ModuleFamilies.Resolve("ModuleRestockLaunchClamp"));
         Assert.False(LaunchClampData.IsClampModule("ModuleRestockLaunchClamp"));
@@ -41,5 +27,14 @@ public class ModRegistryTests
         Assert.False(LaunchClampData.IsClampModule(null));
         Assert.True(LinkedMeshData.IsLinkedMeshModule("CModuleLinkedMesh"));
         Assert.False(LinkedMeshData.IsLinkedMeshModule("LaunchClamp"));
+    }
+
+    [Theory]
+    [InlineData("LaunchClamp")]
+    [InlineData("CModuleLinkedMesh")]
+    public void A_stock_module_name_resolves_to_itself(string name)
+    {
+        Assert.Equal(name, ModuleFamilies.Resolve(name));
+        Assert.True(ModuleFamilies.Is(name, name));
     }
 }

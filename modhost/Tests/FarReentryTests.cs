@@ -153,7 +153,7 @@ public sealed class FarReentryTests : IDisposable
         Directory.CreateDirectory(dir);
         var craft = Path.Combine(dir, "pod.craft");
         File.WriteAllText(craft, CraftText(shield, chute));
-        var data = BootstrapData.Fresh(corpus, parallel: false, partDatabasePath: partDatabase);
+        var data = InstallData.Read(corpus, partDatabase);
         return FlightSessionBootstrap.Create(new FlightSessionRequest
         {
             InstallRoot = corpus, CraftPath = craft, Data = data, SpawnOnPad = true,

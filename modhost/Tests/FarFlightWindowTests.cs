@@ -33,7 +33,7 @@ public sealed class FarFlightWindowTests : IDisposable
         ExternalModules.Provider = provider;
         var run = Task.Run(() =>
         {
-            var data = BootstrapData.Fresh(corpus, parallel: false);
+            var data = InstallData.Read(corpus);
             provider.EnterScene(ExternalScene.MainMenu);
             provider.EnterScene(ExternalScene.SpaceCentre);
             for (var i = 0; i < 20; i++)

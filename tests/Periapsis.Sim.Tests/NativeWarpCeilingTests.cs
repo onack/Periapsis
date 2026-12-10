@@ -12,6 +12,7 @@ namespace Periapsis.Sim.Tests;
 /// Plan 2081: a loaded native mod's warp ceiling (its stand-in <c>TimeWarp.SetRate</c>, e.g. the Kerbal Alarm Clock stepping the warp down as an alarm nears)
 /// reaches the session's rate clamp, so the rate the head grants is the one the mod asked for, and a mod that stops asking lets the warp go back.
 /// </summary>
+[Collection(SerialCollection.Name)] // sets the static ExternalModules.Provider
 public sealed class NativeWarpCeilingTests : IDisposable
 {
     public void Dispose() => ExternalModules.Provider = null;
@@ -35,15 +36,9 @@ public sealed class NativeWarpCeilingTests : IDisposable
 
         provider.Ceiling = null; // the mod no longer asks
         Assert.Equal(free, session.ClampWarpRate(100_000.0), 1e-9);
-    }
 
-    [Fact]
-    public void Without_a_provider_the_clamp_is_unchanged()
-    {
-        var session = Session();
+        // Without a provider the clamp is unchanged.
         ExternalModules.Provider = null;
-        var free = session.ClampWarpRate(100_000.0);
-        Assert.True(free > 1_000.0);
         Assert.Equal(free, session.ClampWarpRate(100_000.0), 1e-9);
     }
 

@@ -29,11 +29,12 @@ namespace Periapsis.Sim.Tests;
 public sealed class AeroReportingTests
 {
     [Fact]
-    public void Drag_and_lift_forces_sum_to_the_net_force_the_sampler_reports()
+    public void Drag_and_lift_forces_and_torques_sum_to_the_net_force_and_net_torque_the_sampler_reports()
     {
         // A conserved sum, independent of how either component is computed: whatever split the
         // sampler makes between drag and lift, the two must add up to the force it applies. If a
         // later change starts reporting one of them from a separate pass, this is what breaks.
+        // The torque side is the half that actually rotates the craft and the half that was zeroed.
         var craft = AeroFixture.Craft();
         var result = VesselAeroSampler.Sample(
             Quat.Identity,
@@ -44,27 +45,11 @@ public sealed class AeroReportingTests
             craft.DragCubes,
             AeroFixture.Physics);
 
-        var componentSum = result.DragForce + result.LiftForce;
+        var forceSum = result.DragForce + result.LiftForce;
         Assert.True(
-            (componentSum - result.NetForce).Magnitude < 1e-6 * System.Math.Max(1.0, result.NetForce.Magnitude),
-            $"drag {result.DragForce} + lift {result.LiftForce} = {componentSum}, but the net force " +
+            (forceSum - result.NetForce).Magnitude < 1e-6 * System.Math.Max(1.0, result.NetForce.Magnitude),
+            $"drag {result.DragForce} + lift {result.LiftForce} = {forceSum}, but the net force " +
             $"applied is {result.NetForce}. The reported breakdown is not the applied force.");
-    }
-
-    [Fact]
-    public void Drag_and_lift_torques_sum_to_the_net_torque_the_integrator_applies()
-    {
-        // Same invariant on the torque side, which is the half that actually rotates the craft and
-        // the half that was zeroed.
-        var craft = AeroFixture.Craft();
-        var result = VesselAeroSampler.Sample(
-            Quat.Identity,
-            new Vec3(0, 12.0, 150.0),
-            mach: 0.44,
-            density: 1.0,
-            craft.Parts,
-            craft.DragCubes,
-            AeroFixture.Physics);
 
         var componentSum = result.DragTorque + result.LiftTorque;
         Assert.True(

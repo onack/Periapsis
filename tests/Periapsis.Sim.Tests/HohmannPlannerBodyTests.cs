@@ -106,28 +106,31 @@ public class HohmannPlannerBodyTests
     // --- 3. Eccentricity ignored — plan using semi-major axis as circular radius ---
 
     [Fact]
-    public void TryPlanToBody_chaser_e_005_succeeds_eccentricity_ignored()
+    public void TryPlanToBody_eccentric_chaser_and_target_succeed_eccentricity_ignored()
     {
-        // Eccentricity is now ignored — the planner uses semi-major axis as the circular radius.
-        var chaser = MakeCircularChaser(e: 0.05);
-        var ok = HohmannPlanner.TryPlanToBody(chaser, Catalogue, MoonId, out var result, out var failure);
+        // e=0.01 is far above CircularEccentricityTolerance (1e-6) but within PilotedEccentricityTolerance (0.02): the old planner would reject it.
+        // Eccentricity is ignored — the planner uses semi-major axis as the circular radius.
+        foreach (var e in new[] { 0.05, 0.01 })
+        {
+            var chaser = MakeCircularChaser(e: e);
+            var ok = HohmannPlanner.TryPlanToBody(chaser, Catalogue, MoonId, out var result, out var failure);
+            Assert.True(ok, $"Expected success at chaser e={e} but got failure: {failure}");
+            Assert.NotNull(result);
+        }
 
-        Assert.True(ok, $"Expected success at e=0.05 but got failure: {failure}");
-        Assert.NotNull(result);
-    }
+        // Target eccentricity ignored too.
+        var eccentricMoon = new BodyRecord(
+            MoonId, MoonMu, 1e9, ParentId,
+            EquatorialRadius: 5e5,
+            Ephemeris: new BodyEphemeris(
+                new OrbitalElements(MoonSma, 0.05, 0, 0, 0, 0.5, Epoch: 0, BodyRefId: ParentId)));
+        var targetCatalogue = new[] { Parent, eccentricMoon };
 
-    // --- 4. e = 0.01 (regression test for piloted tolerance): succeeds ---
+        var targetChaser = MakeCircularChaser();
+        var targetOk = HohmannPlanner.TryPlanToBody(targetChaser, targetCatalogue, MoonId, out var targetResult, out var targetFailure);
 
-    [Fact]
-    public void TryPlanToBody_chaser_e_001_succeeds_regression()
-    {
-        // This is the key regression test: e=0.01 is far above CircularEccentricityTolerance (1e-6)
-        // but within PilotedEccentricityTolerance (0.02). The old planner would reject this.
-        var chaser = MakeCircularChaser(e: 0.01);
-        var ok = HohmannPlanner.TryPlanToBody(chaser, Catalogue, MoonId, out var result, out var failure);
-
-        Assert.True(ok, $"Expected success at e=0.01 but got failure: {failure}");
-        Assert.NotNull(result);
+        Assert.True(targetOk, $"Expected success with target e=0.05 but got failure: {targetFailure}");
+        Assert.NotNull(targetResult);
     }
 
     // --- 5. Inclined target: planned in-plane, relative inclination reported (plan 384) ---
@@ -161,59 +164,25 @@ public class HohmannPlannerBodyTests
         Assert.True(HohmannPlanner.PilotedEccentricityTolerance > HohmannPlanner.CircularEccentricityTolerance);
     }
 
-    [Fact]
-    public void PilotedCoplanarTolerance_is_5_degrees_in_radians()
-    {
-        var expected = 5.0 * System.Math.PI / 180.0;
-        Assert.Equal(HohmannPlanner.PilotedCoplanarToleranceRadians, expected, precision: 12);
-    }
-
-    // --- 7. Target body not found ---
+    // --- 7. Target body not found, and a root body with no ephemeris ---
 
     [Fact]
-    public void TryPlanToBody_unknown_target_refuses()
+    public void TryPlanToBody_unknown_and_root_body_targets_refuse_with_reason()
     {
         var chaser = MakeCircularChaser();
-        var ok = HohmannPlanner.TryPlanToBody(chaser, Catalogue, 999, out var result, out var failure);
 
-        Assert.False(ok);
-        Assert.Null(result);
-        Assert.NotNull(failure);
-        Assert.Contains("not found", failure);
-    }
+        var unknownOk = HohmannPlanner.TryPlanToBody(chaser, Catalogue, 999, out var unknownResult, out var unknownFailure);
+        Assert.False(unknownOk);
+        Assert.Null(unknownResult);
+        Assert.NotNull(unknownFailure);
+        Assert.Contains("not found", unknownFailure);
 
-    // --- 8. Target body has no ephemeris (root body) ---
-
-    [Fact]
-    public void TryPlanToBody_root_body_target_refuses()
-    {
-        var chaser = MakeCircularChaser();
-        var ok = HohmannPlanner.TryPlanToBody(chaser, Catalogue, ParentId, out var result, out var failure);
-
-        Assert.False(ok);
-        Assert.Null(result);
-        Assert.NotNull(failure);
-        Assert.Contains("ephemeris", failure, StringComparison.OrdinalIgnoreCase);
-    }
-
-    // --- 9. Target eccentricity ignored ---
-
-    [Fact]
-    public void TryPlanToBody_target_e_005_succeeds_eccentricity_ignored()
-    {
-        // Eccentricity is now ignored — the planner uses semi-major axis as the circular radius.
-        var eccentricMoon = new BodyRecord(
-            MoonId, MoonMu, 1e9, ParentId,
-            EquatorialRadius: 5e5,
-            Ephemeris: new BodyEphemeris(
-                new OrbitalElements(MoonSma, 0.05, 0, 0, 0, 0.5, Epoch: 0, BodyRefId: ParentId)));
-        var catalogue = new[] { Parent, eccentricMoon };
-
-        var chaser = MakeCircularChaser();
-        var ok = HohmannPlanner.TryPlanToBody(chaser, catalogue, MoonId, out var result, out var failure);
-
-        Assert.True(ok, $"Expected success with target e=0.05 but got failure: {failure}");
-        Assert.NotNull(result);
+        // Target body has no ephemeris (root body).
+        var rootOk = HohmannPlanner.TryPlanToBody(chaser, Catalogue, ParentId, out var rootResult, out var rootFailure);
+        Assert.False(rootOk);
+        Assert.Null(rootResult);
+        Assert.NotNull(rootFailure);
+        Assert.Contains("ephemeris", rootFailure, StringComparison.OrdinalIgnoreCase);
     }
 
     // --- 10. Existing Plan(radius) still rejects e > CircularEccentricityTolerance ---

@@ -142,7 +142,7 @@ public class ClipPoseTests
     }
 
     [Fact]
-    public void SampleAll_clip_time_zero_hits_first_key()
+    public void SampleAll_clip_time_zero_hits_first_key_and_time_past_duration_clamps_to_last_key()
     {
         var clip = new AnimationClip("test", new[]
         {
@@ -151,18 +151,9 @@ public class ClipPoseTests
 
         var result = ClipPose.SampleAll(clip, 0.0, null, out _);
         Assert.Equal(10.0, result["x"].Position.X, 3);
-    }
 
-    [Fact]
-    public void SampleAll_clip_time_past_duration_clamps_to_last_key()
-    {
-        var clip = new AnimationClip("test", new[]
-        {
-            Curve("x", ClipPose.LocalPositionX, Key(0, 10f), Key(1, 20f)),
-        });
-
-        var result = ClipPose.SampleAll(clip, 5.0, null, out _);
-        Assert.Equal(20.0, result["x"].Position.X, 3);
+        var late = ClipPose.SampleAll(clip, 5.0, null, out _);
+        Assert.Equal(20.0, late["x"].Position.X, 3);
     }
 
     [Fact]
@@ -175,17 +166,12 @@ public class ClipPoseTests
     }
 
     [Fact]
-    public void RenderPartSnapshot_carries_deploy_fraction()
+    public void RenderPartSnapshot_carries_deploy_fraction_and_is_null_for_non_deployable()
     {
         var snap = new RenderPartSnapshot("test", Vec3.Zero, Quat.Identity,
             deployFraction: 0.75);
         Assert.Equal(0.75, snap.DeployFraction);
-    }
-
-    [Fact]
-    public void RenderPartSnapshot_deploy_fraction_null_for_non_deployable()
-    {
-        var snap = new RenderPartSnapshot("test", Vec3.Zero, Quat.Identity);
-        Assert.Null(snap.DeployFraction);
+        var plain = new RenderPartSnapshot("test", Vec3.Zero, Quat.Identity);
+        Assert.Null(plain.DeployFraction);
     }
 }

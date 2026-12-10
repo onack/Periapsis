@@ -29,7 +29,6 @@ public class PhysicsClockTests
     [Theory]
     [InlineData(30.0)]
     [InlineData(60.0)]
-    [InlineData(144.0)]
     [InlineData(300.0)]
     public void Ten_seconds_at_any_frame_rate_is_500_ticks_within_one(double fps)
     {
@@ -129,7 +128,7 @@ public class PhysicsClockTests
     }
 
     [Fact]
-    public void Warp_stretches_the_ticks_when_they_do_not_fit_and_holds_the_rate()
+    public void Warp_stretches_the_ticks_when_they_do_not_fit_and_drops_time_beyond_the_stretch()
     {
         // 30 fps at 5x: 166.7 ms of sim per frame = 8.3 base ticks > 5: five ticks of 33 ms (1.67x), no time lost.
         var clock = new PhysicsClock(0.02);
@@ -145,24 +144,20 @@ public class PhysicsClockTests
         }
         Assert.Equal(50.0, sim, 1e-6);
         Assert.Equal(0.0, clock.DroppedSeconds, 1e-9);
-    }
 
-    [Fact]
-    public void Warp_drops_time_beyond_the_stretch()
-    {
         // 15 fps at 5x: 333 ms of sim a frame; five ticks of at most 40 ms carry 200 ms: the rate falls to 3x.
-        var clock = new PhysicsClock(0.02);
-        var sim = 0.0;
+        var slow = new PhysicsClock(0.02);
+        var slowSim = 0.0;
         for (var i = 0; i < 150; i++)
         {
-            var frame = clock.Advance(1.0 / 15.0, 5.0);
-            sim += frame.Ticks * frame.TickSeconds;
+            var frame = slow.Advance(1.0 / 15.0, 5.0);
+            slowSim += frame.Ticks * frame.TickSeconds;
             Assert.Equal(0.04, frame.TickSeconds, 1e-9);
-            Assert.True(clock.Stretched);
-            Assert.True(clock.Slowed);
+            Assert.True(slow.Stretched);
+            Assert.True(slow.Slowed);
         }
-        Assert.Equal(30.0, sim, 1e-6); // 10 s real at 3x
-        Assert.True(clock.DroppedSeconds > 19.0);
+        Assert.Equal(30.0, slowSim, 1e-6); // 10 s real at 3x
+        Assert.True(slow.DroppedSeconds > 19.0);
     }
 
     [Fact]

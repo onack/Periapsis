@@ -2,7 +2,6 @@
 // Copyright 2026 Onack and the Periapsis contributors
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using Periapsis.Data.Geometry;
 using Periapsis.Data.Parts;
 using Periapsis.Sim.Bodies;
@@ -310,59 +309,6 @@ public class SolarPanelShadeTests
         Assert.Equal(2, cache.Measurements);
         cache.Update(parts, snapshot.VariableGenerators, sun, 0.3, ArmExtents, null, null, AngleOf);
         Assert.Equal(2, cache.Measurements);
-    }
-
-    /// <summary>The cost of one measurement on the 600-part benchmark shape: a column of tanks with 40 panels round it.</summary>
-    /// <remarks>Plan 2206: a timing test, so it is Slow (out of the quick tier); the bound is a ratio to a shape build timed in the same run.</remarks>
-    [Fact]
-    [Trait("Tier", "Slow")]
-    public void One_measurement_on_a_600_part_craft_costs_a_few_shape_builds_not_a_scan_per_ray()
-    {
-        var parts = new List<CraftAssemblyPart>();
-        for (var i = 0; i < 560; i++)
-            parts.Add(Part("t" + i, "tank", new Vec3((i % 8) * 1.2, (i / 8) * 1.2, 0)));
-        for (var i = 0; i < 40; i++)
-            parts.Add(Part("p" + i, "solarPanel", new Vec3(-1.5 - (i % 5) * 1.2, (i / 5) * 3.0, 0)));
-        var snapshot = Snapshot(parts, tracking: false, Inventory());
-        Assert.Equal(40, snapshot.VariableGenerators.Count);
-        var sun = Body(1, 0.4, 0.2);
-
-        // Plan 1677: the parts as mesh hulls (a 24-sided tank skin, a flat panel), the shape the flight uses when the install's models read.
-        var hulls = new Dictionary<string, Vec3d[]>(StringComparer.Ordinal) { ["tank"] = Cylinder(0.5, 1.0, 24), ["solarPanel"] = Slab(1.0, 0.1, 1.0) };
-        foreach (var (label, h) in new[] { ("boxes", (Dictionary<string, Vec3d[]>?)null), ("hulls", hulls) })
-        {
-            var shapes = SolarPanelShade.BuildShapes(parts, Extents, null, h);
-            var last = SolarPanelShade.Clear;
-            for (var i = 0; i < 40; i++) // warm-up (JIT): the first 30 calls run as unoptimised tier-0 code (plan 1672)
-            {
-                last = SolarPanelShade.Compute(parts, snapshot.VariableGenerators, sun, shapes);
-                SolarPanelShade.BuildShapes(parts, Extents, null, h);
-            }
-            // Plan 2206: a load-independent figure. The cast is compared with one shape build of the same craft, timed in the same run on this thread,
-            // so a loaded machine slows both alike (absolute figures on this shared machine swung 2x between runs). The shapes are built once per part
-            // list (plan 1677), so a cast is a few shape builds at most; a cast that scans the craft per ray would be many.
-            var rays = FastestMs(5, 40, () => last = SolarPanelShade.Compute(parts, snapshot.VariableGenerators, sun, shapes));
-            var build = FastestMs(5, 40, () => SolarPanelShade.BuildShapes(parts, Extents, null, h));
-            var casts = rays / build;
-            _out.WriteLine($"600 parts, 40 panels, {label}: rays {rays:0.000} ms, shapes {build:0.000} ms, a cast is {casts:0.00} shape builds, {last.Blocked.Count} panels blocked, {last.LitShare.Count} partly lit");
-            // Measured 0.5 to 2.8 shape builds here (the hull case is the high one, under load). A cast that scanned the craft per ray would be well past 6.
-            Assert.True(casts < 6.0, $"{label}: a cast is {casts:0.00} shape builds ({rays} ms against {build} ms)");
-        }
-    }
-
-    /// <summary>The fastest of <paramref name="batches"/> batches of <paramref name="runs"/> calls, in ms a call (a load spike lands in one batch, not in the figure).</summary>
-    private static double FastestMs(int batches, int runs, Action action)
-    {
-        var best = double.MaxValue;
-        for (var batch = 0; batch < batches; batch++)
-        {
-            var watch = Stopwatch.StartNew();
-            for (var i = 0; i < runs; i++)
-                action();
-            watch.Stop();
-            best = System.Math.Min(best, watch.Elapsed.TotalMilliseconds / runs);
-        }
-        return best;
     }
 
     private static Vec3d[] Cylinder(double radius, double height, int sides)

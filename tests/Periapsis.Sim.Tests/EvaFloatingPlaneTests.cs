@@ -59,7 +59,7 @@ public class EvaFloatingPlaneTests
         var root = Periapsis.Data.Tests.KspCorpus.InstallRootRequired;
         var result = FlightSessionBootstrap.Create(new FlightSessionRequest
         {
-            InstallRoot = root,
+            InstallRoot = root, Data = Periapsis.Sim.Tests.SharedElevation.Data(root),
             ElevationCatalog = Shared.Value,
             CraftPath = Path.Combine(root, "Ships", "SPH", "Aeris 4A.craft"),
             RequestRunway = false,

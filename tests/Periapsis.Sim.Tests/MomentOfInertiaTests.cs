@@ -28,62 +28,32 @@ public class MomentOfInertiaTests
         var i = MomentOfInertia.Compute(parts, Vec3.Zero);
 
         Assert.Equal(37.0, i, precision: 9);
-    }
 
-    [Fact]
-    public void Per_axis_inertia_is_the_diagonal_of_the_point_mass_tensor_plus_the_shape_share()
-    {
-        // Plan 1683. Same three parts: sums of m d_a^2 are x 18, y 16, z 3; about x: y+z = 19, about y: x+z = 21, about z: x+y = 34.
-        var parts = new[]
-        {
-            new CraftAssemblyPart("a_1", "a", new Pose(new Vec3(3, 0, 0), Quat.Identity), 2.0),
-            new CraftAssemblyPart("b_2", "b", new Pose(new Vec3(0, 4, 0), Quat.Identity), 1.0),
-            new CraftAssemblyPart("c_3", "c", new Pose(new Vec3(0, 0, 1), Quat.Identity), 3.0),
-        };
-
-        var plain = MomentOfInertia.PerAxis(parts, Vec3.Zero, MomentOfInertia.Compute(parts, Vec3.Zero));
-        Assert.Equal(19.0, plain.X, precision: 9);
-        Assert.Equal(21.0, plain.Y, precision: 9);
-        Assert.Equal(34.0, plain.Z, precision: 9);
-
-        // A scalar with 5 of shape terms above the point masses' 37 adds 5 to each axis.
-        var shaped = MomentOfInertia.PerAxis(parts, Vec3.Zero, 42.0);
-        Assert.Equal(24.0, shaped.X, precision: 9);
-        Assert.Equal(39.0, shaped.Z, precision: 9);
-    }
-
-    [Fact]
-    public void Offsets_from_a_nonzero_centre_of_mass_are_honoured()
-    {
-        // CoM at (1, 0, 0). Parts:
-        //  a: mass 2 at (3, 0, 0)  -> offset (2,0,0), r^2 = 4  -> contributes 2 * 4 = 8
-        //  b: mass 5 at (1, 2, 0)  -> offset (0,2,0), r^2 = 4  -> contributes 5 * 4 = 20
-        // I = 28
-        var parts = new[]
+        // CoM at (1, 0, 0): a 2 kg at offset (2,0,0) gives 8, b 5 kg at offset (0,2,0) gives 20; I = 28.
+        var offset = new[]
         {
             new CraftAssemblyPart("a_1", "a", new Pose(new Vec3(3, 0, 0), Quat.Identity), 2.0),
             new CraftAssemblyPart("b_2", "b", new Pose(new Vec3(1, 2, 0), Quat.Identity), 5.0),
         };
+        Assert.Equal(28.0, MomentOfInertia.Compute(offset, new Vec3(1, 0, 0)), precision: 9);
 
-        var i = MomentOfInertia.Compute(parts, new Vec3(1, 0, 0));
-
-        Assert.Equal(28.0, i, precision: 9);
-    }
-
-    [Fact]
-    public void Parts_with_unknown_mass_are_skipped_not_treated_as_zero()
-    {
-        // Only part "b" has known mass; "a" (null mass) must be excluded from the sum entirely.
-        // b: mass 4 at (2, 0, 0), CoM at origin -> r^2 = 4 -> I = 16
-        var parts = new[]
+        // A part of unknown mass is skipped, not treated as zero: b alone, 4 kg at (2,0,0), gives 16.
+        var unknown = new[]
         {
             new CraftAssemblyPart("a_1", "a", new Pose(new Vec3(10, 10, 10), Quat.Identity), null),
             new CraftAssemblyPart("b_2", "b", new Pose(new Vec3(2, 0, 0), Quat.Identity), 4.0),
         };
+        Assert.Equal(16.0, MomentOfInertia.Compute(unknown, Vec3.Zero), precision: 9);
 
-        var i = MomentOfInertia.Compute(parts, Vec3.Zero);
-
-        Assert.Equal(16.0, i, precision: 9);
+        // Plan 1683: per axis, the diagonal of the point-mass tensor (about x: y+z = 19, about y: x+z = 21, about z: x+y = 34), plus the shape share.
+        var plain = MomentOfInertia.PerAxis(parts, Vec3.Zero, MomentOfInertia.Compute(parts, Vec3.Zero));
+        Assert.Equal(19.0, plain.X, precision: 9);
+        Assert.Equal(21.0, plain.Y, precision: 9);
+        Assert.Equal(34.0, plain.Z, precision: 9);
+        // A scalar with 5 of shape terms above the point masses' 37 adds 5 to each axis.
+        var shaped = MomentOfInertia.PerAxis(parts, Vec3.Zero, 42.0);
+        Assert.Equal(24.0, shaped.X, precision: 9);
+        Assert.Equal(39.0, shaped.Z, precision: 9);
     }
 
     /// <summary>

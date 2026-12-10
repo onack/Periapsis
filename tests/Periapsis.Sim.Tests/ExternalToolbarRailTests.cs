@@ -23,6 +23,10 @@ public class ExternalToolbarRailTests
 
         Assert.Equal(new[] { "toolbar/0/KerbalEngineer.Editor.BuildAppLauncher", "toolbar/8/KerbalChangelog.Addon" }, shown.Select(b => b.Key));
         Assert.True(shown[1].On);
+
+        // A list with nothing hidden passes every button.
+        var plain = new[] { new ExternalToolbarButton("toolbar/0/A.B", "A.B", "t", false) };
+        Assert.Same(plain[0], ExternalToolbarRail.Shown(plain).Single());
     }
 
     [Fact]
@@ -31,13 +35,5 @@ public class ExternalToolbarRailTests
         Assert.True(ExternalToolbarRail.IsHidden("MuMech.MechJebModuleMenu"));
         Assert.False(ExternalToolbarRail.IsHidden("MuMech.MechJebModuleMenuX"));
         Assert.All(ExternalToolbarRail.Hidden, h => Assert.False(string.IsNullOrWhiteSpace(h.Reason)));
-    }
-
-    [Fact]
-    public void A_list_with_nothing_hidden_passes_every_button()
-    {
-        var buttons = new[] { new ExternalToolbarButton("toolbar/0/A.B", "A.B", "t", false) };
-
-        Assert.Same(buttons[0], ExternalToolbarRail.Shown(buttons).Single());
     }
 }

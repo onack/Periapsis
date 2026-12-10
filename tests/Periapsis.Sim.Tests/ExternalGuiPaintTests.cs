@@ -9,15 +9,10 @@ namespace Periapsis.Sim.Tests;
 public sealed class ExternalGuiPaintTests
 {
     [Fact]
-    public void An_empty_box_with_no_background_draws_no_frame()
+    public void An_empty_box_or_button_with_no_background_draws_no_frame()
     {
         Assert.True(ExternalGuiPaint.DrawsNoFrame(ExternalGuiKind.Box, hasLook: false, text: "", textureName: ""));
         Assert.True(ExternalGuiPaint.DrawsNoFrame(ExternalGuiKind.Box, hasLook: false, text: "   ", textureName: null!));
-    }
-
-    [Fact]
-    public void An_empty_button_with_no_background_draws_no_frame()
-    {
         Assert.True(ExternalGuiPaint.DrawsNoFrame(ExternalGuiKind.Button, hasLook: false, text: "", textureName: ""));
     }
 

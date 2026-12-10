@@ -135,7 +135,7 @@ public sealed class HeadSettingsTests : IDisposable
     }
 
     [Fact]
-    public void ShadowSliderMapping_RoundTripsAndHitsItsEnds()
+    public void ShadowSlider_RoundTripsHitsItsEnds_AndEveryDistanceSnapsToMultiplesOf500()
     {
         Assert.Equal(GraphicsSettings.MinShadowDistanceMetres, GraphicsSettings.SliderToShadowDistance(0));
         Assert.Equal(GraphicsSettings.MaxShadowDistanceMetres, GraphicsSettings.SliderToShadowDistance(1));
@@ -147,11 +147,7 @@ public sealed class HeadSettingsTests : IDisposable
             var back = GraphicsSettings.SliderToShadowDistance(GraphicsSettings.ShadowDistanceToSlider(metres));
             Assert.InRange(Math.Abs(back - metres), 0, 1e-6);
         }
-    }
 
-    [Fact]
-    public void ShadowDistance_AlwaysSnapsToMultiplesOf500()
-    {
         foreach (var raw in new[] { 1.0, 249.0, 251.0, 740.0, 3000.0, 3249.0, 12875.0, 49999.0, 99999.0 })
         {
             var snapped = GraphicsSettings.ClampShadowDistance(raw);

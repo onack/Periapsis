@@ -22,7 +22,7 @@ public sealed class PartModelBlocksTests
     }
 
     [Fact]
-    public void The_blocks_after_the_first_are_returned_with_their_own_placement()
+    public void The_blocks_after_the_first_are_returned_with_their_own_placement_and_a_single_block_or_part_level_model_has_no_extras()
     {
         var gameData = GameDataWith("a/plate", "a/shroudA", "a/shroudB");
         var def = Part("PART { name = p\n MODEL { model = a/plate }\n MODEL { model = a/shroudA }\n MODEL { model = a/shroudB\n position = 0,1,0\n scale = 2,2,2\n rotation = 0,90,0 }\n MODEL { model = a/missing } }");
@@ -33,12 +33,7 @@ public sealed class PartModelBlocksTests
         Assert.Equal((0.0, 1.0, 0.0), extras[1].Position);
         Assert.Equal((2.0, 2.0, 2.0), extras[1].Scale);
         Assert.Equal((0.0, 90.0, 0.0), extras[1].RotationDegrees);
-    }
-
-    [Fact]
-    public void A_single_block_or_a_part_level_model_has_no_extras()
-    {
-        var gameData = GameDataWith("a/plate", "a/shroudA");
+        // Merged from A_single_block_or_a_part_level_model_has_no_extras.
         Assert.Empty(PartModelBlocks.Extras(Part("PART { name = p\n MODEL { model = a/plate } }"), gameData));
         Assert.Empty(PartModelBlocks.Extras(Part("PART { name = p\n model = a/plate\n MODEL { model = a/shroudA } }"), gameData));
     }

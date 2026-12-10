@@ -92,15 +92,11 @@ public class Flags350Tests
         Assert.Equal("Squad/Flags/rings", Reload(world).AgencyFlag);
         world.AgencyFlag = null;
         Assert.Null(Reload(world).AgencyFlag);
-    }
-
-    [Fact]
-    public void LoadReadsTheFlagOfAStockGameHeaderToo()
-    {
-        const string text = "GAME\n{\n\tflag = Squad/Flags/stripes\n\tFLIGHTSTATE\n\t{\n\t\tUT = 0\n\t}\n}\n";
+        // A stock game header's flag key is read too.
+        const string stockText = "GAME\n{\n\tflag = Squad/Flags/stripes\n\tFLIGHTSTATE\n\t{\n\t\tUT = 0\n\t}\n}\n";
         var bodies = new[] { new BodyRecord(2, 1e14, 3.5316e12, null, 600_000) };
-        var world = SimWorld.FromFlightSave(text, bodies, new Dictionary<int, Vec3> { [2] = Vec3.Zero });
-        Assert.Equal("Squad/Flags/stripes", world.AgencyFlag);
+        var stock = SimWorld.FromFlightSave(stockText, bodies, new Dictionary<int, Vec3> { [2] = Vec3.Zero });
+        Assert.Equal("Squad/Flags/stripes", stock.AgencyFlag);
     }
 
     [Fact]
@@ -181,20 +177,16 @@ public class Flags350Tests
         Assert.Equal(0.0, plain.DeployVisibilityDelaySeconds, 9);
         Assert.Empty(plain.ClothObjectNames);
         Assert.Null(FlagSiteData.Read(PartCatalogue.FromText("PART\n{\n\tname = other\n\tmass = 1\n}\n")));
-    }
-
-    [Fact]
-    public void FlagDecalData_ReadsTheQuadNamesOfTheModule()
-    {
-        var catalogue = PartCatalogue.FromText(
+        // The decal module's quad names: the FlagDecal modules of a part, and no quads for a part without one.
+        var decals = PartCatalogue.FromText(
             "PART\n{\n\tname = withDecal\n\tmass = 1\n\tMODULE\n\t{\n\t\tname = FlagDecal\n\t\ttextureQuadName = flagTransform\n\t}\n"
             + "\tMODULE\n\t{\n\t\tname = FlagDecal\n\t\ttextureQuadName = flagTransform\n\t}\n"
             + "\tMODULE\n\t{\n\t\tname = FlagDecal\n\t\ttextureQuadName = FLAG02\n\t}\n}\n"
             + "PART\n{\n\tname = plain\n\tmass = 1\n\tMODULE\n\t{\n\t\tname = ModuleLight\n\t}\n}\n");
-        Assert.True(catalogue.TryGet("withDecal", out var with));
-        Assert.True(catalogue.TryGet("plain", out var plain));
+        Assert.True(decals.TryGet("withDecal", out var with));
+        Assert.True(decals.TryGet("plain", out var plainDecal));
         Assert.Equal(new[] { "flagTransform", "FLAG02" }, FlagDecalData.ReadPart(with!)!.QuadNames);
-        Assert.Null(FlagDecalData.ReadPart(plain!));
+        Assert.Null(FlagDecalData.ReadPart(plainDecal!));
     }
 
     private const string DecalPartText =

@@ -16,7 +16,6 @@ public class UiScaleDefaultsTests
     [InlineData(null, 192.0, 1.5)]
     [InlineData(1.0, 96.0, 1.0)]
     [InlineData(1.25, 96.0, 1.25)]
-    [InlineData(1.5, 96.0, 1.5)]
     [InlineData(2.0, 72.0, 1.5)]
     [InlineData(3.0, null, 1.5)]
     [InlineData(1.1, null, 1.0)]

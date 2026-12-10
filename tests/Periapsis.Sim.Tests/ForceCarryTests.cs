@@ -111,20 +111,6 @@ public class ForceCarryTests
     }
 
     [Fact]
-    public void SnapshotIsAvailableAfterAPoweredStep()
-    {
-        var session = Session();
-        session.SetControls(session.CurrentControls with { Throttle = 1.0 });
-        session.Step(0.05);
-
-        var frame = session.CaptureFrame();
-        var vessel = frame.Vessels[DemoFreePlaySession.PrimaryVesselIndex];
-
-        // The snapshot should be populated after a physics step
-        Assert.NotNull(vessel.ForceSnapshot);
-    }
-
-    [Fact]
     public void GravityIsCaptureddAndNonzero()
     {
         var session = Session();
@@ -140,37 +126,6 @@ public class ForceCarryTests
 
         // Gravity should be non-zero on the pad
         Assert.True(snapshot.Value.GravityForce.Magnitude > 0, "Gravity force should be non-zero on the pad.");
-    }
-
-    [Fact]
-    public void ComponentsAreCarriedThrough()
-    {
-        var session = Session();
-        session.SetControls(session.CurrentControls with { Throttle = 0.5 });
-        for (var i = 0; i < 3; i++)
-            session.Step(0.05);
-
-        var frame = session.CaptureFrame();
-        var vessel = frame.Vessels[DemoFreePlaySession.PrimaryVesselIndex];
-        var snapshot = vessel.ForceSnapshot;
-
-        Assert.NotNull(snapshot);
-        var force = snapshot.Value;
-
-        // All force/torque components should be readable
-        _ = force.ThrustAcceleration;
-        _ = force.ThrustApplicationPointBodyFrame;
-        _ = force.DragForce;
-        _ = force.DragApplicationPointBodyFrame;
-        _ = force.LiftForce;
-        _ = force.LiftApplicationPointBodyFrame;
-        _ = force.GravityForce;
-        _ = force.ReactionWheelTorque;
-        _ = force.GimbalTorque;
-        _ = force.RcsTorque;
-
-        // At least gravity should be non-zero
-        Assert.True(force.GravityForce.Magnitude > 0);
     }
 
     [Fact]

@@ -58,18 +58,12 @@ public class EditorRooms559Tests
             hi = Math.Max(hi, p[i]);
         }
         Assert.True(hi - lo < 20f, $"the truck's mesh spans {hi - lo} m");
-    }
 
-    [InstallFact]
-    public void Objects_of_one_name_keep_their_own_materials()
-    {
-        var dataDir = KspCorpus.KspDataDirectoryRequired;
-        var result = EditorInteriorCatalogue.ExtractInterior(dataDir, EditorFacility.VAB, 3);
         // Many objects of the assembly building are called Mesh1; the by-name map merges their materials (the elevator truck's mesh took the first Mesh1's), each object has its own.
-        var truck = Find(result.RootNode!, "model_vab_prop_truck_01")!.Children.Single(c => c.Name == "Mesh1");
+        var truckObject = Find(result.RootNode!, "model_vab_prop_truck_01")!.Children.Single(c => c.Name == "Mesh1");
         var platform = Find(result.RootNode!, "elevator_platform1")!.Children.Single(c => c.Name == "Mesh1");
-        Assert.NotNull(truck.MaterialEntries);
+        Assert.NotNull(truckObject.MaterialEntries);
         Assert.NotNull(platform.MaterialEntries);
-        Assert.True(result.MaterialsByGoName["Mesh1"].Length > truck.MaterialEntries!.Count, "the by-name list is longer than one object's");
+        Assert.True(result.MaterialsByGoName["Mesh1"].Length > truckObject.MaterialEntries!.Count, "the by-name list is longer than one object's");
     }
 }

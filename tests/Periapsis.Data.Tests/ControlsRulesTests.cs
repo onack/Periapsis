@@ -89,17 +89,12 @@ public sealed class ControlsRulesTests
     }
 
     [Fact]
-    public void EveryDefaultKeyOfTheCatalogue_IsAKnownNeutralKeyName()
+    public void KeyNameCatalog_HasNoDuplicatesAndCanonicalisesCase_AndEveryDefaultKeyIsKnown()
     {
         // The engines map neutral names to their own keys; a default outside the list is a binding no head could read.
         var unknown = InputActionCatalog.All.Where(a => !KeyNameCatalog.IsKnown(a.DefaultKeyName)).Select(a => a.Id + "=" + a.DefaultKeyName).ToArray();
-
         Assert.Empty(unknown);
-    }
 
-    [Fact]
-    public void KeyNameCatalog_HasNoDuplicatesAndCanonicalisesCase()
-    {
         Assert.Equal(KeyNameCatalog.All.Count, KeyNameCatalog.All.Distinct(System.StringComparer.OrdinalIgnoreCase).Count());
         Assert.Equal("LeftShift", KeyNameCatalog.Canonical("leftSHIFT"));
         Assert.Equal("Digit0", KeyNameCatalog.Canonical(" digit0 "));

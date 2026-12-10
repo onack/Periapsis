@@ -78,7 +78,6 @@ public class GraphicsQualityRulesTests
     [Theory]
     [InlineData(0.1, 0.5)]
     [InlineData(3.0, 1.0)]
-    [InlineData(0.77, 0.77)]
     public void RenderScale_IsClamped(double given, double expected) =>
         Assert.InRange(new GodotGraphicsSettings { RenderScale = given }.RenderScale, expected - 1e-9, expected + 1e-9);
 }

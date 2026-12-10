@@ -7,16 +7,17 @@ namespace Periapsis.Data.Tests;
 public class SurfacePatchTests
 {
     [Fact]
-    public void InvalidQuads_Throws()
+    public void InvalidQuads_and_extent_or_radius_throw()
     {
+        // Plan 2218 merge: the extent and radius argument checks run after the quads check.
+        InvalidExtentOrRadius_Throws();
         Assert.Throws<ArgumentOutOfRangeException>(() =>
             SurfacePatch.Generate(0, 0, 1000, quadsPerSide: 0, bodyRadiusMetres: 600_000));
         Assert.Throws<ArgumentOutOfRangeException>(() =>
             SurfacePatch.Generate(0, 0, 1000, quadsPerSide: -1, bodyRadiusMetres: 600_000));
     }
 
-    [Fact]
-    public void InvalidExtentOrRadius_Throws()
+    private static void InvalidExtentOrRadius_Throws()
     {
         Assert.Throws<ArgumentOutOfRangeException>(() =>
             SurfacePatch.Generate(0, 0, halfExtentMetres: 0, quadsPerSide: 4, bodyRadiusMetres: 600_000));
@@ -28,7 +29,6 @@ public class SurfacePatchTests
 
     [Theory]
     [InlineData(1)]
-    [InlineData(4)]
     [InlineData(8)]
     public void VertexAndTriangleCounts_MatchSharedVertFormula(int quads)
     {

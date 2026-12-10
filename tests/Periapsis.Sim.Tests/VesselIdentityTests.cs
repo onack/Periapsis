@@ -74,12 +74,8 @@ public class VesselIdentityTests
         Assert.Equal(ids.Count, ids.Distinct(StringComparer.Ordinal).Count());
         Assert.True(world.Vessels.Count >= 3);
         Assert.Equal(world.Vessels[1].Vessel.Name, world.Vessels[2].Vessel.Name);
-    }
 
-    [Fact]
-    public void A_vessels_id_is_written_to_the_save_and_read_back()
-    {
-        var world = ContractsSession421Tests.CareerSession().Item1.World;
+        // A vessel's id is written to the save and read back.
         var pid = world.Vessels[0].Pid;
         Assert.False(string.IsNullOrEmpty(pid));
         var text = world.ToFlightSaveText();

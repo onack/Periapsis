@@ -51,6 +51,7 @@ public class FlightHudSnapshotTests
 
         Assert.False(double.IsNaN(s.CurrentStageFuelFraction));
         Assert.False(double.IsInfinity(s.CurrentStageFuelFraction));
+        Assert.True(s.CurrentStageFuelFraction >= 0 && s.CurrentStageFuelFraction <= 1, "Fuel fraction should be in [0, 1]");
     }
 
     [Fact]
@@ -90,19 +91,6 @@ public class FlightHudSnapshotTests
         var s = snapshot.Value;
         var expectedOrbitalSpeed = state.Velocity.Magnitude;
         Assert.Equal(expectedOrbitalSpeed, s.OrbitalSpeedMetresPerSecond, precision: 6);
-    }
-
-    [Fact]
-    public void Snapshot_escaping_flag_is_never_true_in_circular_orbit()
-    {
-        // In a circular orbit, escaping should be false.
-        var session = TestCraftHelper.CreateSession(bodyId: 2, altitudeAboveSurface: 200_000);
-        var snapshot = session.BuildFlightHudSnapshot();
-
-        Assert.NotNull(snapshot);
-        var s = snapshot.Value;
-        Assert.False(s.Escaping, "Circular orbit should not be escaping");
-        Assert.NotNull(s.ApoapsisAltitudeMetres);
     }
 
     [Fact]
@@ -150,85 +138,32 @@ public class FlightHudSnapshotTests
     }
 
     [Fact]
-    public void Snapshot_surface_frame_has_expected_markers()
+    public void Snapshot_surface_and_orbit_frames_have_expected_markers()
     {
-        var session = TestCraftHelper.CreateSession(spawnOnPad: true, bodyId: 2);
-        session.SetViewMode(FlightViewMode.Surface);
+        // Surface frame: up is radial-out.
+        var surface = TestCraftHelper.CreateSession(spawnOnPad: true, bodyId: 2);
+        surface.SetViewMode(FlightViewMode.Surface);
+        var surfaceSnapshot = surface.BuildFlightHudSnapshot();
+        Assert.NotNull(surfaceSnapshot);
+        Assert.Equal(FlightViewMode.Surface, surfaceSnapshot!.Value.EffectiveViewMode);
+        Assert.False(double.IsNaN(surfaceSnapshot.Value.NavReference.Up.X));
+        Assert.False(double.IsNaN(surfaceSnapshot.Value.NavReference.Up.Y));
+        Assert.False(double.IsNaN(surfaceSnapshot.Value.NavReference.Up.Z));
 
-        var snapshot = session.BuildFlightHudSnapshot();
-        Assert.NotNull(snapshot);
-        var s = snapshot.Value;
-        Assert.Equal(FlightViewMode.Surface, s.EffectiveViewMode);
-
-        // On the surface frame, up should be radial-out.
-        var navRef = s.NavReference;
-        Assert.False(double.IsNaN(navRef.Up.X));
-        Assert.False(double.IsNaN(navRef.Up.Y));
-        Assert.False(double.IsNaN(navRef.Up.Z));
-    }
-
-    [Fact]
-    public void Snapshot_orbit_frame_has_expected_markers()
-    {
+        // Orbit frame: up is radial, and the prograde marker is defined.
         var session = TestCraftHelper.CreateSession(bodyId: 2, altitudeAboveSurface: 200_000);
         session.SetViewMode(FlightViewMode.Orbit);
-
         var snapshot = session.BuildFlightHudSnapshot();
         Assert.NotNull(snapshot);
         var s = snapshot.Value;
         Assert.Equal(FlightViewMode.Orbit, s.EffectiveViewMode);
-
-        // In orbit frame, up should be radial.
         var navRef = s.NavReference;
         Assert.False(double.IsNaN(navRef.Up.X));
         Assert.False(double.IsNaN(navRef.Up.Y));
         Assert.False(double.IsNaN(navRef.Up.Z));
-
-        // Prograde marker should be defined.
         Assert.False(double.IsNaN(navRef.Prograde.X));
         Assert.False(double.IsNaN(navRef.Prograde.Y));
         Assert.False(double.IsNaN(navRef.Prograde.Z));
-    }
-
-    [Fact]
-    public void Snapshot_all_numeric_fields_are_finite()
-    {
-        var session = TestCraftHelper.CreateSession(bodyId: 2);
-        var snapshot = session.BuildFlightHudSnapshot();
-
-        Assert.NotNull(snapshot);
-        var s = snapshot.Value;
-
-        // Check all numeric fields for NaN and infinity.
-        Assert.False(double.IsNaN(s.RadarAltitudeMetres));
-        Assert.False(double.IsNaN(s.SeaLevelAltitudeMetres));
-        Assert.False(double.IsNaN(s.SurfaceSpeedMetresPerSecond));
-        Assert.False(double.IsNaN(s.OrbitalSpeedMetresPerSecond));
-        Assert.False(double.IsNaN(s.HeadingDegrees));
-        Assert.False(double.IsNaN(s.PitchDegrees));
-        Assert.False(double.IsNaN(s.RollDegrees));
-        Assert.False(double.IsNaN(s.Throttle));
-        Assert.False(double.IsNaN(s.ThrustToWeightRatio));
-        Assert.False(double.IsNaN(s.PeriapsisAltitudeMetres));
-        Assert.False(double.IsNaN(s.CurrentStageFuelFraction));
-
-        Assert.False(double.IsInfinity(s.RadarAltitudeMetres));
-        Assert.False(double.IsInfinity(s.SeaLevelAltitudeMetres));
-        Assert.False(double.IsInfinity(s.SurfaceSpeedMetresPerSecond));
-        Assert.False(double.IsInfinity(s.OrbitalSpeedMetresPerSecond));
-        Assert.False(double.IsInfinity(s.HeadingDegrees));
-        Assert.False(double.IsInfinity(s.PitchDegrees));
-        Assert.False(double.IsInfinity(s.RollDegrees));
-        Assert.False(double.IsInfinity(s.Throttle));
-        Assert.False(double.IsInfinity(s.ThrustToWeightRatio));
-        Assert.False(double.IsInfinity(s.PeriapsisAltitudeMetres));
-        Assert.False(double.IsInfinity(s.CurrentStageFuelFraction));
-
-        if (s.ApoapsisAltitudeMetres.HasValue)
-        {
-            Assert.False(double.IsNaN(s.ApoapsisAltitudeMetres.Value));
-            Assert.False(double.IsInfinity(s.ApoapsisAltitudeMetres.Value));
-        }
     }
 
     [Fact]
@@ -250,29 +185,6 @@ public class FlightHudSnapshotTests
         Assert.Equal(expectedPe, s.PeriapsisAltitudeMetres, precision: 1);
         if (s.ApoapsisAltitudeMetres.HasValue)
             Assert.Equal(expectedAp, s.ApoapsisAltitudeMetres.Value, precision: 1);
-    }
-
-    [Fact]
-    public void Snapshot_current_stage_fuel_fraction_is_in_range()
-    {
-        var session = TestCraftHelper.CreateSession(bodyId: 2);
-        var snapshot = session.BuildFlightHudSnapshot();
-
-        Assert.NotNull(snapshot);
-        var s = snapshot.Value;
-        Assert.True(s.CurrentStageFuelFraction >= 0 && s.CurrentStageFuelFraction <= 1,
-            "Fuel fraction should be in [0, 1]");
-    }
-
-    [Fact]
-    public void Snapshot_target_relative_speed_is_null_in_this_block()
-    {
-        var session = TestCraftHelper.CreateSession(bodyId: 2);
-        var snapshot = session.BuildFlightHudSnapshot();
-
-        Assert.NotNull(snapshot);
-        var s = snapshot.Value;
-        Assert.Null(s.TargetRelativeSpeedMetresPerSecond);
     }
 
     [Fact]

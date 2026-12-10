@@ -68,17 +68,25 @@ public class PoseBlendTests
     }
 
     [Fact]
-    public void Alpha_one_or_no_alpha_is_the_current_state_exactly()
+    public void Alpha_one_no_alpha_and_a_teleport_are_the_current_state_exactly()
     {
         var session = Flying();
         session.StepFrame(0.03, 1.0);
         var current = session.CaptureFrame();
         Assert.Equal(Home(current), Home(session.CaptureFrame(blendAlpha: 1.0)));
         Assert.Equal(current.UniversalTime, session.CaptureFrame(blendAlpha: 1.0).UniversalTime, 1e-12);
+
+        // A teleport of the primary is drawn at its new place, not swept across.
+        var phys = session.PrimaryPhysics!.Value;
+        session.SetPrimaryPhysics(phys with { Position = phys.Position + new Vec3(0, 0, 50_000.0) });
+        var teleported = session.CaptureFrame();
+        var asked = session.CaptureFrame(blendAlpha: 0.5);
+        Assert.Equal(teleported.UniversalTime, asked.UniversalTime, 1e-12);
+        Assert.Equal(Home(teleported), Home(asked));
     }
 
     [Fact]
-    public void A_step_outside_the_clock_clears_the_earlier_pose()
+    public void A_step_outside_the_clock_or_a_reset_clears_the_earlier_pose_and_rails_warp_draws_the_current_state()
     {
         var session = Flying();
         session.StepFrame(0.03, 1.0);
@@ -87,30 +95,12 @@ public class PoseBlendTests
         var asked = session.CaptureFrame(blendAlpha: 0.0);
         Assert.Equal(current.UniversalTime, asked.UniversalTime, 1e-12);
         Assert.Equal(Home(current), Home(asked));
-    }
 
-    [Fact]
-    public void A_reset_clears_the_earlier_pose_and_rails_warp_draws_the_current_state()
-    {
-        var session = Flying();
         session.StepFrame(0.03, 1.0);
         session.ResetPhysicsClock();
         Assert.Equal(session.CaptureFrame().UniversalTime, session.CaptureFrame(blendAlpha: 0.0).UniversalTime, 1e-12);
         session.StepFrame(0.02, 100.0);
         Assert.Null(session.RenderBlendAlpha);
-    }
-
-    [Fact]
-    public void A_teleport_of_the_primary_is_drawn_at_its_new_place_not_swept_across()
-    {
-        var session = Flying();
-        session.StepFrame(0.03, 1.0);
-        var phys = session.PrimaryPhysics!.Value;
-        session.SetPrimaryPhysics(phys with { Position = phys.Position + new Vec3(0, 0, 50_000.0) });
-        var current = session.CaptureFrame();
-        var asked = session.CaptureFrame(blendAlpha: 0.5);
-        Assert.Equal(current.UniversalTime, asked.UniversalTime, 1e-12);
-        Assert.Equal(Home(current), Home(asked));
     }
 
     [Fact]

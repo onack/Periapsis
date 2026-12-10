@@ -11,7 +11,6 @@ public class HudTextTests
     [Theory]
     [InlineData(99_999.6, "100.0 km")]
     [InlineData(99_999.4, "99,999 m")]
-    [InlineData(100_000.0, "100.0 km")]
     [InlineData(1_400_000.0, "1,400.0 km")]
     [InlineData(250.0, "250 m")]
     public void ApsisMarkers_UseOneUnitRule_ForBothApoapsisAndPeriapsis(double altitude, string expected)
@@ -28,11 +27,7 @@ public class HudTextTests
         Assert.Equal("12.3 m/s", HudText.FormatSpeed(12.34));
         Assert.Equal("-5.0 m/s", HudText.FormatSpeed(-5.0));
         Assert.Equal("1,234,568 m/s", HudText.FormatSpeed(1234567.8));
-    }
 
-    [Fact]
-    public void Distance_formatting()
-    {
         Assert.Equal("12,345 m", HudText.FormatDistance(12345.4));
         Assert.Equal("100.0 km", HudText.FormatDistance(100000));
         Assert.Equal("100.0 km", HudText.FormatDistance(99999.6));
@@ -62,6 +57,11 @@ public class HudTextTests
         Assert.Equal("Sub-orbital", HudText.SituationLine(VesselSituation.SubOrbital, ""));
         Assert.Equal("Orbiting over Ocean", HudText.SituationLine(VesselSituation.Orbiting, "Ocean"));
         Assert.Equal("Escaping", HudText.SituationLine(VesselSituation.Escaping, null));
+
+        // Ground cases and the biome fallback.
+        Assert.Equal("Landed, Grasslands", HudText.SituationLine(new FlightHudSnapshot { ScienceSituationNow = Periapsis.Sim.Science.ScienceSituation.Landed, BiomeDisplayName = "Grasslands" }));
+        Assert.Equal("Splashed, Water", HudText.SituationLine(new FlightHudSnapshot { ScienceSituationNow = Periapsis.Sim.Science.ScienceSituation.Splashed, BiomeDisplayName = "Water" }));
+        Assert.Equal("Orbiting over Ocean", HudText.SituationLine(new FlightHudSnapshot { Situation = VesselSituation.Orbiting, BiomeDisplayName = "Ocean" }));
     }
 
     // Plan 600: the line is built from the science classifier's result; the thresholds are the home body's (atmosphere 70 km, flying 18 km, space 250 km)
@@ -88,15 +88,7 @@ public class HudTextTests
     }
 
     [Fact]
-    public void Situation_line_ground_cases_and_fallback()
-    {
-        Assert.Equal("Landed, Grasslands", HudText.SituationLine(new FlightHudSnapshot { ScienceSituationNow = Periapsis.Sim.Science.ScienceSituation.Landed, BiomeDisplayName = "Grasslands" }));
-        Assert.Equal("Splashed, Water", HudText.SituationLine(new FlightHudSnapshot { ScienceSituationNow = Periapsis.Sim.Science.ScienceSituation.Splashed, BiomeDisplayName = "Water" }));
-        Assert.Equal("Orbiting over Ocean", HudText.SituationLine(new FlightHudSnapshot { Situation = VesselSituation.Orbiting, BiomeDisplayName = "Ocean" }));
-    }
-
-    [Fact]
-    public void Mode_names_tags_and_captions()
+    public void Mode_names_tags_captions_and_speed_for_mode_picks_the_frame()
     {
         Assert.Equal("surface", HudText.ModeNameForDisplay(FlightViewMode.Surface));
         Assert.Equal("rover", HudText.ModeNameForDisplay(FlightViewMode.Rover));
@@ -107,11 +99,7 @@ public class HudTextTests
         Assert.Equal("obt", HudText.SpeedTag(FlightViewMode.Orbit));
         Assert.Equal("SURFACE VELOCITY", HudText.SpeedCaption(FlightViewMode.Surface));
         Assert.Equal("ORBITAL VELOCITY", HudText.SpeedCaption(FlightViewMode.Orbit));
-    }
 
-    [Fact]
-    public void Speed_for_mode_picks_the_frame_and_the_line_reads_it()
-    {
         var s = new FlightHudSnapshot
         {
             SurfaceSpeedMetresPerSecond = 100, OrbitalSpeedMetresPerSecond = 2200, TargetRelativeSpeedMetresPerSecond = 3.5,

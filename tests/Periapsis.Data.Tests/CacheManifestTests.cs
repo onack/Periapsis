@@ -84,23 +84,12 @@ public class CacheManifestTests
     }
 
     [Fact]
-    public void GetEntry_NonexistentKey_ReturnsNull()
+    public void GetEntry_ReturnsNull_for_an_unknown_key_or_a_removed_one()
     {
         // Arrange
         var manifest = new CacheManifest();
+        Assert.Null(manifest.GetEntry("nonexistent"));
 
-        // Act
-        var result = manifest.GetEntry("nonexistent");
-
-        // Assert
-        Assert.Null(result);
-    }
-
-    [Fact]
-    public void GetEntry_AfterRemove_ReturnsNull()
-    {
-        // Arrange
-        var manifest = new CacheManifest();
         var entry = new CacheEntry { Key = "key1", SourcePath = "path1" };
         manifest.AddOrUpdate(entry);
 
@@ -117,45 +106,21 @@ public class CacheManifestTests
     #region Dirty flag tests
 
     [Fact]
-    public void IsDirty_AfterConstruction_IsFalse()
+    public void IsDirty_is_clean_when_new_then_dirty_after_an_add_then_clean_after_MarkClean()
     {
         // Arrange
         var manifest = new CacheManifest();
 
-        // Act
-        var isDirty = manifest.IsDirty;
+        // Assert: a fresh manifest is clean
+        Assert.False(manifest.IsDirty);
 
-        // Assert
-        Assert.False(isDirty);
-    }
-
-    [Fact]
-    public void IsDirty_AfterAddOrUpdate_IsTrue()
-    {
-        // Arrange
-        var manifest = new CacheManifest();
-
-        // Act
+        // Act and assert: an add makes it dirty
         manifest.AddOrUpdate(new CacheEntry { Key = "key1", SourcePath = "path1" });
-        var isDirty = manifest.IsDirty;
+        Assert.True(manifest.IsDirty);
 
-        // Assert
-        Assert.True(isDirty);
-    }
-
-    [Fact]
-    public void IsDirty_AfterMarkClean_IsFalse()
-    {
-        // Arrange
-        var manifest = new CacheManifest();
-        manifest.AddOrUpdate(new CacheEntry { Key = "key1", SourcePath = "path1" });
-
-        // Act
+        // MarkClean makes it clean again
         manifest.MarkClean();
-        var isDirty = manifest.IsDirty;
-
-        // Assert
-        Assert.False(isDirty);
+        Assert.False(manifest.IsDirty);
     }
 
     #endregion

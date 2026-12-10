@@ -46,18 +46,15 @@ public class DebugFacilityLevels736Tests
         Assert.Single(raised);
         // Still no limits or upgrades in this mode.
         Assert.False(levels.Leveled);
-    }
 
-    [Fact]
-    public void Level_is_clamped_followers_read_the_pad_and_non_buildings_are_ignored()
-    {
-        var levels = new FacilityLevels("Sandbox", null, 3, FacilityPrices.None);
-        levels.UseDebugOverrides(null, () => { });
-        levels.DebugSetLevel(FacilityBuildings.LaunchPad, 0);
-        Assert.Equal(1, levels.LevelOf(FacilityBuildings.LaunchPad));
-        Assert.Equal(1, levels.LevelOf(FacilityBuildings.FlagPole)); // drawn at the pad's level
-        levels.DebugSetLevel("grounds_3sided", 2);
-        Assert.False(levels.DebugOverrides!.ContainsKey("grounds_3sided"));
+        // Level is clamped, followers read the pad, and non-buildings are ignored.
+        var clamped = new FacilityLevels("Sandbox", null, 3, FacilityPrices.None);
+        clamped.UseDebugOverrides(null, () => { });
+        clamped.DebugSetLevel(FacilityBuildings.LaunchPad, 0);
+        Assert.Equal(1, clamped.LevelOf(FacilityBuildings.LaunchPad));
+        Assert.Equal(1, clamped.LevelOf(FacilityBuildings.FlagPole)); // drawn at the pad's level
+        clamped.DebugSetLevel("grounds_3sided", 2);
+        Assert.False(clamped.DebugOverrides!.ContainsKey("grounds_3sided"));
     }
 
     [Fact]

@@ -187,7 +187,7 @@ public class Science405LabTests
     }
 
     [Fact]
-    public void Lab_rate_examples_decay_and_home_pad_data()
+    public void The_lab_rules_match_the_wiki_examples()
     {
         // [P] wiki: 750 data, one level-1 scientist: 750 x 0.135 % x 5 = 5.063 science a day; level 0 counts; two scientists sum.
         Assert.Equal(5.0625, 750 * ScienceLabRules.DailyFraction(1) * ScienceLabRules.SciencePerData, 4);
@@ -201,23 +201,11 @@ public class Science405LabTests
         Assert.Equal(750 * (1.0 - System.Math.Exp(-ScienceLabRules.DailyFraction(1))), day1, 9);
         // 6 science landed on the home pad: 6 x 1.1 x 1.25 x 0.1 = 0.825, rounded up to 1.
         Assert.Equal(1.0, ScienceLabRules.DataFor(6, true, true, true));
-    }
-
-    [Fact]
-    public void Each_scientist_level_adds_a_quarter_of_level_zeros_speed_as_the_lab_modules_scientistBonus_says()
-    {
-        // Plan 1458: the install's lab says "scientistBonus = 0.25" per star. The MPL page's table is that (speed 1 + 0.25 x level times the level-0 rate, so 1 to 2.25),
-        // and level 0 works (it counts, 0.108 %). The Scientist page's "5x ... 21x speed" (levels 1 to 5, a 2019 stub) is not the install's number and is not used.
+        // Plan 1458: the install's lab says "scientistBonus = 0.25" per star: speed 1 + 0.25 x level times the level-0 rate (level 0 works).
         for (var level = 0; level <= 5; level++)
             Assert.Equal(1.0 + 0.25 * level, ScienceLabRules.DailyFraction(level) / ScienceLabRules.DailyFraction(0), 9);
-        // Two scientists work at once and their shares add; a third has no seat (the lab holds two) and is not a rule of this function's.
         Assert.Equal(ScienceLabRules.DailyFraction(2) + ScienceLabRules.DailyFraction(5),
             -System.Math.Log(1.0 - ScienceLabRules.DataUsed(1000, new[] { 2, 5 }, ScienceLabRules.DaySeconds) / 1000.0), 9);
-    }
-
-    [Fact]
-    public void The_lab_rules_match_the_wiki_examples()
-    {
         // [P] https://wiki.kerbalspaceprogram.com/wiki/Mobile_Processing_Lab_MPL-LG-2: 100 science at the Moon's surface gives 138 data, in its orbit 125.
         Assert.Equal(138.0, ScienceLabRules.DataFor(100, labLandedOrSplashed: true, inContextSoi: true, landedAtHome: false));
         Assert.Equal(125.0, ScienceLabRules.DataFor(100, labLandedOrSplashed: false, inContextSoi: true, landedAtHome: false));
@@ -288,33 +276,9 @@ public class Science405LabTests
         Assert.Equal(1.0, done.Stored[0].LabBoost, 6);
         Assert.Equal(0.025, done.Lab!.StoredScience, 6);
         Assert.False(done.Lab.Running);
-    }
-
-    [Fact]
-    public void A_result_not_filed_for_research_is_not_researched()
-    {
-        var s = Session();
-        var lab = PartId(s, "demo_lab");
-        Crew(s, lab);
+        // A result not filed for research is not researched.
         Put(s, lab, PartScienceState.Empty.WithStored(new[] { Datum("probe@BodyInSpaceLow", 10) }));
         Assert.Equal("no data to research", s.ToggleLab(P, lab));
-    }
-
-    [Fact]
-    public void A_crewed_lab_cleans_the_experiments_aboard_and_an_empty_one_refuses()
-    {
-        var s = Session();
-        var lab = PartId(s, "demo_lab");
-        var exp = PartId(s, "demo_exp");
-        Put(s, exp, PartScienceState.Empty.WithModule(new ExperimentModuleState(0, true, false, Datum("probe@BodyInSpaceLow", 10))));
-        s.World.SetCrew(P, null);
-        Assert.Equal("needs 1 crew in the lab", s.CleanExperiments(P, lab));
-        Crew(s, lab);
-        Assert.Null(s.CleanExperiments(P, lab));
-        var after = s.ScienceStateOf(P, exp).Module(0);
-        Assert.False(after.Deployed);
-        Assert.Null(after.Data);
-        Assert.Equal("no experiment to clean", s.CleanExperiments(P, lab));
     }
 
     [Fact]
@@ -340,20 +304,29 @@ public class Science405LabTests
         Assert.Null(s.ConfirmCleanExperiments());
         Assert.Null(s.ScienceStateOf(P, exp).Module(0).Data);
         Assert.Null(s.PendingCleanConfirm);
-    }
-
-    [Fact]
-    public void Clean_experiments_cleans_at_once_when_no_experiment_holds_data()
-    {
-        var s = Session();
-        var lab = PartId(s, "demo_lab");
-        var exp = PartId(s, "demo_exp");
-        Crew(s, lab);
-        Put(s, exp, PartScienceState.Empty.WithModule(new ExperimentModuleState(0, true, false, null))); // deployed, no data
-        Assert.Empty(s.CleanExperimentsHoldingData(P));
-        Assert.Null(s.ExecuteAction(P, lab, DemoFreePlaySession.ActionScienceLabClean));
-        Assert.Null(s.PendingCleanConfirm);
-        Assert.False(s.ScienceStateOf(P, exp).Module(0).Deployed);
+        // A crewed lab cleans the experiments aboard; an empty one refuses; with no experiment holding data it cleans at once.
+        var crewed = Session();
+        var crewedLab = PartId(crewed, "demo_lab");
+        var crewedExp = PartId(crewed, "demo_exp");
+        Put(crewed, crewedExp, PartScienceState.Empty.WithModule(new ExperimentModuleState(0, true, false, Datum("probe@BodyInSpaceLow", 10))));
+        crewed.World.SetCrew(P, null);
+        Assert.Equal("needs 1 crew in the lab", crewed.CleanExperiments(P, crewedLab));
+        Crew(crewed, crewedLab);
+        Assert.Null(crewed.CleanExperiments(P, crewedLab));
+        var after = crewed.ScienceStateOf(P, crewedExp).Module(0);
+        Assert.False(after.Deployed);
+        Assert.Null(after.Data);
+        Assert.Equal("no experiment to clean", crewed.CleanExperiments(P, crewedLab));
+        // With no experiment holding data, clean experiments cleans at once.
+        var quiet = Session();
+        var quietLab = PartId(quiet, "demo_lab");
+        var quietExp = PartId(quiet, "demo_exp");
+        Crew(quiet, quietLab);
+        Put(quiet, quietExp, PartScienceState.Empty.WithModule(new ExperimentModuleState(0, true, false, null))); // deployed, no data
+        Assert.Empty(quiet.CleanExperimentsHoldingData(P));
+        Assert.Null(quiet.ExecuteAction(P, quietLab, DemoFreePlaySession.ActionScienceLabClean));
+        Assert.Null(quiet.PendingCleanConfirm);
+        Assert.False(quiet.ScienceStateOf(P, quietExp).Module(0).Deployed);
     }
 
     [Fact]
@@ -459,19 +432,16 @@ public class Science405LabTests
         Assert.Contains(s.Messages.NewestFirst(), m => m.Title == "Lab: collect all" && m.Body.Contains("1 result taken"));
         // Nothing left aboard to take.
         Assert.Equal("no science elsewhere on the craft", s.LabCollectAllRefusal(P, lab));
+        // A lab refuses a result it already processed.
+        var again = Session();
+        var labAgain = PartId(again, "demo_lab");
+        var expAgain = PartId(again, "demo_exp");
+        Crew(again, labAgain);
+        var d = Datum("probe@BodyInSpaceLow", 10);
+        PutTwo(again, labAgain, Filed(d), expAgain, PartScienceState.Empty.WithModule(new ExperimentModuleState(0, true, false, d)));
+        Assert.Equal("this lab already has that result", again.LabCollectAllRefusal(P, labAgain));
+        Assert.Equal("this lab already has that result", again.LabCollectAll(P, labAgain));
+        Assert.NotNull(again.ScienceStateOf(P, expAgain).Module(0).Data);
     }
 
-    [Fact]
-    public void Lab_collect_all_refuses_a_result_the_lab_already_processed()
-    {
-        var s = Session();
-        var lab = PartId(s, "demo_lab");
-        var exp = PartId(s, "demo_exp");
-        Crew(s, lab);
-        var d = Datum("probe@BodyInSpaceLow", 10);
-        PutTwo(s, lab, Filed(d), exp, PartScienceState.Empty.WithModule(new ExperimentModuleState(0, true, false, d)));
-        Assert.Equal("this lab already has that result", s.LabCollectAllRefusal(P, lab));
-        Assert.Equal("this lab already has that result", s.LabCollectAll(P, lab));
-        Assert.NotNull(s.ScienceStateOf(P, exp).Module(0).Data);
-    }
 }

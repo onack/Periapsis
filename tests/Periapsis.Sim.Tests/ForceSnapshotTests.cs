@@ -44,16 +44,17 @@ public class ForceSnapshotTests
     // --- Test: Drag and lift components sum to net force ---
 
     [Fact]
-    public void AeroSample_drag_and_lift_forces_sum_to_net_force()
+    public void AeroSample_drag_and_lift_components_sum_to_net_force_and_torque()
     {
-        // Arrange: A vessel with both drag and lifting surfaces.
+        // Arrange: A vessel with both drag and lifting surfaces. The part sits off the centre so the
+        // torque components are non-zero.
         var physics = Physics();
         var dragCubes = new PartDragCubes("test/part", new[] { XOnlyCube(1.0) });
         var byPartName = new Dictionary<string, PartDragCubes> { { "testpart", dragCubes } };
 
         var liftingSurfaces = new Dictionary<string, LiftingSurfaceEntry> { { "testpart", LiftingSurfaceFixture() } };
 
-        var part = new CraftAssemblyPart("part0", "testpart", new Pose(Vec3.Zero, Quat.Identity), 1000.0);
+        var part = new CraftAssemblyPart("part0", "testpart", new Pose(new Vec3(1, 2, 3), Quat.Identity), 1000.0);
         var parts = new[] { part };
 
         var velocity = new Vec3(100, 0, 0); // +X airflow in vessel frame
@@ -66,47 +67,22 @@ public class ForceSnapshotTests
             orientation, velocity, mach, density, parts, byPartName, physics,
             liftingSurfacesByPartName: liftingSurfaces);
 
-        // Assert: Components sum exactly to the net
-        var reconstructed = result.DragForce + result.LiftForce;
-        Assert.Equal(result.NetForce.X, reconstructed.X, precision: 10);
-        Assert.Equal(result.NetForce.Y, reconstructed.Y, precision: 10);
-        Assert.Equal(result.NetForce.Z, reconstructed.Z, precision: 10);
+        // Assert: Components sum exactly to the net, for force and for torque
+        var reconstructedForce = result.DragForce + result.LiftForce;
+        Assert.Equal(result.NetForce.X, reconstructedForce.X, precision: 10);
+        Assert.Equal(result.NetForce.Y, reconstructedForce.Y, precision: 10);
+        Assert.Equal(result.NetForce.Z, reconstructedForce.Z, precision: 10);
+
+        var reconstructedTorque = result.DragTorque + result.LiftTorque;
+        Assert.Equal(result.NetTorque.X, reconstructedTorque.X, precision: 10);
+        Assert.Equal(result.NetTorque.Y, reconstructedTorque.Y, precision: 10);
+        Assert.Equal(result.NetTorque.Z, reconstructedTorque.Z, precision: 10);
     }
 
     [Fact]
-    public void AeroSample_drag_and_lift_torques_sum_to_net_torque()
+    public void AeroSample_drag_is_zero_in_vacuum_and_nonzero_in_atmosphere_with_lift_zero_without_surfaces()
     {
-        // Arrange: A vessel with both drag and lifting surfaces.
-        var physics = Physics();
-        var dragCubes = new PartDragCubes("test/part", new[] { XOnlyCube(1.0) });
-        var byPartName = new Dictionary<string, PartDragCubes> { { "testpart", dragCubes } };
-
-        var liftingSurfaces = new Dictionary<string, LiftingSurfaceEntry> { { "testpart", LiftingSurfaceFixture() } };
-
-        var part = new CraftAssemblyPart("part0", "testpart", new Pose(new Vec3(1, 2, 3), Quat.Identity), 1000.0);
-        var parts = new[] { part };
-
-        var velocity = new Vec3(100, 0, 0);
-        var orientation = Quat.Identity;
-        var mach = 0.5;
-        var density = 0.5;
-
-        // Act: Sample aero
-        var result = VesselAeroSampler.Sample(
-            orientation, velocity, mach, density, parts, byPartName, physics,
-            liftingSurfacesByPartName: liftingSurfaces);
-
-        // Assert: Torque components sum to net
-        var reconstructed = result.DragTorque + result.LiftTorque;
-        Assert.Equal(result.NetTorque.X, reconstructed.X, precision: 10);
-        Assert.Equal(result.NetTorque.Y, reconstructed.Y, precision: 10);
-        Assert.Equal(result.NetTorque.Z, reconstructed.Z, precision: 10);
-    }
-
-    [Fact]
-    public void AeroSample_vacuum_produces_zero_drag_and_lift()
-    {
-        // Arrange: Vacuum conditions.
+        // Arrange: same craft twice, once in vacuum with lifting surfaces, once in air without them.
         var physics = Physics();
         var dragCubes = new PartDragCubes("test/part", new[] { XOnlyCube(1.0) });
         var byPartName = new Dictionary<string, PartDragCubes> { { "testpart", dragCubes } };
@@ -118,46 +94,27 @@ public class ForceSnapshotTests
 
         var velocity = new Vec3(100, 0, 0);
         var orientation = Quat.Identity;
-        var mach = 0.0;
-        var density = 0.0; // Vacuum
 
-        // Act
-        var result = VesselAeroSampler.Sample(
-            orientation, velocity, mach, density, parts, byPartName, physics,
+        // Act: vacuum, with lifting surfaces present
+        var vacuum = VesselAeroSampler.Sample(
+            orientation, velocity, mach: 0.0, density: 0.0, parts, byPartName, physics,
             liftingSurfacesByPartName: liftingSurfaces);
 
-        // Assert: All forces and torques are zero
-        Assert.Equal(Vec3.Zero, result.DragForce);
-        Assert.Equal(Vec3.Zero, result.LiftForce);
-        Assert.Equal(Vec3.Zero, result.DragTorque);
-        Assert.Equal(Vec3.Zero, result.LiftTorque);
-        Assert.Equal(Vec3.Zero, result.NetForce);
-        Assert.Equal(Vec3.Zero, result.NetTorque);
-    }
+        // Act: atmosphere, no lifting surfaces
+        var air = VesselAeroSampler.Sample(
+            orientation, velocity, mach: 0.5, density: 0.5, parts, byPartName, physics);
 
-    [Fact]
-    public void AeroSample_drag_is_nonzero_when_atmosphere_and_airspeed_present()
-    {
-        // Arrange: Atmosphere with airspeed but no lifting surfaces.
-        var physics = Physics();
-        var dragCubes = new PartDragCubes("test/part", new[] { XOnlyCube(1.0) });
-        var byPartName = new Dictionary<string, PartDragCubes> { { "testpart", dragCubes } };
+        // Assert: vacuum produces zero drag, lift, torque and net
+        Assert.Equal(Vec3.Zero, vacuum.DragForce);
+        Assert.Equal(Vec3.Zero, vacuum.LiftForce);
+        Assert.Equal(Vec3.Zero, vacuum.DragTorque);
+        Assert.Equal(Vec3.Zero, vacuum.LiftTorque);
+        Assert.Equal(Vec3.Zero, vacuum.NetForce);
+        Assert.Equal(Vec3.Zero, vacuum.NetTorque);
 
-        var part = new CraftAssemblyPart("part0", "testpart", new Pose(Vec3.Zero, Quat.Identity), 1000.0);
-        var parts = new[] { part };
-
-        var velocity = new Vec3(100, 0, 0);
-        var orientation = Quat.Identity;
-        var mach = 0.5;
-        var density = 0.5;
-
-        // Act
-        var result = VesselAeroSampler.Sample(
-            orientation, velocity, mach, density, parts, byPartName, physics);
-
-        // Assert: Drag is non-zero, lift is zero
-        Assert.NotEqual(Vec3.Zero, result.DragForce);
-        Assert.Equal(Vec3.Zero, result.LiftForce);
+        // Assert: drag is non-zero in air, lift is zero without surfaces
+        Assert.NotEqual(Vec3.Zero, air.DragForce);
+        Assert.Equal(Vec3.Zero, air.LiftForce);
     }
 
     [Fact]

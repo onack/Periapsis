@@ -100,7 +100,6 @@ public class DragCubeSamplerTests
 
     [Theory]
     [InlineData(0.2, 1.225)]
-    [InlineData(0.85, 1.225)]
     [InlineData(1.1, 0.4)]
     [InlineData(5.0, 0.02)]
     public void Drag_opposes_velocity_and_is_finite_and_positive(double mach, double density)

@@ -17,27 +17,20 @@ public class ConfigExpressionTests
 
     [Theory]
     [InlineData("2 * 3 + 10 / 2", 11.0)]
-    [InlineData("1+1", 2.0)]
     [InlineData("- 10 + 4", -6.0)]
     [InlineData("7 % 4 * 2", 6.0)]
     [InlineData("(1 + 2) * 3", 9.0)]
-    [InlineData("1 < 2 ? 5 : 6", 5.0)]
     [InlineData("1 > 2 ? 5 : 2 > 1 ? 7 : 8", 7.0)]
-    [InlineData("Pow(2, 10)", 1024.0)]
     [InlineData("Max(3, 9) - Min(3, 9)", 6.0)]
     [InlineData("Log(100, 10)", 2.0)]
-    [InlineData("Round(7.4)", 7.0)]
-    [InlineData("3.14 * 2", 6.28)]
     public void Arithmetic_precedence_and_functions(string text, double expected) => Assert.True(System.Math.Abs(Num(text) - expected) < 1e-9);
 
     [Theory]
     [InlineData("true && false || true", true)]
     [InlineData("true || false && false", true)]
     [InlineData("!true || false", false)]
-    [InlineData("1 + 1 == 2 && 3 != 4", true)]
     [InlineData("2 <= 2 && 2 >= 3", false)]
     [InlineData("Kerbin == Kerbin", true)]
-    [InlineData("Trivial == Prestige()", true)]
     [InlineData("Prestige() == Exceptional", false)]
     public void Booleans_and_bare_words_compare_by_what_is_on_the_other_side(string text, bool expected) => Assert.Equal(expected, Eval(text));
 

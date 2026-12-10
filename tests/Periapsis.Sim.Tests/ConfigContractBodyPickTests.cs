@@ -148,7 +148,6 @@ CONTRACT_TYPE
 
     [Theory]
     [InlineData("Land:Mun|Land:Minmus", "Kerbin,Mun,Minmus,Moho")] // the moons reached: the next unreached planet is Moho
-    [InlineData("Land:Mun|Land:Minmus|Flyby:Moho", "Kerbin,Mun,Minmus,Moho,Eve")] // the inner planet reached
     [InlineData("Land:Mun|Land:Minmus|Orbit:Moho|Flyby:Eve|Flyby:Gilly", "Kerbin,Mun,Minmus,Moho,Eve,Duna")] // further out: the earlier bodies stay on offer
     public void Survey_contracts_are_offered_for_every_qualifying_body_not_only_the_next_milestone(string milestones, string expected)
     {

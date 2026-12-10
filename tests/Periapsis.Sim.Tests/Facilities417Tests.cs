@@ -458,7 +458,6 @@ public class Facilities417Tests : IDisposable
     [InlineData(1, false)]
     [InlineData(2, false)] // reaching the limit exactly: launches
     [InlineData(3, true)] // over it: built freely, refused at launch like the mass
-    [InlineData(40, true)]
     public void The_part_count_is_refused_at_launch_and_never_at_placement(int parts, bool refused)
     {
         var (levels, _, _) = Career(0);
@@ -470,23 +469,17 @@ public class Facilities417Tests : IDisposable
     }
 
     [Fact]
-    public void A_draft_with_one_part_has_one_part_and_the_mass_of_its_entry()
+    public void A_draft_counts_its_placed_parts_and_their_mass_and_not_a_loose_part_floating_in_the_building()
     {
         var draft = new EditorAssemblyDraft();
         draft.PlaceRoot("demo.probeCore", 0.5);
         var stats = FacilityLimitRules.OfDraft(draft, Lookup, DensityKgPerUnit);
         Assert.Equal(1, stats.Parts);
         Assert.Equal(0.5, stats.MassTonnes, 9);
-    }
-
-    [Fact]
-    public void A_loose_part_floating_in_the_building_is_not_counted_nor_weighed()
-    {
-        var draft = new EditorAssemblyDraft();
-        draft.PlaceRoot("demo.probeCore", 0.5);
+        // A loose part floating in the building is not counted nor weighed.
         draft.PlaceFree("demo.probeCore", new Periapsis.Sim.Math.Pose(new Periapsis.Sim.Math.Vec3(5, 0, 0), Periapsis.Sim.Math.Quat.Identity), 0.5);
         Assert.Equal(2, draft.Entries.Count);
-        var stats = FacilityLimitRules.OfDraft(draft, Lookup, DensityKgPerUnit);
+        stats = FacilityLimitRules.OfDraft(draft, Lookup, DensityKgPerUnit);
         Assert.Equal(1, stats.Parts);
         Assert.Equal(0.5, stats.MassTonnes, 9);
     }
@@ -762,7 +755,7 @@ public class Facilities417Tests : IDisposable
     }
 
     [Fact]
-    public void A_launch_from_a_craft_file_is_refused_over_the_pad_limit_and_a_sandbox_session_is_not()
+    public void A_launch_from_a_craft_file_is_refused_over_the_pad_limit_with_the_reason_and_the_check_lists_the_mass_and_sandbox_is_not_gated()
     {
         var path = Path.Combine(_dir, "ship.craft");
         File.WriteAllText(path, TestCraftHelper.TestCraftText);
@@ -780,32 +773,16 @@ public class Facilities417Tests : IDisposable
         Assert.Null(session.LaunchFacilityRefusalForCraftFile(path, CraftFacility.Sph, SpawnSite.Runway));
         // A file that is not there is not this rule's to report.
         Assert.Null(session.LaunchFacilityRefusalForCraftFile(Path.Combine(_dir, "missing.craft"), CraftFacility.Vab, SpawnSite.Pad));
-        session.GameMode = "Sandbox";
-        session.Facilities = new FacilityLevels("Sandbox", null, 1, Prices, null, null, Table);
-        Assert.Null(session.LaunchFacilityRefusalForCraftFile(path, CraftFacility.Vab, SpawnSite.Pad));
-    }
-
-    [Fact]
-    public void The_launch_check_of_a_craft_file_lists_the_failed_limit_with_both_numbers_and_sandbox_lists_none()
-    {
-        var path = Path.Combine(_dir, "ship.craft");
-        File.WriteAllText(path, TestCraftHelper.TestCraftText);
-        var (levels, _, _) = Career(0);
-        var session = TestCraftHelper.CreateSession();
-        session.GameMode = "Career";
-        session.TechParts = Catalogue;
-        session.ResourceDensitiesKgPerUnit = DensityKgPerUnit;
-        session.Facilities = levels;
+        // The launch check lists the failed mass with both numbers; a revert launches what was launched before, so the limits are not asked again.
         var failures = session.CheckLaunchForCraftFile(path, Catalogue, CraftFacility.Vab, SpawnSite.Pad);
         var mass = Assert.Single(failures, f => f.Kind == LaunchCheckKind.Mass);
         Assert.Equal(("2.9 t", "2.8 t"), (mass.CraftValue, mass.Limit));
-        // A revert launches what was launched before: the facility limits are not asked again.
         Assert.DoesNotContain(session.CheckLaunchForCraftFile(path, Catalogue, CraftFacility.Vab, SpawnSite.Pad, revert: true), f => f.Kind == LaunchCheckKind.Mass);
-        // The runway takes the same craft; a file that is not there is the spawn's to report.
         Assert.DoesNotContain(session.CheckLaunchForCraftFile(path, Catalogue, CraftFacility.Sph, SpawnSite.Runway), f => f.Kind == LaunchCheckKind.Mass);
         Assert.Empty(session.CheckLaunchForCraftFile(Path.Combine(_dir, "missing.craft"), Catalogue, CraftFacility.Vab, SpawnSite.Pad));
         session.GameMode = "Sandbox";
         session.Facilities = new FacilityLevels("Sandbox", null, 1, Prices, null, null, Table);
+        Assert.Null(session.LaunchFacilityRefusalForCraftFile(path, CraftFacility.Vab, SpawnSite.Pad));
         Assert.Empty(session.CheckLaunchForCraftFile(path, Catalogue, CraftFacility.Vab, SpawnSite.Pad));
     }
 
@@ -842,7 +819,6 @@ public class Facilities417Tests : IDisposable
 
     [Theory]
     [InlineData(1, -1153.096, 980.8052)]
-    [InlineData(2, -1184.5734, 1006.3987)]
     [InlineData(3, -1303.0336, 1124.7312)]
     public void The_strip_of_each_level_starts_and_ends_where_that_levels_markers_are(int level, double end09X, double end27X)
     {

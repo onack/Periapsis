@@ -29,14 +29,6 @@ public class EvaRagdoll442Tests
     public void A_hit_above_the_stumble_speed_throws_them(double speed, bool limp) =>
         Assert.Equal(limp, EvaRagdoll.Triggers(speed, Settings));
 
-    [Fact]
-    public void The_defaults_are_the_installs_numbers()
-    {
-        Assert.Equal(3.5, Settings.StumbleSpeed, 1e-9);
-        Assert.Equal(0.6, Settings.RestSpeed, 1e-9);
-        Assert.Equal(3.0, Settings.RecoverSeconds, 1e-9);
-    }
-
     private static EvaRagdoll.Step Run(EvaRagdoll.State state, ref Vec3 position, ref Vec3 velocity, ref Quat attitude, double seconds, out bool recovered, out double recoveredAt)
     {
         var step = default(EvaRagdoll.Step);
@@ -80,24 +72,22 @@ public class EvaRagdoll442Tests
     }
 
     [Fact]
-    public void A_person_still_sliding_does_not_start_the_recovery_clock()
+    public void The_recovery_clock_does_not_start_while_sliding_or_in_the_air_and_the_spin_goes_on_in_the_air()
     {
+        // Still sliding on the ground: friction takes a few seconds to bring this under the rest speed.
         var position = new Vec3(0, EvaMotion.RadiusMetres, 0);
-        var velocity = new Vec3(20, 0, 0); // friction takes a few seconds to bring this under the rest speed
+        var velocity = new Vec3(20, 0, 0);
         var state = EvaRagdoll.Begin(velocity, Up, Vec3.UnitZ);
         var step = EvaRagdoll.Advance(state, position, velocity, Quat.Identity, Gravity, new Vec3(0, 0, 0), Up, 0.02, Settings);
         Assert.True(step.State.Limp);
         Assert.Equal(0.0, step.State.RestSeconds, 1e-12);
-    }
 
-    [Fact]
-    public void In_the_air_the_clock_does_not_run_and_the_spin_goes_on()
-    {
-        var state = EvaRagdoll.Begin(new Vec3(1, 0, 0), Up, Vec3.UnitZ);
-        var step = EvaRagdoll.Advance(state, new Vec3(0, 50, 0), Vec3.Zero, Quat.Identity, Gravity, null, null, 0.02, Settings);
-        Assert.False(step.Touching);
-        Assert.Equal(0.0, step.State.RestSeconds, 1e-12);
-        Assert.Equal(state.Spin.Magnitude, step.State.Spin.Magnitude, 1e-9);
+        // In the air: no contact, no clock, and the spin goes on.
+        var airborne = EvaRagdoll.Begin(new Vec3(1, 0, 0), Up, Vec3.UnitZ);
+        var aloft = EvaRagdoll.Advance(airborne, new Vec3(0, 50, 0), Vec3.Zero, Quat.Identity, Gravity, null, null, 0.02, Settings);
+        Assert.False(aloft.Touching);
+        Assert.Equal(0.0, aloft.State.RestSeconds, 1e-12);
+        Assert.Equal(airborne.Spin.Magnitude, aloft.State.Spin.Magnitude, 1e-9);
     }
 
     [Fact]
@@ -127,6 +117,11 @@ PART
         Assert.Equal(4.5, spec.StumbleThreshold, 1e-9);
         Assert.Equal(5.0, spec.RecoverTime, 1e-9);
         Assert.Equal(0.6, spec.RecoverThreshold, 1e-9); // not in the config: the default
+
+        // The ragdoll's own defaults are the install's numbers.
+        Assert.Equal(3.5, Settings.StumbleSpeed, 1e-9);
+        Assert.Equal(0.6, Settings.RestSpeed, 1e-9);
+        Assert.Equal(3.0, Settings.RecoverSeconds, 1e-9);
     }
 
     // ---- In a session -------------------------------------------------------------------------------------------------------------------

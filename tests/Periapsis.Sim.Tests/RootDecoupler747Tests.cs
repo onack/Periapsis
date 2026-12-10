@@ -75,33 +75,31 @@ public class RootDecoupler747Tests
     }
 
     [Fact]
-    public void Non_root_decoupler_whose_explosive_node_faces_its_child_stays_with_the_parent()
+    public void Non_root_decoupler_cuts_at_its_explosive_node_whichever_way_it_faces()
     {
-        var parts = new[]
+        // Explosive node facing its child: the parent keeps the decoupler.
+        var childParts = new[]
         {
             P("pod", "tank", 6, null, ("bottom", "dec")),
             P("dec", "decBottom", 4, "pod", ("top", "pod"), ("bottom", "t1")),
             P("t1", "tank", 2, "dec", ("top", "dec")),
         };
-        var world = World(parts);
-        Assert.Equal(1, Split(world, parts, "dec"));
-        Assert.Equal(new[] { "dec", "pod" }, Ids(world.Vessels[0]));
-        Assert.Equal(new[] { "t1" }, Ids(world.Vessels[1]));
-    }
+        var childWorld = World(childParts);
+        Assert.Equal(1, Split(childWorld, childParts, "dec"));
+        Assert.Equal(new[] { "dec", "pod" }, Ids(childWorld.Vessels[0]));
+        Assert.Equal(new[] { "t1" }, Ids(childWorld.Vessels[1]));
 
-    [Fact]
-    public void Non_root_decoupler_whose_explosive_node_faces_its_parent_leaves_with_its_subtree()
-    {
-        var parts = new[]
+        // Explosive node facing its parent: the decoupler leaves with its subtree.
+        var parentParts = new[]
         {
             P("pod", "tank", 6, null, ("bottom", "dec")),
             P("dec", "decTop", 4, "pod", ("top", "pod"), ("bottom", "t1")),
             P("t1", "tank", 2, "dec", ("top", "dec")),
         };
-        var world = World(parts);
-        Assert.Equal(1, Split(world, parts, "dec"));
-        Assert.Equal(new[] { "pod" }, Ids(world.Vessels[0]));
-        Assert.Equal(new[] { "dec", "t1" }, Ids(world.Vessels[1]));
+        var parentWorld = World(parentParts);
+        Assert.Equal(1, Split(parentWorld, parentParts, "dec"));
+        Assert.Equal(new[] { "pod" }, Ids(parentWorld.Vessels[0]));
+        Assert.Equal(new[] { "dec", "t1" }, Ids(parentWorld.Vessels[1]));
     }
 
     [Fact]

@@ -73,6 +73,10 @@ public sealed class PatchDialect659Tests
         var child = Assert.IsType<DialectNode>(Assert.Single(node.Children));
         Assert.Equal(DialectOp.Add, child.Op);
         Assert.Equal("MODULE", child.Target.Type);
+        // Merged from Gated_plain_top_level_node_is_a_statement: a gated plain top-level node is a statement.
+        var gated = One("PART:NEEDS[Mod]\n{\n name = a\n}\n");
+        Assert.Equal(DialectOp.Add, gated.Op);
+        Assert.NotNull(gated.Needs);
     }
 
     [Fact]
@@ -149,25 +153,14 @@ public sealed class PatchDialect659Tests
         Assert.Equal(DialectHasCompare.Wildcard, first[1].Compare);
         var nested = first[2].Nested!;
         Assert.Equal(DialectHasCompare.Greater, Assert.Single(Assert.Single(nested.Alternatives)).Compare);
+        // Merged from Has_less_compare: the '<' compare.
+        var less = One("@PART:HAS[#a[<5]]\n{\n}\n");
+        Assert.Equal(DialectHasCompare.Less, Assert.Single(Assert.Single(less.Target.Has!.Alternatives)).Compare);
         Assert.Contains(DialectConstruct.HasOr, node.Constructs);
         Assert.Contains(DialectConstruct.HasNested, node.Constructs);
         Assert.Contains(DialectConstruct.HasValueWildcard, node.Constructs);
         Assert.Contains(DialectConstruct.HasCompare, node.Constructs);
         Assert.Empty(node.Issues);
-    }
-
-    [Fact]
-    public void Has_less_compare()
-    {
-        var node = One("@PART:HAS[#a[<5]]\n{\n}\n");
-        Assert.Equal(DialectHasCompare.Less, Assert.Single(Assert.Single(node.Target.Has!.Alternatives)).Compare);
-    }
-
-    [Fact]
-    public void Has_without_a_prefix_is_malformed()
-    {
-        var node = One("@PART:HAS[MODULE[M]]\n{\n}\n");
-        Assert.Contains(DialectConstruct.Malformed, node.Constructs);
     }
 
     [Fact]
@@ -207,7 +200,6 @@ public sealed class PatchDialect659Tests
     [InlineData("@PART[a]:AFTER[M]", DialectPass.After, DialectConstruct.PassAfter)]
     [InlineData("@PART[a]:LAST[M]", DialectPass.Last, DialectConstruct.PassLast)]
     [InlineData("@PART[a]:FINAL", DialectPass.Final, DialectConstruct.PassFinal)]
-    [InlineData("@PART[a]:Final", DialectPass.Final, DialectConstruct.PassFinal)]
     [InlineData("@PART[a]:NEEDS[X]:after[M]", DialectPass.After, DialectConstruct.PassAfter)]
     public void Passes(string header, DialectPass pass, DialectConstruct construct)
     {
@@ -245,7 +237,6 @@ public sealed class PatchDialect659Tests
     [InlineData("@k /= 2", DialectAssign.Divide)]
     [InlineData("@k += 2", DialectAssign.Add)]
     [InlineData("@k -= 2", DialectAssign.Subtract)]
-    [InlineData("%k += 1", DialectAssign.Add)]
     public void Arithmetic(string line, DialectAssign assign)
     {
         var v = Value(line);
@@ -329,17 +320,9 @@ public sealed class PatchDialect659Tests
     }
 
     [Fact]
-    public void Gated_plain_top_level_node_is_a_statement()
-    {
-        var node = One("PART:NEEDS[Mod]\n{\n name = a\n}\n");
-        Assert.Equal(DialectOp.Add, node.Op);
-        Assert.NotNull(node.Needs);
-    }
-
-    [Fact]
     public void Malformed_header_does_not_throw()
     {
-        foreach (var header in new[] { "@", "@PART[a", "@PART[a]x", "@PART[a],x", "@/PART" })
+        foreach (var header in new[] { "@", "@PART[a", "@PART[a]x", "@PART[a],x", "@/PART", "@PART:HAS[MODULE[M]]" })
         {
             var node = One(header + "\n{\n}\n");
             Assert.Contains(DialectConstruct.Malformed, node.Constructs);

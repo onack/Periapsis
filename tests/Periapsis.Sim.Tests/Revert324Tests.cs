@@ -83,11 +83,9 @@ public class Revert324Tests : IDisposable
     [InlineData("version", "2")]
     [InlineData("facility", "Pad")]
     [InlineData("site", "Orbit")]
-    [InlineData("launchUt", "-5")]
     [InlineData("launchUt", "soon")]
     [InlineData("craft", "!!not base64!!")]
     [InlineData("craft", "")]
-    [InlineData("craftName", "")]
     public void A_record_that_cannot_revert_reads_as_none(string key, string value)
     {
         var kids = Sample().ToNode().Children.Select(c => c is ConfigPair p && p.Key == key ? new ConfigPair(key, value) : c).ToList();

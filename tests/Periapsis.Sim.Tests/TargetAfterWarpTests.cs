@@ -64,28 +64,21 @@ public sealed class TargetAfterWarpTests
     }
 
     [Fact]
-    public void The_drawn_pose_of_the_neighbour_after_a_warp_is_its_orbit_not_its_pose_before_the_warp()
-    {
-        var (session, elements) = Pair();
-        for (var i = 0; i < 40; i++)
-            session.Step(1000.0 * 0.1, warpRate: 1000.0);
-        session.Step(0.02);
-        var (truePosition, _) = Truth(session, elements);
-        var frame = session.CaptureFrame();
-        var self = frame.Vessels[0];
-        var other = frame.Vessels[1];
-        var drawn = new Vec3(other.CameraLocalPosition.X - self.CameraLocalPosition.X, other.CameraLocalPosition.Y - self.CameraLocalPosition.Y, other.CameraLocalPosition.Z - self.CameraLocalPosition.Z);
-        Assert.InRange(drawn.Magnitude, truePosition.Magnitude - 5.0, truePosition.Magnitude + 5.0);
-    }
-
-    [Fact]
-    public void The_closest_approach_after_a_warp_agrees_with_the_true_separation()
+    public void After_a_warp_the_neighbour_is_drawn_and_its_closest_approach_agrees_with_the_true_separation()
     {
         var (session, elements) = Pair();
         for (var i = 0; i < 40; i++)
             session.Step(1000.0 * 0.1, warpRate: 1000.0);
         session.Step(0.02);
         var (truePosition, trueVelocity) = Truth(session, elements);
+
+        // The drawn pose is the neighbour's orbit, not its pose from before the warp.
+        var frame = session.CaptureFrame();
+        var self = frame.Vessels[0];
+        var other = frame.Vessels[1];
+        var drawn = new Vec3(other.CameraLocalPosition.X - self.CameraLocalPosition.X, other.CameraLocalPosition.Y - self.CameraLocalPosition.Y, other.CameraLocalPosition.Z - self.CameraLocalPosition.Z);
+        Assert.InRange(drawn.Magnitude, truePosition.Magnitude - 5.0, truePosition.Magnitude + 5.0);
+
         var approach = session.NextTargetApproach;
         if (approach is { } next)
         {

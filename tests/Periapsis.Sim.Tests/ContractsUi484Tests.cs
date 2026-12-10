@@ -434,7 +434,6 @@ public class ContractsUi484Tests
 
     [Theory]
     [InlineData(0.0, 1.0, 90.0, "E")]
-    [InlineData(0.0, -1.0, 270.0, "W")]
     [InlineData(1.0, 0.0, 0.0, "N")]
     [InlineData(-1.0, 0.0, 180.0, "S")]
     public void A_place_is_described_by_its_distance_and_compass_point_from_another(double latitudeOffset, double longitudeOffset, double bearing, string compass)

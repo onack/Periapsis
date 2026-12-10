@@ -55,10 +55,24 @@ public class MapPlannedApsides331Tests
         // a' = 1 / (2 / r - v'^2 / mu) = 770,097.1 m: the periapsis stays at the node (radius 700 km, 100 km above the surface), the apoapsis radius is 2a' - r = 840,194.3 m,
         // 240,194.3 m above the surface, on the far side of the body from the periapsis.
         const double r = 700_000.0;
-        var world = HomeWorld(new RailsVessel(HomeId, Elements(r, 0.0), 0.0));
+        var vessel = new RailsVessel(HomeId, Elements(r, 0.0), 0.0);
+        var world = HomeWorld(vessel);
         var plan = new ManoeuvrePlan();
         Assert.True(plan.TryAddNode(1000.0, 100.0, 0.0, 0.0, 0.0, Elements(r, 0.0), out _));
         var set = new OrbitLines().Sample(world, Query(plan));
+
+        // The chained states start at the live vessel and hold the orbit after the node (a' = 770,097.1 m by the same vis-viva).
+        var states = plan.GetChainedStates(vessel, world.Bodies, world.BodyPositions, world.BodyVelocities);
+        Assert.NotNull(states);
+        Assert.Equal(2, states!.Count);
+        Assert.Equal(r, states[0].Elements.SemiMajorAxis, 6);
+        Assert.True(System.Math.Abs(states[1].Elements.SemiMajorAxis - 770_097.1) < 5.0, $"a = {states[1].Elements.SemiMajorAxis}");
+        var viaStates = plan.GetChainedSegments(states, world.Bodies, world.BodyPositions, world.BodyVelocities, 200);
+        var direct = plan.GetChainedSegments(vessel, world.Bodies, world.BodyPositions, world.BodyVelocities, 200);
+        Assert.NotNull(viaStates);
+        Assert.NotNull(direct);
+        Assert.Equal(direct!.Count, viaStates!.Count);
+        Assert.Equal(direct[0].Current.Count, viaStates[0].Current.Count);
 
         var pe = Assert.Single(set.PlannedMarkers, m => m.Kind == OrbitMarkerKind.Periapsis);
         var ap = Assert.Single(set.PlannedMarkers, m => m.Kind == OrbitMarkerKind.Apoapsis);
@@ -99,28 +113,6 @@ public class MapPlannedApsides331Tests
         Assert.Equal(2, set.Markers.Count);
         Assert.Equal(2, set.PlannedMarkers.Count);
         Assert.All(set.PlannedMarkers, m => Assert.Equal(1, m.NodeIndex));
-    }
-
-    [Fact]
-    public void The_chained_states_start_at_the_live_vessel_and_hold_the_orbit_after_each_node()
-    {
-        const double r = 700_000.0;
-        var vessel = new RailsVessel(HomeId, Elements(r, 0.0), 0.0);
-        var world = HomeWorld(vessel);
-        var plan = new ManoeuvrePlan();
-        Assert.True(plan.TryAddNode(1000.0, 100.0, 0.0, 0.0, 0.0, Elements(r, 0.0), out _));
-        var states = plan.GetChainedStates(vessel, world.Bodies, world.BodyPositions, world.BodyVelocities);
-        Assert.NotNull(states);
-        Assert.Equal(2, states!.Count);
-        Assert.Equal(r, states[0].Elements.SemiMajorAxis, 6);
-        // By hand (vis-viva, as above): a' = 770,097.1 m.
-        Assert.True(System.Math.Abs(states[1].Elements.SemiMajorAxis - 770_097.1) < 5.0, $"a = {states[1].Elements.SemiMajorAxis}");
-        var viaStates = plan.GetChainedSegments(states, world.Bodies, world.BodyPositions, world.BodyVelocities, 200);
-        var direct = plan.GetChainedSegments(vessel, world.Bodies, world.BodyPositions, world.BodyVelocities, 200);
-        Assert.NotNull(viaStates);
-        Assert.NotNull(direct);
-        Assert.Equal(direct!.Count, viaStates!.Count);
-        Assert.Equal(direct[0].Current.Count, viaStates[0].Current.Count);
     }
 
     private static OrbitalElements Tilted(double a, double e, double inclination) =>

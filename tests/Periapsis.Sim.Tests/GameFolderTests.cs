@@ -126,6 +126,9 @@ public class GameFolderTests : IDisposable
         Assert.Equal("persistent", savePoints[0].Name);
         Assert.Equal(12345.0, savePoints[0].Meta.UniversalTime);
         Assert.Equal(3, savePoints[0].Meta.VesselCount);
+
+        // Writing a save point also records it as the game's last save point in game.json.
+        Assert.Equal("persistent", _folder.TryGetGame(slug)!.Info.LastSavePoint);
     }
 
     [Fact]
@@ -244,23 +247,14 @@ public class GameFolderTests : IDisposable
         _folder.DeleteSavePoint(slug, "snap");
         Assert.False(File.Exists(thumb));
         Assert.Single(Directory.GetFiles(_folder.GameDirectoryPath(slug)), f => f.EndsWith("game.json", StringComparison.Ordinal));
-    }
 
-    [Fact]
-    public void DeleteSavePoint_RemovesFilesNotGame()
-    {
-        var slug = _folder.CreateGame("SP Delete");
-        var meta = new GameSave(100, 1, "Flight");
+        // Deleting a save point removes its files (sfs, meta and camera) but not the game itself.
         _folder.WriteSavePoint(slug, "mysave", "sfs", meta, "camera");
-
         _folder.DeleteSavePoint(slug, "mysave");
-
         var gameDir = _folder.GameDirectoryPath(slug);
         Assert.False(File.Exists(Path.Combine(gameDir, "mysave.sfs")));
         Assert.False(File.Exists(Path.Combine(gameDir, "mysave.meta.json")));
         Assert.False(File.Exists(Path.Combine(gameDir, "mysave.camera.cfg")));
-
-        // Game itself still exists
         Assert.NotNull(_folder.TryGetGame(slug));
     }
 
@@ -273,18 +267,6 @@ public class GameFolderTests : IDisposable
 
         var games = _folder.EnumerateGames();
         Assert.Equal(3, games.Count);
-    }
-
-    [Fact]
-    public void WriteSavePoint_UpdatesGameJsonLastSavePoint()
-    {
-        var slug = _folder.CreateGame("Last Save");
-        var meta = new GameSave(100, 1, "Flight");
-        _folder.WriteSavePoint(slug, "persistent", "sfs", meta);
-
-        var game = _folder.TryGetGame(slug);
-        Assert.NotNull(game);
-        Assert.Equal("persistent", game!.Info.LastSavePoint);
     }
 
     [Fact]

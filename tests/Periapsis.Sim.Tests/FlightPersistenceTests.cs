@@ -86,6 +86,20 @@ public class FlightPersistenceTests
             Assert.True(System.Math.Abs(loaded.ManoeuvreNodes[i].DeltaVRadial - nodes[i].DeltaVRadial) < 1e-9);
         }
         Assert.Equal(1, loaded.ManoeuvreSelectedIndex);
+
+        // A plan restore keeps the plan's UT order, and an empty restore clears the selection.
+        var plan = new ManoeuvrePlan();
+        plan.Restore(new[]
+        {
+            new ManoeuvreNode(500.0, 1, 2, 3),
+            new ManoeuvreNode(200.0, 4, 5, 6),
+        }, selectedIndex: 1);
+        Assert.Equal(2, plan.Count);
+        Assert.True(System.Math.Abs(plan.Nodes[0].UniversalTime - 200.0) < 1e-12);
+        Assert.Equal(1, plan.SelectedIndex);
+        plan.Restore(Array.Empty<ManoeuvreNode>(), selectedIndex: 0);
+        Assert.Equal(0, plan.Count);
+        Assert.Equal(-1, plan.SelectedIndex);
     }
 
     [Fact]
@@ -128,26 +142,6 @@ public class FlightPersistenceTests
         Assert.Equal(ParachutePhase.Armed, primary.ParachuteStates["chuteTop_2"].Phase);
         Assert.Equal(new[] { "chuteLow_4" }, debris.ParachuteStates!.Keys);
         Assert.Equal(ParachutePhase.Deployed, debris.ParachuteStates["chuteLow_4"].Phase);
-    }
-
-    [Fact]
-    public void Manoeuvre_plan_restore_keeps_ut_order_and_selection()
-    {
-        var plan = new ManoeuvrePlan();
-        plan.Restore(new[]
-        {
-            new ManoeuvreNode(500.0, 1, 2, 3),
-            new ManoeuvreNode(200.0, 4, 5, 6),
-        }, selectedIndex: 1);
-
-        // Restore keeps the plan's UT order, and an index is into that order.
-        Assert.Equal(2, plan.Count);
-        Assert.True(System.Math.Abs(plan.Nodes[0].UniversalTime - 200.0) < 1e-12);
-        Assert.Equal(1, plan.SelectedIndex);
-
-        plan.Restore(Array.Empty<ManoeuvreNode>(), selectedIndex: 0);
-        Assert.Equal(0, plan.Count);
-        Assert.Equal(-1, plan.SelectedIndex);
     }
 
     // -- Through the session, on real data: the engine burns on the first step after a resume --

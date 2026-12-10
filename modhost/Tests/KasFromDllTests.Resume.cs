@@ -35,7 +35,7 @@ public sealed partial class KasFromDllTests
             },
         };
         ExternalModules.Provider = flight.Provider;
-        _data ??= BootstrapData.Fresh(root, parallel: false);
+        _data ??= InstallData.Read(root);
         var dir = Path.Combine(CorpusCopy.RunRoot, "periapsis-kas-resume-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(dir);
         var craft = Path.Combine(dir, "placeholder.craft");

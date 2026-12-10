@@ -66,18 +66,12 @@ public class MunLeg437Tests
         _out.WriteLine($"TRANSFER 3x: dV {three.Dv:F1} in {three.Seconds:F0}s apo {three.Apo:F0} mass {three.Mass0:F0}->{three.Mass1:F0}");
         Assert.InRange(three.Dv, one.Dv * 0.99, one.Dv * 1.01);
         Assert.InRange(one.Dv, 800, 900);
-    }
 
-    [InstallFact]
-    public void Retrograde_burn_on_the_hold_costs_the_same_at_1x_and_3x_warp()
-    {
-        var root = Periapsis.Data.Tests.KspCorpus.InstallRootRequired;
-        var craft = Path.Combine(root, "Ships", "VAB", "PT Series Munsplorer.craft");
-        Assert.True(File.Exists(craft), "missing in the install: " + craft);
-        var one = Burn(root, craft, 1, StabilityHoldMode.Retrograde, 20_000, false);
-        var three = Burn(root, craft, 3, StabilityHoldMode.Retrograde, 20_000, false);
-        _out.WriteLine($"RETRO 1x: dV {one.Dv:F1} in {one.Seconds:F0}s peri {one.Peri:F0}");
-        _out.WriteLine($"RETRO 3x: dV {three.Dv:F1} in {three.Seconds:F0}s peri {three.Peri:F0}");
-        Assert.InRange(three.Dv, one.Dv - 3, one.Dv + 3); // the 3x cut lands one coarser step late: about 1 m/s
+        // The retrograde burn on the hold costs the same at 1x and 3x warp (the 3x cut lands one coarser step late: about 1 m/s).
+        var retro1 = Burn(root, craft, 1, StabilityHoldMode.Retrograde, 20_000, false);
+        var retro3 = Burn(root, craft, 3, StabilityHoldMode.Retrograde, 20_000, false);
+        _out.WriteLine($"RETRO 1x: dV {retro1.Dv:F1} in {retro1.Seconds:F0}s peri {retro1.Peri:F0}");
+        _out.WriteLine($"RETRO 3x: dV {retro3.Dv:F1} in {retro3.Seconds:F0}s peri {retro3.Peri:F0}");
+        Assert.InRange(retro3.Dv, retro1.Dv - 3, retro1.Dv + 3);
     }
 }

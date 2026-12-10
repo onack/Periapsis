@@ -10,6 +10,7 @@ namespace Periapsis.Sim.Tests;
 /// Plan 2169: the mods' GUI pass (their OnGUI calls) is one a rendered frame. Under physics warp a frame runs several ticks; the session tells the provider that only the last
 /// tick of a frame draws (<see cref="IExternalModuleProvider.SetGuiPassDue"/>), where it used to run the pass in every tick (5x warp: two to three passes a frame).
 /// </summary>
+[Collection(SerialCollection.Name)] // sets the static ExternalModules.Provider
 public sealed class ExternalGuiPassPerFrameTests : System.IDisposable
 {
     public void Dispose() => ExternalModules.Provider = null;

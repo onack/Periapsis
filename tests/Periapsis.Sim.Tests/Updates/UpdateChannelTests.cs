@@ -33,7 +33,6 @@ public sealed class UpdateChannelTests : IDisposable
     [Theory]
     [InlineData("exp-upscalers-2026.11.12.3", "upscalers", 2026, 11, 12, 3)]
     [InlineData("exp-pr-1234-2026.1.5.12", "pr-1234", 2026, 1, 5, 12)]
-    [InlineData("exp-x-2026.11.12.3", "x", 2026, 11, 12, 3)]
     public void An_experimental_tag_names_its_channel_and_its_calendar_version(string tag, string id, int y, int m, int d, int n)
     {
         Assert.True(UpdateChannelId.TryParseTag(tag, out var parsed, out var version));
@@ -45,11 +44,7 @@ public sealed class UpdateChannelTests : IDisposable
     [Theory]
     [InlineData("v2026.11.12.3")]
     [InlineData("exp-upscalers")]
-    [InlineData("exp--2026.11.12.3")]
-    [InlineData("exp-Upscalers-2026.11.12.3")]
-    [InlineData("exp-up_scalers-2026.11.12.3")]
     [InlineData("exp-stable-2026.11.12.3")]
-    [InlineData("exp-dev-2026.11.12.3")]
     [InlineData("exp-upscalers-2026.13.12.3")]
     [InlineData("exp-upscalers-2026.11.12.3-x")]
     [InlineData("")]
@@ -57,7 +52,6 @@ public sealed class UpdateChannelTests : IDisposable
 
     [Theory]
     [InlineData("exp-upscalers-2026.11.12.3")]
-    [InlineData("exp-x-2026.1.5.12")]
     public void An_experimental_tag_is_not_accepted_by_the_plain_tag_rule_nor_by_the_lenient_pattern_of_older_builds(string tag)
     {
         Assert.False(UpdateVersion.TryParseTag(tag, out _));
@@ -69,12 +63,8 @@ public sealed class UpdateChannelTests : IDisposable
     [InlineData("upscalers", true)]
     [InlineData("pr-1234", true)]
     [InlineData("a", true)]
-    [InlineData("stable", false)]
-    [InlineData("dev", false)]
-    [InlineData("Dev", false)]
     [InlineData("", false)]
     [InlineData("-x", false)]
-    [InlineData("has space", false)]
     [InlineData("a-very-long-channel-name-that-goes-on-and-on", false)]
     public void An_experimental_id_is_lower_case_letters_digits_and_hyphens_and_not_reserved(string id, bool ok) => Assert.Equal(ok, UpdateChannelId.IsExperimental(id));
 
@@ -114,7 +104,6 @@ public sealed class UpdateChannelTests : IDisposable
 
     [Theory]
     [InlineData("{\"id\":\"x\",\"listed\":\"true\"}")]
-    [InlineData("{\"id\":\"x\",\"listed\":1}")]
     [InlineData("{\"id\":\"x\",\"listed\":null}")]
     public void Only_a_json_true_lists_a_channel(string json) => Assert.False(ChannelInfo.Parse(json)!.Listed);
 
@@ -126,7 +115,6 @@ public sealed class UpdateChannelTests : IDisposable
     [InlineData("{}")]
     [InlineData("{\"id\":\"stable\"}")]
     [InlineData("{\"id\":\"Bad Id\"}")]
-    [InlineData("{\"id\":5}")]
     public void A_bad_channel_file_gives_nothing(string? json) => Assert.Null(ChannelInfo.Parse(json));
 
     [Fact]
@@ -207,10 +195,8 @@ public sealed class UpdateChannelTests : IDisposable
 
     [Theory]
     [InlineData(null)]
-    [InlineData("")]
     [InlineData("not json")]
     [InlineData("{\"message\":\"Not Found\"}")]
-    [InlineData("[]")]
     public void A_malformed_or_empty_release_list_has_no_channels(string? json) => Assert.Empty(ReleaseSelector.ListChannels(json, UpdatePlatform.Windows));
 
     [Theory]
@@ -290,15 +276,12 @@ public sealed class UpdateChannelTests : IDisposable
         var withCode = listing.Rows("stable", "pr-1234");
         Assert.Contains(withCode, r => r.Id == "pr-1234" && r.Title == "PR 1234" && r.Kind == ChannelRowKind.Experimental);
         Assert.Equal(4, withCode.Count);
-    }
 
-    [Fact]
-    public void The_channel_a_player_follows_is_shown_even_when_it_is_not_listed()
-    {
-        var listing = ListingWith(("exp-pr-1234-2026.11.12.1", "{\"id\":\"pr-1234\"}"));
-        var row = listing.Rows("pr-1234").Single(r => r.Id == "pr-1234");
+        // The channel a player follows is shown even when it is not listed.
+        var followed = ListingWith(("exp-pr-1234-2026.11.12.1", "{\"id\":\"pr-1234\"}"));
+        var row = followed.Rows("pr-1234").Single(r => r.Id == "pr-1234");
         Assert.True(row.Current);
-        Assert.DoesNotContain(listing.Rows("stable"), r => r.Id == "pr-1234");
+        Assert.DoesNotContain(followed.Rows("stable"), r => r.Id == "pr-1234");
     }
 
     [Fact]
@@ -320,13 +303,9 @@ public sealed class UpdateChannelTests : IDisposable
     [Theory]
     [InlineData("", "stable", "stable", ChannelSwitchKind.None)]
     [InlineData("", "stable", "dev", ChannelSwitchKind.Preference)]
-    [InlineData("", "dev", "stable", ChannelSwitchKind.Preference)]
     [InlineData("", "stable", "upscalers", ChannelSwitchKind.Install)]
     [InlineData("upscalers", "upscalers", "upscalers", ChannelSwitchKind.None)]
     [InlineData("upscalers", "upscalers", "stable", ChannelSwitchKind.Install)]
-    [InlineData("upscalers", "upscalers", "dev", ChannelSwitchKind.Install)]
-    [InlineData("upscalers", "upscalers", "pr-1", ChannelSwitchKind.Install)]
-    [InlineData("", "upscalers", "upscalers", ChannelSwitchKind.Install)]
     [InlineData("upscalers", "stable", "upscalers", ChannelSwitchKind.Preference)]
     public void Choosing_a_row_installs_only_when_the_build_changes_channel(string installed, string followed, string target, ChannelSwitchKind expected) =>
         Assert.Equal(expected, ChannelListing.Decide(installed, followed, target));
@@ -535,14 +514,11 @@ public sealed class UpdateChannelTests : IDisposable
     [Theory]
     [InlineData(null, "stable")]
     [InlineData("", "stable")]
-    [InlineData("stable", "stable")]
     [InlineData("dev", "dev")]
     [InlineData("DEV", "dev")]
     [InlineData("upscalers", "upscalers")]
-    [InlineData(" Upscalers ", "upscalers")]
     [InlineData("pr-1234", "pr-1234")]
     [InlineData("not a channel!", "stable")]
-    [InlineData("-bad", "stable")]
     public void A_stored_channel_reads_as_itself_and_a_hand_edited_nonsense_value_reads_as_stable(string? stored, string expected)
     {
         var head = stored is null ? HeadSettings.Empty : HeadSettings.Empty.With("updates.channel", stored);

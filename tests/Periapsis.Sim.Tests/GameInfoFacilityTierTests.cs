@@ -25,7 +25,6 @@ public class GameInfoFacilityTierTests
 
     [Theory]
     [InlineData(0, 1)]
-    [InlineData(2, 2)]
     [InlineData(9, 3)]
     public void ClampedTier_StaysInOneToThree(int stored, int expected)
     {

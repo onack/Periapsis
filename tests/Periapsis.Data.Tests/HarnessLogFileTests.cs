@@ -16,11 +16,8 @@ public class HarnessLogFileTests
         Assert.Null(BootRouting.EngineLogFile(new[] { "--path", "godot" }));
         Assert.Null(BootRouting.EngineLogFile(new[] { "--log-file" }));
         Assert.Null(BootRouting.EngineLogFile(new[] { "--log-file", "" }));
-    }
 
-    [Fact]
-    public void Harness_without_a_log_file_engine_argument_is_refused_and_one_with_it_is_not()
-    {
+        // A harness run without the engine's log-file argument is refused; one with it, or a non-harness run, is not.
         Assert.True(BootRouting.HarnessWithoutLogFile(new[] { "--path", "godot" }, new[] { "-harness", "selftest" }));
         Assert.False(BootRouting.HarnessWithoutLogFile(new[] { "--path", "godot", "--log-file", "C:/out/godot.log" }, new[] { "-harness", "selftest" }));
         Assert.False(BootRouting.HarnessWithoutLogFile(new[] { "--path", "godot" }, new[] { "-install", "C:/KSP" }));

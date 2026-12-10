@@ -21,9 +21,10 @@ public class FacilitySpawnMarkerTests
 
     /// <summary>
     /// Exactly 6 of 33 tier prefabs contain a spawn marker: the 3 LaunchPad tiers and 3 Runway tiers (docs/17 §7.1).
+    /// Exactly 30 of 33 tier prefabs contain a MarkerAnchor node; the 3 Crawlerway tiers lack one (docs/17 §7.1).
     /// </summary>
     [InstallFact]
-    public void SixOf33TiersHaveSpawnMarkers()
+    public void Tier_prefabs_carry_spawn_markers_and_marker_anchors_and_the_crawlerways_lack_an_anchor()
     {
         var path = SharedAssets9Path();
         Assert.NotNull(path);
@@ -36,38 +37,30 @@ public class FacilitySpawnMarkerTests
 
         var spawnData = FacilitySpawnMarkers.FindAll(hierarchy, tierPrefabs);
         var withMarkers = spawnData.Where(d => d.Markers.Count > 0).ToList();
-
         Assert.True(withMarkers.Count >= 6,
             $"expected >=6 tier prefabs with spawn markers, got {withMarkers.Count}");
-    }
 
-    /// <summary>
-    /// Exactly 30 of 33 tier prefabs contain a MarkerAnchor node; the 3 Crawlerway tiers lack one (docs/17 §7.1).
-    /// </summary>
-    [InstallFact]
-    public void ThirtyOf33TiersHaveMarkerAnchor()
-    {
-        var path = SharedAssets9Path();
-        Assert.NotNull(path);
-
-        var bytes = File.ReadAllBytes(path);
-        var sf = SerializedFile.Parse(bytes);
-        var hierarchy = SceneHierarchy.Build(sf);
-        var tierPrefabs = FacilityCatalogue.FindTierPrefabsByName(sf);
-        if (tierPrefabs.Count == 0) return;
-
-        var spawnData = FacilitySpawnMarkers.FindAll(hierarchy, tierPrefabs);
         var withAnchor = spawnData.Where(d => d.HasMarkerAnchor).ToList();
-
         Assert.True(withAnchor.Count >= 30,
             $"expected >=30 tier prefabs with MarkerAnchor, got {withAnchor.Count}");
+
+        var crawlerwayTiers = spawnData
+            .Where(d => d.PrefabName.StartsWith("Crawlerway", StringComparison.Ordinal))
+            .ToList();
+        foreach (var tier in crawlerwayTiers)
+        {
+            Assert.False(tier.HasMarkerAnchor,
+                $"Crawlerway tier {tier.PrefabName} should not have a MarkerAnchor");
+        }
     }
 
     /// <summary>
     /// Each runway tier has exactly 2 spawn markers whose immediate parents are named End09 and End27 (docs/17 §7.1).
+    /// Pad tiers have exactly 1 spawn marker each, named LaunchPad_spawn, at x = 0 (docs/17 §7.1).
+    /// The runway end-to-end separation grows monotonically with tier (2134 → 2191 → 2428 m, a reported measurement).
     /// </summary>
     [InstallFact]
-    public void RunwayMarkersHaveTwoPerTierWithEnd09End27Parents()
+    public void Runway_and_pad_markers_have_their_counts_names_parents_and_positions()
     {
         var path = SharedAssets9Path();
         Assert.NotNull(path);
@@ -99,24 +92,7 @@ public class FacilitySpawnMarkerTests
             Assert.Contains("End09", parentNames);
             Assert.Contains("End27", parentNames);
         }
-    }
 
-    /// <summary>
-    /// Pad tiers have exactly 1 spawn marker each, named LaunchPad_spawn (docs/17 §7.1).
-    /// </summary>
-    [InstallFact]
-    public void PadTiersHaveOneMarkerNamedLaunchPadSpawn()
-    {
-        var path = SharedAssets9Path();
-        Assert.NotNull(path);
-
-        var bytes = File.ReadAllBytes(path);
-        var sf = SerializedFile.Parse(bytes);
-        var hierarchy = SceneHierarchy.Build(sf);
-        var tierPrefabs = FacilityCatalogue.FindTierPrefabsByName(sf);
-        if (tierPrefabs.Count == 0) return;
-
-        var spawnData = FacilitySpawnMarkers.FindAll(hierarchy, tierPrefabs);
         var padTiers = spawnData
             .Where(d => d.PrefabName.StartsWith("LaunchPad", StringComparison.Ordinal))
             .ToList();
@@ -128,68 +104,13 @@ public class FacilitySpawnMarkerTests
         {
             Assert.Single(tier.Markers);
             Assert.Equal("LaunchPad_spawn", tier.Markers[0].Name);
-        }
-    }
-
-    /// <summary>
-    /// The three Crawlerway tiers lack a MarkerAnchor (docs/17 §7.1).
-    /// </summary>
-    [InstallFact]
-    public void CrawlerwayTiersLackMarkerAnchor()
-    {
-        var path = SharedAssets9Path();
-        Assert.NotNull(path);
-
-        var bytes = File.ReadAllBytes(path);
-        var sf = SerializedFile.Parse(bytes);
-        var hierarchy = SceneHierarchy.Build(sf);
-        var tierPrefabs = FacilityCatalogue.FindTierPrefabsByName(sf);
-        if (tierPrefabs.Count == 0) return;
-
-        var spawnData = FacilitySpawnMarkers.FindAll(hierarchy, tierPrefabs);
-        var crawlerwayTiers = spawnData
-            .Where(d => d.PrefabName.StartsWith("Crawlerway", StringComparison.Ordinal))
-            .ToList();
-
-        foreach (var tier in crawlerwayTiers)
-        {
-            Assert.False(tier.HasMarkerAnchor,
-                $"Crawlerway tier {tier.PrefabName} should not have a MarkerAnchor");
-        }
-    }
-
-    /// <summary>
-    /// Pad marker x is 0 at all three tiers and end-to-end runway separation grows monotonically (docs/17 §7.1).
-    /// These are reported measurements, not hard assertions — logged for visibility.
-    /// </summary>
-    [InstallFact]
-    public void SpawnMarkerOffsets_Reported()
-    {
-        var path = SharedAssets9Path();
-        Assert.NotNull(path);
-
-        var bytes = File.ReadAllBytes(path);
-        var sf = SerializedFile.Parse(bytes);
-        var hierarchy = SceneHierarchy.Build(sf);
-        var tierPrefabs = FacilityCatalogue.FindTierPrefabsByName(sf);
-        if (tierPrefabs.Count == 0) return;
-
-        var spawnData = FacilitySpawnMarkers.FindAll(hierarchy, tierPrefabs);
-
-        // Pad markers: x should be 0, z should be negative
-        foreach (var tier in spawnData.Where(d => d.PrefabName.StartsWith("LaunchPad", StringComparison.Ordinal)))
-        {
-            Assert.Single(tier.Markers);
-            var m = tier.Markers[0];
-            Assert.True(Math.Abs(m.RelativePosition.X) < 1e-6,
-                $"{tier.PrefabName}: pad marker x should be 0, got {m.RelativePosition.X}");
+            Assert.True(Math.Abs(tier.Markers[0].RelativePosition.X) < 1e-6,
+                $"{tier.PrefabName}: pad marker x should be 0, got {tier.Markers[0].RelativePosition.X}");
         }
 
         // Runway markers: end-to-end separation should grow monotonically with tier
         var runwaySeparations = new List<double>();
-        foreach (var tier in spawnData
-            .Where(d => d.PrefabName.StartsWith("Runway", StringComparison.Ordinal))
-            .OrderBy(d => d.PrefabName))
+        foreach (var tier in runwayTiers.OrderBy(d => d.PrefabName))
         {
             if (tier.Markers.Count == 2)
             {
@@ -198,7 +119,6 @@ public class FacilitySpawnMarkerTests
             }
         }
 
-        // If we got separations, verify monotone growth (2134 → 2191 → 2428 m)
         for (int i = 1; i < runwaySeparations.Count; i++)
         {
             Assert.True(runwaySeparations[i] > runwaySeparations[i - 1],

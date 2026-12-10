@@ -50,7 +50,7 @@ public class HeadlessHohmannTests
     }
 
     [Fact]
-    public void Hohmann_plus_physics_throws()
+    public void Hohmann_plus_physics_or_plus_dv_throws()
     {
         Assert.Throws<InvalidOperationException>(() =>
             HeadlessSession.Create(
@@ -59,11 +59,6 @@ public class HeadlessHohmannTests
                 physicsMode: true,
                 burnSeconds: 0,
                 hohmannToAlt: 400_000));
-    }
-
-    [Fact]
-    public void Hohmann_plus_dv_throws()
-    {
         Assert.Throws<InvalidOperationException>(() =>
             HeadlessSession.Create(
                 bodiesConfigText: TestBodies,

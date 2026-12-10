@@ -19,6 +19,8 @@ public class ShoreSand351Tests
         Assert.InRange(TerrainShadingRules.ShoreSand(70.0, Flat, 0.0), 0.0, 1e-9);
         // Half way up the fade (6 m of 4..8) the smooth step is one half.
         Assert.InRange(TerrainShadingRules.ShoreSand(6.0, Flat, 0.0), 0.499, 0.501);
+        // Plan 2218 merge (was Sand_is_independent_of_everything...): no biome argument exists, and 2 m of flat ground is sand.
+        Assert.True(TerrainShadingRules.ShoreSand(2.0, Flat, 0.0) > 0.99);
     }
 
     [Fact]
@@ -38,14 +40,6 @@ public class ShoreSand351Tests
         Assert.InRange(TerrainShadingRules.ShoreSand(8.0, Flat, 1.0), 0.05, 0.95);
         Assert.InRange(TerrainShadingRules.ShoreSand(8.0, Flat, -1.0), 0.0, 1e-9);
         Assert.Equal(1.5, wobble, 1e-9);
-    }
-
-    [Fact]
-    public void Sand_is_independent_of_everything_but_height_and_slope_so_a_grass_biome_cannot_remove_it()
-    {
-        // The rule takes no biome at all: the same arguments give the same share.
-        Assert.Equal(TerrainShadingRules.ShoreSand(2.0, Flat, 0.3), TerrainShadingRules.ShoreSand(2.0, Flat, 0.3), 12);
-        Assert.True(TerrainShadingRules.ShoreSand(2.0, Flat, 0.0) > 0.99);
     }
 
     [Fact]

@@ -112,8 +112,11 @@ public class TerrainAirlessBakeTests
     }
 
     [Fact]
-    public void TheCraterTermsReproduceTheShadersCraterSumForAnySun()
+    public void TheCraterTermsReproduceTheShadersCraterSumForAnySun_and_fade_out_with_a_far_footprint()
     {
+        // Plan 2218 merge: the far-footprint fade check (was CratersFadeOutWithAFarFootprint) uses the same fixture; run here.
+        CratersFadeOutWithAFarFootprint();
+
         // fresh + east x (sun . east) + north x (sun . north) is what the shader adds to 1 before its factor; TerrainCraterLattice.Sum is the same arithmetic made for one sun at a time.
         var surface = Surface();
         var attributes = Attributes(new TerrainQuadtreeKey(2, 10, 300, 250), Hill);
@@ -146,8 +149,7 @@ public class TerrainAirlessBakeTests
         Assert.True(worst < 2e-3f, $"the baked terms differ from the lattice's sum by {worst}");
     }
 
-    [Fact]
-    public void CratersFadeOutWithAFarFootprint()
+    private static void CratersFadeOutWithAFarFootprint()
     {
         var surface = Surface();
         var attributes = Attributes(new TerrainQuadtreeKey(2, 10, 300, 250), Hill);

@@ -112,34 +112,28 @@ public class VesselAeroBreakdown127Tests
                 Assert.Equal(0, p.InducedDragNewtons, 12);
             }
         }
-    }
 
-    [Fact]
-    public void Plan155_part_torques_sum_to_the_drag_and_lift_torques()
-    {
-        var sink = new VesselAeroBreakdown();
-        var result = Sample(sink, new Vec3(8, -30, -110), out _);
-
-        var cube = Vec3.Zero;
-        var surface = Vec3.Zero;
+        // Plan 155: the part torques sum to the drag and lift torques.
+        var cubeTorque = Vec3.Zero;
+        var surfaceTorque = Vec3.Zero;
         foreach (var p in sink.Parts)
         {
-            cube += p.CubeTorque;
-            surface += p.SurfaceTorque;
+            cubeTorque += p.CubeTorque;
+            surfaceTorque += p.SurfaceTorque;
         }
 
         Assert.True(result.DragTorque.Magnitude > 1e-6);
         Assert.True(result.LiftTorque.Magnitude > 1e-6);
-        Assert.Equal(result.DragTorque.X, cube.X, 6);
-        Assert.Equal(result.DragTorque.Y, cube.Y, 6);
-        Assert.Equal(result.DragTorque.Z, cube.Z, 6);
-        Assert.Equal(result.LiftTorque.X, surface.X, 6);
-        Assert.Equal(result.LiftTorque.Y, surface.Y, 6);
-        Assert.Equal(result.LiftTorque.Z, surface.Z, 6);
+        Assert.Equal(result.DragTorque.X, cubeTorque.X, 6);
+        Assert.Equal(result.DragTorque.Y, cubeTorque.Y, 6);
+        Assert.Equal(result.DragTorque.Z, cubeTorque.Z, 6);
+        Assert.Equal(result.LiftTorque.X, surfaceTorque.X, 6);
+        Assert.Equal(result.LiftTorque.Y, surfaceTorque.Y, 6);
+        Assert.Equal(result.LiftTorque.Z, surfaceTorque.Z, 6);
     }
 
     [Fact]
-    public void A_sink_changes_no_result()
+    public void A_sink_changes_no_result_and_the_sink_on_the_occlusion_record_fills_and_zero_airspeed_clears_it()
     {
         var flow = new Vec3(8, -30, -110);
         var without = Sample(null, flow, out _);
@@ -149,11 +143,7 @@ public class VesselAeroBreakdown127Tests
         Assert.Equal(without.NetTorque, with.NetTorque);
         Assert.Equal(without.DragForce, with.DragForce);
         Assert.Equal(without.LiftForce, with.LiftForce);
-    }
 
-    [Fact]
-    public void The_sink_on_the_occlusion_record_fills_and_zero_airspeed_clears_it()
-    {
         var sink = new VesselAeroBreakdown();
         Sample(sink, new Vec3(0, 0, -100), out _, useSinkOnOcclusion: true);
         Assert.Equal(4, sink.Parts.Count);

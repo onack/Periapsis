@@ -125,22 +125,15 @@ public class EvaSessionTests
     }
 
     [Fact]
-    public void Pod_IsCrewed_AtLaunch()
+    public void GoEva_ThenBoard_RoundTrip_FromAPodThatIsCrewedAtLaunch()
     {
         var session = CreatePodOnTheGround();
+        Assert.True(session.IsLanded);
         var crew = session.PrimaryCrew;
         Assert.Single(crew);
         var name = crew.Values.Single().Single();
         Assert.Equal(CrewStatus.Assigned, session.Roster.Find(name)!.Status);
         Assert.Equal(CrewRole.Pilot, session.Roster.Find(name)!.Role);
-    }
-
-    [Fact]
-    public void GoEva_ThenBoard_RoundTrip()
-    {
-        var session = CreatePodOnTheGround();
-        Assert.True(session.IsLanded);
-        var name = session.PrimaryCrew.Values.Single().Single();
 
         Assert.Null(session.GoEva(name));
         Assert.Equal(2, session.VesselCount);

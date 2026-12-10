@@ -46,30 +46,29 @@ public class ContractsSession426Tests
         Assert.Equal("Station", Assert.Single(s.BuildContractObservations()).VesselType);
     }
 
+    /// <summary>Tourists join the roster on accepting and leave it when the tour is over; a tourist no active tour holds leaves the roster even when the removal was forgotten (plan 744), and regular crew stays.</summary>
     [Fact]
-    public void Tourists_join_the_roster_on_accepting_and_leave_it_when_the_tour_is_over()
+    public void Tourists_join_the_roster_on_accepting_and_leave_it_when_the_tour_is_over_or_no_tour_holds_them()
     {
-        var (s, _) = Session();
-        Assert.True(s.AddTourists(new[] { "Tina Tourist", "Tom Tourist" }));
-        var tina = s.Roster.Find("Tina Tourist")!;
-        Assert.Equal(CrewRole.Tourist, tina.Role);
-        Assert.Equal(CrewStatus.Available, tina.Status);
-        Assert.True(tina.IsAssignable);
-        // Adding again changes nothing; a name that is somebody else's is refused.
-        Assert.True(s.AddTourists(new[] { "Tina Tourist" }));
-        s.World.Roster.Add(new CrewMember("Pat Pilot", CrewRole.Pilot, CrewStatus.Available));
-        Assert.False(s.AddTourists(new[] { "Pat Pilot" }));
-        // A tourist aboard something stays until back; the others go.
-        s.World.Roster.SetStatus("Tom Tourist", CrewStatus.Assigned);
-        s.RemoveTourists(new[] { "Tina Tourist", "Tom Tourist", "Pat Pilot" });
-        Assert.Null(s.Roster.Find("Tina Tourist"));
-        Assert.NotNull(s.Roster.Find("Tom Tourist"));
-        Assert.NotNull(s.Roster.Find("Pat Pilot"));
-    }
+        {
+            var (t, _) = Session();
+            Assert.True(t.AddTourists(new[] { "Tina Tourist", "Tom Tourist" }));
+            var tina = t.Roster.Find("Tina Tourist")!;
+            Assert.Equal(CrewRole.Tourist, tina.Role);
+            Assert.Equal(CrewStatus.Available, tina.Status);
+            Assert.True(tina.IsAssignable);
+            // Adding again changes nothing; a name that is somebody else's is refused.
+            Assert.True(t.AddTourists(new[] { "Tina Tourist" }));
+            t.World.Roster.Add(new CrewMember("Pat Pilot", CrewRole.Pilot, CrewStatus.Available));
+            Assert.False(t.AddTourists(new[] { "Pat Pilot" }));
+            // A tourist aboard something stays until back; the others go.
+            t.World.Roster.SetStatus("Tom Tourist", CrewStatus.Assigned);
+            t.RemoveTourists(new[] { "Tina Tourist", "Tom Tourist", "Pat Pilot" });
+            Assert.Null(t.Roster.Find("Tina Tourist"));
+            Assert.NotNull(t.Roster.Find("Tom Tourist"));
+            Assert.NotNull(t.Roster.Find("Pat Pilot"));
+        }
 
-    [Fact]
-    public void A_tourist_no_active_tour_holds_leaves_the_roster_even_when_the_removal_was_forgotten_and_regular_crew_stays()
-    {
         // Plan 744: the pending removal is memory only (lost by a save and load); the sweep reads the contracts instead.
         var (s, state) = Session();
         Assert.True(s.AddTourists(new[] { "Tina Tourist", "Tom Tourist" }));

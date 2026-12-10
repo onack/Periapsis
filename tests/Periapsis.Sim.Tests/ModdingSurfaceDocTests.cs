@@ -18,10 +18,12 @@ public class ModdingSurfaceDocTests
     }
 
     [Fact]
-    public void GeneratedBlocksMatchTheRegistries()
+    public void GeneratedBlocksMatchTheRegistries_and_applying_the_generator_twice_changes_nothing()
     {
         var stale = ModdingSurfaceDoc.Stale(File.ReadAllText(DocPath()));
         Assert.True(stale.Count == 0, "stale blocks in docs/42-modding-surface.md: " + string.Join(", ", stale) + "; run tools/modding-doc.sh --write");
+        var once = ModdingSurfaceDoc.Apply(File.ReadAllText(DocPath()));
+        Assert.Equal(once, ModdingSurfaceDoc.Apply(once));
     }
 
     [Fact]
@@ -30,12 +32,5 @@ public class ModdingSurfaceDocTests
         // Plan 1728: the modules table is empty while no hand-written mod support is registered (its rows were the removed ports'); every other block keeps rows.
         foreach (var id in ModdingSurfaceDoc.BlockIds.Where(id => id != "modules"))
             Assert.True(ModdingSurfaceDoc.Block(id).Split('\n').Length > 4, id);
-    }
-
-    [Fact]
-    public void ApplyIsIdempotent()
-    {
-        var once = ModdingSurfaceDoc.Apply(File.ReadAllText(DocPath()));
-        Assert.Equal(once, ModdingSurfaceDoc.Apply(once));
     }
 }

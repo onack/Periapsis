@@ -16,6 +16,7 @@ namespace Periapsis.Sim.Tests;
 /// <see cref="ExternalWorldChange"/> the session carries out and answers; a change the sim cannot make is refused with a reason. The provider here is a recording
 /// stand-in that hands out the changes; the stand-in world of the real provider is checked in the harness (<c>-mods-kis-gui</c>).
 /// </summary>
+[Collection(SerialCollection.Name)] // sets the static ExternalModules.Provider
 public sealed class WorldChangeTests : IDisposable
 {
     public void Dispose() => ExternalModules.Provider = null;

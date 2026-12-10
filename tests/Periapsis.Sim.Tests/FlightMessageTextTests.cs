@@ -9,7 +9,7 @@ namespace Periapsis.Sim.Tests;
 public class FlightMessageTextTests
 {
     [Fact]
-    public void Message_texts_by_hand()
+    public void Message_and_body_role_texts_by_hand()
     {
         Assert.Equal("Gear: no landing legs", HudText.GearMessage("no landing legs"));
         Assert.Equal("Impact 12.5 m/s: Mk1 Pod destroyed", HudText.ImpactMessage(12.46, "Mk1 Pod destroyed"));
@@ -19,11 +19,6 @@ public class FlightMessageTextTests
         Assert.Equal("No quicksave yet", HudText.NoQuicksaveMessage);
         Assert.Equal("Quickloaded", HudText.QuickloadedMessage);
         Assert.Equal(2.0, HudText.MessageSeconds, 1e-9);
-    }
-
-    [Fact]
-    public void Body_role_names_by_hand()
-    {
         Assert.Equal("the home body", BodyRoleNames.Of(5));
         Assert.Equal("the star", BodyRoleNames.Of(1));
         Assert.Equal("the polar moon", BodyRoleNames.Of(15));
@@ -39,7 +34,7 @@ public class FlightMessageTextTests
         if (!System.IO.File.Exists(craft)) return;
         var boot = FlightSessionBootstrap.Create(new FlightSessionRequest
         {
-            InstallRoot = corpus, CraftPath = craft, BodyId = FlightSessionBootstrap.HomeBodyId, SpawnOnPad = true,
+            InstallRoot = corpus, Data = Periapsis.Sim.Tests.SharedElevation.Data(corpus), ElevationCatalog = Periapsis.Sim.Tests.SharedElevation.Get(corpus), CraftPath = craft, BodyId = FlightSessionBootstrap.HomeBodyId, SpawnOnPad = true,
         });
         var feed = new FlightMessageFeed();
         var messages = new List<string>();

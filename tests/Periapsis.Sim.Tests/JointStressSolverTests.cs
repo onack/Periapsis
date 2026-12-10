@@ -173,13 +173,20 @@ public class JointStressSolverTests
         var worker = new TickWorker(() => JointStressSolver.Solve(topology, frame, result), threaded: false);
         worker.Start();
         worker.Join();
-        var before = System.GC.GetAllocatedBytesForCurrentThread();
-        for (var k = 0; k < 100; k++)
+        // Plan 2218: the least of three rounds of 100 sweeps. A sweep that allocates does so in every round; one round in a parallel run once
+        // counted 1,784 bytes that were not the sweep's (the runtime swapping in the optimised code mid-loop is the likely source).
+        var least = long.MaxValue;
+        for (var round = 0; round < 3 && least != 0; round++)
         {
-            worker.Start();
-            worker.Join();
+            var before = System.GC.GetAllocatedBytesForCurrentThread();
+            for (var k = 0; k < 100; k++)
+            {
+                worker.Start();
+                worker.Join();
+            }
+            least = System.Math.Min(least, System.GC.GetAllocatedBytesForCurrentThread() - before);
         }
-        Assert.Equal(before, System.GC.GetAllocatedBytesForCurrentThread());
+        Assert.Equal(0, least);
         var watch = System.Diagnostics.Stopwatch.StartNew();
         for (var k = 0; k < 1000; k++)
             JointStressSolver.Solve(topology, frame, result);

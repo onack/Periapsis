@@ -215,7 +215,7 @@ public class GroundCrashBreakup729Tests
         if (!File.Exists(craft)) return null;
         var r = FlightSessionBootstrap.Create(new FlightSessionRequest
         {
-            InstallRoot = root, ElevationCatalog = Plane355.SharedElevation.Value, CraftPath = craft,
+            InstallRoot = root, Data = Periapsis.Sim.Tests.SharedElevation.Data(root), ElevationCatalog = Plane355.SharedElevation.Value, CraftPath = craft,
             RequestRunway = true, SpawnOnPad = true,
         });
         var s = r.Session;
@@ -378,20 +378,15 @@ public class GroundCrashBreakup729Tests
         Assert.Equal(1, run.VesselsAtEnd);
         Assert.False(run.CrashedWhole);
         Assert.True(run.EventsAtImpact is >= 1 and <= DemoFreePlaySession.MaxCrashExplosions + 1);
-    }
 
-    [Trait("Tier", "Install")]
-    [InstallFact]
-    public void A_dive_onto_the_gear_is_no_longer_absorbed_by_the_suspension()
-    {
-        // 130 m/s into the ground on the gear: the suspension used to stop it in one step with nothing broken (the owner saw it stay whole).
-        var s = MakePlane(30, 150, 60, gearDown: true);
-        Assert.NotNull(s);
-        var run = Fly(s, 12);
-        _out.WriteLine(Describe(run));
-        Assert.True(run.ImpactAt >= 0 && run.Destroyed >= 1);
-        Assert.Equal(0, run.DestroyedStillPresent);
-        Assert.Equal(0, run.PrimaryPartsAtEnd);
+        // 150 m/s into the ground on the gear too: the suspension must not absorb it in one step with nothing broken (the owner saw it stay whole).
+        var onGear = MakePlane(30, 150, 60, gearDown: true);
+        Assert.NotNull(onGear);
+        var onGearRun = Fly(onGear, 12);
+        _out.WriteLine(Describe(onGearRun));
+        Assert.True(onGearRun.ImpactAt >= 0 && onGearRun.Destroyed >= 1);
+        Assert.Equal(0, onGearRun.DestroyedStillPresent);
+        Assert.Equal(0, onGearRun.PrimaryPartsAtEnd);
     }
 
     [Trait("Tier", "Install")]
@@ -446,7 +441,7 @@ public class GroundCrashBreakup729Tests
         Assert.True(File.Exists(craft), "missing in the install: " + craft);
         var r = FlightSessionBootstrap.Create(new FlightSessionRequest
         {
-            InstallRoot = root, ElevationCatalog = Plane355.SharedElevation.Value, CraftPath = craft, SpawnOnPad = true,
+            InstallRoot = root, Data = Periapsis.Sim.Tests.SharedElevation.Data(root), ElevationCatalog = Plane355.SharedElevation.Value, CraftPath = craft, SpawnOnPad = true,
         });
         var s = r.Session;
         for (var i = 0; i < 60; i++) s.Step(1.0 / 60);

@@ -40,8 +40,11 @@ public class SiteFlattenTests
     }
 
     [Fact]
-    public void InsideTheSite_theGroundFollowsATangentPlaneNotTheSphere()
+    public void InsideTheSite_theGroundFollowsATangentPlaneNotTheSphere_and_the_centre_is_unchanged()
     {
+        // Plan 2218 merge: the centre check (was AtTheCentre_theGroundIsUnchanged) uses the same fixture; run here.
+        AtTheCentre_theGroundIsUnchanged();
+
         // This is the whole reason the flatten targets a plane. The site slab is flat, so at a
         // distance d from the centre it stands d^2/2R above the sphere - 2.8 m at the runway
         // threshold 1.8 km out. A constant-radius flatten would leave exactly that error, which is
@@ -60,8 +63,7 @@ public class SiteFlattenTests
             $"expected ~2.76 m of tangent-plane rise at {distance} m out; got {elevation:F3} m");
     }
 
-    [Fact]
-    public void AtTheCentre_theGroundIsUnchanged()
+    private static void AtTheCentre_theGroundIsUnchanged()
     {
         // The slab is levelled where the ground already is. It must never lift the site onto a
         // plinth - doing exactly that, by 24.8 m, is what put the whole complex in the air.
@@ -187,10 +189,11 @@ public class SiteFlattenTests
         sampler.AddSiteFlatten(Site());
 
         Assert.Equal(0.0, sampler.SiteInfluence(6, 0.0, 0.0), precision: 9);
+        // Plan 2218 merge: the Mun is unaffected too (was AnotherBodyIsNotAffected).
+        AnotherBodyIsNotAffected();
     }
 
-    [Fact]
-    public void AnotherBodyIsNotAffected()
+    private static void AnotherBodyIsNotAffected()
     {
         var sampler = FlatWorld();
         sampler.AddSiteFlatten(Site());

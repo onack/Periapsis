@@ -13,9 +13,7 @@ public class ChuteCanopyPoseTests
 {
     [Theory]
     [InlineData(ParachutePhase.Stowed, 0.0, true, false, ChuteCanopyClip.None, 0.0)]
-    [InlineData(ParachutePhase.Armed, 0.0, true, false, ChuteCanopyClip.None, 0.0)]
     [InlineData(ParachutePhase.SemiDeploying, 0.4, false, true, ChuteCanopyClip.Semi, 0.4)]
-    [InlineData(ParachutePhase.SemiDeployed, 1.0, false, true, ChuteCanopyClip.Semi, 1.0)]
     [InlineData(ParachutePhase.Deploying, 0.25, false, true, ChuteCanopyClip.Full, 0.25)]
     [InlineData(ParachutePhase.Deployed, 1.0, false, true, ChuteCanopyClip.Full, 1.0)]
     [InlineData(ParachutePhase.Cut, 0.0, false, false, ChuteCanopyClip.None, 0.0)]

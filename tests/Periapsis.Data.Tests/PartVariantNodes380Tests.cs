@@ -71,13 +71,9 @@ MODULE
         // Binding a variant leaves the unbound definition's nodes as they were.
         Assert.Same(first, def.GetAttachmentNodes());
         Assert.Equal(-1.5, def.GetAttachmentNodes().First(n => n.Key == "node_stack_bottom").PosY, 9);
-    }
-
-    [Fact]
-    public void Nodes_are_scaled_like_the_parts_own()
-    {
-        var def = Part(Poodle.Replace("rescaleFactor = 1", "rescaleFactor = 0.5"));
-        Assert.Equal(-2.67668 * 0.5, def.WithVariant("SingleBell").GetAttachmentNodes().First(n => n.Key == "node_stack_bottom").PosY, 9);
+        // Merged from Nodes_are_scaled_like_the_parts_own: the nodes are scaled like the part's own geometry.
+        var scaledDef = Part(Poodle.Replace("rescaleFactor = 1", "rescaleFactor = 0.5"));
+        Assert.Equal(-2.67668 * 0.5, scaledDef.WithVariant("SingleBell").GetAttachmentNodes().First(n => n.Key == "node_stack_bottom").PosY, 9);
     }
 
     [Fact]
@@ -144,15 +140,11 @@ MODULE
         Assert.Equal(1, e.DefaultIndex);
         Assert.Null(e.SavedNameFor("White"));
         Assert.Equal("Orange", e.SavedNameFor("Orange"));
-    }
-
-    [Fact]
-    public void Object_query_follows_the_active_variant()
-    {
-        var def = Part(Poodle);
-        Assert.True(PartVariantsData.IsObjectActive(def, null, "Shroud1"));
-        Assert.False(PartVariantsData.IsObjectActive(def, "SingleBell", "Shroud1"));
-        Assert.True(PartVariantsData.IsObjectActive(def, "SingleBell", "NotListed"));
+        // Merged from Object_query_follows_the_active_variant: the object query on the Poodle part.
+        var poodle = Part(Poodle);
+        Assert.True(PartVariantsData.IsObjectActive(poodle, null, "Shroud1"));
+        Assert.False(PartVariantsData.IsObjectActive(poodle, "SingleBell", "Shroud1"));
+        Assert.True(PartVariantsData.IsObjectActive(poodle, "SingleBell", "NotListed"));
     }
 
     /// <summary>

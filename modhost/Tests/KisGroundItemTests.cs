@@ -46,7 +46,7 @@ public sealed class KisGroundItemTests
         ExternalModules.Provider = provider;
         try
         {
-            var data = BootstrapData.Fresh(root, parallel: false);
+            var data = InstallData.Read(root);
             var dir = Path.Combine(CorpusCopy.RunRoot, "periapsis-2131-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(dir);
             var craftPath = Path.Combine(dir, "stock-container.craft");
@@ -118,7 +118,7 @@ public sealed class KisGroundItemTests
     public void An_item_attached_to_the_ground_by_KIS_is_a_part_the_flight_holds_at_the_pointer_and_stays_there()
     {
         var root = KasFromDllTests.ModRoot()!;
-        var data = BootstrapData.Fresh(root, parallel: false);
+        var data = InstallData.Read(root);
         var catalogue = data.Parts.OrThrow().Value!;
         var baseDefinition = catalogue.TryGet("kis_concreteBase1", out var b) ? b! : throw new Exception("no kis_concreteBase1");
         var exceptions = new List<string>();
@@ -189,7 +189,7 @@ public sealed class KisGroundItemTests
     public void A_flight_container_holding_a_saved_item_opens_its_window_in_a_fresh_session_with_the_items_volume()
     {
         var root = KasFromDllTests.ModRoot()!;
-        var data = BootstrapData.Fresh(root, parallel: false);
+        var data = InstallData.Read(root);
         var catalogue = data.Parts.OrThrow().Value!;
         var container = catalogue.TryGet("cargoContainer", out var c) ? c! : throw new Exception("no cargoContainer");
         var item = catalogue.TryGet("kis_concreteBase1", out var b) ? b! : throw new Exception("no kis_concreteBase1");

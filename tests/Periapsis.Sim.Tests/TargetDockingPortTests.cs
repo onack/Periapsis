@@ -93,6 +93,11 @@ public sealed class TargetDockingPortTests
         session.ClearTarget();
         Assert.Null(session.TargetPortPartId);
         Assert.False(session.HasTarget);
+
+        // Cycling the target also drops the port.
+        Assert.Null(session.SetTargetPort(index, "t.port"));
+        session.CycleTarget();
+        Assert.Null(session.TargetPortPartId);
     }
 
     [Fact]
@@ -144,25 +149,4 @@ public sealed class TargetDockingPortTests
         Assert.Equal("vessel:Neighbour#0", session.TargetKey);
     }
 
-    [Fact]
-    public void Cycling_the_target_drops_the_port()
-    {
-        var session = Session();
-        var index = AddNeighbour(session);
-        Assert.Null(session.SetTargetPort(index, "t.port"));
-        session.CycleTarget();
-        Assert.Null(session.TargetPortPartId);
-    }
-
-    [Fact]
-    public void A_hold_on_a_port_target_leads_the_port_line_of_sight()
-    {
-        var session = Session();
-        var index = AddNeighbour(session);
-        Assert.Null(session.SetTargetPort(index, "t.port"));
-        Assert.True(session.TryGetTargetRelativeMotion(out var position, out _));
-        var hud = session.BuildFlightHudSnapshot()!.Value;
-        // The target marker of the navball and the hold read the same relative position: the port's line of sight.
-        Assert.True(Vec3.Dot(hud.NavReference.TargetDirection!.Value.Normalized, position.Normalized) > 1 - 1e-9);
-    }
 }

@@ -77,11 +77,7 @@ public class FlightHudBlendTests
         Assert.Equal(Later(), FlightHudBlend.Blend(Earlier(), Later(), 1.0));
         Assert.Equal(Later(), FlightHudBlend.Blend(Earlier(), Later(), 1.5));
         Assert.Equal(Later(), FlightHudBlend.Blend(Earlier(), Later(), double.NaN));
-    }
-
-    [Fact]
-    public void Alpha_outside_the_interval_is_clamped()
-    {
+        // Alpha outside the interval is clamped to the earlier tick.
         Assert.Equal(1000.0, FlightHudBlend.Blend(Earlier(), Later(), -3.0).RadarAltitudeMetres, 1e-9);
     }
 

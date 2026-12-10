@@ -128,17 +128,8 @@ public class CommNetSession429Tests
         s.Step(0.02);
         Assert.Equal(1.0, s.CurrentControls.Throttle, 6);
         Assert.Equal(0.5, s.CurrentControls.PitchRate, 6);
-    }
 
-    [InstallFact]
-    public void Install_a_burning_engine_keeps_burning_when_the_signal_goes()
-    {
-        var s = Pad("Viewmatic Survey Satellite.craft");
-        if (s == null)
-            return;
-        s.Difficulty = On(require: true);
-        Dsn(s, true);
-        Run(s, 3);
+        // A burning engine keeps burning when the signal goes (merged from Install_a_burning_engine_keeps_burning_when_the_signal_goes).
         Steer(s, 0.8);
         Run(s, 0.5);
         Dsn(s, false);
@@ -189,6 +180,29 @@ public class CommNetSession429Tests
         Assert.False(s.CommNetHud().Enabled);
         Assert.Same(NetworkOverlayModel.Empty, s.NetworkOverlayNow(NetworkOverlayMode.All));
         Assert.Null(s.ScienceLink.Refusal("anything"));
+
+        // The difficulty drives the switch, and a hand-set switch stands until the difficulty is set again (merged from
+        // Install_the_network_follows_the_difficulty_and_a_hand_set_switch_stands_until_the_difficulty_is_set_again).
+        s.Difficulty = On();
+        Assert.True(s.CommNetEnabled);
+        s.CommNetEnabled = false;
+        Assert.False(s.CommNetEnabled);
+        s.Difficulty = On();
+        Assert.True(s.CommNetEnabled);
+        s.Difficulty = DifficultyPresets.ForMode("Career");
+        Assert.False(s.CommNetEnabled);
+
+        // The network does not wake a hibernating probe (merged from Install_the_network_does_not_wake_a_hibernating_probe).
+        var hibernating = s.World.Vessels[0].AssemblyParts!.FirstOrDefault(p => p.PartName is not null && s.IsHibernationPart(p.PartName));
+        s.Difficulty = On();
+        Dsn(s, true);
+        Run(s, 3);
+        Assert.Null(s.SetHibernation(0, hibernating.PartInstanceId, true));
+        Dsn(s, false);
+        Run(s, 4);
+        Dsn(s, true);
+        Run(s, 4);
+        Assert.True(s.IsHibernationOn(0, hibernating.PartInstanceId));
     }
 
     [InstallFact]
@@ -253,51 +267,32 @@ public class CommNetSession429Tests
         Assert.Contains("cannot be commanded", s.ManeuverFacilityRefusal());
     }
 
-    [InstallFact]
-    public void Install_the_network_does_not_wake_a_hibernating_probe()
-    {
-        var s = Pad("Viewmatic Survey Satellite.craft");
-        if (s == null)
-            return;
-        var part = s.World.Vessels[0].AssemblyParts!.FirstOrDefault(p => p.PartName is not null && s.IsHibernationPart(p.PartName));
-        s.Difficulty = On();
-        Dsn(s, true);
-        Run(s, 3);
-        Assert.Null(s.SetHibernation(0, part.PartInstanceId, true));
-        Dsn(s, false);
-        Run(s, 4);
-        Dsn(s, true);
-        Run(s, 4);
-        Assert.True(s.IsHibernationOn(0, part.PartInstanceId));
-    }
-
     // ---- the options drive the network ---------------------------------------------------------------------------------------------
 
     [InstallFact]
-    public void Install_the_network_follows_the_difficulty_and_a_hand_set_switch_stands_until_the_difficulty_is_set_again()
+    public void Install_the_range_and_dsn_multipliers_and_the_extra_stations_option_scale_the_solve_and_the_dsn_power_follows_the_table_by_level()
     {
         var s = Pad("Viewmatic Survey Satellite.craft");
         if (s == null)
             return;
-        Assert.False(s.CommNetEnabled);
+        // The shipped table has the wiki's figures (plan 444 [P]): a game without facility levels reads the top level and connects (merged from
+        // Install_the_dsn_power_follows_the_limits_table_by_level_as_soon_as_a_row_is_filled, which runs first on this pad).
         s.Difficulty = On();
-        Assert.True(s.CommNetEnabled);
-        s.CommNetEnabled = false;
-        Assert.False(s.CommNetEnabled);
-        s.Difficulty = On();
-        Assert.True(s.CommNetEnabled);
-        s.Difficulty = DifficultyPresets.ForMode("Career");
-        Assert.False(s.CommNetEnabled);
-    }
+        Assert.All(FacilityLimitsTable.Default.Rows.Where(r => r.Key == FacilityLimitKeys.DsnPower), r => Assert.StartsWith("[P] ", r.Source));
+        Assert.Equal(2.5e11, s.DsnPowerNow!.Value, 3);
+        Run(s, 2);
+        Assert.True(s.CommNetConnectionOf(0)!.Connected);
+        Assert.DoesNotContain(s.CommNetReadout(0), l => l.Contains("no DSN power is recorded", StringComparison.Ordinal));
+        // A filled row replaces it at once, and the level's own figure applies after an upgrade.
+        Dsn(s, true, Figures(1_000_000, 2_000_000, 4_000_000));
+        Assert.Equal(1_000_000.0, s.DsnPowerNow!.Value, 6);
+        s.UpgradeAllFacilities();
+        Assert.Equal(4_000_000.0, s.DsnPowerNow!.Value, 6);
+        Run(s, 2);
+        Assert.Equal(4_000_000.0, s.CommNetNow().Nodes.First(n => n.IsStation).BestMetres, 6);
+        Assert.True(s.CommNetConnectionOf(0)!.Connected);
 
-    [InstallFact]
-    public void Install_the_range_and_dsn_multipliers_and_the_extra_stations_option_scale_the_solve()
-    {
-        var s = Pad("Viewmatic Survey Satellite.craft");
-        if (s == null)
-            return;
         Dsn(s, true);
-        s.Difficulty = On();
         Run(s, 2);
         var baseline = s.CommNetNow();
         var station = baseline.Nodes.First(n => n.IsStation).BestMetres;
@@ -323,24 +318,6 @@ public class CommNetSession429Tests
     }
 
     [InstallFact]
-    public void Install_the_occlusion_multipliers_scale_the_radius_each_body_blocks_with()
-    {
-        var s = Pad("Viewmatic Survey Satellite.craft");
-        if (s == null)
-            return;
-        s.Difficulty = On();
-        var withAir = s.World.Bodies.First(b => b.AtmosphereTopAltitude is > 0 && b.EquatorialRadius is > 0);
-        var airless = s.World.Bodies.First(b => b.AtmosphereTopAltitude is null or 0 && b.EquatorialRadius is > 0 && b.ParentId is not null);
-        double RadiusOf(int id) => s.CommNetOccluders.Single(o => o.Id == id).RadiusMetres;
-        // The shipped blocks' modal values: 0.75 for a body with an atmosphere (plan 565: it scales the air above the surface, never the surface itself), 0.9 for one without.
-        Assert.Equal(withAir.EquatorialRadius!.Value + withAir.AtmosphereTopAltitude!.Value * 0.75, RadiusOf(withAir.Id), 3);
-        Assert.Equal(airless.EquatorialRadius!.Value * 0.9, RadiusOf(airless.Id), 3);
-        s.Difficulty = On(tune: o => { o.OcclusionAtmosphere = 0.0; o.OcclusionVacuum = 0.0; });
-        Assert.Equal(withAir.EquatorialRadius.Value, RadiusOf(withAir.Id), 3);
-        Assert.Equal(0.0, RadiusOf(airless.Id), 6);
-    }
-
-    [InstallFact]
     public void Install_a_pad_craft_has_no_link_through_the_home_planet()
     {
         var s = Pad("Viewmatic Survey Satellite.craft");
@@ -361,29 +338,18 @@ public class CommNetSession429Tests
         // Some station is on the far side or below the pad's horizon: it is blocked, never linked.
         Assert.NotEmpty(solution.Blocked);
         Assert.All(solution.Blocked, b => Assert.Equal(home.Id, b.BodyId));
-    }
 
-    [InstallFact]
-    public void Install_the_dsn_power_follows_the_limits_table_by_level_as_soon_as_a_row_is_filled()
-    {
-        var s = Pad("Viewmatic Survey Satellite.craft");
-        if (s == null)
-            return;
+        // The occlusion multipliers scale the radius each body blocks with (merged from Install_the_occlusion_multipliers_scale_the_radius_each_body_blocks_with).
         s.Difficulty = On();
-        // The shipped table has the wiki's figures (plan 444 [P]): a game without facility levels reads the top level and connects.
-        Assert.All(FacilityLimitsTable.Default.Rows.Where(r => r.Key == FacilityLimitKeys.DsnPower), r => Assert.StartsWith("[P] ", r.Source));
-        Assert.Equal(2.5e11, s.DsnPowerNow!.Value, 3);
-        Run(s, 2);
-        Assert.True(s.CommNetConnectionOf(0)!.Connected);
-        Assert.DoesNotContain(s.CommNetReadout(0), l => l.Contains("no DSN power is recorded", StringComparison.Ordinal));
-        // A filled row replaces it at once, and the level's own figure applies after an upgrade.
-        Dsn(s, true, Figures(1_000_000, 2_000_000, 4_000_000));
-        Assert.Equal(1_000_000.0, s.DsnPowerNow!.Value, 6);
-        s.UpgradeAllFacilities();
-        Assert.Equal(4_000_000.0, s.DsnPowerNow!.Value, 6);
-        Run(s, 2);
-        Assert.Equal(4_000_000.0, s.CommNetNow().Nodes.First(n => n.IsStation).BestMetres, 6);
-        Assert.True(s.CommNetConnectionOf(0)!.Connected);
+        var withAir = s.World.Bodies.First(b => b.AtmosphereTopAltitude is > 0 && b.EquatorialRadius is > 0);
+        var airless = s.World.Bodies.First(b => b.AtmosphereTopAltitude is null or 0 && b.EquatorialRadius is > 0 && b.ParentId is not null);
+        double RadiusOf(int id) => s.CommNetOccluders.Single(o => o.Id == id).RadiusMetres;
+        // The shipped blocks' modal values: 0.75 for a body with an atmosphere (plan 565: it scales the air above the surface, never the surface itself), 0.9 for one without.
+        Assert.Equal(withAir.EquatorialRadius!.Value + withAir.AtmosphereTopAltitude!.Value * 0.75, RadiusOf(withAir.Id), 3);
+        Assert.Equal(airless.EquatorialRadius!.Value * 0.9, RadiusOf(airless.Id), 3);
+        s.Difficulty = On(tune: o => { o.OcclusionAtmosphere = 0.0; o.OcclusionVacuum = 0.0; });
+        Assert.Equal(withAir.EquatorialRadius.Value, RadiusOf(withAir.Id), 3);
+        Assert.Equal(0.0, RadiusOf(airless.Id), 6);
     }
 
     // ---- science -----------------------------------------------------------------------------------------------------------------

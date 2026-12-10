@@ -36,7 +36,7 @@ public sealed class NearFuturePropulsionFlightTests : IDisposable
             + "PART\n{\n\tpart = mk1pod.v2_100\n\tpos = 0,0,0\n\trot = 0,0,0,1\n\tlink = argon-125-1_200\n\tattN = bottom,argon-125-1_200_0|0|0\n}\n\n"
             + "PART\n{\n\tpart = argon-125-1_200\n\tpos = 0,-2.283,0\n\trot = 0,0,0,1\n\tlink = vasimr-125_300\n\tattN = top,mk1pod.v2_100_0|0|0\n\tattN = bottom,vasimr-125_300_0|0|0\n}\n\n"
             + "PART\n{\n\tpart = vasimr-125_300\n\tpos = 0,-4.679,0\n\trot = 0,0,0,1\n\tistg = 0\n\tattN = top,argon-125-1_200_0|0|0\n}\n\n");
-        var data = _data ??= BootstrapData.Fresh(root, parallel: false);
+        var data = _data ??= InstallData.Read(root);
         var s = FlightSessionBootstrap.Create(new FlightSessionRequest { InstallRoot = root, CraftPath = craft, Data = data, SpawnOnPad = true }).Session!;
         s.Step(0.02);
         s.SetControls(s.CurrentControls with { Throttle = 1.0, StageRequested = true });

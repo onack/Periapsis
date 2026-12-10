@@ -195,6 +195,10 @@ CONTRACT_TYPE
         Assert.Equal(new[] { ParameterKind.Configured, ParameterKind.Configured, ParameterKind.Configured, ParameterKind.Configured }, offer.Parameters.Select(p => p.Kind));
         Assert.Contains("Launch a new vessel", offer.Parameters[0].TitleKey);
         Assert.Contains("Crew: Unmanned", offer.Parameters[2].TitleKey);
+
+        // A unique value keeps a second copy away (merged from Max_simultaneous_and_the_unique_value_keep_a_second_copy_away).
+        f.Engine.RefreshOffers(f.Ut + 1, replace: false);
+        Assert.Single(f.Engine.Offered, c => c.TypeName == "RelayMoon");
     }
 
     [Fact]
@@ -239,19 +243,16 @@ CONTRACT_TYPE
         // the flight at home is no longer true, but the vessel group's children are met by the same vessel once each (the ones inside a group keep their result)
         f.Engine.Observe(f.Ut + 4, new[] { Ship("a", "Home", ContractSituation.Landed) });
         Assert.Equal(ContractState.Completed, offer.State);
-    }
 
-    [Fact]
-    public void Another_vessel_does_not_finish_what_the_first_started()
-    {
-        var f = Fixture(Relay);
-        var offer = Offered(f, "TourOfTheMoon")!;
-        f.Engine.Accept(offer.Id, f.Ut, Array.Empty<VesselObservation>());
-        f.Engine.Observe(f.Ut + 1, new[] { Ship("a", "Home", ContractSituation.Flying, 3000) });
-        f.Engine.Observe(f.Ut + 2, new[] { Ship("a", "Moon", ContractSituation.Landed, 100), Ship("b", "Home", ContractSituation.Landed) });
-        Assert.Equal(ContractState.Active, offer.State);
-        f.Engine.Observe(f.Ut + 3, new[] { Ship("a", "Moon", ContractSituation.Landed, 100), Ship("b", "Home", ContractSituation.Landed) });
-        Assert.Equal(ContractState.Active, offer.State);
+        // Another vessel does not finish what the first started (merged from Another_vessel_does_not_finish_what_the_first_started).
+        var g = Fixture(Relay);
+        var other = Offered(g, "TourOfTheMoon")!;
+        g.Engine.Accept(other.Id, g.Ut, Array.Empty<VesselObservation>());
+        g.Engine.Observe(g.Ut + 1, new[] { Ship("a", "Home", ContractSituation.Flying, 3000) });
+        g.Engine.Observe(g.Ut + 2, new[] { Ship("a", "Moon", ContractSituation.Landed, 100), Ship("b", "Home", ContractSituation.Landed) });
+        Assert.Equal(ContractState.Active, other.State);
+        g.Engine.Observe(g.Ut + 3, new[] { Ship("a", "Moon", ContractSituation.Landed, 100), Ship("b", "Home", ContractSituation.Landed) });
+        Assert.Equal(ContractState.Active, other.State);
     }
 
     [Fact]
@@ -309,15 +310,6 @@ CONTRACT_TYPE
         f.Engine.Observe(f.Ut + 1, new[] { Ship("a", "Home", ContractSituation.Flying, 9000) });
         Assert.Equal(ContractState.Failed, offer.State);
         Assert.True(f.State.Funds < funds);
-    }
-
-    [Fact]
-    public void Max_simultaneous_and_the_unique_value_keep_a_second_copy_away()
-    {
-        var f = Fixture(Relay, "Space");
-        Assert.NotNull(Offered(f, "RelayMoon"));
-        f.Engine.RefreshOffers(f.Ut + 1, replace: false);
-        Assert.Single(f.Engine.Offered, c => c.TypeName == "RelayMoon");
     }
 
     [Fact]

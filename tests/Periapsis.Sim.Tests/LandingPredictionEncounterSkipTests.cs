@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 Onack and the Periapsis contributors
-using System.Diagnostics;
 using Periapsis.Data.Tests;
 using Periapsis.Sim.Bodies;
 using Periapsis.Sim.Math;
@@ -67,30 +66,19 @@ public sealed class LandingPredictionEncounterSkipTests
         var session = TestCraftHelper.CreateSession(bodyId: HomeId, altitudeAboveSurface: 100_000, bodiesConfigText: Bodies, spawnOnPad: false);
         var bodies = session.World.Bodies;
         var vessel = StarOrbit(1.44e10, 1.76e10, 1.0, session.UniversalTime);
+        // A count of work, not a time (plan 2218): the walk took about 39000 states over this orbit before plan 1567; the skip evaluates none.
+        var before = LandingPrediction.WalkStatesOnThisThread;
         Assert.Null(LandingPrediction.Predict(vessel, bodies, session.World.BodyPositions, session.World.BodyVelocities, null, session.UniversalTime));
-        // Plan 2206: a load-independent figure. The unit is one StateFromElements, the walk's own step (the walk took about 39000 of them, 20 ms, before plan 1567);
-        // the call is measured in those units, both timed on this thread in the same moment, so a loaded machine slows both alike.
-        var unitMs = FastestMs(5, 2000, () => TwoBody.StateFromElements(StarMu, vessel.Elements, session.UniversalTime));
-        var callMs = FastestMs(5, 10, () => Assert.Null(LandingPrediction.Predict(vessel, bodies, session.World.BodyPositions, session.World.BodyVelocities, null, session.UniversalTime)));
-        var units = callMs / unitMs;
-        _out.WriteLine($"Predict on a 1.6e10 m star orbit: {callMs:F3} ms a call = {units:F0} state evaluations ({unitMs * 1000:F2} us each); the walk before plan 1567 was about 39000");
-        // Measured about 4200 here; the walk was about 39000. The bound sits between them, so a return of the walk fails it.
-        Assert.True(units < 12000, $"{units:F0} state evaluations a call");
-    }
+        var walked = LandingPrediction.WalkStatesOnThisThread - before;
+        _out.WriteLine($"Predict on a 1.6e10 m star orbit: {walked} walk states");
+        Assert.Equal(0, walked);
 
-    /// <summary>The fastest of <paramref name="batches"/> batches of <paramref name="runs"/> calls, in ms a call (a load spike lands in one batch, not in the figure).</summary>
-    private static double FastestMs(int batches, int runs, System.Action action)
-    {
-        var best = double.MaxValue;
-        for (var batch = 0; batch < batches; batch++)
-        {
-            var sw = Stopwatch.StartNew();
-            for (var i = 0; i < runs; i++)
-                action();
-            sw.Stop();
-            best = System.Math.Min(best, sw.Elapsed.TotalMilliseconds / runs);
-        }
-        return best;
+        // The counter does count a walk: a conic that reaches the ground is walked.
+        var star = new BodyRecord(StarId, StarMu, 1e15, ParentId: null, EquatorialRadius: StarRadius);
+        var falling = StarOrbit(StarRadius - 1.0e6, 8e9, System.Math.PI, 0.0);
+        before = LandingPrediction.WalkStatesOnThisThread;
+        Assert.NotNull(LandingPrediction.FindImpact(star, falling.Elements, 0.0, TwoBody.Period(StarMu, falling.Elements.SemiMajorAxis), null));
+        Assert.True(LandingPrediction.WalkStatesOnThisThread > before);
     }
 
     [Fact]

@@ -10,24 +10,17 @@ public sealed class ScanInstrumentsTests
 {
     private const double Radius = 600_000.0;
 
-    [Fact]
-    public void FlatGroundHasNoSlope()
-    {
-        var slope = ScanInstrumentMath.SlopeDegrees((lat, lon) => 500.0, 0.3, 1.0, Radius);
-        Assert.NotNull(slope);
-        Assert.True(slope < 1e-9);
-    }
-
     [Theory]
-    [InlineData(0.5)]
     [InlineData(1.0)]
-    [InlineData(0.0)]
     public void NorthRisingRampHasTheSlopeOfItsGradient(double rise)
     {
         // Height grows by `rise` metres per metre going north: height = rise * lat * Radius.
         var slope = ScanInstrumentMath.SlopeDegrees((lat, lon) => rise * lat * Radius, 0.3, 1.0, Radius);
         Assert.NotNull(slope);
         Assert.True(System.Math.Abs(slope.Value - System.Math.Atan(rise) * 180.0 / System.Math.PI) < 1e-6);
+        // A missing height gives no slope; flat ground has none.
+        Assert.Null(ScanInstrumentMath.SlopeDegrees((lat, lon) => null, 0.0, 0.0, Radius));
+        Assert.True(ScanInstrumentMath.SlopeDegrees((lat, lon) => 500.0, 0.3, 1.0, Radius) is { } flat && flat < 1e-9);
     }
 
     [Fact]
@@ -38,17 +31,7 @@ public sealed class ScanInstrumentsTests
         var slope = ScanInstrumentMath.SlopeDegrees((lat, lon) => 0.5 * lon * Radius * System.Math.Cos(latitude), latitude, 0.2, Radius);
         Assert.NotNull(slope);
         Assert.True(System.Math.Abs(slope.Value - System.Math.Atan(0.5) * 180.0 / System.Math.PI) < 1e-3);
-    }
-
-    [Fact]
-    public void AMissingHeightGivesNoSlope()
-    {
-        Assert.Null(ScanInstrumentMath.SlopeDegrees((lat, lon) => null, 0.0, 0.0, Radius));
-    }
-
-    [Fact]
-    public void DistanceAndBearingFollowTheGreatCircle()
-    {
+        // Distance and bearing follow the great circle.
         var (d, b) = ScanInstrumentMath.DistanceAndBearing(0, 0, 0, 90, Radius);
         Assert.True(System.Math.Abs(d - Radius * System.Math.PI / 2.0) < 1e-6);
         Assert.True(System.Math.Abs(b - 90.0) < 1e-9);

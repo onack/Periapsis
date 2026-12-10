@@ -81,13 +81,8 @@ public class AtmosphereRules305Tests
         // Above the air the light is white whatever the absorption.
         var above = AtmosphereRules.SunlightColour(new Vec3(0, s.OuterR * 1.1, 0), sun, s);
         Assert.Equal(1.0, above.Y, 12);
-    }
-
-    [Fact]
-    public void Absorption_ScalesWithTheBodysDensity()
-    {
-        var thin = ThinAir();
-        Assert.Equal(AtmosphereRules.OzoneAbsorptionGreen * BodyAtmosphereVisual.MinDensityScale, thin.Absorption.Y, 12);
+        // The absorption scales with the body's density.
+        Assert.Equal(AtmosphereRules.OzoneAbsorptionGreen * BodyAtmosphereVisual.MinDensityScale, ThinAir().Absorption.Y, 12);
     }
 
     [Fact]

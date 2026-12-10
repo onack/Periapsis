@@ -119,13 +119,9 @@ public sealed class ScanPalettesTests
         Assert.Equal(new ScanRgb(0, 0, 255), config.Resources["Ore"].Low);
         Assert.Equal(new ScanPaletteChoice("Test", 3, true, false), ScanPaletteChoice.For(config, "Flat"));
         Assert.Equal("Test", ScanPaletteChoice.For(config, "Unlisted").Group);
-    }
 
-    [Fact]
-    public void StyleUsesTheBodysRangeAndClamp()
-    {
+        // The style uses the body's own range and clamp.
         var library = ScanPaletteLibrary.Parse(PaletteText);
-        var config = ScanColourConfig.Parse(ColourText);
         var style = new ScanMapStyle(library, config, ScanPaletteChoice.For(config, "Flat"), "Flat");
         // Reversed, range 0..1000, clamp 500: a height of -300 reads as 500.
         Assert.Equal(style.Altitude(500, 0, 9999), style.Altitude(-300, 0, 9999));
@@ -139,8 +135,10 @@ public sealed class ScanPalettesTests
         Assert.Null(builtin.Resource("Unknown", 0.5));
     }
 
+    private static bool IsDark(byte[] p, int i) => p[i] == ScanMapPalette.Unscanned.R && p[i + 1] == ScanMapPalette.Unscanned.G && p[i + 2] == ScanMapPalette.Unscanned.B;
+
     [Fact]
-    public void ChangingThePaletteChangesThePictureButNotWhichCellsShow()
+    public void RegionPictureShowsOnlyScannedCellsAtItsOwnResolution_and_a_palette_change_changes_the_picture_but_not_which_cells_show()
     {
         var sources = new ScanMapSources { Body = "Test", Radius = 600_000.0, HeightAt = (lat, lon) => lat * 1000.0 };
         var ground = ScanMapBase.Build(sources);
@@ -154,19 +152,8 @@ public sealed class ScanPalettesTests
         Assert.NotEqual(plain, styled);
         for (var i = 0; i < plain.Length; i += 4)
             Assert.Equal(IsDark(plain, i), IsDark(styled, i));
-    }
 
-    private static bool IsDark(byte[] p, int i) => p[i] == ScanMapPalette.Unscanned.R && p[i + 1] == ScanMapPalette.Unscanned.G && p[i + 2] == ScanMapPalette.Unscanned.B;
-
-    [Fact]
-    public void RegionPictureShowsOnlyScannedCellsAtItsOwnResolution()
-    {
-        var sources = new ScanMapSources { Body = "Test", Radius = 600_000.0, HeightAt = (lat, lon) => lat * 1000.0 };
-        var ground = ScanMapBase.Build(sources);
-        var store = new ScanCoverageStore();
         // Elevation cell x = 100 is elevation longitude -80..-79, geodetic 90 - (-79.5) = 169.5; cell y = 90 is latitude 0 to 1.
-        store.Mark("Test", ScanBits.AltimetryHiRes, 100, 90);
-        var coverage = ScanMapCoverage.Snapshot(store, "Test");
         var region = new ScanMapRegion(165.0, 175.0, -5.0, 5.0);
         var pixels = ScanMapDetail.DrawRegion(sources, ground, ScanMapLayer.Altimetry, null, coverage, null, region, 100, 100);
         var lit = 0;

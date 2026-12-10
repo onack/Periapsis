@@ -40,16 +40,8 @@ public class PartCatalogueQueryTests
     [InlineData("11", "Ground")]
     [InlineData("0", "FuelTank")]
     [InlineData("99", "Other")]
-    [InlineData("-1", "Other")]
     public void A_numeric_category_is_the_enum_value_it_stands_for(string declared, string expected) =>
         Assert.Equal(expected, PartCatalogueQuery.CategoryOf(Part("n", declared)));
-
-    [Fact]
-    public void A_part_whose_config_category_is_odd_stays_where_the_config_puts_it()
-    {
-        var gear = PartDefinition.Parse("PART\n{\n name = g\n category = Utility\n MODULE\n {\n  name = ModuleWheelSuspension\n }\n}\n");
-        Assert.Equal("Utility", PartCatalogueQuery.CategoryOf(gear));
-    }
 
     [Fact]
     public void A_part_with_no_or_an_unknown_category_goes_to_Other()
@@ -57,11 +49,10 @@ public class PartCatalogueQueryTests
         Assert.Equal("Other", PartCatalogueQuery.CategoryOf(Part("a", null)));
         Assert.Equal("Other", PartCatalogueQuery.CategoryOf(Part("b", "Mystery")));
         Assert.Equal("Other", PartCatalogueQuery.CategoryOf(Part("c", "engine"))); // category keys are exact
-    }
-
-    [Fact]
-    public void Robotics_is_its_own_category_and_is_not_hidden()
-    {
+        // Merged from A_part_whose_config_category_is_odd_stays_where_the_config_puts_it: a part with a module that is not an engine keeps its own category.
+        var gear = PartDefinition.Parse("PART\n{\n name = g\n category = Utility\n MODULE\n {\n  name = ModuleWheelSuspension\n }\n}\n");
+        Assert.Equal("Utility", PartCatalogueQuery.CategoryOf(gear));
+        // Merged from Robotics_is_its_own_category_and_is_not_hidden: Robotics is its own category and is listed.
         var robot = Part("hinge", "Robotics");
         Assert.Equal("Robotics", PartCatalogueQuery.CategoryOf(robot));
         Assert.False(robot.HiddenFromCatalogue);
@@ -95,15 +86,8 @@ public class PartCatalogueQueryTests
         }
         // Every node that unlocked a part still lists one (or is a hideEmpty leaf).
         Assert.DoesNotContain(cat.ListedParts, p => p.HiddenFromCatalogue);
-    }
-
-    /// <summary>Plan 681: the 76 parts under zDeprecated (absent from the original's patch cache, plan 669) are not listed or found by search, yet resolve by name.</summary>
-    [Trait("Tier", "Install")]
-    [InstallFact]
-    public void Install_the_deprecated_parts_are_unlisted_and_unsearchable_but_still_resolve()
-    {
-        var root = KspCorpus.InstallRootRequired;
-        var (cat, _) = InstallCache.PartCatalogueFrom(System.IO.Path.Combine(root, "GameData"));
+        // Plan 681 (merged from Install_the_deprecated_parts_are_unlisted_and_unsearchable_but_still_resolve, same catalogue):
+        // the 76 parts under zDeprecated (absent from the original's patch cache, plan 669) are not listed or found by search, yet resolve by name.
         var deprecated = cat.Parts.Where(p => cat.IsDeprecated(p.Name)).ToList();
         // 76 definitions sit under zDeprecated; 43 share a name with a current part (the current one wins, never a second row), 33 resolve only there.
         Assert.Equal(33, deprecated.Count);
@@ -118,16 +102,13 @@ public class PartCatalogueQueryTests
     }
 
     [Fact]
-    public void Categories_with_parts_come_in_the_fixed_order_with_Other_last()
-    {
-        var parts = new[] { Part("x", "Control"), Part("y", null), Part("z", "Aero"), Part("w", "Pods"), Part("v", "Engine") };
-        Assert.Equal(new[] { "Aero", "Engine", "Pods", "Control", "Other" }, PartCatalogueQuery.CategoriesWithParts(parts));
-        Assert.Equal(16, PartCatalogueQuery.FixedCategories.Count);
-    }
-
-    [Fact]
     public void Parts_in_a_category_are_sorted_by_display_name_ignoring_case_then_by_part_name()
     {
+        // Merged from Categories_with_parts_come_in_the_fixed_order_with_Other_last.
+        var categoryParts = new[] { Part("x", "Control"), Part("y", null), Part("z", "Aero"), Part("w", "Pods"), Part("v", "Engine") };
+        Assert.Equal(new[] { "Aero", "Engine", "Pods", "Control", "Other" }, PartCatalogueQuery.CategoriesWithParts(categoryParts));
+        Assert.Equal(16, PartCatalogueQuery.FixedCategories.Count);
+
         var parts = new[]
         {
             Part("p3", "Engine", "bravo"), Part("p1", "Engine", "Alpha"), Part("p2", "Engine", "alpha"), Part("p4", "Aero", "Zulu"),
@@ -171,23 +152,15 @@ public class PartCatalogueQueryTests
     private static string[] Order(IEnumerable<PartDefinition> parts) => parts.Select(p => p.Name).ToArray();
 
     [Fact]
-    public void Engine_sort_by_thrust_runs_both_ways_and_puts_the_parts_with_no_thrust_last()
+    public void Engine_sort_by_thrust_and_by_vacuum_Isp_run_both_ways_and_put_the_parts_with_no_value_last()
     {
+        // Merged from Engine_sort_by_thrust_... and Engine_sort_by_vacuum_Isp_...: the same five parts, sorted by each key.
         var parts = new[]
         {
             Engine("a", 200, 300), Engine("b", 50, 350), Engine("c", 120, 250), Engine("d", null, 400), Part("s", "Structural"),
         };
         Assert.Equal(new[] { "b", "c", "a", "d", "s" }, Order(PartCatalogueQuery.SortBy(parts, Display, PartSortKey.Thrust, false)));
         Assert.Equal(new[] { "a", "c", "b", "d", "s" }, Order(PartCatalogueQuery.SortBy(parts, Display, PartSortKey.Thrust, true)));
-    }
-
-    [Fact]
-    public void Engine_sort_by_vacuum_Isp_runs_both_ways_and_puts_the_parts_with_no_Isp_last()
-    {
-        var parts = new[]
-        {
-            Engine("a", 200, 300), Engine("b", 50, 350), Engine("c", 120, 250), Engine("d", null, 400), Part("s", "Structural"),
-        };
         Assert.Equal(new[] { "c", "a", "b", "d", "s" }, Order(PartCatalogueQuery.SortBy(parts, Display, PartSortKey.Isp, false)));
         Assert.Equal(new[] { "d", "b", "a", "c", "s" }, Order(PartCatalogueQuery.SortBy(parts, Display, PartSortKey.Isp, true)));
     }

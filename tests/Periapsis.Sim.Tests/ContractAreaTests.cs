@@ -38,18 +38,15 @@ public class ContractAreaTests
     }
 
     [Fact]
-    public void No_biome_or_a_finished_line_means_no_place()
-    {
-        Assert.Null(ContractArea.Of(Research(null, ScienceSituation.Splashed)));
-        Assert.Null(ContractArea.Of(Research("Deserts", ScienceSituation.Splashed, ParameterState.Complete)));
-        Assert.Null(ContractArea.Of(new Contract { Body = "Home" }));
-    }
-
-    [Fact]
-    public void A_contract_with_a_place_is_offered_in_the_station_and_one_without_is_not()
+    public void A_contract_with_a_place_is_offered_in_the_station_and_one_without_is_not_and_no_biome_or_a_finished_line_means_no_place()
     {
         Assert.True(MissionControlModel.HasWaypoints(Research("Deserts", ScienceSituation.Splashed)));
         Assert.False(MissionControlModel.HasWaypoints(Research(null, ScienceSituation.Splashed)));
+
+        // Merged from No_biome_or_a_finished_line_means_no_place.
+        Assert.Null(ContractArea.Of(Research(null, ScienceSituation.Splashed)));
+        Assert.Null(ContractArea.Of(Research("Deserts", ScienceSituation.Splashed, ParameterState.Complete)));
+        Assert.Null(ContractArea.Of(new Contract { Body = "Home" }));
     }
 
     [Fact]
@@ -74,11 +71,8 @@ public class ContractAreaTests
         Assert.Equal(place.GetHashCode(), ContractArea.Of(survey)!.GetHashCode());
         Assert.Equal("Survey sites (1)", place.Describe());
         Assert.True(ContractAreaMap.BuildDiscs(place, 600_000.0)!.CellCount >= 1);
-    }
 
-    [Fact]
-    public void The_place_reads_in_words()
-    {
+        // Merged from The_place_reads_in_words.
         Assert.Equal("Splashed down in Deserts", new ContractArea("Home", "Deserts", ContractAreaSituation.Splashed).Describe());
         Assert.Equal("Landed in Deserts", new ContractArea("Home", "Deserts", ContractAreaSituation.Landed).Describe());
         Assert.Equal("Deserts", new ContractArea("Home", "Deserts", ContractAreaSituation.Any).Describe());

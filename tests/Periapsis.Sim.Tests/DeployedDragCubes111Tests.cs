@@ -39,6 +39,9 @@ public class DeployedDragCubes111Tests
         Assert.Equal(2.0, DragCubeBlend.ForDeployFraction(set, 0.0)!.Faces[0].Area, 12);
         Assert.Equal(6.0, DragCubeBlend.ForDeployFraction(set, 0.5)!.Faces[0].Area, 12);
         Assert.Equal(10.0, DragCubeBlend.ForDeployFraction(set, 1.0)!.Faces[0].Area, 12);
+        // The fraction is clamped to zero..one.
+        Assert.Equal(2.0, DragCubeBlend.ForDeployFraction(set, -3)!.Faces[0].Area, 12);
+        Assert.Equal(10.0, DragCubeBlend.ForDeployFraction(set, 4)!.Faces[0].Area, 12);
     }
 
     [Fact]
@@ -51,14 +54,6 @@ public class DeployedDragCubes111Tests
         var onlyB = Set(Cube("RETRACTED", 1), Cube("EXTENDED_B", 9));
         Assert.Equal(9.0, DragCubeBlend.ForDeployFraction(onlyB, 1.0)!.Faces[0].Area, 12);
         Assert.Equal(1.0, DragCubeBlend.ForDeployFraction(onlyB, 0.0)!.Faces[0].Area, 12);
-    }
-
-    [Fact]
-    public void Fraction_is_clamped_to_zero_one()
-    {
-        var set = Set(Cube("Retracted", 2), Cube("Deployed", 10));
-        Assert.Equal(2.0, DragCubeBlend.ForDeployFraction(set, -3)!.Faces[0].Area, 12);
-        Assert.Equal(10.0, DragCubeBlend.ForDeployFraction(set, 4)!.Faces[0].Area, 12);
     }
 
     [Fact]

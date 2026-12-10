@@ -28,14 +28,11 @@ public sealed class BugReportModsTests
         Assert.Equal("  TweakScale", lines[4]);
         Assert.Equal("Mods skipped (1):", lines[5]);
         Assert.Equal("  RemoteBridge: RemoteBridge.dll: not loaded: it needs RemoteTech, which is not installed", lines[6]);
-    }
 
-    [Fact]
-    public void Header_says_when_the_host_is_off_and_lists_none_when_there_is_nothing()
-    {
-        var lines = BugReportMods.HeaderLines(new BugReportModFacts(false, "", Array.Empty<BugReportMod>(), Array.Empty<BugReportSkip>()));
-        Assert.Equal("Native mod host: off (the mod DLLs did not run)", lines[0]);
-        Assert.Contains("  none", lines);
+        // Merged from Header_says_when_the_host_is_off_and_lists_none_when_there_is_nothing.
+        var off = BugReportMods.HeaderLines(new BugReportModFacts(false, "", Array.Empty<BugReportMod>(), Array.Empty<BugReportSkip>()));
+        Assert.Equal("Native mod host: off (the mod DLLs did not run)", off[0]);
+        Assert.Contains("  none", off);
     }
 
     [Fact]
@@ -72,13 +69,10 @@ public sealed class BugReportModsTests
         Assert.Equal("+" + (50 - kept) + " more (all in log.txt)", more);
         Assert.True(kept > 0 && kept < 50);
         Assert.True(BugReport.EncodedLength(string.Join("\n", fitted) + "\n") <= 200);
-    }
 
-    [Fact]
-    public void Fit_with_a_budget_too_small_for_one_row_keeps_only_the_count_line()
-    {
-        var fitted = BugReportMods.Fit(new[] { "- a very long mod row that cannot fit in a budget of ten" }, 10);
-        Assert.Equal(new[] { "+1 more (all in log.txt)" }, fitted);
+        // Merged from Fit_with_a_budget_too_small_for_one_row_keeps_only_the_count_line.
+        var tooSmall = BugReportMods.Fit(new[] { "- a very long mod row that cannot fit in a budget of ten" }, 10);
+        Assert.Equal(new[] { "+1 more (all in log.txt)" }, tooSmall);
     }
 
     [Fact]
@@ -106,19 +100,16 @@ public sealed class BugReportModsTests
         var groups = BugReportMods.Group(tally, new[] { "alice", "bob" });
         // The personal name goes first (as "<user>"), so two users' copies of one message are one group.
         Assert.Equal(new[] { ("WARNING: b", 7), ("ERROR: a thing", 5), (@"WARNING: C:\Users\<user>\x failed", 2) }, groups.Select(g => (g.Text, g.Count)));
+
+        // Merged from Group_keeps_each_text_to_one_capped_line: a long multi-line text is one capped line.
+        var capped = BugReportMods.Group(new[] { ("ERROR: " + new string('x', 500) + "\nsecond line", 1) });
+        Assert.Single(capped);
+        Assert.Equal(BugReportMods.MaxRowLength, capped[0].Text.Length);
+        Assert.EndsWith("…", capped[0].Text, StringComparison.Ordinal);
     }
 
     [Fact]
-    public void Group_keeps_each_text_to_one_capped_line()
-    {
-        var groups = BugReportMods.Group(new[] { ("ERROR: " + new string('x', 500) + "\nsecond line", 1) });
-        Assert.Single(groups);
-        Assert.Equal(BugReportMods.MaxRowLength, groups[0].Text.Length);
-        Assert.EndsWith("…", groups[0].Text, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public void Problem_header_says_the_total_and_lists_each_kind_or_none()
+    public void Problem_header_says_the_total_and_lists_each_kind_or_none_and_the_body_section_is_none_or_counted_and_fits_its_budget()
     {
         var none = BugReportMods.ProblemHeaderLines(0, Array.Empty<BugReportProblem>());
         Assert.Equal("Warnings and errors since the start: 0 (0 kinds, most frequent first):", none[0]);
@@ -128,11 +119,8 @@ public sealed class BugReportModsTests
         Assert.Equal("  9 x ERROR: x", some[1]);
         Assert.Equal("  2 x WARNING: y", some[2]);
         Assert.Equal("  + 1 lines of kinds the log did not keep (counted only)", some[3]);
-    }
 
-    [Fact]
-    public void Problem_body_section_is_none_or_counted_and_fits_its_budget()
-    {
+        // Merged from Problem_body_section_is_none_or_counted_and_fits_its_budget.
         Assert.Contains("None since the start.", BugReportMods.ProblemsBodySection(0, Array.Empty<BugReportProblem>()));
 
         var groups = Enumerable.Range(0, 200).Select(i => new BugReportProblem("WARNING: message number " + i + " in a long line of text", 200 - i)).ToList();

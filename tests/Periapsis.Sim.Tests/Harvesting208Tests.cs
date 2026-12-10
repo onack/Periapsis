@@ -313,17 +313,7 @@ public class Harvesting208Tests
     }
 
     [Fact]
-    public void A_drill_short_of_charge_scales_ore_and_charge_by_one_fraction()
-    {
-        var run = new HarvesterRun("d", DrillEntry(), StockAbundance);
-        var result = ResourceConverterSystem.Step(Inventory(0, 100, 1.5), Array.Empty<ConverterRun>(), 1.0, new[] { run });
-        Assert.Equal(0.5, result.Fractions["d"], 9);
-        Assert.Equal(0.012, AmountOf(result.Inventory, "Ore"), 9);
-        Assert.Equal(1.5, result.ElectricChargeUsed, 9);
-    }
-
-    [Fact]
-    public void A_drill_stops_when_the_ore_tanks_are_full_and_is_limited_by_their_room()
+    public void A_drill_stops_when_the_ore_tanks_are_full_is_limited_by_their_room_and_scales_by_one_fraction_when_short_of_charge()
     {
         var run = new HarvesterRun("d", DrillEntry(), StockAbundance);
         var full = ResourceConverterSystem.Step(Inventory(100, 100, 500), Array.Empty<ConverterRun>(), 1.0, new[] { run });
@@ -336,6 +326,12 @@ public class Harvesting208Tests
         Assert.Equal(0.5, near.Fractions["d"], 6);
         Assert.Equal(100.0, AmountOf(near.Inventory, "Ore"), 6);
         Assert.Equal(1.5, near.ElectricChargeUsed, 6);
+
+        // Short of charge (1.5 of 3): the ore and the charge scale by the same one fraction.
+        var lowCharge = ResourceConverterSystem.Step(Inventory(0, 100, 1.5), Array.Empty<ConverterRun>(), 1.0, new[] { run });
+        Assert.Equal(0.5, lowCharge.Fractions["d"], 9);
+        Assert.Equal(0.012, AmountOf(lowCharge.Inventory, "Ore"), 9);
+        Assert.Equal(1.5, lowCharge.ElectricChargeUsed, 9);
     }
 
     [Fact]
@@ -531,8 +527,11 @@ public class Harvesting208Tests
     }
 
     [Fact]
-    public void A_drill_launches_stowed_and_deploys_and_retracts_by_action()
+    public void A_drill_launches_stowed_and_deploys_and_retracts_by_action_and_a_craft_saved_deployed_launches_deployed()
     {
+        var saved = Session(Craft("MODULE\n{\nname = ModuleAnimationGroup\nisDeployed = True\n}\n"));
+        Assert.Equal(DeployPhase.Extended, saved.DeployStateOf(saved.World.Vessels[P], Drill).Phase);
+
         var s = Session(Craft());
         Assert.Equal(DeployPhase.Retracted, s.DeployStateOf(s.World.Vessels[P], Drill).Phase);
         var actions = s.GetAvailableActions(P, Drill);
@@ -557,13 +556,6 @@ public class Harvesting208Tests
         Run(s, DemoFreePlaySession.DrillTransitionSeconds + 0.5);
         var loaded = SimWorld.FromFlightSave(s.World.ToFlightSaveText(), s.World.Bodies);
         Assert.Equal(DeployPhase.Extended, loaded.Vessels[0].DeployStates![Drill].Phase);
-    }
-
-    [Fact]
-    public void A_craft_saved_with_a_deployed_drill_launches_deployed()
-    {
-        var s = Session(Craft("MODULE\n{\nname = ModuleAnimationGroup\nisDeployed = True\n}\n"));
-        Assert.Equal(DeployPhase.Extended, s.DeployStateOf(s.World.Vessels[P], Drill).Phase);
     }
 
     // ── A drill in the session ────────────────────────────────────────────────────
@@ -601,7 +593,7 @@ public class Harvesting208Tests
     }
 
     [Fact]
-    public void A_drill_makes_nothing_stowed_off_airborne_without_a_table_or_where_the_body_has_none()
+    public void A_drill_makes_nothing_stowed_off_airborne_without_a_table_where_the_body_has_none_or_with_an_empty_pool()
     {
         // Stowed and switched on.
         var stowed = Session(Craft());
@@ -637,17 +629,14 @@ public class Harvesting208Tests
         DeployAndStart(zero);
         Run(zero, 2.0);
         Assert.Equal(0.0, Amount(zero, "Ore"), 12);
-    }
 
-    [Fact]
-    public void A_drill_in_an_empty_pool_makes_no_ore()
-    {
-        var s = Session(Craft());
-        DeployAndStart(s);
-        SetAmount(s, "ElectricCharge", 0);
-        Run(s, 2.0);
-        Assert.Equal(0.0, Amount(s, "Ore"), 9);
-        Assert.Equal(0.0, s.GetDrillStatus(P, Drill)!.Value.Fraction, 9);
+        // Deployed, on, and landed, but the pool is empty: no ore and no fraction.
+        var empty = Session(Craft());
+        DeployAndStart(empty);
+        SetAmount(empty, "ElectricCharge", 0);
+        Run(empty, 2.0);
+        Assert.Equal(0.0, Amount(empty, "Ore"), 9);
+        Assert.Equal(0.0, empty.GetDrillStatus(P, Drill)!.Value.Fraction, 9);
     }
 
     [Fact]
@@ -725,7 +714,7 @@ public class Harvesting208Tests
     // ── State: save and partition ─────────────────────────────────────────────────
 
     [Fact]
-    public void Module_and_drill_state_survives_a_flight_save()
+    public void Module_and_drill_state_survives_a_flight_save_and_a_pre_208_save_keyed_by_part_id_loads_as_module_zero()
     {
         var s = Session(Craft());
         Assert.Null(s.SetConverter(P, Isru, true, 0));
@@ -736,23 +725,19 @@ public class Harvesting208Tests
         Assert.True(loaded[Isru + "#1"]);
         Assert.True(loaded[Drill + "#h0"]);
         Assert.Equal(3, loaded.Count);
-    }
 
-    [Fact]
-    public void A_pre_208_save_keyed_by_part_id_loads_as_module_zero()
-    {
-        var s = Session(Craft());
         // Plan 195 wrote part id to true; module 0 is that key still.
-        s.World.SetConverterStates(P, new Dictionary<string, bool> { [Isru] = true });
-        var loaded = SimWorld.FromFlightSave(s.World.ToFlightSaveText(), s.World.Bodies);
-        s.World.SetConverterStates(P, loaded.Vessels[0].ConverterStates);
-        Assert.True(loaded.Vessels[0].ConverterStates![Isru]);
-        Assert.True(s.IsConverterOn(P, Isru));
-        Assert.True(s.IsConverterOn(P, Isru, 0));
-        Assert.False(s.IsConverterOn(P, Isru, 1));
-        SetAmount(s, "Ore", 50);
-        Run(s, 1.0);
-        Assert.Equal(IsruLf, Amount(s, "LiquidFuel"), 6);
+        var old = Session(Craft());
+        old.World.SetConverterStates(P, new Dictionary<string, bool> { [Isru] = true });
+        var oldLoaded = SimWorld.FromFlightSave(old.World.ToFlightSaveText(), old.World.Bodies);
+        old.World.SetConverterStates(P, oldLoaded.Vessels[0].ConverterStates);
+        Assert.True(oldLoaded.Vessels[0].ConverterStates![Isru]);
+        Assert.True(old.IsConverterOn(P, Isru));
+        Assert.True(old.IsConverterOn(P, Isru, 0));
+        Assert.False(old.IsConverterOn(P, Isru, 1));
+        SetAmount(old, "Ore", 50);
+        Run(old, 1.0);
+        Assert.Equal(IsruLf, Amount(old, "LiquidFuel"), 6);
     }
 
     [Fact]

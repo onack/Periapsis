@@ -104,7 +104,7 @@ public sealed class LandingAids386Tests
         var moonId = Periapsis.Data.Scene.StockBodyConfigGenerator.GetBodyId("Mun");
         var result = FlightSessionBootstrap.Create(new FlightSessionRequest
         {
-            InstallRoot = root,
+            InstallRoot = root, Data = Periapsis.Sim.Tests.SharedElevation.Data(root),
             ElevationCatalog = SharedElevation.Value,
             CraftPath = craft,
             BodyId = moonId,

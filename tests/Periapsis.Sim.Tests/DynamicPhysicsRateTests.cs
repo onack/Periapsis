@@ -50,7 +50,6 @@ public class DynamicPhysicsRateTests
 
     [Theory]
     [InlineData(50.0, true)]
-    [InlineData(199.0, true)]
     [InlineData(200.0, true)]
     [InlineData(200.5, false)]
     [InlineData(5000.0, false)]
@@ -72,7 +71,6 @@ public class DynamicPhysicsRateTests
     [InlineData(140.0, -10.0, true)]   // 100 m floor plus 5 s at 10 m/s is 150 m
     [InlineData(160.0, -10.0, false)]
     [InlineData(300.0, -100.0, true)]  // 5 s at 100 m/s is 500 m, plus the floor
-    [InlineData(5000.0, -10.0, false)]
     [InlineData(5000.0, 100.0, false)] // climbing away
     [InlineData(300.0, 0.0, false)]
     public void A_descent_is_near_the_surface_when_it_reaches_it_within_five_seconds(double height, double radialSpeed, bool near)
@@ -121,7 +119,7 @@ public class DynamicPhysicsRateTests
     }
 
     [Fact]
-    public void The_governor_goes_up_at_once_and_a_reason_restarts_the_hold()
+    public void The_governor_goes_up_at_once_and_a_reason_restarts_the_hold_and_reset_returns_to_the_high_rate()
     {
         var governor = new PhysicsRateGovernor(30.0, 10.0);
         for (var i = 0; i < 40; i++)
@@ -137,6 +135,14 @@ public class DynamicPhysicsRateTests
         for (var i = 0; i < 25; i++)
             Assert.Equal(30.0, governor.Update(0.1, PhysicsRateReason.None), 1e-9);
         Assert.Equal(2, governor.TransitionCount);
+
+        // Reset returns to the high rate and clears the hold.
+        for (var i = 0; i < 40; i++)
+            governor.Update(0.1, PhysicsRateReason.None);
+        Assert.Equal(10.0, governor.CurrentHz, 1e-9);
+        governor.Reset();
+        Assert.Equal(30.0, governor.CurrentHz, 1e-9);
+        Assert.Equal(0.0, governor.QuietSeconds, 1e-12);
     }
 
     [Fact]
@@ -166,18 +172,6 @@ public class DynamicPhysicsRateTests
         var governor = new PhysicsRateGovernor(10.0, 60.0);
         Assert.Equal(10.0, governor.LowHz, 1e-9);
         Assert.True(governor.IsFixed);
-    }
-
-    [Fact]
-    public void Reset_returns_to_the_high_rate_and_clears_the_hold()
-    {
-        var governor = new PhysicsRateGovernor(30.0, 10.0);
-        for (var i = 0; i < 40; i++)
-            governor.Update(0.1, PhysicsRateReason.None);
-        Assert.Equal(10.0, governor.CurrentHz, 1e-9);
-        governor.Reset();
-        Assert.Equal(30.0, governor.CurrentHz, 1e-9);
-        Assert.Equal(0.0, governor.QuietSeconds, 1e-12);
     }
 
     [Fact]

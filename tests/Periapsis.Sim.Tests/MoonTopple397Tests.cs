@@ -37,6 +37,7 @@ public class MoonTopple397Tests
         return (tilt, (phys.Velocity - BodyFixedFrame.SurfaceVelocity(phys.Position, body.RotationPeriod)).Magnitude);
     }
 
+    [Trait("Tier", "Slow")]
     [Fact]
     public void TwoStageLander_StandsStillOnItsLegsOnTheMoon()
     {

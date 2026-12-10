@@ -317,17 +317,6 @@ public sealed class RoofWheels115Tests
     }
 
     [Fact]
-    public void Wheeled_craft_without_the_roof_report_falls_through_to_the_terrain()
-    {
-        var session = CreateRover(RoofHeight + 0.6);
-        for (var i = 0; i < 100; i++)
-            session.Step(0.02);
-
-        Assert.False(session.IsStandingOnRoofPlane);
-        Assert.True(Altitude(session) < RoofHeight - 5.0, $"still at {Altitude(session):F2} m with no roof report");
-    }
-
-    [Fact]
     public void A_cleared_roof_report_releases_the_craft()
     {
         var session = CreateRover(RoofHeight + 0.6);

@@ -22,10 +22,12 @@ public class IvaRules403Tests
         Assert.Equal(new[] { "Cy", "Ann", "Bob" }, seats.Select(s => s.PersonName));
         Assert.Equal(new[] { 0, 0, 1 }, seats.Select(s => s.SeatIndex));
         Assert.Equal("p2", seats[2].PartInstanceId);
+
+        AssertAPartWithMorePeopleThanSeatsSeatsTheFirstOnes();
     }
 
-    [Fact]
-    public void A_part_with_more_people_than_seats_seats_the_first_ones()
+    // A part with more people than seats seats the first ones (called from the assembly-order test).
+    private static void AssertAPartWithMorePeopleThanSeatsSeatsTheFirstOnes()
     {
         var seats = IvaSeating.Occupied(Parts, Crew(("p0", new[] { "A", "B", "C" })), Seats);
         Assert.Single(seats);
@@ -50,10 +52,12 @@ public class IvaRules403Tests
             visited.Add(view);
         }
         Assert.Equal(new[] { 0, 1, 2, IvaCycle.External }, visited);
+
+        AssertWithNoSeatTheKeyStaysExternal();
     }
 
-    [Fact]
-    public void With_no_seat_the_key_stays_external()
+    // With no seat the key stays external (called from the key-cycle test).
+    private static void AssertWithNoSeatTheKeyStaysExternal()
     {
         Assert.Equal(IvaCycle.External, IvaCycle.Next(IvaCycle.External, 0));
         Assert.Equal(IvaCycle.External, IvaCycle.Next(1, 0));
@@ -79,10 +83,12 @@ public class IvaRules403Tests
         (yaw, pitch) = IvaLookRules.Turn(149, 79, -1000, -1000);
         Assert.Equal(IvaLookRules.YawLimitDegrees, yaw, 1e-9);
         Assert.Equal(IvaLookRules.PitchLimitDegrees, pitch, 1e-9);
+
+        AssertTheWheelZoomsInsideItsRange();
     }
 
-    [Fact]
-    public void The_wheel_zooms_inside_its_range()
+    // The wheel zooms inside its range (called from the head-look test).
+    private static void AssertTheWheelZoomsInsideItsRange()
     {
         Assert.True(IvaLookRules.Zoom(60, 1) < 60);
         Assert.True(IvaLookRules.Zoom(60, -1) > 60);

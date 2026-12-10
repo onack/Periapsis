@@ -9,7 +9,7 @@ public class FlightStagingOverviewTests
 {
     /// <summary>
     /// A craft with two stages (istg 1 and 0): spawn yields CurrentStage == 1,
-    /// overview reports 2 blocks; after ActivateStage, 1 block.
+    /// overview reports 2 blocks; after ActivateStage, 1 block. A three-istg craft spawns at its top stage (2) and counts 3 blocks.
     /// </summary>
     [Fact]
     public void TwoStagesCraftSpawnsAtMaxIstgAndShowsCorrectBlockCount()
@@ -37,71 +37,54 @@ public class FlightStagingOverviewTests
         // After ActivateStage, should be at stage 0: 1 block remaining
         var afterStage = Staging.ActivateStage(inventory);
         Assert.Equal(1, FlightStagingOverview.RemainingStageBlockCount(afterStage));
-    }
 
-    /// <summary>A three-istg craft spawns at CurrentStage == 2.</summary>
-    [Fact]
-    public void ThreeIstgCraftSpawnsAtMaxStage()
-    {
-        // Build inventory with three stages
-        var tank0 = ResourceTank.Create(
-            ResourceDefinition.Create("LiquidFuel", 0.8),
-            amount: 100,
-            maxAmount: 100,
-            stage: 0);
-        var tank1 = ResourceTank.Create(
-            ResourceDefinition.Create("LiquidFuel", 0.8),
-            amount: 100,
-            maxAmount: 100,
-            stage: 1);
+        // Three stages: spawns at CurrentStage == 2 and counts all three blocks.
         var tank2 = ResourceTank.Create(
             ResourceDefinition.Create("LiquidFuel", 0.8),
             amount: 100,
             maxAmount: 100,
             stage: 2);
-
-        var inventory = new ResourceInventory(
+        var threeStage = new ResourceInventory(
             dryMassKg: 1.0,
-            tanks: new[] { tank0, tank1, tank2 },
-            currentStage: 2);  // Spawn at max istg
-
-        Assert.Equal(3, FlightStagingOverview.RemainingStageBlockCount(inventory));
+            tanks: new[] { loxTank0, loxTank1, tank2 },
+            currentStage: 2);
+        Assert.Equal(3, FlightStagingOverview.RemainingStageBlockCount(threeStage));
     }
 
     /// <summary>
-    /// Tanks get their stage from the owning part's istg when the RESOURCE node
-    /// omits stage, and an explicit stage key still wins over istg.
+    /// Fuel fraction: full tank → 1.0; half-drained → ~0.5; several tanks in the stage sum; the name match is case-sensitive.
     /// </summary>
     [Fact]
-    public void TankStageFromPartIstgWhenResourceHasNoExplicitStage()
+    public void FuelFractionFullHalfAndMultipleTanksInTheCurrentStageAndCaseSensitiveNames()
     {
-        // This is tested through CraftResourceBuilder, which now resolves stages
-        // from part istg. This test verifies the high-level behavior:
-        // tanks created with explicit stage should keep that stage, and tanks
-        // created with null stage should default to 0 (probe case).
-
-        var tankExplicitStage = ResourceTank.Create(
+        var tank = ResourceTank.Create(
             ResourceDefinition.Create("LiquidFuel", 0.8),
             amount: 100,
             maxAmount: 100,
-            stage: 2);
+            stage: 0);
+        var full = new ResourceInventory(dryMassKg: 1.0, tanks: new[] { tank }, currentStage: 0);
+        Assert.Equal(1.0, FlightStagingOverview.CurrentStageFuelFraction(full, "LiquidFuel"), precision: 9);
+        // Try with different casing
+        Assert.Equal(1.0, FlightStagingOverview.CurrentStageFuelFraction(full, "LiquidFuel"), precision: 9);
+        Assert.Equal(0, FlightStagingOverview.CurrentStageFuelFraction(full, "liquidfuel"), precision: 9);
 
-        var tankDefaultStage = ResourceTank.Create(
-            ResourceDefinition.Create("Oxidizer", 1.0),
-            amount: 50,
-            maxAmount: 50,
-            stage: 0);  // Default when not specified
+        var half = new ResourceInventory(
+            dryMassKg: 1.0,
+            tanks: new[] { ResourceTank.Create(ResourceDefinition.Create("LiquidFuel", 0.8), amount: 50, maxAmount: 100, stage: 0) },
+            currentStage: 0);
+        Assert.Equal(0.5, FlightStagingOverview.CurrentStageFuelFraction(half, "LiquidFuel"), precision: 9);
 
-        Assert.Equal(2, tankExplicitStage.Stage);
-        Assert.Equal(0, tankDefaultStage.Stage);
+        // Total: 100 / 200 = 0.5
+        var tank2 = ResourceTank.Create(ResourceDefinition.Create("LiquidFuel", 0.8), amount: 0, maxAmount: 100, stage: 0);
+        var several = new ResourceInventory(dryMassKg: 1.0, tanks: new[] { tank, tank2 }, currentStage: 0);
+        Assert.Equal(0.5, FlightStagingOverview.CurrentStageFuelFraction(several, "LiquidFuel"), precision: 9);
     }
 
     /// <summary>
-    /// Fuel fraction: full tank → 1.0; half-drained → ~0.5;
-    /// a stage with no matching tanks → 0 and no NaN.
+    /// A stage with no matching tanks, an empty tank, no tanks, a null inventory and an empty propellant name all read as zero, never NaN.
     /// </summary>
     [Fact]
-    public void FuelFractionFullTankIsOne()
+    public void FuelFractionIsZeroForAStageWithNoMatchingTanksAnEmptyTankNoTanksANullInventoryOrAnEmptyName()
     {
         var tank = ResourceTank.Create(
             ResourceDefinition.Create("LiquidFuel", 0.8),
@@ -109,104 +92,21 @@ public class FlightStagingOverviewTests
             maxAmount: 100,
             stage: 0);
 
-        var inventory = new ResourceInventory(
-            dryMassKg: 1.0,
-            tanks: new[] { tank },
-            currentStage: 0);
+        // Current stage is 1, but the tank is stage 0
+        var otherStage = new ResourceInventory(dryMassKg: 1.0, tanks: new[] { tank }, currentStage: 1);
+        Assert.Equal(0, FlightStagingOverview.CurrentStageFuelFraction(otherStage, "LiquidFuel"), precision: 9);
 
-        var fraction = FlightStagingOverview.CurrentStageFuelFraction(inventory, "LiquidFuel");
-        Assert.Equal(1.0, fraction, precision: 9);
-    }
+        var empty = ResourceTank.Create(ResourceDefinition.Create("LiquidFuel", 0.8), amount: 0, maxAmount: 100, stage: 0);
+        var emptyTank = new ResourceInventory(dryMassKg: 1.0, tanks: new[] { empty }, currentStage: 0);
+        Assert.Equal(0, FlightStagingOverview.CurrentStageFuelFraction(emptyTank, "LiquidFuel"), precision: 9);
 
-    [Fact]
-    public void FuelFractionHalfDrainedTankIsHalf()
-    {
-        var tank = ResourceTank.Create(
-            ResourceDefinition.Create("LiquidFuel", 0.8),
-            amount: 50,
-            maxAmount: 100,
-            stage: 0);
+        var none = new ResourceInventory(dryMassKg: 1.0, tanks: Array.Empty<ResourceTank>(), currentStage: 0);
+        Assert.Equal(0, FlightStagingOverview.CurrentStageFuelFraction(none, "LiquidFuel"), precision: 9);
 
-        var inventory = new ResourceInventory(
-            dryMassKg: 1.0,
-            tanks: new[] { tank },
-            currentStage: 0);
+        Assert.Equal(0, FlightStagingOverview.CurrentStageFuelFraction(null, "LiquidFuel"), precision: 9);
 
-        var fraction = FlightStagingOverview.CurrentStageFuelFraction(inventory, "LiquidFuel");
-        Assert.Equal(0.5, fraction, precision: 9);
-    }
-
-    [Fact]
-    public void FuelFractionStageWithNoMatchingTanksIsZero()
-    {
-        var tank = ResourceTank.Create(
-            ResourceDefinition.Create("LiquidFuel", 0.8),
-            amount: 100,
-            maxAmount: 100,
-            stage: 0);
-
-        var inventory = new ResourceInventory(
-            dryMassKg: 1.0,
-            tanks: new[] { tank },
-            currentStage: 1);  // Current stage is 1, but tank is stage 0
-
-        var fraction = FlightStagingOverview.CurrentStageFuelFraction(inventory, "LiquidFuel");
-        Assert.Equal(0, fraction, precision: 9);
-    }
-
-    [Fact]
-    public void FuelFractionEmptyTankStageIsZero()
-    {
-        var tank = ResourceTank.Create(
-            ResourceDefinition.Create("LiquidFuel", 0.8),
-            amount: 0,
-            maxAmount: 100,
-            stage: 0);
-
-        var inventory = new ResourceInventory(
-            dryMassKg: 1.0,
-            tanks: new[] { tank },
-            currentStage: 0);
-
-        var fraction = FlightStagingOverview.CurrentStageFuelFraction(inventory, "LiquidFuel");
-        Assert.Equal(0, fraction, precision: 9);
-    }
-
-    [Fact]
-    public void FuelFractionNoTanksReturnsZero()
-    {
-        var inventory = new ResourceInventory(
-            dryMassKg: 1.0,
-            tanks: Array.Empty<ResourceTank>(),
-            currentStage: 0);
-
-        var fraction = FlightStagingOverview.CurrentStageFuelFraction(inventory, "LiquidFuel");
-        Assert.Equal(0, fraction, precision: 9);
-    }
-
-    [Fact]
-    public void FuelFractionNullInventoryReturnsZero()
-    {
-        var fraction = FlightStagingOverview.CurrentStageFuelFraction(null, "LiquidFuel");
-        Assert.Equal(0, fraction, precision: 9);
-    }
-
-    [Fact]
-    public void FuelFractionEmptyPropellantReturnsZero()
-    {
-        var tank = ResourceTank.Create(
-            ResourceDefinition.Create("LiquidFuel", 0.8),
-            amount: 100,
-            maxAmount: 100,
-            stage: 0);
-
-        var inventory = new ResourceInventory(
-            dryMassKg: 1.0,
-            tanks: new[] { tank },
-            currentStage: 0);
-
-        var fraction = FlightStagingOverview.CurrentStageFuelFraction(inventory, "");
-        Assert.Equal(0, fraction, precision: 9);
+        var onTank = new ResourceInventory(dryMassKg: 1.0, tanks: new[] { tank }, currentStage: 0);
+        Assert.Equal(0, FlightStagingOverview.CurrentStageFuelFraction(onTank, ""), precision: 9);
     }
 
     /// <summary>
@@ -257,74 +157,15 @@ public class FlightStagingOverviewTests
     }
 
     [Fact]
-    public void RemainingStageBlockCountEmptyInventoryIsZero()
+    public void RemainingStageBlockCountIsZeroWithNoTanksOrNoInventory()
     {
+        // No tanks = no stages = probe fallback = 0
         var inventory = new ResourceInventory(
             dryMassKg: 1.0,
             tanks: Array.Empty<ResourceTank>(),
             currentStage: 0);
-
-        // No tanks = no stages = probe fallback = 0
         Assert.Equal(0, FlightStagingOverview.RemainingStageBlockCount(inventory));
-    }
-
-    [Fact]
-    public void RemainingStageBlockCountNullInventoryIsZero()
-    {
-        var count = FlightStagingOverview.RemainingStageBlockCount(null);
-        Assert.Equal(0, count);
-    }
-
-    /// <summary>
-    /// Multiple tanks in the current stage contribute to the fuel fraction.
-    /// </summary>
-    [Fact]
-    public void FuelFractionMultipleTanksInCurrentStage()
-    {
-        var tank1 = ResourceTank.Create(
-            ResourceDefinition.Create("LiquidFuel", 0.8),
-            amount: 100,
-            maxAmount: 100,
-            stage: 0);
-        var tank2 = ResourceTank.Create(
-            ResourceDefinition.Create("LiquidFuel", 0.8),
-            amount: 0,
-            maxAmount: 100,
-            stage: 0);
-
-        var inventory = new ResourceInventory(
-            dryMassKg: 1.0,
-            tanks: new[] { tank1, tank2 },
-            currentStage: 0);
-
-        // Total: 100 / 200 = 0.5
-        var fraction = FlightStagingOverview.CurrentStageFuelFraction(inventory, "LiquidFuel");
-        Assert.Equal(0.5, fraction, precision: 9);
-    }
-
-    /// <summary>
-    /// Case-sensitive propellant name matching (ordinal comparison).
-    /// </summary>
-    [Fact]
-    public void FuelFractionCaseSensitiveMatching()
-    {
-        var tank = ResourceTank.Create(
-            ResourceDefinition.Create("LiquidFuel", 0.8),
-            amount: 100,
-            maxAmount: 100,
-            stage: 0);
-
-        var inventory = new ResourceInventory(
-            dryMassKg: 1.0,
-            tanks: new[] { tank },
-            currentStage: 0);
-
-        // Try with different casing
-        var fractionCorrect = FlightStagingOverview.CurrentStageFuelFraction(inventory, "LiquidFuel");
-        var fractionWrong = FlightStagingOverview.CurrentStageFuelFraction(inventory, "liquidfuel");
-
-        Assert.Equal(1.0, fractionCorrect, precision: 9);
-        Assert.Equal(0, fractionWrong, precision: 9);
+        Assert.Equal(0, FlightStagingOverview.RemainingStageBlockCount(null));
     }
 
     // ---- Plan 085: next-drop-group fraction ---------------------------------------------------

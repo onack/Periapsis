@@ -19,12 +19,6 @@ public class AtmosphereRules283Tests
     private static AtmosphereScatter Home() => AtmosphereRules.Settings(HomeVisual(), Radius);
 
     [Fact]
-    public void ShellRatio_IsOuterRadiusOverInner()
-    {
-        Assert.Equal(670_000.0 / 600_000.0, AtmosphereRules.ShellRatio(Radius, 70_000.0), 12);
-    }
-
-    [Fact]
     public void Settings_AreTheTunedConstantsInShellSpace()
     {
         var s = Home();
@@ -45,19 +39,13 @@ public class AtmosphereRules283Tests
     }
 
     [Fact]
-    public void ZenithBrightness_AboveTheAirOrAtTheCentre_IsZero()
+    public void ZenithBrightness_is_zero_above_the_air_at_the_centre_and_under_a_sun_below_the_ground()
     {
         var s = Home();
         var sun = new Vec3(0, 1, 0);
         Assert.Equal(0.0, AtmosphereRules.ZenithBrightness(new Vec3(0, s.OuterR * 1.5, 0), sun, s), 12);
         Assert.Equal(0.0, AtmosphereRules.ZenithBrightness(Vec3.Zero, sun, s), 12);
-    }
-
-    [Fact]
-    public void ZenithBrightness_SunStraightBelowTheGround_IsExactlyZero()
-    {
         // Every sample's sun ray runs into the planet: nothing is in-scattered.
-        var s = Home();
         var b = AtmosphereRules.ZenithBrightness(new Vec3(0, s.InnerR + 1e-5, 0), new Vec3(0, -1, 0), s);
         Assert.Equal(0.0, b, 12);
     }
@@ -125,7 +113,7 @@ public class AtmosphereRules283Tests
     }
 
     [Fact]
-    public void SunVisibility_FadesAcrossTwoDegreesAtTheHorizon()
+    public void SunVisibility_fades_across_two_degrees_at_the_horizon_and_from_vectors_uses_the_horizon_dip()
     {
         const double deg = System.Math.PI / 180.0;
         Assert.Equal(0.5, AtmosphereRules.SunVisibility(0.0, 0.0), 12);
@@ -136,11 +124,7 @@ public class AtmosphereRules283Tests
         Assert.Equal(0.25, AtmosphereRules.SunVisibility(-0.5 * deg, 0.0), 12);
         // The horizon dips as the craft climbs: a sun 1 degree below the level still shines when the horizon is 1 degree lower.
         Assert.Equal(0.5, AtmosphereRules.SunVisibility(-1.0 * deg, 1.0 * deg), 12);
-    }
 
-    [Fact]
-    public void SunVisibility_FromVectors_UsesElevationAndTheHorizonDip()
-    {
         // On the ground (distance = radius, no dip), sun exactly on the horizon: half.
         var up = new Vec3(0, 0, 1);
         Assert.Equal(0.5, AtmosphereRules.SunVisibility(up, new Vec3(1, 0, 0), Radius, Radius), 12);

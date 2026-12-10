@@ -365,20 +365,7 @@ public class FuelLineCrossFeed084Tests
             PartCatalogue.FromText(Catalogue).ByName, Decouplers, inv);
 
     [Fact]
-    public void A_line_from_A_into_B_lets_B_burn_A_but_not_the_reverse()
-    {
-        var parts = ThreeSections(lineAB: "tankB", lineBC: null);
-        var groups = Groups(parts, ThreeTankInventory(), "engA", "engB");
-
-        Assert.Equal(2, groups.Count);
-        var a = groups.Single(g => g.EnginePartIndices.Select(i => parts[i].PartInstanceId).Contains("engA"));
-        var b = groups.Single(g => g.EnginePartIndices.Select(i => parts[i].PartInstanceId).Contains("engB"));
-        Assert.Equal(new[] { 0 }, a.FeedTankIndices.OrderBy(i => i));
-        Assert.Equal(new[] { 0, 1 }, b.FeedTankIndices.OrderBy(i => i));
-    }
-
-    [Fact]
-    public void A_chain_A_to_B_to_C_gives_C_every_tank_and_B_two()
+    public void A_chain_A_to_B_to_C_lets_B_burn_A_but_not_the_reverse_and_gives_C_every_tank()
     {
         var parts = ThreeSections(lineAB: "tankB", lineBC: "tankC");
         var groups = Groups(parts, ThreeTankInventory(), "engA", "engB", "engC");
@@ -435,7 +422,7 @@ public class FuelLineCrossFeed084Tests
     }
 
     [Fact]
-    public void Drain_takes_the_higher_stage_tank_first_even_when_it_is_later_in_the_list()
+    public void Drain_takes_the_higher_stage_tank_first_and_equal_stages_share_ignoring_tanks_outside_the_set()
     {
         var inv = new ResourceInventory(1000, new[]
         {
@@ -454,24 +441,20 @@ public class FuelLineCrossFeed084Tests
         Assert.True(System.Math.Abs(drained2 - 130) < 1e-9);
         Assert.True(System.Math.Abs(after2.Tanks[1].Amount) < 1e-9);
         Assert.True(System.Math.Abs(after2.Tanks[0].Amount - 70) < 1e-9);
-    }
 
-    [Fact]
-    public void Drain_shares_within_a_stage_and_ignores_tanks_outside_the_set()
-    {
-        var inv = new ResourceInventory(1000, new[]
+        // Plan 086: equal-stage tanks drain together, not in list order; a tank outside the set is ignored.
+        var shared = new ResourceInventory(1000, new[]
         {
             ResourceTank.Create(Lf, 100, 100, stage: 2),  // 0
             ResourceTank.Create(Lf, 100, 100, stage: 2),  // 1
             ResourceTank.Create(Lf, 100, 100, stage: 9),  // 2, not allowed
         });
 
-        var (after, _) = inv.Drain("LiquidFuel", 50, new HashSet<int> { 0, 1 });
+        var (sharedAfter, _) = shared.Drain("LiquidFuel", 50, new HashSet<int> { 0, 1 });
 
-        // Plan 086: equal-stage tanks drain together, not in list order.
-        Assert.True(System.Math.Abs(after.Tanks[0].Amount - 75) < 1e-9);
-        Assert.True(System.Math.Abs(after.Tanks[1].Amount - 75) < 1e-9);
-        Assert.True(System.Math.Abs(after.Tanks[2].Amount - 100) < 1e-9);
+        Assert.True(System.Math.Abs(sharedAfter.Tanks[0].Amount - 75) < 1e-9);
+        Assert.True(System.Math.Abs(sharedAfter.Tanks[1].Amount - 75) < 1e-9);
+        Assert.True(System.Math.Abs(sharedAfter.Tanks[2].Amount - 100) < 1e-9);
     }
 
     [Fact]

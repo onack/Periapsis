@@ -107,7 +107,7 @@ public class DecouplerCrossfeed634Tests
     }
 
     [Fact]
-    public void Engines_under_a_plate_without_the_toggle_draw_the_tank_above()
+    public void Engines_under_a_plate_without_the_toggle_draw_the_tank_above_and_a_decoupler_with_crossfeed_on_does_not_cut_the_feed()
     {
         var plate = new HashSet<string>(StringComparer.Ordinal) { "decPlain" };
         var catalogue = PartCatalogue.FromText(PartsText);
@@ -118,14 +118,9 @@ public class DecouplerCrossfeed634Tests
         var sections = ActiveEngines.BuildFeedTopology(new[] { Part("a", "tankA", null, null), Part("d", "decPlain", "a", feed), Part("b", "tankA", "d", null) }, plate)
             .SectionOfPart.Values.Distinct().Count();
         Assert.Equal(1, sections);
-    }
 
-    [Fact]
-    public void A_decoupler_with_crossfeed_on_does_not_cut_the_feed_and_one_with_it_off_does()
-    {
+        // A decoupler with crossfeed on does not cut the feed; one with it off (or unset) does.
         var decouplers = new HashSet<string>(StringComparer.Ordinal) { "decOn" };
-        CraftAssemblyPart Part(string id, string name, string? parent, bool? crossFeed) =>
-            new(id, name, new Pose(Vec3.Zero, Quat.Identity), 100, ParentInstanceId: parent, CrossFeed: crossFeed);
         int Sections(bool? crossFeed) =>
             ActiveEngines.BuildFeedTopology(new[] { Part("a", "tankA", null, null), Part("d", "decOn", "a", crossFeed), Part("b", "tankA", "d", null) }, decouplers)
                 .SectionOfPart.Values.Distinct().Count();

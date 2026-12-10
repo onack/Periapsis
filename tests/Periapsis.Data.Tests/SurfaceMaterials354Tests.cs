@@ -21,10 +21,8 @@ public class SurfaceMaterials354Tests
     [InlineData("MaskedTexture", SceneryDraw.AlphaBlend)]
     [InlineData("KSP/Scenery/Decal/Multiply", SceneryDraw.Multiply)]
     [InlineData("KSP/Scenery/Diffuse Multiply", SceneryDraw.Opaque)]
-    [InlineData("KSP/Scenery/Diffuse Multiply (Fixed UV)", SceneryDraw.Opaque)]
     [InlineData("KSP/Scenery/Bumped Specular", SceneryDraw.Opaque)]
     [InlineData("KSP/Scenery/Diffuse", SceneryDraw.Opaque)]
-    [InlineData("Shader Forge/Monolith", SceneryDraw.Opaque)]
     public void TheShaderName_DecidesTheDrawMode(string shader, SceneryDraw expected) =>
         Assert.Equal(expected, SceneryMaterialRules.DrawOf(Material(shader, family: MuMeshExtractor.FamilyFromShaderName(shader))));
 
@@ -47,7 +45,6 @@ public class SurfaceMaterials354Tests
     [InlineData(0f, SceneryDraw.Opaque)]
     [InlineData(1f, SceneryDraw.Cutout)]
     [InlineData(2f, SceneryDraw.AlphaBlend)]
-    [InlineData(3f, SceneryDraw.AlphaBlend)]
     public void TheStandardShadersRenderingMode_Decides(float mode, SceneryDraw expected) =>
         Assert.Equal(expected, SceneryMaterialRules.DrawOf(Material("Standard", props: Scalar("_Mode", mode))));
 

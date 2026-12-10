@@ -74,17 +74,13 @@ public class ConfigContractSessionOfferTests
         var title = s.ContractTexts.Render(trivial!.TitleKey);
         _output.WriteLine(title);
         Assert.Matches(@"^Conduct .+ SCANsat survey of (Kerbin|Mun|Minmus)\.$", title);
-    }
 
-    [InstallFact]
-    public void A_contract_type_that_cannot_be_offered_says_why_in_the_log()
-    {
-        if (Career(out _) is not { } s || s.Contracts!.ConfigContracts?.Value?.Find("SCAN_Significant") is null)
+        // A contract type that cannot be offered says why in the log (merged from A_contract_type_that_cannot_be_offered_says_why_in_the_log).
+        if (engine.ConfigContracts?.Value?.Find("SCAN_Significant") is null)
             return;
-        var engine = s.Contracts!;
-        var logged = new List<string>();
-        engine.ConfigLog = logged.Add;
+        var reasons = new List<string>();
+        engine.ConfigLog = reasons.Add;
         Assert.Null(engine.OfferConfigured("SCAN_Significant", s.World.UniversalTime, out var skip)); // needs an orbit of another planet
-        Assert.Contains(logged, l => l.Contains("SCAN_Significant", StringComparison.Ordinal) && l.Contains(skip!, StringComparison.Ordinal));
+        Assert.Contains(reasons, l => l.Contains("SCAN_Significant", StringComparison.Ordinal) && l.Contains(skip!, StringComparison.Ordinal));
     }
 }

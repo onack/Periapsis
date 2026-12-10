@@ -180,22 +180,18 @@ public class MissionControl422Tests
         Assert.Equal("[x]", model.ParameterOf(parameter).Mark);
         Assert.DoesNotContain(model.ParameterOf(parameter).Lines, l => l.StartsWith("activated"));
         Assert.NotNull(s);
-    }
 
-    [Fact]
-    public void An_orbit_parameter_lists_apoapsis_periapsis_and_inclination()
-    {
-        var (_, _, model) = Open();
+        // An orbit parameter lists apoapsis, periapsis and inclination.
         var p = new ContractParameter
         {
             Id = 1, Kind = ParameterKind.ReachOrbit, Body = "Home", PeriapsisAltitude = 120000, ApoapsisAltitude = 130000, InclinationDegrees = 90, AngleTolerance = 9,
             TitleKey = ContractTextKeys.SatelliteOrbitParameter, TitleArgs = new List<string> { "Home", ContractTextKeys.DeviationReasonable },
         };
-        var shown = model.ParameterOf(p);
-        Assert.Equal(3, shown.Lines.Count);
-        Assert.Contains("130,000", shown.Lines[0]);
-        Assert.Contains("120,000", shown.Lines[1]);
-        Assert.Contains("90", shown.Lines[2]);
+        var orbit = model.ParameterOf(p);
+        Assert.Equal(3, orbit.Lines.Count);
+        Assert.Contains("130,000", orbit.Lines[0]);
+        Assert.Contains("120,000", orbit.Lines[1]);
+        Assert.Contains("90", orbit.Lines[2]);
     }
 
     [Fact]
@@ -216,7 +212,7 @@ public class MissionControl422Tests
     private static List<GameMessage> Contract(DemoFreePlaySession s) => s.Messages.NewestFirst().Where(m => m.Category == MessageCategory.Contract).ToList();
 
     [Fact]
-    public void New_offers_post_no_message_but_are_listed()
+    public void New_offers_post_no_message_but_are_listed_and_a_milestone_posts_its_own_message()
     {
         var (s, _) = ContractsSession421Tests.CareerSession();
         s.Step(1.0);
@@ -224,6 +220,11 @@ public class MissionControl422Tests
         Assert.DoesNotContain(Contract(s), m => m.Title.Contains("new contracts") || m.Title.Contains("offered") || m.Title.Contains("autoLOC_6002414"));
         s.RefreshContractOffers();
         Assert.DoesNotContain(Contract(s), m => m.Title.Contains("new contracts"));
+
+        s.Step(1.0);
+        var titles = Contract(s).Select(m => m.Title).ToList();
+        Assert.Contains(titles, t => t.Contains("autoLOC_278637")); // the first launch
+        Assert.Contains(titles, t => t.Contains("autoLOC_278641")); // the first orbit
     }
 
     [Fact]
@@ -262,17 +263,6 @@ public class MissionControl422Tests
         }
         Assert.True(Contract(s).Count > seen + 4);
         Assert.NotNull(state);
-    }
-
-    [Fact]
-    public void A_milestone_posts_its_own_message()
-    {
-        var (s, _) = ContractsSession421Tests.CareerSession();
-        s.Step(1.0);
-        s.Step(1.0);
-        var titles = Contract(s).Select(m => m.Title).ToList();
-        Assert.Contains(titles, t => t.Contains("autoLOC_278637")); // the first launch
-        Assert.Contains(titles, t => t.Contains("autoLOC_278641")); // the first orbit
     }
 
     // ---- the install's words ----------------------------------------------------------------------------------------------------------

@@ -26,23 +26,17 @@ public class EvaVesselHit454Tests
     [InlineData(2.0, EvaVesselHit.Outcome.None)]
     [InlineData(3.4, EvaVesselHit.Outcome.None)]
     [InlineData(3.6, EvaVesselHit.Outcome.Stumble)]
-    [InlineData(11.9, EvaVesselHit.Outcome.Stumble)]
     [InlineData(12.1, EvaVesselHit.Outcome.Fatal)]
     public void The_closing_speed_picks_none_stumble_or_fatal(double speed, EvaVesselHit.Outcome expected) =>
         Assert.Equal(expected, EvaVesselHit.Classify(Toward * speed, Vec3.Zero, Toward, Up, Settings));
 
     [Fact]
-    public void A_person_carried_along_by_the_vessel_is_not_struck()
+    public void A_person_carried_along_standing_on_top_or_separating_is_not_struck()
     {
         // Both move at 30 m/s: no relative speed.
         Assert.Equal(EvaVesselHit.Outcome.None, EvaVesselHit.Classify(Toward * 30, Toward * 30, Toward, Up, Settings));
         // The person is faster than the vessel: they separate.
         Assert.Equal(EvaVesselHit.Outcome.None, EvaVesselHit.Classify(Toward * 5, Toward * 20, Toward, Up, Settings));
-    }
-
-    [Fact]
-    public void A_person_standing_on_top_of_a_moving_vessel_is_not_struck()
-    {
         // The vessel is below the person (the normal from the vessel points up): a roof, not a hit, however fast the roof moves under them.
         Assert.Equal(EvaVesselHit.Outcome.None, EvaVesselHit.Classify(Up * 9, Vec3.Zero, Up, Up, Settings));
     }

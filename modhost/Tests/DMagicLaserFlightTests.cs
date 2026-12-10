@@ -42,7 +42,7 @@ public sealed class DMagicLaserFlightTests : IDisposable
         File.WriteAllText(craft, "ship = DM Laser Test\nversion = periapsis-test\ntype = VAB\n\n"
             + "PART\n{\n\tpart = mk1pod.v2_100\n\tpos = 0,0,0\n\trot = 0,0,0,1\n\tlink = " + Part + "_200\n\tattN = top," + Part + "_200_0|0|0\n}\n\n"
             + "PART\n{\n\tpart = " + Part + "_200\n\tpos = 0,0.84,0\n\trot = 0,0,0,1\n\tlink = mk1pod.v2_100\n\tattN = bottom,mk1pod.v2_100_0|0|0\n}\n");
-        var data = BootstrapData.Fresh(root, parallel: false);
+        var data = InstallData.Read(root);
         _data = data;
         var s = FlightSessionBootstrap.Create(new FlightSessionRequest { InstallRoot = root, CraftPath = craft, Data = data, SpawnOnPad = true }).Session!;
         Run(s, 0.2);

@@ -249,7 +249,7 @@ public class AirbrakesAndDeflectionDrag125Tests
     }
 
     [InstallFact]
-    public void Shipped_airbrake_at_70_degrees_drags_several_times_its_neutral_drag()
+    public void Shipped_surfaces_fly_their_deflection_cubes_and_list_neutral_first_and_both_deflections()
     {
         if (Fixture(out var physics, out var cubes) == null) { _out.WriteLine("no install"); return; }
         Assert.True(cubes!.ContainsKey("airbrake1"));
@@ -266,32 +266,21 @@ public class AirbrakesAndDeflectionDrag125Tests
         Assert.True(neutral > 0);
         Assert.True(full > 3.0 * neutral, $"expected several times: {full / neutral:F2}");
         Assert.InRange(half, System.Math.Min(neutral, full), System.Math.Max(neutral, full));
-    }
 
-    [InstallFact]
-    public void A_shipped_elevon_at_full_deflection_flies_its_deflection_cube()
-    {
-        if (Fixture(out var physics, out var cubes) == null) { _out.WriteLine("no install"); return; }
+        // An elevon at full deflection, in a slanted flow so every face meets the air.
         var range = 20 * Deg;
-        var set = cubes!["elevon2"];
+        var set = cubes["elevon2"];
         Assert.Equal("neutral", set.Cubes[0].Label);
+        var slant = new Vec3(1, 1, 1).Normalized * 100.0;
+        var wind = CraftAssembly.BodyToAssemblyPosition(slant);
+        double Raw(DragCube c) => DragCubeSampler.Sample(c, wind, slant.Magnitude, 0.3, 1.225, physics!, null).Force.Magnitude;
 
-        // A slanted flow so every face meets the air; the part's own rotation is identity.
-        var velocity = new Vec3(1, 1, 1).Normalized * 100.0;
-        var wind = CraftAssembly.BodyToAssemblyPosition(velocity);
-        double Raw(DragCube c) => DragCubeSampler.Sample(c, wind, velocity.Magnitude, 0.3, 1.225, physics!, null).Force.Magnitude;
-
-        Assert.Equal(Raw(set.ByLabel["fullDeflectionPos"]), DragAt(physics!, cubes, "elevon2", range, range, velocity), 6);
-        Assert.Equal(Raw(set.ByLabel["fullDeflectionNeg"]), DragAt(physics!, cubes, "elevon2", -range, range, velocity), 6);
-        Assert.Equal(Raw(set.ByLabel["neutral"]), DragAt(physics!, cubes, "elevon2", 0.0, range, velocity), 6);
+        Assert.Equal(Raw(set.ByLabel["fullDeflectionPos"]), DragAt(physics!, cubes, "elevon2", range, range, slant), 6);
+        Assert.Equal(Raw(set.ByLabel["fullDeflectionNeg"]), DragAt(physics!, cubes, "elevon2", -range, range, slant), 6);
+        Assert.Equal(Raw(set.ByLabel["neutral"]), DragAt(physics!, cubes, "elevon2", 0.0, range, slant), 6);
         _out.WriteLine($"elevon2 drag neutral {Raw(set.ByLabel["neutral"]):F3} pos {Raw(set.ByLabel["fullDeflectionPos"]):F3} "
                        + $"neg {Raw(set.ByLabel["fullDeflectionNeg"]):F3} N");
-    }
 
-    [InstallFact]
-    public void Every_shipped_surface_and_airbrake_lists_neutral_first_and_both_deflections()
-    {
-        if (Fixture(out _, out var cubes) == null) { _out.WriteLine("no install"); return; }
         var names = new[]
         {
             "AdvancedCanard", "airlinerCtrlSrf", "airlinerTailFin", "CanardController", "elevon2", "elevon3", "elevon5",
@@ -301,11 +290,11 @@ public class AirbrakesAndDeflectionDrag125Tests
         var ok = 0;
         foreach (var name in names)
         {
-            var set = cubes![name];
-            if (set.Cubes[0].Label == "neutral" && DragCubeBlend.ForDeflection(set, 0.1, 0.3) != null)
+            var listed = cubes[name];
+            if (listed.Cubes[0].Label == "neutral" && DragCubeBlend.ForDeflection(listed, 0.1, 0.3) != null)
                 ok++;
             else
-                _out.WriteLine($"{name}: first label {set.Cubes[0].Label}");
+                _out.WriteLine($"{name}: first label {listed.Cubes[0].Label}");
         }
         _out.WriteLine($"{ok} of {names.Length} have neutral first and all three labels");
         Assert.Equal(names.Length, ok);

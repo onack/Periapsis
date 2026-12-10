@@ -525,7 +525,7 @@ public sealed partial class DemoFreePlaySession
     }
 
     private static string? InstallRootForExternal() =>
-        System.Environment.GetEnvironmentVariable(InstallRootEnvironmentVariable) is { Length: > 0 } root ? root : null;
+        InstallRootSetting is { Length: > 0 } root ? root : null;
 
     /// <summary>
     /// Plan 1683: the controlled vessel's inertia about each assembly axis in t·m² (the world's axes = the vessel frame for the layer), from the same centre of

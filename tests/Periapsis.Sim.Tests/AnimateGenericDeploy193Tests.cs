@@ -342,16 +342,7 @@ public class AnimateGenericDeploy193Tests
     }
 
     [Fact]
-    public void Launch_state_defaults_closed_when_the_craft_saves_no_animTime()
-    {
-        var text = CraftText().Replace("animTime = 1", "animSpeed = 1");
-        var s = CreateSession(text);
-        Assert.Equal(DeployPhase.Retracted, StateOf(s, Bay).Phase);
-        Assert.Equal(ClosedTotal, Total(s.DeployDragCubeOf(P, Bay)), 9);
-    }
-
-    [Fact]
-    public void Session_launches_an_open_bay_with_the_A_cube()
+    public void Session_launches_an_open_bay_with_the_A_cube_and_a_craft_with_no_animTime_launches_closed()
     {
         var s = CreateSession(CraftText(bayAnimTime: "1"));
         Assert.Equal(DeployPhase.Extended, StateOf(s, Bay).Phase);
@@ -359,6 +350,10 @@ public class AnimateGenericDeploy193Tests
         Assert.Equal(ClosedTotal, Total(s.DeployDragCubeOf(P, Shield)), 9);
         // A part with A/B cubes and no animation module is not touched by this path.
         Assert.Null(s.DeployDragCubeOf(P, Plain));
+
+        var closed = CreateSession(CraftText().Replace("animTime = 1", "animSpeed = 1"));
+        Assert.Equal(DeployPhase.Retracted, StateOf(closed, Bay).Phase);
+        Assert.Equal(ClosedTotal, Total(closed.DeployDragCubeOf(P, Bay)), 9);
     }
 
     // ── M2: the toggle ──

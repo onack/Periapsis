@@ -57,12 +57,16 @@ public class EditorKeyLight383Tests
     }
 
     [Fact]
-    public void A_key_lights_energy_is_a_quarter_of_the_authored_one_between_the_limits()
+    public void A_key_lights_energy_is_a_quarter_of_the_authored_one_between_the_limits_and_the_ambient_was_lowered_so_the_key_lights_carry_the_form()
     {
         Near(0.875, EditorLightRules.KeyEnergy(3.5));
         Near(0.425, EditorLightRules.KeyEnergy(1.7));
         Near(EditorLightRules.KeyEnergyMin, EditorLightRules.KeyEnergy(0.2));
         Near(EditorLightRules.KeyEnergyMax, EditorLightRules.KeyEnergy(40.0));
+
+        Assert.True(EditorLightRules.AmbientEnergy < 0.5, "plan 318's 0.75 filled every shadow");
+        Assert.True(EditorLightRules.AmbientEnergy > 0.0);
+        Assert.Equal(0.0, EditorLightRules.KeyAttenuation);
     }
 
     [Fact]
@@ -107,11 +111,4 @@ public class EditorKeyLight383Tests
         Assert.Equal(new EditorShadowProfile(2, true, EditorLightRules.MaxShadowMapTexels), high); // High's 4096 is capped
     }
 
-    [Fact]
-    public void The_ambient_was_lowered_so_the_key_lights_carry_the_form()
-    {
-        Assert.True(EditorLightRules.AmbientEnergy < 0.5, "plan 318's 0.75 filled every shadow");
-        Assert.True(EditorLightRules.AmbientEnergy > 0.0);
-        Assert.Equal(0.0, EditorLightRules.KeyAttenuation);
-    }
 }

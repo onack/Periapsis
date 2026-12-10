@@ -35,28 +35,6 @@ public class EditorInteriorCatalogueTests
     }
 
     /// <summary>
-    /// All six interior scenes resolve and extract without throwing.
-    /// </summary>
-    [InstallFact]
-    public void AllSixInteriors_ResolveAndExtract()
-    {
-        var dataDir = KspCorpus.KspDataDirectoryRequired;
-
-        var facilities = new[] { EditorFacility.VAB, EditorFacility.SPH };
-        var tiers = new[] { 1, 2, 3 };
-
-        foreach (var facility in facilities)
-        {
-            foreach (var tier in tiers)
-            {
-                var result = EditorInteriorCatalogue.ExtractInterior(dataDir, facility, tier);
-                Assert.NotNull(result);
-                Assert.NotNull(result.RootNode);
-            }
-        }
-    }
-
-    /// <summary>
     /// The crew subtree is excluded — the surviving node count should be much smaller
     /// than the ~5,500 unfiltered count. For each scene, the interior geometry should be
     /// under 300 nodes (confirmed by block 4 measurement).
@@ -91,23 +69,6 @@ public class EditorInteriorCatalogueTests
                 AssertSubtreeNotDescended(result.RootNode, "SPHCrew");
             }
         }
-    }
-
-    /// <summary>
-    /// Cross-file mesh references resolve correctly. level14 (SPHmodern) is the sharpest
-    /// case: all 26 MeshFilter references are cross-file (zero in-file meshes).
-    /// </summary>
-    [InstallFact]
-    public void Level14_AllMeshesAreCrossFile()
-    {
-        var dataDir = KspCorpus.KspDataDirectoryRequired;
-
-        var result = EditorInteriorCatalogue.ExtractInterior(dataDir, EditorFacility.SPH, 3);
-        Assert.NotNull(result);
-
-        // level14 should have > 0 external mesh references and 0 dangling.
-        Assert.True(result.ExternalCount > 0, "level14 should have cross-file meshes");
-        Assert.Equal(0, result.DanglingCount);
     }
 
     /// <summary>
@@ -154,23 +115,6 @@ public class EditorInteriorCatalogueTests
         Assert.NotNull(result.RootNode);
         Assert.True(result.MeshFilterCount > 0);
         Assert.True(result.InternalCount + result.ExternalCount + result.NullCount > 0);
-    }
-
-    /// <summary>
-    /// Static-batch window data is carried through the extraction.
-    /// At least one scene (level12 or level13) has statically batched renderers.
-    /// </summary>
-    [InstallFact]
-    public void StaticBatchData_IsCarriedThrough()
-    {
-        var dataDir = KspCorpus.KspDataDirectoryRequired;
-
-        // level12 has 24 statically batched nodes (highest count).
-        var result = EditorInteriorCatalogue.ExtractInterior(dataDir, EditorFacility.SPH, 1);
-        Assert.NotNull(result.RootNode);
-
-        int batchedCount = CountBatchedRenderers(result.RootNode);
-        Assert.True(batchedCount > 0, "level12 should have statically batched renderers");
     }
 
     /// <summary>

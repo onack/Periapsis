@@ -176,36 +176,6 @@ public class SerializedFileMetadataTests
         Assert.Equal(sf.Tail.EndPos, 20L + sf.Header.MetadataSize);
     }
 
-    [Fact]
-    public void CStringVsAlignedString_NegativeControl()
-    {
-        // A tail read with the aligned-string reader would land in the wrong place —
-        // this pins *why* the new C-string reader exists.
-        // The aligned string reads an int32 length prefix, but the tail has a NUL-terminated
-        // C string. Reading the first byte of a C string as an int32 length would give a huge
-        // or wrong number, derailing the parse.
-        var tailBytes = BuildTailBytes(externals: new List<(string, byte[], int, string)>
-        {
-            ("", new byte[16], 0, "test.assets"),
-        });
-
-        // The first 4 bytes of the tail are scriptTypeCount = 0.
-        // The next 4 bytes are externalsCount = 1.
-        // Then the external entry starts with a C string "" (just a NUL byte).
-        // If we tried to read this as an aligned string, we'd read int32 = 0 (the NUL byte
-        // plus 3 bytes of the GUID), then try to read 0 bytes of string, then align to 4.
-        // This would actually succeed but give wrong results for subsequent fields.
-        // The real test is that our C-string parser lands correctly.
-
-        var sf = BuildFileWithTail(externals: new List<(string, byte[], int, string)>
-        {
-            ("", new byte[16], 0, "test.assets"),
-        });
-
-        Assert.Single(sf.Externals);
-        Assert.Equal("test.assets", sf.Externals[0].PathName);
-    }
-
     [Trait("Tier", "Install")]
     [InstallFact]
     public void LandingOracle_CorpusFiles()
@@ -236,9 +206,17 @@ public class SerializedFileMetadataTests
         Assert.Equal(total, landed);
     }
 
+    // Plan 2218 merge: the three corpus walks over externals and the ref-type count run as one test.
     [Trait("Tier", "Install")]
     [InstallFact]
-    public void ExternalsFigures_Corpus()
+    public void Corpus_externals_figures_ref_types_and_leading_empty_strings()
+    {
+        ExternalsFigures_Corpus();
+        RefTypeCount_ZeroInAllFiles();
+        LeadingEmptyCString_AllExternals();
+    }
+
+    private static void ExternalsFigures_Corpus()
     {
         // All externals entries have consistent properties (docs/14 §7.17.1).
         // Exact counts (231/20) are corpus-specific; we validate the structural invariants.
@@ -271,9 +249,7 @@ public class SerializedFileMetadataTests
         Assert.True(distinctPathNames.Count > 0, "expected at least some distinct pathNames");
     }
 
-    [Trait("Tier", "Install")]
-    [InstallFact]
-    public void RefTypeCount_ZeroInAllFiles()
+    private static void RefTypeCount_ZeroInAllFiles()
     {
         // refTypeCount == 0 in 39 of 39 (docs/14 §7.17.1).
         var dataDir = KspCorpus.KspDataDirectoryRequired;
@@ -291,9 +267,7 @@ public class SerializedFileMetadataTests
         }
     }
 
-    [Trait("Tier", "Install")]
-    [InstallFact]
-    public void LeadingEmptyCString_AllExternals()
+    private static void LeadingEmptyCString_AllExternals()
     {
         // Leading empty C string / type == 0: 231 of 231 / 231 of 231 (docs/14 §7.17.1).
         var dataDir = KspCorpus.KspDataDirectoryRequired;

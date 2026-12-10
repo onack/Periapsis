@@ -21,11 +21,6 @@ public class AerialPerspectiveRules351Tests
         Assert.Equal(0.26, HomeDepth(0.0, 0.0, 10_000.0), 6);
         Assert.InRange(AerialPerspectiveRules.Opacity(HomeDepth(0.0, 0.0, 10_000.0)), 0.2285, 0.2295);
         Assert.InRange(AerialPerspectiveRules.Opacity(HomeDepth(0.0, 0.0, 40_000.0)), 0.6460, 0.6470);
-    }
-
-    [Fact]
-    public void Haze_thins_with_the_cameras_height()
-    {
         // The same 10 km level view at one scale height up has 1/e of the optical depth; at 5 scale heights, 0.7 %.
         Assert.Equal(0.26 * System.Math.Exp(-1.0), HomeDepth(8_400.0, 0.0, 10_000.0), 6);
         Assert.InRange(HomeDepth(42_000.0, 0.0, 10_000.0), 0.0, 0.26 * 0.0068);

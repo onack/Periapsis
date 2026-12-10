@@ -89,7 +89,7 @@ public class ThrusterGroupMemoTests
         ActiveEngines.BuildThrusterGroups(parts.ToArray(), activated, Catalogue.ByName, Decouplers, inv, null, limits, modes, flamedOut);
 
     [Fact]
-    public void Equal_inputs_give_the_kept_answer_and_it_is_the_fresh_one()
+    public void Equal_inputs_give_the_kept_answer_and_a_changed_activated_set_gives_a_new_one()
     {
         var parts = Stack();
         var activated = Both();
@@ -98,21 +98,13 @@ public class ThrusterGroupMemoTests
         var second = ActiveEngines.BuildThrusterGroups(parts, activated, Catalogue.ByName, Decouplers, Inventory(40));
         Assert.Same(first, second);
         AssertSame(Fresh(parts, activated, Inventory(40)), second);
-    }
 
-    [Fact]
-    public void A_changed_activated_set_gives_a_new_answer()
-    {
-        var parts = Stack();
-        var activated = Both();
-        var inv = Inventory(90);
-        var first = ActiveEngines.BuildThrusterGroups(parts, activated, Catalogue.ByName, Decouplers, inv);
         Assert.Equal(2, first.Count);
         activated.Remove("engU");
-        var second = ActiveEngines.BuildThrusterGroups(parts, activated, Catalogue.ByName, Decouplers, inv);
-        Assert.NotSame(first, second);
-        Assert.Single(second);
-        AssertSame(Fresh(parts, activated, inv), second);
+        var third = ActiveEngines.BuildThrusterGroups(parts, activated, Catalogue.ByName, Decouplers, Inventory(40));
+        Assert.NotSame(first, third);
+        Assert.Single(third);
+        AssertSame(Fresh(parts, activated, Inventory(40)), third);
     }
 
     [Fact]
@@ -151,7 +143,7 @@ public class ThrusterGroupMemoTests
     }
 
     [Fact]
-    public void A_different_tank_owner_gives_a_new_answer()
+    public void A_different_tank_owner_or_another_part_list_gives_a_new_answer()
     {
         var parts = Stack();
         var activated = Both();
@@ -160,18 +152,10 @@ public class ThrusterGroupMemoTests
         var second = ActiveEngines.BuildThrusterGroups(parts, activated, Catalogue.ByName, Decouplers, moved);
         Assert.NotSame(first, second);
         AssertSame(Fresh(parts, activated, moved), second);
-    }
 
-    [Fact]
-    public void Another_part_list_gives_a_new_answer()
-    {
-        var parts = Stack();
-        var activated = Both();
-        var inv = Inventory(90);
-        var first = ActiveEngines.BuildThrusterGroups(parts, activated, Catalogue.ByName, Decouplers, inv);
         var fewer = parts.Where(p => p.PartInstanceId != "engL").ToArray();
-        var second = ActiveEngines.BuildThrusterGroups(fewer, activated, Catalogue.ByName, Decouplers, inv);
-        Assert.NotSame(first, second);
-        Assert.Single(second);
+        var third = ActiveEngines.BuildThrusterGroups(fewer, activated, Catalogue.ByName, Decouplers, moved);
+        Assert.NotSame(second, third);
+        Assert.Single(third);
     }
 }

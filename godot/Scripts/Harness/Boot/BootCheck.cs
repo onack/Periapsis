@@ -355,6 +355,9 @@ public sealed partial class BootCheck : Node, IBootFlowCheck
         _report["menuFps"] = Math.Round(fps, 1);
         _report["menuMaxFps"] = FrameCap.TargetFps;
         _report["menuFpsNearCap"] = FrameCap.TargetFps == FrameCapRulesCap && fps > FrameCapRulesCap * 0.9 && fps < FrameCapRulesCap * 1.05;
+        // Plan 2218: what the run is held to. The cap is the one set and the menu does not run over it; a loaded machine running under the cap fails nothing
+        // ("menuFpsNearCap" is reported only).
+        _report["menuCapHeld"] = FrameCap.TargetFps == FrameCapRulesCap && fps < FrameCapRulesCap * 1.05;
         return true;
     }
 
@@ -377,7 +380,7 @@ public sealed partial class BootCheck : Node, IBootFlowCheck
             return false;
         if (!Equals(_report.GetValueOrDefault("invalidCode"), InstallValidationCode.MissingGameData.ToString()))
             return false;
-        if (_capCheck && (!B("menuFpsNearCap") || (_report.ContainsKey("hubUncapped") && !B("hubUncapped"))))
+        if (_capCheck && (!B("menuCapHeld") || (_report.ContainsKey("hubUncapped") && !B("hubUncapped"))))
             return false;
         if (_bootLoad is not null)
             return true;

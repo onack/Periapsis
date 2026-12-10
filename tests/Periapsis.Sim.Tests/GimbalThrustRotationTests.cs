@@ -87,7 +87,7 @@ public class GimbalThrustRotationTests
     }
 
     [Fact]
-    public void DeflectionRotatesTheThrustVectorRatherThanScalingIt()
+    public void DeflectionRotatesTheThrustVectorRatherThanScalingIt_on_pitch_and_yaw_and_opposite_pitch_pushes_opposite_ways()
     {
         const double theta = 0.20; // ~11.5°, beyond any stock cone, so every term is unmistakable
         var straight = DeltaV(0);
@@ -107,32 +107,21 @@ public class GimbalThrustRotationTests
         // not read back from the implementation.
         Assert.Equal(full * System.Math.Cos(theta), deflected.Z, 6);
         Assert.Equal(full * System.Math.Sin(theta), System.Math.Abs(deflected.Y), 6);
-    }
 
-    [Fact]
-    public void OppositeDeflectionsPushOppositeWays()
-    {
-        const double theta = 0.15;
-        var up = DeltaV(theta);
-        var down = DeltaV(-theta);
+        // Opposite pitch deflections push opposite ways, with the same axial loss either way.
+        const double smaller = 0.15;
+        var up = DeltaV(smaller);
+        var down = DeltaV(-smaller);
+        Assert.Equal(up.Z, down.Z, 6);
+        Assert.Equal(-up.Y, down.Y, 6);
+        Assert.True(System.Math.Abs(up.Y) > 1e-6, $"deflection produced no lateral component at all ({up.Y:E3})");
 
-        Assert.Equal(up.Z, down.Z, 6);   // same axial loss either way
-        Assert.Equal(-up.Y, down.Y, 6);  // opposite lateral push
-        Assert.True(
-            System.Math.Abs(up.Y) > 1e-6,
-            $"deflection produced no lateral component at all ({up.Y:E3})");
-    }
-
-    [Fact]
-    public void YawDeflectsOnTheOtherAxis()
-    {
-        const double theta = 0.15;
-        var yawed = DeltaV(0, theta);
-        var full = DeltaV(0).Magnitude;
-
+        // Yaw deflects the thrust on the other axis, with the same rotation properties.
+        var yawed = DeltaV(0, smaller);
+        Assert.Equal(full, DeltaV(0).Magnitude, 6);
         Assert.Equal(full, yawed.Magnitude, 6);
-        Assert.Equal(full * System.Math.Cos(theta), yawed.Z, 6);
-        Assert.Equal(full * System.Math.Sin(theta), System.Math.Abs(yawed.X), 6);
+        Assert.Equal(full * System.Math.Cos(smaller), yawed.Z, 6);
+        Assert.Equal(full * System.Math.Sin(smaller), System.Math.Abs(yawed.X), 6);
     }
 
     [Fact]

@@ -46,10 +46,9 @@ public class MultiLapEncounterTests
         return RailsPropagator.ApplyImpulsiveDeltaVLocal(atBurn, bodies, pos, node.DeltaVPrograde, node.DeltaVNormal, node.DeltaVRadial, vel);
     }
 
+    [Trait("Tier", "Slow")] // plan 2218: seconds of planning a row
     [Theory]
     [InlineData(1.0, 0.0)]
-    [InlineData(3.0, 0.0)]
-    [InlineData(2.0, 4.0)]
     [InlineData(5.0, 7.0)]
     public void A_phasing_transfer_on_a_star_orbit_finds_its_encounter_turns_after_the_burn(double anomalyOffset, double tiltDegrees)
     {
@@ -111,26 +110,5 @@ public class MultiLapEncounterTests
         Assert.True(path.Loop);
         Assert.True(OrbitLines.PathStillValid(path, 1.0));
         Assert.False(OrbitLines.PathStillValid(path, TwoBody.Period(StarMu, 9.0e9) + 1.0));
-    }
-
-    [Fact]
-    public void A_search_of_six_turns_is_cheap()
-    {
-        var bodies = SmallSystem(0.0, 0.2);
-        var planet = bodies.First(b => b.Id == InnerId).Ephemeris!.Value.Elements;
-        var craft = planet with { SemiMajorAxis = planet.SemiMajorAxis + 5.0e7, Inclination = 0.0, Epoch = 0.0, BodyRefId = StarId, MeanAnomaly = planet.MeanAnomaly + 3.0 };
-        var vessel = new RailsVessel(StarId, craft, 0.0);
-        var (pos, vel) = BodyPropagator.ComputeAll(bodies, 0.0);
-        ForwardOrbitPath.Sample(vessel, bodies, pos, vel, 0.0, 1024);
-        var sw = System.Diagnostics.Stopwatch.StartNew();
-        for (var i = 0; i < 5; i++)
-            ForwardOrbitPath.Sample(vessel, bodies, pos, vel, 0.0, 1024);
-        var each = sw.Elapsed.TotalMilliseconds / 5.0;
-        sw.Restart();
-        for (var i = 0; i < 5; i++)
-            ForwardOrbitPath.Sample(vessel, bodies, pos, vel, 0.0, 1024, revolutions: 1);
-        var one = sw.Elapsed.TotalMilliseconds / 5.0;
-        _output.WriteLine($"six turns {each:F2} ms, one turn {one:F2} ms");
-        Assert.True(each < one + 25.0, $"six turns {each:F1} ms against {one:F1} ms for one");
     }
 }

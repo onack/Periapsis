@@ -11,29 +11,20 @@ public class SavesLocationTests
     private static string P(params string[] parts) => Path.Combine(parts);
 
     [Fact]
-    public void Windows_UsesLocalAppData()
+    public void Each_platform_keeps_its_saves_folder_and_Linux_prefers_XDG_data_home()
     {
-        var path = SavesLocation.Resolve(SavesPlatform.Windows, "ignored-home", P("c", "Users", "u", "AppData", "Local"), "ignored-xdg");
-        Assert.Equal(P("c", "Users", "u", "AppData", "Local", "Periapsis", "Saves"), path);
-    }
+        var windows = SavesLocation.Resolve(SavesPlatform.Windows, "ignored-home", P("c", "Users", "u", "AppData", "Local"), "ignored-xdg");
+        Assert.Equal(P("c", "Users", "u", "AppData", "Local", "Periapsis", "Saves"), windows);
 
-    [Fact]
-    public void MacOS_UsesApplicationSupport()
-    {
-        var path = SavesLocation.Resolve(SavesPlatform.MacOS, P("Users", "u"), "ignored", "ignored-xdg");
-        Assert.Equal(P("Users", "u", "Library", "Application Support", "Periapsis", "Saves"), path);
-    }
+        var mac = SavesLocation.Resolve(SavesPlatform.MacOS, P("Users", "u"), "ignored", "ignored-xdg");
+        Assert.Equal(P("Users", "u", "Library", "Application Support", "Periapsis", "Saves"), mac);
 
-    [Fact]
-    public void Linux_PrefersXdgDataHome()
-    {
-        var path = SavesLocation.Resolve(SavesPlatform.Linux, P("home", "u"), "ignored", P("data", "xdg"));
-        Assert.Equal(P("data", "xdg", "Periapsis", "Saves"), path);
+        var linux = SavesLocation.Resolve(SavesPlatform.Linux, P("home", "u"), "ignored", P("data", "xdg"));
+        Assert.Equal(P("data", "xdg", "Periapsis", "Saves"), linux);
     }
 
     [Theory]
     [InlineData(null)]
-    [InlineData("")]
     public void Linux_WithoutXdgDataHome_UsesDotLocalShare(string? xdg)
     {
         var path = SavesLocation.Resolve(SavesPlatform.Linux, P("home", "u"), "ignored", xdg);

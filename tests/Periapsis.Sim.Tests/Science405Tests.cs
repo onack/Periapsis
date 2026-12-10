@@ -47,11 +47,7 @@ public class Science405Tests
         Assert.Equal(41.5, back.Lab.StoredScience, 9);
         Assert.Null(ScienceStateCodec.Parse(""));
         Assert.Null(ScienceStateCodec.Parse(ScienceStateCodec.Format(PartScienceState.Empty)));
-    }
-
-    [Fact]
-    public void Dropping_a_default_module_state_keeps_the_part_state_sparse()
-    {
+        // Dropping a default module state keeps the part state sparse.
         var withData = PartScienceState.Empty.WithModule(new ExperimentModuleState(0, true, false, null));
         Assert.False(withData.IsEmpty);
         Assert.True(withData.WithModule(new ExperimentModuleState(0, false, false, null)).IsEmpty);
@@ -124,6 +120,18 @@ public class Science405Tests
         Assert.Equal(13.0, ScienceValueEstimate.Recovered(def, table, "Body", ScienceSituation.Landed), 9);
         Assert.Equal(1.5, ScienceValueEstimate.Transmitted(def, table, "Moon", ScienceSituation.Landed, 0.3), 9); // 5 x 0.3
         Assert.Equal(5.0, ScienceValueEstimate.Transmitted(def, table, "Moon", ScienceSituation.Landed, 0.3, labBoost: 1.0), 9); // a finished lab lifts it to the full value
+        // The stub ledger totals what it is told.
+        var stub = new StubScienceLedger();
+        ScienceEvent E(ScienceEventKind k, double mits, double v) => new(k, 0, "V", "p", "s", "e", "B", ScienceSituation.Landed, mits, v);
+        stub.Record(E(ScienceEventKind.Collected, 10, 0));
+        stub.Record(E(ScienceEventKind.Transmitted, 10, 3));
+        stub.Record(E(ScienceEventKind.Recovered, 8, 5));
+        stub.Record(E(ScienceEventKind.LabRecovered, 0, 20));
+        Assert.Equal(4, stub.Events.Count);
+        Assert.Equal(3.0, stub.TransmittedValue, 9);
+        Assert.Equal(10.0, stub.TransmittedMits, 9);
+        Assert.Equal(25.0, stub.RecoveredValue, 9);
+        Assert.Equal(8.0, stub.RecoveredMits, 9);
     }
 
     [Fact]
@@ -133,22 +141,6 @@ public class Science405Tests
         Assert.True(ScienceLabRules.DataUsed(100, new[] { 5 }, 1000) > ScienceLabRules.DataUsed(100, new[] { 1 }, 1000));
         Assert.Equal(ScienceLabRules.DataUsed(100, new[] { 2, 3 }, 1000), ScienceLabRules.DataUsed(100, new[] { 3, 2 }, 1000), 12);
         Assert.Equal(50.0, ScienceLabRules.ScienceFor(10), 9);
-    }
-
-    [Fact]
-    public void The_stub_ledger_totals_what_it_is_told()
-    {
-        var ledger = new StubScienceLedger();
-        ScienceEvent E(ScienceEventKind k, double mits, double v) => new(k, 0, "V", "p", "s", "e", "B", ScienceSituation.Landed, mits, v);
-        ledger.Record(E(ScienceEventKind.Collected, 10, 0));
-        ledger.Record(E(ScienceEventKind.Transmitted, 10, 3));
-        ledger.Record(E(ScienceEventKind.Recovered, 8, 5));
-        ledger.Record(E(ScienceEventKind.LabRecovered, 0, 20));
-        Assert.Equal(4, ledger.Events.Count);
-        Assert.Equal(3.0, ledger.TransmittedValue, 9);
-        Assert.Equal(10.0, ledger.TransmittedMits, 9);
-        Assert.Equal(25.0, ledger.RecoveredValue, 9);
-        Assert.Equal(8.0, ledger.RecoveredMits, 9);
     }
 
     // ---- install-backed: the flights ----------------------------------------------------------------------------------------------
@@ -522,7 +514,10 @@ public class Science405Tests
         Assert.Equal(VesselKind.Craft, s.PrimaryKind);
         Assert.Single(s.ScienceStateOf(0, podId).Stored);
         Assert.StartsWith("evaReport@", s.ScienceStateOf(0, podId).Stored[0].SubjectId);
-        // The stored report shows in the container's dialog with transmit and discard.
+        // The container's review action counts what it holds; the stored report shows in its dialog with transmit and discard.
+        var carrier = s.GetAvailableActions(0, podId).Where(a => a.ActionId == DemoFreePlaySession.ActionScienceContainerReview).ToList();
+        Assert.Single(carrier);
+        Assert.Contains("(1)", carrier[0].Label);
         Assert.Null(s.ExecuteAction(0, podId, DemoFreePlaySession.ActionScienceContainerReview));
         var model = s.BuildScienceDialog(s.PendingScienceDialog!)!;
         Assert.Contains(model.Entries[0].Buttons, b => b.Id == "discard" && b.Enabled);
@@ -535,47 +530,17 @@ public class Science405Tests
 
     [Trait("Tier", "Install")]
     [InstallFact]
-    public void Install_the_container_review_action_counts_what_the_container_holds()
-    {
-        var s = Pad("Science Jr.craft");
-        if (s == null)
-            return;
-        Run(s, 1);
-        var pod = PartOf(s, 0, "mk1pod_v2");
-        Assert.Null(s.RunExperiment(0, pod, 0));
-        var data = s.ScienceStateOf(0, pod).Module(0).Data!;
-        var state = s.ScienceStateOf(0, pod);
-        s.World.SetScienceStates(0, new Dictionary<string, string> { [pod] = ScienceStateCodec.Format(state.WithStored(new[] { data })) });
-        var gooPod = s.ScienceStateOf(0, pod);
-        Assert.Single(gooPod.Stored);
-        var carrier = s.GetAvailableActions(0, pod).Where(a => a.ActionId == DemoFreePlaySession.ActionScienceContainerReview).ToList();
-        Assert.Single(carrier);
-        Assert.Contains("(1)", carrier[0].Label);
-    }
-
-    [Trait("Tier", "Install")]
-    [InstallFact]
-    public void Install_experiment_actions_are_in_the_action_group_catalogue_with_the_installs_own_ids()
-    {
-        var root = Periapsis.Data.Tests.KspCorpus.InstallRootRequired;
-        var s = Pad("Science Jr.craft")!;
-        var goo = PartOf(s, 0, "GooExperiment");
-        var actions = s.PartActionGroups(0, goo).Select(t => t.Action).ToList();
-        Assert.Contains(actions, a => a.Key.Action == "DeployAction" && a.Key.Module == "ModuleScienceExperiment");
-        Assert.Contains(actions, a => a.Key.Action == "ResetAction");
-        var pod = PartOf(s, 0, "mk1pod_v2");
-        Assert.Contains(s.PartActionGroups(0, pod).Select(t => t.Action), a => a.Key.Action == "CollectAllAction");
-    }
-
-    [Trait("Tier", "Install")]
-    [InstallFact]
-    public void Install_an_action_group_runs_the_experiment_and_queues_its_dialog()
+    public void Install_an_action_group_runs_the_experiment_and_queues_its_dialog_and_the_catalogue_has_the_installs_ids()
     {
         var s = Pad("Science Jr.craft");
         if (s == null)
             return;
         Run(s, 1);
         var goo = PartOf(s, 0, "GooExperiment");
+        var groups = s.PartActionGroups(0, goo).Select(t => t.Action).ToList();
+        Assert.Contains(groups, a => a.Key.Action == "DeployAction" && a.Key.Module == "ModuleScienceExperiment");
+        Assert.Contains(groups, a => a.Key.Action == "ResetAction");
+        Assert.Contains(s.PartActionGroups(0, PartOf(s, 0, "mk1pod_v2")).Select(t => t.Action), a => a.Key.Action == "CollectAllAction");
         var action = s.PartActionGroups(0, goo).First(t => t.Action.Key.Action == "DeployAction").Action;
         var assignments = Periapsis.Sim.Craft.ActionCatalogue.Set(null, action, Periapsis.Sim.Craft.ActionGroupFlags.Custom01);
         s.World.SetActionAssignments(0, new Dictionary<string, Periapsis.Sim.Craft.ActionAssignments> { [goo] = assignments });

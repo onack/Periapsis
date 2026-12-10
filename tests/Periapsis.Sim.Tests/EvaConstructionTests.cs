@@ -284,6 +284,13 @@ public class EvaConstructionTests
         Assert.Null(s.DetachPart(craft, cellId, out _, out _));
         Assert.Equal(mass, MassOf(s, craft), 1e-9);
         Assert.Equal(parts.Count, s.World.Vessels[craft].AssemblyParts!.Count);
+
+        // Take-off refusals through the construction path: the root; a part too heavy on the surface (that gate comes first); a light part that is not storable.
+        Assert.Equal("the root part cannot be moved", s.ConstructionTakeOff(craft, "test.pod_1"));
+        Assert.StartsWith("too heavy to handle here", s.ConstructionTakeOff(craft, "test.tank_2"));
+        Assert.Null(s.AttachPart(craft, "test.plain", "test.pod_1", "node_stack_top", null, out var plain));
+        Assert.Equal("it cannot be carried, only moved", s.ConstructionTakeOff(craft, plain));
+        Assert.Equal(3, s.World.Vessels[craft].AssemblyParts!.Count);
     }
 
     [Fact]
@@ -359,6 +366,8 @@ public class EvaConstructionTests
         Assert.Equal("only an engineer can build", s.ConstructionPlaceFromInventory(P, PersonPart(s), 0, craft, "test.pod_1", "node_stack_top", null, out _));
         Assert.Same(parts, s.World.Vessels[craft].AssemblyParts);
         Assert.Equal(1, Carried(s, "test.cell"));
+        // And the part menu offers no construction action to a pilot, even with the mode asked for.
+        Assert.DoesNotContain(s.GetAvailableActions(craft, "test.pod_1"), a => a.ActionId.StartsWith(DemoFreePlaySession.ActionConstructPrefix, StringComparison.Ordinal));
     }
 
     [Fact]
@@ -424,19 +433,6 @@ public class EvaConstructionTests
         Assert.Equal(1, Carried(s, "test.cell"));
         Assert.Equal(2, s.World.Vessels[craft].AssemblyParts!.Count);
         Assert.Equal(total, s.World.Vessels[craft].AssemblyParts!.Count + Carried(s, "test.cell"));
-    }
-
-    [Fact]
-    public void The_root_a_part_that_holds_another_and_a_part_that_cannot_be_carried_are_refused_for_take_off()
-    {
-        var (s, craft) = Outside();
-        Assert.Equal("the root part cannot be moved", s.ConstructionTakeOff(craft, "test.pod_1"));
-        // The tank is 500 kg: too heavy on the surface, and that gate comes before the next one.
-        Assert.StartsWith("too heavy to handle here", s.ConstructionTakeOff(craft, "test.tank_2"));
-        // A light part that is not a storable item is moved, not carried.
-        Assert.Null(s.AttachPart(craft, "test.plain", "test.pod_1", "node_stack_top", null, out var plain));
-        Assert.Equal("it cannot be carried, only moved", s.ConstructionTakeOff(craft, plain));
-        Assert.Equal(3, s.World.Vessels[craft].AssemblyParts!.Count);
     }
 
     [Fact]
@@ -573,15 +569,6 @@ public class EvaConstructionTests
         var only = s.GetAvailableActions(craft, "test.pod_1").Where(a => a.ActionId.StartsWith("construct.attach:", StringComparison.Ordinal)).ToList();
         Assert.Single(only);
         Assert.StartsWith("construct.attach:1:", only[0].ActionId);
-    }
-
-    [Fact]
-    public void A_pilot_sees_no_construction_actions()
-    {
-        var (s, craft) = Outside(CrewRole.Pilot);
-        Give(s, "test.cell");
-        Assert.NotNull(s.SetConstructionMode(true));
-        Assert.DoesNotContain(s.GetAvailableActions(craft, "test.pod_1"), a => a.ActionId.StartsWith(DemoFreePlaySession.ActionConstructPrefix, StringComparison.Ordinal));
     }
 
     [Fact]

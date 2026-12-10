@@ -100,6 +100,14 @@ public class PartVariantsData209Tests
         var go = e.Variants[2].GameObjects;
         Assert.Equal(new[] { new KeyValuePair<string, bool>("HornA", true), new KeyValuePair<string, bool>("HornB", false) }, go);
         Assert.Null(PartVariantsData.ReadPart(Def("demoPlain")));
+        // Merged from Selection_falls_back_to_base_variant_then_the_first_variant.
+        Assert.Equal(2, e.Resolve("2Horn"));
+        Assert.Equal(0, e.Resolve(null));
+        Assert.Equal(0, e.Resolve("NoSuchVariant"));
+        // baseVariant naming a missing variant (engineLargeSkipper_v2 style): the first variant is the default.
+        var skipper = PartVariantsData.ReadPart(Def("demoSkipper"))!;
+        Assert.Equal(0, skipper.DefaultIndex);
+        Assert.Equal(1, skipper.Resolve("TrussMount"));
     }
 
     [Fact]
@@ -142,24 +150,17 @@ public class PartVariantsData209Tests
 
     [Trait("Tier", "Install")]
     [InstallFact]
-    public void Install_rcs_block_two_horn_removes_twenty_kilograms()
+    public void Install_variant_counts_default_fallbacks_and_the_rcs_block_two_horn_removes_twenty_kilograms()
     {
         var cat = InstallParts();
         Assert.NotNull(cat);
-        var e = PartVariantsData.ReadPart(cat.ByName["RCSBlock_v2"])!;
-        Assert.Equal(5, e.Variants.Count);
+        // Merged from Install_rcs_block_two_horn_removes_twenty_kilograms.
+        var rcs = PartVariantsData.ReadPart(cat.ByName["RCSBlock_v2"])!;
+        Assert.Equal(5, rcs.Variants.Count);
         Assert.Equal(0.04, cat.ByName["RCSBlock_v2"].MassTonnes!.Value, 12);
-        var two = e.Variants.Single(v => v.Name == "2Horn");
+        var two = rcs.Variants.Single(v => v.Name == "2Horn");
         Assert.Equal(-0.02, two.MassDeltaTonnes, 12);
         Assert.Equal(-15.0, two.CostDelta, 12);
-    }
-
-    [Trait("Tier", "Install")]
-    [InstallFact]
-    public void Install_variant_counts_and_default_fallbacks_match_the_census()
-    {
-        var cat = InstallParts();
-        Assert.NotNull(cat);
         var byName = PartVariantsData.BuildByPartName(cat.Parts);
         Assert.Equal(78, byName.Count);
         Assert.Equal(200, byName.Values.Sum(v => v.Variants.Count));

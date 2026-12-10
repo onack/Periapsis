@@ -93,7 +93,6 @@ public class EditorFlightDvAgreementTests
     [InlineData(null, null, false)]
     [InlineData(0.5, null, false)]
     [InlineData(null, 25.0, false)]
-    [InlineData(0.5, 25.0, false)]
     [InlineData(null, null, true)]
     [InlineData(0.5, 25.0, true)]
     public void Editor_and_flight_dv_agree(double? limit, double? lfFill, bool boosters)

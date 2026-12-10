@@ -24,7 +24,7 @@ public class Brakes357Tests
         if (!File.Exists(craft)) return null;
         var r = FlightSessionBootstrap.Create(new FlightSessionRequest
         {
-            InstallRoot = root, ElevationCatalog = Plane355.SharedElevation.Value, CraftPath = craft,
+            InstallRoot = root, Data = Periapsis.Sim.Tests.SharedElevation.Data(root), ElevationCatalog = Plane355.SharedElevation.Value, CraftPath = craft,
             RequestRunway = true, SpawnOnPad = true,
         });
         var s = r.Session;
@@ -74,25 +74,6 @@ public class Brakes357Tests
         Assert.True(t < 10 && d < 300, $"{d} m in {t} s");
     }
 
-    [Trait("Tier", "Install")]
-    [InstallFact]
-    public void Aeris_at_rest_on_the_runway_with_assist_on_does_not_flutter_its_surfaces()
-    {
-        var s = RunwaySession();
-        Assert.NotNull(s);
-        s.StabilityAssistEnabled = true;
-        double sum = 0, peak = 0; var n = 0;
-        for (var i = 0; i < 600; i++)
-        {
-            s.Step(1.0 / 60);
-            if (i < 60) continue;
-            foreach (var d in s.ControlSurfaceDeflectionsRadians.Values) { sum += d * d; peak = System.Math.Max(peak, System.Math.Abs(d)); n++; }
-        }
-        var rms = System.Math.Sqrt(sum / System.Math.Max(1, n)) * 180 / System.Math.PI;
-        _out.WriteLine(string.Create(Ci, $"surfaces {s.ControlSurfaceDeflectionsRadians.Count}, rms {rms:F4} deg, peak {peak * 180 / System.Math.PI:F4} deg, trim {s.AssistTrimTorque}"));
-        Assert.True(rms < 0.1);
-    }
-
     [Fact]
     public void Low_speed_fade_is_zero_below_20_Pa_and_one_from_100_Pa()
     {
@@ -105,11 +86,24 @@ public class Brakes357Tests
 
     [Trait("Tier", "Install")]
     [InstallFact]
-    public void Take_off_roll_with_assist_moves_the_surfaces_smoothly()
+    public void Aeris_at_rest_with_assist_does_not_flutter_its_surfaces_and_then_its_take_off_roll_moves_them_smoothly()
     {
         var s = RunwaySession();
         Assert.NotNull(s);
         s.StabilityAssistEnabled = true;
+        // At rest first (merged from Aeris_at_rest_on_the_runway_with_assist_on_does_not_flutter_its_surfaces).
+        {
+            double restSum = 0, restPeak = 0; var restCount = 0;
+            for (var i = 0; i < 600; i++)
+            {
+                s.Step(1.0 / 60);
+                if (i < 60) continue;
+                foreach (var d in s.ControlSurfaceDeflectionsRadians.Values) { restSum += d * d; restPeak = System.Math.Max(restPeak, System.Math.Abs(d)); restCount++; }
+            }
+            var restRms = System.Math.Sqrt(restSum / System.Math.Max(1, restCount)) * 180 / System.Math.PI;
+            _out.WriteLine(string.Create(Ci, $"surfaces {s.ControlSurfaceDeflectionsRadians.Count}, rms {restRms:F4} deg, peak {restPeak * 180 / System.Math.PI:F4} deg, trim {s.AssistTrimTorque}"));
+            Assert.True(restRms < 0.1);
+        }
         s.SetControls(new FlightControls(1.0, s.CurrentControls.Attitude, 0, 0, 0, StageRequested: true));
         s.Step(1.0 / 60);
         double maxStep = 0, prev = 0, maxAbs = 0, speed = 0;

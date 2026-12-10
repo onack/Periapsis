@@ -19,7 +19,7 @@ public class EditorLightRulesTests
         Assert.True(Math.Abs(expected - actual) < eps, $"expected {expected}, got {actual}");
 
     [Fact]
-    public void Units_are_converted_by_the_stated_factors()
+    public void Units_are_converted_by_the_stated_factors_and_emission_is_a_fifth_of_the_authored_scalar_up_to_two()
     {
         Near(2.5, EditorLightRules.Energy(2.5));
         Near(0, EditorLightRules.Energy(-1));
@@ -32,6 +32,11 @@ public class EditorLightRulesTests
         Assert.True(EditorLightRules.IsSpot(0));
         Assert.False(EditorLightRules.IsSpot(2));
         Assert.False(EditorLightRules.IsSpot(3));
+
+        Near(1.0, EditorLightRules.EmissiveEnergy(5.0));
+        Near(1.6, EditorLightRules.EmissiveEnergy(8.0));
+        Near(2.0, EditorLightRules.EmissiveEnergy(40.0));
+        Near(0, EditorLightRules.EmissiveEnergy(-3.0));
     }
 
     [Fact]
@@ -97,14 +102,5 @@ public class EditorLightRulesTests
         // With no volume the reach is 4 and the height the centre.
         var bare = EditorLightRules.KeyRig(Array.Empty<EditorKeptLight>(), null, 0);
         Near(4, bare[0].Z); Near(0, bare[0].Y);
-    }
-
-    [Fact]
-    public void Emission_is_a_fifth_of_the_authored_scalar_up_to_two()
-    {
-        Near(1.0, EditorLightRules.EmissiveEnergy(5.0));
-        Near(1.6, EditorLightRules.EmissiveEnergy(8.0));
-        Near(2.0, EditorLightRules.EmissiveEnergy(40.0));
-        Near(0, EditorLightRules.EmissiveEnergy(-3.0));
     }
 }

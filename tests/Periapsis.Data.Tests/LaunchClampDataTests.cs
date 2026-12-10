@@ -80,19 +80,12 @@ public class LaunchClampDataTests
     }
 
     [Fact]
-    public void Parts_without_the_LaunchClamp_module_are_absent()
+    public void Parts_without_the_LaunchClamp_module_are_absent_and_other_modules_with_the_same_keys_are_ignored()
     {
         var byName = LaunchClampData.BuildByPartName(PartCatalogue.FromText(Parts).Parts);
 
         Assert.False(byName.ContainsKey("test_plainPart"));
-        Assert.Equal(2, byName.Count);
-    }
-
-    [Fact]
-    public void Other_modules_with_the_same_keys_are_ignored()
-    {
-        var byName = LaunchClampData.BuildByPartName(PartCatalogue.FromText(Parts).Parts);
-
         Assert.False(byName.ContainsKey("test_otherModule"));
+        Assert.Equal(2, byName.Count);
     }
 }

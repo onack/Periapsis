@@ -152,17 +152,8 @@ public class ModAssets629Tests
             Assert.Empty(unresolved);
             Assert.Equal(0, foreign);
         }
-    }
 
-    /// <summary>Index 14 (plan 629): every old-format material that uses it, in every model of a third-party folder, decodes to a valid texture slot and a colour in [0, 1].</summary>
-    [Trait("Tier", "Install")]
-    [InstallFact]
-    public void Old_format_index_14_decodes_to_plausible_values_in_the_pack_models()
-    {
-        var real = KspCorpus.RealInstallRoot;
-        if (real == null || !ModFolderReport.HasModFolders(Path.Combine(real, "GameData")))
-            return;
-        var gameData = Path.Combine(real, "GameData");
+        // Index 14 (plan 629): every old-format material that uses it, in every model of a third-party folder, decodes to a valid texture slot and a colour in [0, 1].
         var files = 0;
         var failed = new List<string>();
         var materials = new List<string>();

@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 Onack and the Periapsis contributors
-using System.Diagnostics;
 using Periapsis.Data.Tests;
 using Periapsis.Mod.AlarmClock;
 using Periapsis.Sim.Bodies;
@@ -224,30 +223,17 @@ public class NodesOnLaterPatchesTests
     }
 
     [Fact]
-    public void The_propagation_keeps_the_conic_when_no_sphere_changes_and_costs_little_on_a_star_orbit()
+    public void The_propagation_keeps_the_conic_when_no_sphere_changes_on_a_star_orbit()
     {
         var session = Session();
         var ut = session.UniversalTime;
         var el = new OrbitalElements(1.6e10, 0.1, 0.0, 0.0, 0.0, 0.0, ut, StarId);
         var vessel = new RailsVessel(StarId, el, ut, "Solar");
         var period = TwoBody.Period(StarMu, 1.6e10);
-        var sw = Stopwatch.StartNew();
         var at = PatchedPropagation.Propagate(vessel, session.World.Bodies, session.World.BodyPositions, session.World.BodyVelocities, ut + 0.5 * period);
-        sw.Stop();
         Assert.Equal(StarId, at.DominantBodyId);
         Assert.Equal(ut + 0.5 * period, at.UniversalTime, 3);
         Assert.Equal(el.SemiMajorAxis, at.Elements.SemiMajorAxis, 3);
-        // The rails step of 60 s took 300 ms for a quarter of this orbit; a handful of conic evaluations is far under a tenth of that.
-        Assert.True(sw.Elapsed.TotalMilliseconds < 100.0, $"{sw.Elapsed.TotalMilliseconds:F1} ms");
-
-        // A plan with a node on it is cheap to ask for again and again (the map's node panel asks every frame).
-        Assert.True(session.TryAddManoeuvreNodeAtUt(ut + 0.25 * period, out var reason), reason);
-        session.World.ReplaceVessel(0, vessel);
-        _ = session.ManoeuvreNodeOrbitPeriod();
-        sw.Restart();
-        for (var i = 0; i < 20; i++)
-            _ = session.ManoeuvreNodeOrbitPeriod();
-        Assert.True(sw.Elapsed.TotalMilliseconds < 200.0, $"20 asks took {sw.Elapsed.TotalMilliseconds:F1} ms");
     }
 
     [Fact]

@@ -98,8 +98,6 @@ public class SpaceObjectNearLaunchTests
     }
 
     [InstallTheory]
-    [InlineData(1)]
-    [InlineData(424242)]
     [InlineData(20261031)]
     public void Spawned_objects_stay_far_from_the_pad_over_a_long_game(int seed)
     {

@@ -62,6 +62,22 @@ public class EngineSpecCache456Tests
         Assert.True(DemoEngineModule.TryParseStockEngine(small, runningSecondary: false, out var s2));
         Assert.Same(b, b2);
         Assert.Same(s, s2);
+
+        // The demo engine of a part is found once and is the same every time.
+        var demo = Part("cacheDemo", @"
+    MODULE
+    {
+        name = demo.engine
+        isp = 321
+        massFlow = 2.5
+    }");
+        Assert.True(DemoEngineModule.TryFindOnPart(demo, out var first));
+        Assert.True(DemoEngineModule.TryFindOnPart(demo, out var second));
+        Assert.Equal(321, first.IspSeconds, 1e-9);
+        Assert.Equal(2.5, first.MassFlowKgPerSec, 1e-9);
+        Assert.Equal(first.IspSeconds, second.IspSeconds, 1e-9);
+        Assert.Equal(first.MassFlowKgPerSec, second.MassFlowKgPerSec, 1e-9);
+        Assert.Equal(first.Resource, second.Resource);
     }
 
     [Fact]
@@ -73,25 +89,5 @@ public class EngineSpecCache456Tests
         Assert.Null(spec);
         Assert.False(DemoEngineModule.TryParseStockEngine(tank, runningSecondary: true, out _));
         Assert.False(DemoEngineModule.TryFindOnPart(tank, out _));
-        Assert.False(DemoEngineModule.TryFindOnPart(tank, out _));
-    }
-
-    [Fact]
-    public void The_demo_engine_of_a_part_is_found_once_and_the_same_every_time()
-    {
-        var def = Part("cacheDemo", @"
-    MODULE
-    {
-        name = demo.engine
-        isp = 321
-        massFlow = 2.5
-    }");
-        Assert.True(DemoEngineModule.TryFindOnPart(def, out var first));
-        Assert.True(DemoEngineModule.TryFindOnPart(def, out var second));
-        Assert.Equal(321, first.IspSeconds, 1e-9);
-        Assert.Equal(2.5, first.MassFlowKgPerSec, 1e-9);
-        Assert.Equal(first.IspSeconds, second.IspSeconds, 1e-9);
-        Assert.Equal(first.MassFlowKgPerSec, second.MassFlowKgPerSec, 1e-9);
-        Assert.Equal(first.Resource, second.Resource);
     }
 }

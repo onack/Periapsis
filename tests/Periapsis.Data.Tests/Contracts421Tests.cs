@@ -59,13 +59,10 @@ public class Contracts421Tests
         Assert.Equal(new[] { "a", "b" }, request.All("Part"));
         Assert.Equal(1.5, request.TierNumber("Trivial", "FundsMultiplier"), 9);
         Assert.Equal(0.0, request.TierNumber("Significant", "Weight"), 9);
-    }
 
-    [Fact]
-    public void A_bad_number_is_reported_not_swallowed()
-    {
-        var c = ContractsCatalogue.FromText("Contracts\n{\n\tTest\n\t{\n\t\tFunds\n\t\t{\n\t\t\tBaseReward = lots\n\t\t}\n\t}\n}");
-        Assert.Contains(c.Problems, p => p.Contains("BaseReward") && p.Contains("lots"));
+        // A bad number is reported, not swallowed.
+        var bad = ContractsCatalogue.FromText("Contracts\n{\n\tTest\n\t{\n\t\tFunds\n\t\t{\n\t\t\tBaseReward = lots\n\t\t}\n\t}\n}");
+        Assert.Contains(bad.Problems, p => p.Contains("BaseReward") && p.Contains("lots"));
     }
 
     [Trait("Tier", "Install")]

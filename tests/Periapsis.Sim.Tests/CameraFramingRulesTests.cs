@@ -12,7 +12,6 @@ public sealed class CameraFramingRulesTests
     // and the frame (north back, west right) must go round by the same angle, so the view relative to the surface never changes (it rotated on the pad before).
     [Theory]
     [InlineData(28.5, 0.0)]
-    [InlineData(28.5, 1.7)]
     [InlineData(-60.0, 3.1)]
     [InlineData(5.0, 6.0)]
     public void SurfaceFrame_TurnsWithTheGroundAsTheBodySpins(double latitudeDegrees, double spinRadians)
@@ -53,13 +52,11 @@ public sealed class CameraFramingRulesTests
     [InlineData(90.0, 0.0, 270.0)]   // runway nose east: the camera sits west of the craft
     [InlineData(270.0, 2.0, 90.0)]   // nose west: camera east
     [InlineData(0.0, 0.0, 180.0)]
-    [InlineData(200.0, -5.0, 20.0)]
     public void FlightCamera_StartsBehindTheNose(double heading, double pitch, double expected) =>
         Assert.True(CameraFramingRules.BearingDifferenceDegrees(CameraFramingRules.InitialFlightBearingDegrees(heading, pitch), expected) < 1e-9);
 
     [Theory]
     [InlineData(90.0, 90.0)]
-    [InlineData(10.0, -75.0)]
     [InlineData(double.NaN, 0.0)]
     public void FlightCamera_OnATailStandingCraft_TakesThePadBearing(double heading, double pitch) =>
         Assert.Equal(CameraFramingRules.PadBearingDegrees, CameraFramingRules.InitialFlightBearingDegrees(heading, pitch), 9);

@@ -83,19 +83,13 @@ public class BodyLift120Tests
     }
 
     [Fact]
-    public void Without_the_BodyLift_curve_set_nothing_lifts()
-    {
-        var result = Sample("tank", Cube(), Flow(new Vec3(System.Math.Sin(10 * Deg), System.Math.Cos(10 * Deg), 0), 100),
-            bodyLiftCurve: false);
-        Assert.True(result.LiftForce.Magnitude < 1e-12);
-    }
-
-    [Fact]
     public void At_ten_degrees_the_tank_lifts_across_the_flow_toward_the_side_the_flow_pushes()
     {
         // A 1.25 m tank stand-in: flow 10 degrees off the Y axis toward +X, at 100 m/s. The air pushes the tank toward -X.
         const double speed = 100;
         var vPart = new Vec3(System.Math.Sin(10 * Deg), System.Math.Cos(10 * Deg), 0);
+        // With the BodyLift curve not set, the same flow lifts nothing (merged from Without_the_BodyLift_curve_set_nothing_lifts).
+        Assert.True(Sample("tank", Cube(), Flow(vPart, speed), bodyLiftCurve: false).LiftForce.Magnitude < 1e-12);
         var result = Sample("tank", Cube(), Flow(vPart, speed));
         var forcePart = ToPart(result.LiftForce);
         var vessel = result.LiftForce;

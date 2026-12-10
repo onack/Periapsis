@@ -124,9 +124,10 @@ public class InventoryKits451Tests
     // ---- step 8: repair kits ---------------------------------------------------------------------------------------------------------
 
     [Fact]
-    public void A_repair_with_no_kit_is_refused_and_nothing_is_repaired()
+    public void A_repair_with_no_kit_is_refused_and_a_stack_of_two_kits_repairs_two_parts()
     {
         var (s, craft, _) = Outside();
+        // With no kit: refused, nothing repaired.
         Assert.Equal(0, s.CarriedCount(DemoFreePlaySession.EvaRepairKitItem));
         Assert.Equal(Periapsis.Data.Localization.OwnText.Get("#PERI_rep_need_kits", "1", "0"), s.RepairRefusal(craft, Leg));
         var offered = s.GetAvailableActions(craft, Leg).Single(a => a.ActionId == DemoFreePlaySession.ActionRepairPart);
@@ -134,12 +135,8 @@ public class InventoryKits451Tests
         Assert.Equal(Periapsis.Data.Localization.OwnText.Get("#PERI_rep_need_kits", "1", "0"), offered.DisabledReason);
         Assert.Equal(Periapsis.Data.Localization.OwnText.Get("#PERI_rep_need_kits", "1", "0"), s.ExecuteAction(craft, Leg, DemoFreePlaySession.ActionRepairPart));
         Assert.True(s.IsPartBroken(craft, Leg));
-    }
 
-    [Fact]
-    public void A_stack_of_two_kits_and_a_cost_of_one_leaves_a_stack_of_one_and_the_part_repaired()
-    {
-        var (s, craft, _) = Outside();
+        // A stack of two kits and a cost of one leaves a stack of one and the part repaired.
         Give(s, DemoFreePlaySession.EvaRepairKitItem, 2);
         Assert.Null(s.RepairRefusal(craft, Leg));
         Assert.Null(s.ExecuteAction(craft, Leg, DemoFreePlaySession.ActionRepairPart));
@@ -216,6 +213,12 @@ public class InventoryKits451Tests
     public void Placing_an_item_leaves_one_world_item_resting_on_the_ground_and_taking_it_restores_the_inventory()
     {
         var (s, craft, _) = Outside();
+        // Placing from an empty slot is refused and changes nothing.
+        Assert.Equal("nothing there", s.PlaceItemRefusal(3));
+        Assert.Equal("nothing there", s.PlaceItem(3));
+        Give(s, DemoFreePlaySession.EvaRepairKitItem, 1);
+        Assert.Null(s.PlaceItemRefusal(0));
+        Assert.Equal(0, s.WorldItemCount);
         Assert.True(s.EvaOnGround, "the person stands on the ground");
         Give(s, DemoFreePlaySession.EvaScienceKitItem, 2);
         var slot = s.CarriedRow()!.Cells.First(c => c.PartName == DemoFreePlaySession.EvaScienceKitItem).Index;
@@ -280,17 +283,6 @@ public class InventoryKits451Tests
         s.SetEvaInputOverride(new EvaInput(Forward: -1), 250);
         Run(s, 6.0);
         Assert.Equal(ActionText.TooFar, s.TakeItemRefusal(item));
-    }
-
-    [Fact]
-    public void Placing_from_an_empty_slot_is_refused_and_changes_nothing()
-    {
-        var (s, _, _) = Outside();
-        Assert.Equal("nothing there", s.PlaceItemRefusal(3));
-        Assert.Equal("nothing there", s.PlaceItem(3));
-        Give(s, DemoFreePlaySession.EvaRepairKitItem, 1);
-        Assert.Null(s.PlaceItemRefusal(0));
-        Assert.Equal(0, s.WorldItemCount);
     }
 
     [Fact]
@@ -383,6 +375,13 @@ public class InventoryKits451Tests
         Assert.Equal("needs an EVA science kit", s.EvaExperimentRefusal(DemoFreePlaySession.EvaScienceExperimentId)); // the refusal itself is unchanged
         Assert.Null(s.EvaExperimentRefusal(DemoFreePlaySession.EvaReportExperimentId)); // plan 438 unchanged
 
+        // Plan 2186: the person's own menu lists the EVA science run only with a kit, and the empty review row never.
+        var p = DemoFreePlaySession.PrimaryVesselIndex;
+        var noKit = s.GetAvailableActions(p, person);
+        Assert.DoesNotContain(noKit, a => a.Label.Contains("EVA Science", StringComparison.OrdinalIgnoreCase)
+            && a.ActionId.StartsWith(DemoFreePlaySession.ActionScienceRunPrefix, StringComparison.Ordinal));
+        Assert.DoesNotContain(noKit, a => a.ActionId == DemoFreePlaySession.ActionScienceContainerReview);
+
         Give(s, DemoFreePlaySession.EvaScienceKitItem, 1);
         Assert.True(s.EvaExperimentAvailable(DemoFreePlaySession.EvaScienceExperimentId)); // with a kit the row is there
         Assert.Null(s.EvaExperimentRefusal(DemoFreePlaySession.EvaScienceExperimentId));
@@ -390,6 +389,13 @@ public class InventoryKits451Tests
         Assert.False(s.EvaExperimentAvailable(DemoFreePlaySession.EvaScienceExperimentId)); // removed in flight: the row goes at once
         Assert.Equal("needs an EVA science kit", s.EvaExperimentRefusal(DemoFreePlaySession.EvaScienceExperimentId));
         Give(s, DemoFreePlaySession.EvaScienceKitItem, 1);
+
+        // With the kit the person's menu has the run, enabled; the empty review row stays hidden with nothing stored.
+        var withKit = s.GetAvailableActions(p, person);
+        var run = Assert.Single(withKit, a => a.Label.Contains("EVA Science", StringComparison.OrdinalIgnoreCase)
+            && a.ActionId.StartsWith(DemoFreePlaySession.ActionScienceRunPrefix, StringComparison.Ordinal));
+        Assert.True(run.Enabled, run.DisabledReason);
+        Assert.DoesNotContain(withKit, a => a.ActionId == DemoFreePlaySession.ActionScienceContainerReview);
 
         var target = s.EvaExperimentTarget(DemoFreePlaySession.EvaScienceExperimentId)!.Value;
         Assert.Null(s.RunEvaExperiment(DemoFreePlaySession.EvaScienceExperimentId));
@@ -403,31 +409,6 @@ public class InventoryKits451Tests
         // Inside a vessel there is no button: boarding takes the person out of the "outside" situation.
         Assert.Null(s.Board());
         Assert.False(s.EvaExperimentAvailable(DemoFreePlaySession.EvaScienceExperimentId));
-    }
-
-    /// <summary>
-    /// Plan 2186: the person's own part window (its ACTIONS) lists "Perform EVA Science" only with a kit, and "Review stored data (0)" only while something is stored.
-    /// Plan 2177 hid the crew window's row; the person's menu follows the same rule.
-    /// </summary>
-    [Trait("Tier", "Install")]
-    [InstallFact]
-    public void Install_the_persons_own_menu_hides_the_eva_science_run_and_the_empty_review_without_a_kit()
-    {
-        var s = MunPerson(out _, out var person);
-        Assert.NotNull(s);
-        var p = DemoFreePlaySession.PrimaryVesselIndex;
-        var noKit = s.GetAvailableActions(p, person);
-        Assert.DoesNotContain(noKit, a => a.Label.Contains("EVA Science", StringComparison.OrdinalIgnoreCase)
-            && a.ActionId.StartsWith(DemoFreePlaySession.ActionScienceRunPrefix, StringComparison.Ordinal));
-        Assert.DoesNotContain(noKit, a => a.ActionId == DemoFreePlaySession.ActionScienceContainerReview);
-
-        Give(s, DemoFreePlaySession.EvaScienceKitItem, 1);
-        var withKit = s.GetAvailableActions(p, person);
-        var run = Assert.Single(withKit, a => a.Label.Contains("EVA Science", StringComparison.OrdinalIgnoreCase)
-            && a.ActionId.StartsWith(DemoFreePlaySession.ActionScienceRunPrefix, StringComparison.Ordinal));
-        Assert.True(run.Enabled, run.DisabledReason);
-        // Nothing is stored, so the empty review row stays hidden even with the kit.
-        Assert.DoesNotContain(withKit, a => a.ActionId == DemoFreePlaySession.ActionScienceContainerReview);
     }
 
     [Trait("Tier", "Install")]

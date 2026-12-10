@@ -24,7 +24,7 @@ public sealed class KisLiveCargoMassTests
     public void An_item_taken_out_of_a_container_on_EVA_lightens_the_craft_and_weighs_on_the_person_and_back()
     {
         var root = KasFromDllTests.ModRoot()!;
-        var data = BootstrapData.Fresh(root, parallel: false);
+        var data = InstallData.Read(root);
         var catalogue = data.Parts.OrThrow().Value!;
         var container = catalogue.TryGet("cargoContainer", out var c) ? c! : throw new Exception("no cargoContainer");
         var item = catalogue.TryGet("kis_concreteBase1", out var b) ? b! : throw new Exception("no kis_concreteBase1");

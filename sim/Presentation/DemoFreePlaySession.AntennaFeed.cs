@@ -27,7 +27,7 @@ public sealed partial class DemoFreePlaySession
         if (_feedModels.TryGetValue(partName, out var cached))
             return cached;
         AntennaFeedPartModel? model = null;
-        if (System.Environment.GetEnvironmentVariable(InstallRootEnvironmentVariable) is { Length: > 0 } root)
+        if (InstallRootSetting is { Length: > 0 } root)
             model = FeedModels.Resolve(definition, root);
         _feedModels[partName] = model;
         return model;

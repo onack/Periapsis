@@ -19,7 +19,7 @@ namespace Periapsis.Sim.Tests;
 public class GimbalMountBuildTests
 {
     [Fact]
-    public void BuildByPartName_WithGimbalSpecs_ReturnsMapPerPart()
+    public void BuildByPartName_ReturnsMapPerPart_and_parses_optional_response_speed()
     {
         // Arrange: two parts, one with gimbal, one without
         var gimbalPart = PartDefinition.Parse(@"
@@ -55,6 +55,29 @@ PART
         var spec = result["testEngine"][0];
         Assert.Equal("gimbal", spec.GimbalTransformName);
         Assert.Equal(5.0, spec.GimbalRangeDegrees);
+
+        // A newer engine with gimbalResponseSpeed (docs/18 §5.1) parses its optional fields.
+        var modernEngine = PartDefinition.Parse(@"
+PART
+{
+    name = modernEngine
+    mass = 1.5
+    MODULE
+    {
+        name = ModuleGimbal
+        gimbalTransformName = gimbal
+        gimbalRange = 3.5
+        gimbalResponseSpeed = 16
+        useGimbalResponseSpeed = true
+    }
+}");
+        var modernResult = EnginePartData.BuildByPartName(new[] { modernEngine });
+        Assert.Single(modernResult);
+        var modernSpec = modernResult["modernEngine"][0];
+        Assert.Equal(3.5, modernSpec.GimbalRangeDegrees);
+        Assert.True(modernSpec.UseGimbalResponseSpeed);
+        Assert.True(modernSpec.GimbalResponseSpeed.HasValue);
+        Assert.Equal(16.0, modernSpec.GimbalResponseSpeed.Value);
     }
 
     [Fact]
@@ -125,39 +148,6 @@ PART
         // If the config parser does NOT strip comment lines, this test will fail and the finding is
         // that an explicit filter is needed in BuildByPartName or TryParseGimbal.
         Assert.Empty(result);
-    }
-
-    [Fact]
-    public void BuildByPartName_WithResponseSpeed_ParsesOptionalFields()
-    {
-        // Arrange: newer engine with gimbalResponseSpeed (docs/18 §5.1)
-        var modernEngine = PartDefinition.Parse(@"
-PART
-{
-    name = modernEngine
-    mass = 1.5
-    MODULE
-    {
-        name = ModuleGimbal
-        gimbalTransformName = gimbal
-        gimbalRange = 3.5
-        gimbalResponseSpeed = 16
-        useGimbalResponseSpeed = true
-    }
-}");
-
-        var parts = new[] { modernEngine };
-
-        // Act
-        var result = EnginePartData.BuildByPartName(parts);
-
-        // Assert
-        Assert.Single(result);
-        var spec = result["modernEngine"][0];
-        Assert.Equal(3.5, spec.GimbalRangeDegrees);
-        Assert.True(spec.UseGimbalResponseSpeed);
-        Assert.True(spec.GimbalResponseSpeed.HasValue);
-        Assert.Equal(16.0, spec.GimbalResponseSpeed.Value);
     }
 
     [Fact]
@@ -270,84 +260,6 @@ PART
     }
 
     [Fact]
-    public void BuildGimbalMounts_TwoEnginesDifferentThrust_ApportionByMaxThrust()
-    {
-        // Arrange: two engine parts, different max thrusts, total 100kN.
-        // engine1 at 60kN max (60% share), engine2 at 40kN max (40% share).
-        // With 100kN total, engine1 mounts get 60kN share, engine2 get 40kN share.
-        var engine1 = PartDefinition.Parse(@"
-PART
-{
-    name = engine1
-    mass = 0.5
-    MODULE
-    {
-        name = ModuleGimbal
-        gimbalTransformName = gimbal
-        gimbalRange = 5
-    }
-}");
-
-        var engine2 = PartDefinition.Parse(@"
-PART
-{
-    name = engine2
-    mass = 0.3
-    MODULE
-    {
-        name = ModuleGimbal
-        gimbalTransformName = gimbal
-        gimbalRange = 5
-    }
-}");
-
-        var gimbalMap = EnginePartData.BuildByPartName(new[] { engine1, engine2 });
-        var maxThrustMap = new Dictionary<string, double>
-        {
-            { "engine1", 60_000.0 },
-            { "engine2", 40_000.0 }
-        };
-
-        var parts = new[]
-        {
-            new CraftAssemblyPart("engine1", "engine1", new Pose(
-                new Vec3(0, -2, 0), Quat.Identity), 0.5),
-            new CraftAssemblyPart("engine2", "engine2", new Pose(
-                new Vec3(0, -4, 0), Quat.Identity), 0.3)
-        };
-
-        // Act
-        var mounts = DemoFreePlaySession.BuildGimbalMounts(
-            parts,
-            centreOfMass: Vec3.Zero,
-            gimbalsByPartName: gimbalMap,
-            maxThrustByPartName: maxThrustMap,
-            totalThrustNewtons: 100_000.0);
-
-        // Assert
-        Assert.Equal(2, mounts.Count);
-        // engine1 (60kN max) gets 60% of 100kN
-        Assert.Equal(60_000.0, mounts[0].ThrustShare, tolerance: 1.0);
-        // engine2 (40kN max) gets 40% of 100kN
-        Assert.Equal(40_000.0, mounts[1].ThrustShare, tolerance: 1.0);
-        // Lever arms correct
-        // Body frame, not assembly frame: the part pose goes in as assembly (stack along +Y)
-        // and comes out converted by CraftAssembly.AssemblyToBodyPosition (stack along +Z),
-        // which is what gives a centreline engine yaw authority as well as pitch. These
-        // expectations previously read (0, -L, 0) and were encoding the missing conversion.
-        // Tolerance, not exact equality: the assembly->body conversion is a quaternion
-        // rotation, so the zeroed components come back as ~4e-16 rather than 0.
-        Assert.Equal(0.0, mounts[0].ComRelativePosition.X, 9);
-        Assert.Equal(0.0, mounts[0].ComRelativePosition.Y, 9);
-        Assert.Equal(-2.0, mounts[0].ComRelativePosition.Z, 9);
-        // Tolerance, not exact equality: the assembly->body conversion is a quaternion
-        // rotation, so the zeroed components come back as ~4e-16 rather than 0.
-        Assert.Equal(0.0, mounts[1].ComRelativePosition.X, 9);
-        Assert.Equal(0.0, mounts[1].ComRelativePosition.Y, 9);
-        Assert.Equal(-4.0, mounts[1].ComRelativePosition.Z, 9);
-    }
-
-    [Fact]
     public void BuildGimbalMounts_NoGimballedEngine_ReturnsEmpty()
     {
         // Arrange: craft with a pod and no gimballed engine
@@ -439,6 +351,51 @@ PART
         Assert.Equal(150_000.0, mounts[0].ThrustShare, 6);
         Assert.Equal(25_000.0, mounts[1].ThrustShare, 6);
         Assert.Equal(25_000.0, mounts[2].ThrustShare, 6);
+
+        // Two single-nozzle engines of 60 kN and 40 kN max share a 100 kN total 60 : 40 by their maximum thrust,
+        // and each keeps its own lever arm (-2 and -4 m aft of the centre of mass).
+        var engine1 = PartDefinition.Parse(@"
+PART
+{
+    name = engine1
+    mass = 0.5
+    MODULE
+    {
+        name = ModuleGimbal
+        gimbalTransformName = gimbal
+        gimbalRange = 5
+    }
+}");
+        var engine2 = PartDefinition.Parse(@"
+PART
+{
+    name = engine2
+    mass = 0.3
+    MODULE
+    {
+        name = ModuleGimbal
+        gimbalTransformName = gimbal
+        gimbalRange = 5
+    }
+}");
+        var pairMap = EnginePartData.BuildByPartName(new[] { engine1, engine2 });
+        var pairThrust = new Dictionary<string, double> { { "engine1", 60_000.0 }, { "engine2", 40_000.0 } };
+        var pairParts = new[]
+        {
+            new CraftAssemblyPart("engine1", "engine1", new Pose(new Vec3(0, -2, 0), Quat.Identity), 0.5),
+            new CraftAssemblyPart("engine2", "engine2", new Pose(new Vec3(0, -4, 0), Quat.Identity), 0.3),
+        };
+        var pairMounts = DemoFreePlaySession.BuildGimbalMounts(
+            pairParts, Vec3.Zero, pairMap, pairThrust, totalThrustNewtons: 100_000.0);
+        Assert.Equal(2, pairMounts.Count);
+        Assert.Equal(60_000.0, pairMounts[0].ThrustShare, tolerance: 1.0);
+        Assert.Equal(40_000.0, pairMounts[1].ThrustShare, tolerance: 1.0);
+        Assert.Equal(0.0, pairMounts[0].ComRelativePosition.X, 9);
+        Assert.Equal(0.0, pairMounts[0].ComRelativePosition.Y, 9);
+        Assert.Equal(-2.0, pairMounts[0].ComRelativePosition.Z, 9);
+        Assert.Equal(0.0, pairMounts[1].ComRelativePosition.X, 9);
+        Assert.Equal(0.0, pairMounts[1].ComRelativePosition.Y, 9);
+        Assert.Equal(-4.0, pairMounts[1].ComRelativePosition.Z, 9);
     }
 
     [Fact]

@@ -93,8 +93,7 @@ public class RotorBladeLift215Tests
         }
         """;
 
-    [Fact]
-    public void Custom_surface_uses_its_inline_curve_and_falls_back_to_Default_for_the_rest()
+    private static void Custom_surface_uses_its_inline_curve_and_falls_back_to_Default_for_the_rest()
     {
         var physics = PhysicsConfig.Parse(MinimalPhysics);
         var inlineLift = new[] { Periapsis.Sim.Curves.Keyframe.Explicit(0, 0, 3, 3), Periapsis.Sim.Curves.Keyframe.Explicit(1, 3, 3, 3) };
@@ -115,6 +114,9 @@ public class RotorBladeLift215Tests
     [Fact]
     public void Unknown_set_without_inline_curves_makes_no_lift_and_a_named_set_is_used_as_is()
     {
+        // Plan 2218 merge: the inline-curve surface (was Custom_surface_uses_its_inline_curve...) runs here.
+        Custom_surface_uses_its_inline_curve_and_falls_back_to_Default_for_the_rest();
+
         var physics = PhysicsConfig.Parse(MinimalPhysics);
         Assert.Null(physics.ResolveSurfaceCurveSet(new LiftingSurfaceEntry("x", 1, "Nope")));
         Assert.Same(physics.LiftingSurfaceCurves["Default"],

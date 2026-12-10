@@ -86,10 +86,11 @@ public sealed class HullRoofLedge149Tests
         Assert.True(angle > 20.0, $"only tipped {angle} deg");
         Assert.True(peak > 0.5, $"peak angular rate {peak} rad/s: never rotated");
         Assert.True(state.Position.Y - R < 0.0, "centre did not fall off the ledge");
+
+        AssertBoxWithCentreOverLedgeStaysBalanced();
     }
 
-    [Fact]
-    public void Box_with_its_centre_over_the_ledge_stays_balanced()
+    private void AssertBoxWithCentreOverLedgeStaysBalanced()
     {
         // Strip x in [-0.75, 0.75], centred under the CoM: every bottom corner is supported.
         var terrain = Terrain();

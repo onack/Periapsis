@@ -7,16 +7,24 @@ namespace Periapsis.Data.Tests;
 public class LatLongSphereTests
 {
     [Fact]
-    public void All_vertices_at_requested_radius()
+    public void Vertices_sit_at_the_requested_radius_and_normals_are_radial_unit_vectors()
     {
         const double radius = 0.5;
         var mesh = LatLongSphere.Generate(8, 4, radius);
 
-        foreach (var p in mesh.Positions)
+        for (int i = 0; i < mesh.Positions.Length; i++)
         {
+            var p = mesh.Positions[i];
             var r = p.Length;
             Assert.True(System.Math.Abs(r - radius) < 1e-12,
                 $"vertex at radius {r}, expected {radius}");
+
+            var expected = p.Normalized();
+            var actual = mesh.Normals[i];
+            Assert.True(System.Math.Abs(actual.Length - 1.0) < 1e-12,
+                $"normal {i} not unit length: {actual.Length}");
+            Assert.True((actual - expected).Length < 1e-9,
+                $"normal {i} not radial: {actual} vs {expected}");
         }
     }
 
@@ -76,23 +84,7 @@ public class LatLongSphereTests
     }
 
     [Fact]
-    public void Normals_are_radial_and_unit_length()
-    {
-        var mesh = LatLongSphere.Generate(8, 4, 0.5);
-
-        for (int i = 0; i < mesh.Positions.Length; i++)
-        {
-            var expected = mesh.Positions[i].Normalized();
-            var actual = mesh.Normals[i];
-            Assert.True(System.Math.Abs(actual.Length - 1.0) < 1e-12,
-                $"normal {i} not unit length: {actual.Length}");
-            Assert.True((actual - expected).Length < 1e-9,
-                $"normal {i} not radial: {actual} vs {expected}");
-        }
-    }
-
-    [Fact]
-    public void Triangle_count_matches_expected()
+    public void Triangle_count_matches_expected_and_every_index_is_in_range()
     {
         const int segments = 8;
         const int rings = 4;
@@ -103,12 +95,7 @@ public class LatLongSphereTests
         // North pole fan: segments triangles
         int expectedTriangles = (rings - 2) * segments * 2 + segments * 2;
         Assert.Equal(expectedTriangles * 3, mesh.Triangles.Length);
-    }
 
-    [Fact]
-    public void All_triangle_indices_in_range()
-    {
-        var mesh = LatLongSphere.Generate(8, 4);
         foreach (var idx in mesh.Triangles)
         {
             Assert.InRange(idx, 0, mesh.Positions.Length - 1);

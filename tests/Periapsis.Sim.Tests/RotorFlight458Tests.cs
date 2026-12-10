@@ -467,7 +467,7 @@ public class RotorFlight458Tests
     }
 
     [Fact]
-    public void A_craft_with_blades_and_no_rotor_or_a_rotor_nobody_recognises_never_builds_a_rotor_set()
+    public void A_craft_with_blades_and_no_rotor_or_a_rotor_nobody_recognises_never_builds_a_rotor_set_and_a_stopped_rotor_holds_its_blades_at_the_pitch()
     {
         // Blades with no rotor, and a rotor whose model geometry is missing (no install): the blades stay the plain lifting surfaces of the stock craft, bit for bit the same two runs.
         var noRotor = Create(air: true, rotor: false);
@@ -481,11 +481,8 @@ public class RotorFlight458Tests
         Assert.Null(noGeometry.RotorAeroForStep);
         Assert.Null(noRotor.GetRotorInfo(P, Rotor));
         Assert.Null(noGeometry.GetRotorInfo(P, Rotor));
-    }
 
-    [Fact]
-    public void A_stopped_rotor_still_holds_its_blades_at_the_pitch_and_the_rotor_aero_set_is_built_every_physics_step()
-    {
+        // A stopped rotor still holds its blades at the pitch, and its rotor aero set is built every physics step.
         var s = Create(air: true);
         s.Step(0.02);
         Assert.NotNull(s.RotorAeroForStep);

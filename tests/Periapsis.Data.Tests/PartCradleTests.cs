@@ -11,12 +11,10 @@ public sealed class PartCradleTests
         PartCatalogue.FromText("PART { name = p\n MODULE { name = ModuleAnchoredDecoupler\n " + module + " } }").Parts.Single();
 
     [Fact]
-    public void AnchoredDecouplerThatKeepsItsPartNamesTheCradle() =>
-        Assert.Equal("Jettison", PartCradle.ObjectName(Part("anchorName = Jettison\n partDecoupled = false")));
-
-    [Fact]
-    public void RadialDecouplerAnchorIsNotACradle()
+    public void AnchoredDecouplerThatKeepsItsPartNamesTheCradle_and_a_radial_anchor_is_not_a_cradle()
     {
+        // Merged from AnchoredDecouplerThatKeepsItsPartNamesTheCradle and RadialDecouplerAnchorIsNotACradle.
+        Assert.Equal("Jettison", PartCradle.ObjectName(Part("anchorName = Jettison\n partDecoupled = false")));
         Assert.Null(PartCradle.ObjectName(Part("anchorName = anchor")));
         Assert.Null(PartCradle.ObjectName(Part("anchorName = anchor\n partDecoupled = true")));
     }

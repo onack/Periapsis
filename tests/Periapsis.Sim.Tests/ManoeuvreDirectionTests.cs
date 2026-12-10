@@ -17,88 +17,29 @@ namespace Periapsis.Sim.Tests;
 public class ManoeuvreDirectionTests
 {
     /// <summary>
-    /// A pure-prograde burn must produce a ManoeuvreDirection equal to the orbital prograde axis.
+    /// Pure prograde, pure normal and combined burns: each direction is the unit vector of the
+    /// inertial burn. A pure prograde burn equals the orbital prograde axis, a pure normal burn equals
+    /// the normal axis, and a combined burn has no radial component.
     /// </summary>
     [Fact]
-    public void Pure_prograde_burn_direction_equals_orbital_prograde()
+    public void Burn_directions_follow_the_orbital_basis()
     {
         var r = new Vec3(7e6, 0, 0);
         var v = new Vec3(0, 7500, 0);
-        var node = new ManoeuvreNode(UniversalTime: 100, DeltaVPrograde: 500, DeltaVNormal: 0, DeltaVRadial: 0);
-
         var basis = OrbitalBasis.FromState(r, v);
-        var burnInertial = basis.ToInertial(node.DeltaVPrograde, node.DeltaVNormal, node.DeltaVRadial);
-        var direction = burnInertial.Normalized;
 
-        // Pure prograde burn → direction must equal the basis prograde axis.
-        AssertEqual(basis.Prograde, direction, 1e-12);
-    }
+        var prograde = basis.ToInertial(500, 0, 0).Normalized;
+        AssertEqual(basis.Prograde, prograde, 1e-12);
 
-    /// <summary>
-    /// A pure-normal burn must produce a direction equal to the orbital normal axis.
-    /// </summary>
-    [Fact]
-    public void Pure_normal_burn_direction_equals_orbital_normal()
-    {
-        var r = new Vec3(7e6, 0, 0);
-        var v = new Vec3(0, 7500, 0);
-        var node = new ManoeuvreNode(UniversalTime: 100, DeltaVPrograde: 0, DeltaVNormal: 200, DeltaVRadial: 0);
+        var normal = basis.ToInertial(0, 200, 0).Normalized;
+        AssertEqual(basis.Normal, normal, 1e-12);
 
-        var basis = OrbitalBasis.FromState(r, v);
-        var burnInertial = basis.ToInertial(node.DeltaVPrograde, node.DeltaVNormal, node.DeltaVRadial);
-        var direction = burnInertial.Normalized;
-
-        AssertEqual(basis.Normal, direction, 1e-12);
-    }
-
-    /// <summary>
-    /// A combined burn direction must be a unit vector lying in the prograde-normal plane
-    /// (zero radial component means no radial contribution).
-    /// </summary>
-    [Fact]
-    public void Combined_burn_is_unit_vector_in_prograde_normal_plane()
-    {
-        var r = new Vec3(7e6, 0, 0);
-        var v = new Vec3(0, 7500, 0);
-        var node = new ManoeuvreNode(UniversalTime: 100, DeltaVPrograde: 300, DeltaVNormal: 400, DeltaVRadial: 0);
-
-        var basis = OrbitalBasis.FromState(r, v);
-        var burnInertial = basis.ToInertial(node.DeltaVPrograde, node.DeltaVNormal, node.DeltaVRadial);
-        var direction = burnInertial.Normalized;
-
-        // Must be unit length.
-        Assert.True(System.Math.Abs(direction.Magnitude - 1.0) < 1e-12,
-            $"Expected unit vector, got magnitude {direction.Magnitude}");
-
-        // No radial component → direction must be perpendicular to the radial axis.
-        var radialDot = System.Math.Abs(Vec3.Dot(direction, basis.Radial));
+        var combined = basis.ToInertial(300, 400, 0).Normalized;
+        Assert.True(System.Math.Abs(combined.Magnitude - 1.0) < 1e-12,
+            $"Expected unit vector, got magnitude {combined.Magnitude}");
+        var radialDot = System.Math.Abs(Vec3.Dot(combined, basis.Radial));
         Assert.True(radialDot < 1e-12,
             $"Expected zero radial component, got dot = {radialDot}");
-    }
-
-    /// <summary>
-    /// The NavReferenceFrame record struct must carry the ManoeuvreDirection when set via `with`.
-    /// </summary>
-    [Fact]
-    public void NavReferenceFrame_with_manoeuvre_direction_preserves_value()
-    {
-        var r = new Vec3(7e6, 0, 0);
-        var v = new Vec3(0, 7500, 0);
-        var frame = NavReference.Compute(r, v, Quat.Identity, FlightViewMode.Orbit);
-
-        // Default: no manoeuvre node → null.
-        Assert.Null(frame.ManoeuvreDirection);
-
-        // Simulate what BuildFlightHudSnapshot does when a node exists.
-        var basis = OrbitalBasis.FromState(r, v);
-        var burnDir = basis.ToInertial(100, 0, 0).Normalized;
-        var updated = frame with { ManoeuvreDirection = burnDir };
-
-        Assert.NotNull(updated.ManoeuvreDirection);
-        AssertEqual(burnDir, updated.ManoeuvreDirection.Value, 1e-12);
-
-        // Original frame is unchanged (record struct is value-type copy).
-        Assert.Null(frame.ManoeuvreDirection);
     }
 
     /// <summary>

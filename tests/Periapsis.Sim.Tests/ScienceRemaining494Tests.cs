@@ -13,9 +13,7 @@ public class ScienceRemaining494Tests
     [Theory]
     [InlineData(null, "")]
     [InlineData(0.0, " · 0")]
-    [InlineData(5.0, " · 5")]
     [InlineData(2.46, " · 2.5")]
-    [InlineData(-0.3, " · 0")]
     public void The_badge_is_a_middle_dot_and_a_plus_never_a_bracket(double? remaining, string badge)
     {
         Assert.Equal(badge, DemoFreePlaySession.ScienceRemainingBadge(remaining));

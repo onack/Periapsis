@@ -29,7 +29,7 @@ public sealed class DockingPortSeatingTests
     public DockingPortSeatingTests(ITestOutputHelper output) => _out = output;
 
     [InstallFact]
-    public void EveryStockDockingPort_HasAnUndockImpulse()
+    public void EveryStockDockingPort_HasAnUndockImpulse_and_a_node_and_config_and_model_agree()
     {
         var root = KspCorpus.InstallRootRequired;
         var (catalogue, _) = InstallCache.PartCatalogueFrom(Path.Combine(root, "GameData"));
@@ -37,13 +37,7 @@ public sealed class DockingPortSeatingTests
         Assert.NotEmpty(ports);
         foreach (var (name, def) in ports)
             Assert.True(DecouplerEjection.UndockImpulseNewtonSeconds(def) > 0, name + " has no undock impulse");
-    }
 
-    [InstallFact]
-    public void EveryStockDockingPort_HasANode_AndConfigAndModelAgree()
-    {
-        var root = KspCorpus.InstallRootRequired;
-        var (catalogue, _) = InstallCache.PartCatalogueFrom(Path.Combine(root, "GameData"));
         var nodes = DockingNodeData.BuildByPartName(catalogue.Parts, root);
         foreach (var (name, def) in catalogue.ByName.Where(kv => DockingMagnet.IsDockingPort(kv.Key)))
         {

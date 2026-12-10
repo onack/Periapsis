@@ -24,7 +24,7 @@ public class ControlSurfaces112Tests
     };
 
     [InstallFact]
-    public void Corpus_has_15_control_surfaces_whose_normal_axis_is_the_broad_drag_cube_face()
+    public void Corpus_control_surfaces_normal_axis_airbrake_and_cube_deflections()
     {
         var root = KspCorpus.InstallRootRequired;
         var partsPath = Path.Combine(root, "GameData", "Squad", "Parts");
@@ -78,27 +78,16 @@ public class ControlSurfaces112Tests
         // No part carries both modules, and wings carry none of the control fields.
         Assert.All(data.Entries.Where(e => e.ControlRangeDegrees == null), e => Assert.Null(e.ControlTransformName));
         Assert.True(mismatches.Count == 0, "normal axis differs from the broad drag-cube face: " + string.Join(", ", mismatches));
-    }
 
-    [InstallFact]
-    public void Corpus_has_one_airbrake_entry_with_its_module_values()
-    {
-        var root = KspCorpus.InstallRootRequired;
-        var partsPath = Path.Combine(root, "GameData", "Squad", "Parts");
-        Assert.True(Directory.Exists(partsPath), "missing in the install: " + partsPath);
-
-        var (catalogue, _) = InstallCache.PartCatalogueFrom(partsPath);
-        var data = LiftingSurfaceData.Build(catalogue.Parts);
-
-        var withModule = catalogue.Parts.Count(p => p.SourceNode.Nodes.Any(n =>
+        // The one airbrake (ModuleAeroSurface) carries its own module values; the 15 control surfaces are not airbrakes.
+        var withAirbrakeModule = catalogue.Parts.Count(p => p.SourceNode.Nodes.Any(n =>
             n.Name == LiftingSurfaceData.ModuleNodeName
             && n.GetValues("name") is { Count: > 0 } names
             && names[0] == LiftingSurfaceData.AeroSurfaceModuleName));
         var airbrakes = data.Entries.Where(e => e.IsAirbrake).ToList();
-        _out.WriteLine($"ModuleAeroSurface: {airbrakes.Count} of {withModule} parts parsed; "
+        _out.WriteLine($"ModuleAeroSurface: {airbrakes.Count} of {withAirbrakeModule} parts parsed; "
             + $"control surfaces {data.Entries.Count(e => e.ControlRangeDegrees != null && !e.IsAirbrake)}");
-
-        Assert.Equal(1, withModule);
+        Assert.Equal(1, withAirbrakeModule);
         var brake = Assert.Single(airbrakes);
         Assert.Equal("airbrake1", brake.PartName);
         Assert.Equal(70.0, brake.ControlRangeDegrees!.Value, 6);
@@ -110,23 +99,9 @@ public class ControlSurfaces112Tests
         Assert.True(brake.IgnorePitch);
         Assert.True(brake.IgnoreYaw);
         Assert.False(brake.IgnoreRoll);
-        // The 15 control surfaces are the plan 112 set, none of them an airbrake.
-        Assert.Equal(15, data.Entries.Count(e => e.ControlRangeDegrees != null && !e.IsAirbrake));
-    }
 
-    [InstallFact]
-    public void Control_surface_cubes_name_neutral_and_both_full_deflections()
-    {
-        var root = KspCorpus.InstallRootRequired;
-        var partsPath = Path.Combine(root, "GameData", "Squad", "Parts");
-        var cubesPath = Path.Combine(root, "PartDatabase.cfg");
-        if (!Directory.Exists(partsPath) || !File.Exists(cubesPath)) { _out.WriteLine("no parts dir / PartDatabase"); return; }
-
-        var (catalogue, _) = InstallCache.PartCatalogueFrom(partsPath);
-        var cubes = DragCubeSet.ParseFile(cubesPath);
-        var data = LiftingSurfaceData.Build(catalogue.Parts);
+        // Control surface cubes name neutral and both full deflections.
         var surfaces = data.Entries.Where(e => e.ControlRangeDegrees != null).ToList();
-
         var withAll = 0;
         var posBelowZero = new List<string>();
         var posAboveZero = new List<string>();

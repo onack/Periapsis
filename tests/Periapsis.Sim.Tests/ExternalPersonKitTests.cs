@@ -13,6 +13,7 @@ namespace Periapsis.Sim.Tests;
 /// Plan 2119 (slice 8): a person with a mod's own backpack (KIS's) does not also get the stock backpack panel and the stock construction crane, and what they carried in the stock
 /// slots when they stepped out moves into the mod's inventory as far as it fits. The provider is a fake that says whether the person's inventory is live and what it takes.
 /// </summary>
+[Collection(SerialCollection.Name)] // sets the static ExternalModules.Provider
 public sealed class ExternalPersonKitTests : IDisposable
 {
     private const int P = DemoFreePlaySession.PrimaryVesselIndex;
@@ -64,19 +65,6 @@ public sealed class ExternalPersonKitTests : IDisposable
     }
 
     [Fact]
-    public void Without_a_live_mod_inventory_the_stock_backpack_and_the_crane_work_as_before()
-    {
-        var provider = new KitProvider { Live = false };
-        var s = OutsideWithACell(provider);
-        EvaConstructionTests.Run(s, 0.5);
-        Assert.False(s.PersonUsesExternalInventory);
-        Assert.Null(s.ConstructionRefusal());
-        Assert.NotNull(s.CarriedRow());
-        Assert.Equal(1, s.CarriedCount("test.cell"));
-        Assert.Empty(provider.Given); // nothing moves while the mod has no inventory on the person
-    }
-
-    [Fact]
     public void With_a_live_mod_inventory_the_crane_is_refused_and_the_loose_stock_item_moves_into_it()
     {
         var provider = new KitProvider();
@@ -118,6 +106,14 @@ public sealed class ExternalPersonKitTests : IDisposable
     {
         var provider = new KitProvider();
         var s = OutsideWithACell(provider);
+        // Without a live mod inventory the stock backpack and the crane work as before, and nothing moves.
+        EvaConstructionTests.Run(s, 0.5);
+        Assert.False(s.PersonUsesExternalInventory);
+        Assert.Null(s.ConstructionRefusal());
+        Assert.NotNull(s.CarriedRow());
+        Assert.Equal(1, s.CarriedCount("test.cell"));
+        Assert.Empty(provider.Given);
+
         EvaConstructionTests.Run(s, 31.0);
         provider.Live = true; // too late: the queue was dropped
         EvaConstructionTests.Run(s, 0.5);

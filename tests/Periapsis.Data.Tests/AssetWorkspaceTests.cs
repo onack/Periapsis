@@ -12,13 +12,17 @@ namespace Periapsis.Data.Tests;
 public class AssetWorkspaceTests
 {
     [InstallFact]
-    public void ExternalsCountRange_Consistent()
+    public void Corpus_externals_resolve_to_files_and_mix_zero_and_nonzero_guids()
     {
-        // Per-file externalsCount should be > 0 for all files (docs/14 §7.17.3).
-        // Exact range (1-11) is corpus-specific.
+        // One pass over the corpus for three facts (docs/14 §7.17.3):
+        // - per-file externalsCount is > 0 for all files (exact range 1-11 is corpus-specific);
+        // - every distinct pathName resolves to a file that exists (exact count 20 is corpus-specific);
+        // - GUIDs are mostly all-zero, a few nonzero (the Unity builtins; exact counts 18/2 are corpus-specific).
         var dataDir = KspCorpus.KspDataDirectoryRequired;
 
         int min = int.MaxValue, max = int.MinValue;
+        var allPathNames = new HashSet<string>();
+        var pathNamesByGuid = new Dictionary<string, bool>(); // pathName → isAllZero
         foreach (var file in Directory.EnumerateFiles(dataDir, "*.assets"))
         {
             var bytes = File.ReadAllBytes(file);
@@ -28,37 +32,19 @@ public class AssetWorkspaceTests
                 var sf = SerializedFile.Parse(bytes);
                 min = Math.Min(min, sf.Externals.Count);
                 max = Math.Max(max, sf.Externals.Count);
+                foreach (var ext in sf.Externals)
+                {
+                    allPathNames.Add(ext.PathName);
+                    pathNamesByGuid[ext.PathName] = ext.Guid.All(b => b == 0);
+                }
             }
             catch { }
         }
 
         Assert.True(min > 0, "every file should have at least one external");
         Assert.True(max >= min, "max should be >= min");
-    }
-
-    [InstallFact]
-    public void PathNameResolution_AllExist()
-    {
-        // All distinct pathNames resolve to a file that exists (docs/14 §7.17.3).
-        // Exact count (20) is corpus-specific.
-        var dataDir = KspCorpus.KspDataDirectoryRequired;
-
-        var allPathNames = new HashSet<string>();
-        foreach (var file in Directory.EnumerateFiles(dataDir, "*.assets"))
-        {
-            var bytes = File.ReadAllBytes(file);
-            if (bytes.Length < 16) continue;
-            try
-            {
-                var sf = SerializedFile.Parse(bytes);
-                foreach (var ext in sf.Externals)
-                    allPathNames.Add(ext.PathName);
-            }
-            catch { }
-        }
 
         Assert.True(allPathNames.Count > 0, "expected at least some distinct pathNames");
-
         int resolved = 0;
         foreach (var pathName in allPathNames)
         {
@@ -68,61 +54,11 @@ public class AssetWorkspaceTests
             if (File.Exists(direct) || File.Exists(inResources))
                 resolved++;
         }
-
         Assert.Equal(allPathNames.Count, resolved);
-    }
-
-    [InstallFact]
-    public void GuidDistribution_Consistent()
-    {
-        // GUID distribution: most are all-zero, a few are nonzero (the Unity builtins).
-        // Exact counts (18/2) are corpus-specific.
-        var dataDir = KspCorpus.KspDataDirectoryRequired;
-
-        var pathNamesByGuid = new Dictionary<string, bool>(); // pathName → isAllZero
-        foreach (var file in Directory.EnumerateFiles(dataDir, "*.assets"))
-        {
-            var bytes = File.ReadAllBytes(file);
-            if (bytes.Length < 16) continue;
-            try
-            {
-                var sf = SerializedFile.Parse(bytes);
-                foreach (var ext in sf.Externals)
-                {
-                    bool allZero = ext.Guid.All(b => b == 0);
-                    pathNamesByGuid[ext.PathName] = allZero;
-                }
-            }
-            catch { }
-        }
 
         int zeroCount = pathNamesByGuid.Values.Count(v => v);
         int nonZeroCount = pathNamesByGuid.Values.Count(v => !v);
         Assert.True(zeroCount > 0, "expected some all-zero GUIDs");
         Assert.True(nonZeroCount >= 0, "nonzero GUIDs are optional");
-    }
-
-    [InstallFact]
-    public void OneBasedFit_FilesWithExternals()
-    {
-        // Files that reference their last external (max m_FileID == externalsCount)
-        // falsify 0-based indexing. The specific files are corpus-dependent.
-        var dataDir = KspCorpus.KspDataDirectoryRequired;
-
-        int filesWithExternals = 0;
-        foreach (var file in Directory.EnumerateFiles(dataDir, "*.assets"))
-        {
-            var bytes = File.ReadAllBytes(file);
-            if (bytes.Length < 16) continue;
-            try
-            {
-                var sf = SerializedFile.Parse(bytes);
-                if (sf.Externals.Count > 0)
-                    filesWithExternals++;
-            }
-            catch { }
-        }
-
-        Assert.True(filesWithExternals > 0, "expected at least some files with externals");
     }
 }
