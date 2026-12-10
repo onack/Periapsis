@@ -50,10 +50,13 @@ Before the fix (plan's baseline, earlier runs r1 to r4 in `C:/tmp/w2254-r*`): a 
 
 ## Open
 
-- The tow bar at a 2.0 m port: `Cannot create joint` at the first step on resume, no sim link, no host joint. The same save at 1.2 m restores. The strut check's own port
-  distance is 3.0 m at resume in the strut mode (the check's yank point), which a restored 2.0 m link does not reach; whether that makes the check fail or the joint fails to
-  create is not separated. Next: log KAS's exception text at the `Cannot create joint` (the warning carries none), and compare the saved `persistedLinkLength` with the rest the
-  resumed part is given.
+- The tow bar at a 2.0 m port: `Cannot create joint` at the first step on resume, no sim link, no host joint. The same save at 1.2 m restores.
+  Measured since (second pass, run r11): the log hook is not dropping text. KAS calls `HostedDebugLog.Error(part, "Cannot create joint:")` with no
+  arguments, so the warning has nothing after the colon, and `RuntimeLogHandler.LogFormat` formats its arguments correctly. The saved
+  `persistedLinkLength` is 1.453 m (the 1.2 m save: 0.868 m), inside the tow bar's range, so the refusal is not a plain length check. At save the pair
+  was 2.284 m apart (1.268 m in the working case). The strut check's FAILS line names no KAS reason: on resume it makes no link attempt, so KAS's
+  `CheckBasicLinkConditions`/`CheckCanLinkTo` are never read. Next: on the resume path call those checks on the restored source and port (the `Call(...)`
+  block of the "refused by KAS" log in `KasCableCheck.cs`) and log their reasons; then compare the restored ends' facing (up/forward) with the save's.
 - A save written before the flight id was kept: not measured (no such save exists in the workshop); the known-bugs sentence stays.
 
 ## Checks
