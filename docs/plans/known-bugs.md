@@ -28,6 +28,13 @@ None open.
 
 ## P2 — slow or wrong, met often
 
+### Linux: five install-free tests fail (plan 2265) - [diagnosed]
+ADR-015 says Linux is supported, but on `ubuntu-latest` (GitHub run 48628542016) five tests fail that pass on Windows:
+- `NamedSave532Tests.Sanitize_gives_a_safe_file_name` ("mun: orbit?" gives "mun_ orbit?"): `sim/Save/SavePointNames.cs` uses `Path.GetInvalidFileNameChars()`, which on Linux lacks `:` and `?`, so a save name differs by OS.
+- `ModAssets629Tests` texture resolver: picks `shared.png` over `shared.DDS`; `data/Parts/PartAssetResolver.cs` enumerates files unordered, so the pick depends on the file system (likely cause, not yet confirmed).
+- `ModLoadBarrierTests.Without_the_barrier...` (Slow): its control needs the race to reproduce at least once in 5 runs; it reproduced 0 times on the 2-core runner. A timing control, against the no-wall-clock rule.
+- `PartGeometryCollision114Tests.Session_non_port_part_of_the_other_vessel...`: found "test.dockingPort_3" where "dockingPort" must not appear. Cause not yet looked at.
+
 ### Entering the space centre with mods: one frame of about 3 to 6 s (plans 2098, 2099, 2253, 2258) - [verified]
 
 After plan 2253 the hub frame of a modded resume is 2.9 to 5.1 s (was 6.2 to 10 s); what is left is the native host's space-centre

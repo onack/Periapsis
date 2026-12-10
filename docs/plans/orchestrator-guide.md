@@ -107,11 +107,12 @@ The owner files bugs with the pause menu's Report bug button as issues on `KSP-P
 4. Fill the freed slot, budget allowing.
 - "Waiting on its own background work" notices and leftover-timer notices need one short line or none. If an agent keeps
   sending timer notices after merging, stop it with `TaskStop`.
-- When several merges have skipped the full suite, run `dotnet test <repo>/Periapsis.sln` once yourself in the
-  background with `PERIAPSIS_KSP_INSTALL` set.
-  **At night (22:00 to 07:00) skip the full suite** (owner, 2026-12-10): merge on the quick tier plus each agent's
+- When several merges have skipped the install-backed check, run `dotnet test <repo>/Periapsis.sln --filter "Tier=Install"`
+  once yourself in the background with `PERIAPSIS_KSP_INSTALL` set. The install-free tests run on GitHub on every push
+  (`.github/workflows/tests.yml`, plan 2265), so check the run there before pushing.
+  **At night (22:00 to 07:00) skip the install-backed check** (owner, 2026-12-10): merge on the quick tier plus each agent's
   targeted tests, and use the freed CPU and memory for more agents (a full run's ModHost test host takes up to 30 GB).
-  Run one full suite on main soon after 07:00 covering the night's merges, then go back to the daytime interval.
+  A scheduled task starts one install-backed run on main at 06:00 covering the night's merges, so it is done by 07:00; then go back to the daytime interval.
   An agent whose task is a full-run failure may still run the projects it fixes.
 - After many merges, run a harness sweep like plans 460 and 497.
 
@@ -190,7 +191,9 @@ plus godot, commit with "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
   and do not converge monotonically: the old 3896.50 m was a 60 Hz reading, not a truth to approach). `48618c36` already read 3887.1957 m: the shift is plan 1485's step size (0.25 % and 1.1 %), not a regression.
   Old figures: Kerbal X `launch` 3896.50 m; CPU Test 600 with a stage every 2 s 2551.73 m (2585.14 m before plan 677's burning
   dropped stages, 2587.33 m before plan 639's separation collisions; plans 662 and 680 checked the changes are legitimate; plan 693's chute safety left it unchanged). Re-check them after physics or performance changes.
-- **Full suite:** about 20 minutes with the install set. Long runs mean load, not a hang (plan 444).
+- **Full suite:** the install-free tests run on GitHub on every push (`tests.yml`, plan 2265), not on this machine. The local
+  check is the Install tier (`--filter "Tier=Install"`); the whole suite took about 20 minutes when it was run here (before plan 2265;
+  the Install tier alone is not timed yet). Long runs mean load, not a hang (plan 444).
 - **Wiki values:** use them only when the owner opens a page in the browser pane. Read it with `get_page_text`, and label
   the values `[P]` with the URL.
 - **Unity is frozen.** Godot is the only head worked on.

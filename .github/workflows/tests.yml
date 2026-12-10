@@ -1,0 +1,76 @@
+# Plan 2265: the install-free tests, on GitHub, on every push to main and on every pull request.
+# Runs every test that needs no reference install: dotnet test Periapsis.sln --filter "Tier!=Install" (the Slow tier included), one job per test project
+# (Data, Sim, ModHost.Native) in parallel, after one job that builds the whole solution (Headless, Validate, the modhost stubs included).
+# Install-backed tests (Tier=Install, InstallFact/InstallTheory) report Skipped here: no runner holds the reference install, and no game content is uploaded or downloaded.
+# The Godot head (godot/, its double-precision packages in godot/.nuget-local) is not in the solution and is not built here: build it locally (godot/README.md).
+# Each test job uploads its .trx results. A newer run of the same ref cancels the older one.
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DOTNET_NOLOGO: "1"
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: "1"
+
+jobs:
+  build:
+    name: Build solution
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7.0.1
+      # global.json pins the SDK (10.0.204, latestFeature), so setup-dotnet reads it and installs the SDK the repo builds with.
+      - uses: actions/setup-dotnet@v6.1.0
+        with:
+          global-json-file: global.json
+      - name: Build Periapsis.sln
+        run: dotnet build Periapsis.sln --configuration Release
+
+  test:
+    name: Test ${{ matrix.project }}
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - project: Periapsis.Data.Tests
+            path: tests/Periapsis.Data.Tests/Periapsis.Data.Tests.csproj
+          - project: Periapsis.Sim.Tests
+            path: tests/Periapsis.Sim.Tests/Periapsis.Sim.Tests.csproj
+          - project: Periapsis.ModHost.Native.Tests
+            path: modhost/Tests/Periapsis.ModHost.Native.Tests.csproj
+    # windows-latest: ubuntu-latest fails five tests (Linux-only failures, listed in docs/plans/2265-github-actions-tests.md). The solution builds on ubuntu (build job).
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-dotnet@v6.1.0
+        with:
+          global-json-file: global.json
+      - name: Restore and build
+        run: dotnet build ${{ matrix.path }} --configuration Release
+      - name: Test (no install tier)
+        run: >-
+          dotnet test ${{ matrix.path }} --configuration Release --no-build
+          --filter "Tier!=Install"
+          --logger "trx;LogFileName=${{ matrix.project }}.trx"
+          --results-directory "$RUNNER_TEMP/test-results"
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: test-results-${{ matrix.project }}
+          path: ${{ runner.temp }}/test-results/*.trx
+          if-no-files-found: warn
