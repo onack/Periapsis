@@ -5047,6 +5047,9 @@ public sealed partial class NativeModuleProvider : IExternalModuleProvider, IExt
         // button (Kerbal Changelog's launcher stayed null, and its OnDisable then threw on it at the scene's end). The toolbar is torn down first.
         if (KSP.UI.Screens.ApplicationLauncher.Ready)
             world.Runtime.Guard(() => KSP.UI.Screens.ApplicationLauncher.EndScene(next));
+        // plan 2276: the stock menu object Kopernicus's MainMenuFixer looks up, before the addons' Awake. The first load makes it in EnsureWorldSteps.
+        if (scene == ExternalScene.MainMenu && !_sceneAddons.Any(a => a is MainMenu))
+            world.Runtime.Guard(() => made.Add(SpawnMainMenuStandIn()));
         world.Runtime.Guard(() => made.AddRange(loader.StartAddons(startup, _once)));
         KeepOnceAddons(made);
         _sceneAddons.AddRange(made);
@@ -5994,7 +5997,8 @@ public sealed partial class NativeModuleProvider : IExternalModuleProvider, IExt
         // EnterScene(MainMenu) uses: with a separate menu set, returning to the menu started every once addon again (Kerbal Changelog's main menu
         // addon, KSPAddon once=true, opened its window again). A once addon outlives its scene, as in the original (DontDestroyOnLoad, as StartScene does).
         Emit("Info", $"mods loaded in {loadClock.ElapsedMilliseconds} ms (load barrier {(ModLoadBarrier.Enabled ? "on" : "off")}, {_loader.Assemblies.Count} assemblies)", null);
-        var menuAddons = _loader.StartAddons(KSPAddon.Startup.MainMenu, _once);
+        var menuAddons = new List<MonoBehaviour> { SpawnMainMenuStandIn() }; // plan 2276: before the addons' Awake (Kopernicus's MainMenuFixer)
+        menuAddons.AddRange(_loader.StartAddons(KSPAddon.Startup.MainMenu, _once));
         KeepOnceAddons(menuAddons);
         _sceneAddons.AddRange(menuAddons);
         _loadMenuAddons.AddRange(menuAddons); // plan 2154
