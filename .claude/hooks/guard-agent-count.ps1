@@ -21,6 +21,11 @@ if ($null -eq $payload) {
     exit 2
 }
 $limit = 3
+# Owner, 2026-12-10: six agents at night, 22:00 to 07:00 local time.
+$hour = (Get-Date).Hour
+$testHour = 0
+if ([int]::TryParse([string]$env:PERIAPSIS_AGENT_HOUR, [ref]$testHour)) { $hour = $testHour }  # tests only
+if ($hour -ge 22 -or $hour -lt 7) { $limit = 6 }
 $override = 0
 if ([int]::TryParse([string]$env:PERIAPSIS_ALLOW_AGENTS, [ref]$override) -and $override -gt 0) { $limit = $override }
 $quiet = [TimeSpan]::FromMinutes(30)
