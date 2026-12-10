@@ -835,6 +835,8 @@ public partial class Boot : Node3D
             {
                 if (kind is "Exception" or "Error") GD.PushWarning("[modhost-native] " + (nativeMods.LogLineIsFirstOfGroup ? text : text.Split('\n')[0])); // plan 1638: the whole trace of each type and site's first
                 else if (kind is "Info" && Periapsis.ModHost.Native.NativeModuleProvider.ModInfoLines) GD.Print("[modhost-native] " + text); // plan 1815
+                // Plan 2237: the camera diagnostic (PERIAPSIS_CAMERA_DIAG=1) is an Info line that the option above drops; it is printed on its own.
+                else if (kind is "Info" && text.StartsWith("[camera-diag]", StringComparison.Ordinal)) GD.Print("[modhost-native] " + text);
             };
         var installCallMs = loadStepClock.ElapsedMilliseconds;
         var sessionRequest = new FlightSessionRequest

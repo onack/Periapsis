@@ -27,6 +27,9 @@ namespace UnityEngine
         /// </summary>
         public const float AmbientLight = 0.6f;
 
+        /// <summary>Plan 2237: the layer of a body's scaled-space object (<c>StockSystemPrefab</c> puts it there); no world camera draws it (see <see cref="RenderCore"/>).</summary>
+        public const int ScaledSpaceLayer = 10;
+
         /// <summary>
         /// Plan 2198: the part a mesh was built for (a part's icon model, <c>NativeWorld.IconPrefabOf</c>). KIS's icon copies share the mesh, so a
         /// render texture that draws one is a picture of that part (<see cref="DrawnParts"/>).
@@ -173,6 +176,10 @@ namespace UnityEngine
             foreach (var (go, mr) in world.Meshes)
             {
                 if (((mask >> go.layer) & 1) == 0)
+                    continue;
+                // Plan 2237: a body's scaled-space object is drawn by the stock scaled camera only, never by a world camera (the stock main camera culls that
+                // layer). Here the bodies sit near the stand-in's origin, so a portrait with every layer in its mask drew six 117-vertex spheres over the whole picture.
+                if (go.layer == ScaledSpaceLayer)
                     continue;
                 if (!mr.Destroyed && mr.enabled && go.activeInHierarchy)
                     renderers.Add(mr);
@@ -446,7 +453,9 @@ namespace UnityEngine
             // Plan 2236: KIS's own cameras (the person's portrait is "KASCamItem", parented to the part) are logged (DiagnosticLine), so the run's log shows the pose
             // and target of each one (the notes above reach only the harness report). Capped: KIS renders ten icons a frame.
             // Plan 2236: the name KIS gives is the camera's GameObject's ("KASCamItem..."); the component's own name is not checked here.
-            if (cam.gameObject.name.StartsWith("KASCam", StringComparison.Ordinal) && KisCameraLogLines < KisCameraLogLimit)
+            // Plan 2237: the name test was wrong (run 1 logged no KASCam camera while the portrait was drawn, and the icons used up the cap). Now the first draw of each
+            // camera name is logged, whatever its name, so the portrait's camera shows once; the cap counts those lines only.
+            if (Diagnostics && KisCameraLogLines < KisCameraLogLimit && LoggedCameraNames.Add(cam.gameObject.name))
             {
                 KisCameraLogLines++;
                 var local = cam.transform.localPosition;
@@ -471,6 +480,9 @@ namespace UnityEngine
 
         /// <summary>Plan 2236: how many KIS camera lines the diagnostic has written so far.</summary>
         private static int KisCameraLogLines;
+
+        /// <summary>Plan 2237 (diagnostic): the camera names already logged, so each name shows once.</summary>
+        private static readonly HashSet<string> LoggedCameraNames = new HashSet<string>();
 
         /// <summary>Plan 2236: how many draws of a render target the diagnostic has written so far.</summary>
         private static int KisRefreshLogLines;

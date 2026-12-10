@@ -120,6 +120,7 @@ public static class StockSystemPrefab
     private static GameObject ScaledVersionOf(string name)
     {
         var scaled = new GameObject(name);
+        scaled.layer = CameraRaster.ScaledSpaceLayer; // Plan 2237: its own layer, which no world camera draws
         scaled.AddComponent<MeshFilter>().sharedMesh = UnitGeosphere();
         var shader = name == "Sun" ? "Emissive Multi Ramp Sunspots" : "Terrain/Scaled Planet (RimAerial)";
         scaled.AddComponent<MeshRenderer>().sharedMaterial = new Material(Shader.Find(shader)) { name = name };
