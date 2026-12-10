@@ -22,6 +22,7 @@ public sealed class FirespitterWheelFromDllTests : IDisposable
     {
         var root = DMagicFromDllTests.ModRoot()!;
         var provider = new NativeModuleProvider(CorpusCopy.Content, CorpusCopy.Folders(new[] { "Firespitter" }, out var pluginRoot), pluginRoot);
+        ExternalModules.Provider = provider; // plan 2255: the wheel hook reads the provider in use, as the head sets it (NativeModuleProvider.cs)
         using var _mods = ModSelectionScope.Set(ModSet.ParseArgument("Firespitter"));
         var data = BootstrapData.Fresh(root, parallel: false);
         var parts = data.Parts.OrThrow().Value!;
