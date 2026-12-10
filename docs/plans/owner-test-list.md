@@ -16,9 +16,9 @@ is in `known-bugs.md` and `backlog/modded-startup-log-clean.md`.
 
 ## Compared with the original
 
-- **Pad and runway collision surface (plan 2266).** Ask side A whether the original's launch pad and runway use one flat
-  collider or the detailed mesh: `docs/observations/REQ-2026-12-10-pad-runway-collider.md`. The answer decides
-  Periapsis's default pad surface.
+- **Stock craft that settle tilted (plan 2266).** In the original, put each of these on its site and wait 30 s without touching
+  anything: AeroEquus (launch pad), M2X ESTOC, M2X Zephyr and Satellite Launcher (runway). Ours end at about 8°, 17°, 20° and 6° of
+  tilt. Tell whether the original's rest at a similar angle (a plane resting on its gear may sit nose up) or stand level.
 - **Person's mass and portrait (plan 2236).** Go EVA from a pod on the pad, open the kerbal's inventory window (Tab) with nothing
   in the backpack, and read Mass. Expect 94.0 kg (the sim's dry mass is now 94 kg, from the install's `perCommandSeatReduction`).
   Tell whether the original reads 94.0 kg too for a kerbal outside, and whether a full jetpack's 25 kg of propellant should count in
