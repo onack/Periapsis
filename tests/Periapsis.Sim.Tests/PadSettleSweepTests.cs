@@ -113,6 +113,8 @@ public sealed class PadSettleSweepTests
                     Console.WriteLine($"trace {name} t={(i + 1) * StepSeconds:F1}s tilt={tilt:F3} rise={Altitude(session, out _) - startAltitude:F3} landed={session.IsLanded} clamp={session.IsClampHeld} padDeck={session.StandingOnPadDeck}");
             }
             var finalTilt = TiltDegrees(session);
+            if (Trace)
+                DumpGeometry(session, name);
             return new Row(site, name, maxTilt, finalTilt, maxRise, finalTilt < UprightDegrees, session.IsLanded, null);
         }
         catch (Exception ex)
@@ -154,6 +156,35 @@ public sealed class PadSettleSweepTests
             return 0;
         position = rel.Position;
         return rel.Position.Magnitude;
+    }
+
+    /// <summary>
+    /// Trace only (plan 2270): the settled geometry of one craft. Each body axis against the radial up (a plane's nose is body -Y, a rocket's
+    /// is +Z), each wheel and leg anchor and each hull point as a height above the pad surface, the lowest hull points first.
+    /// </summary>
+    private static void DumpGeometry(DemoFreePlaySession session, string name)
+    {
+        if (!session.TryGetPrimaryRelativeState(out var rel, out _))
+            return;
+        var q = session.EffectiveAttitude;
+        var up = rel.Position.Normalized;
+        var surfaceRadius = session.PadBodyFixedPosition.Magnitude;
+        double Height(Vec3 vesselPoint) => (rel.Position + q.Rotate(vesselPoint)).Magnitude - surfaceRadius;
+        var com = session.PrimaryCentreOfMassBodyFrame;
+        Console.WriteLine($"geometry {name}: pad radius={surfaceRadius:F3} resting surface radius={session.RestingFacilitySurfaceRadiusMetres:F3} (a height of {surfaceRadius - session.RestingFacilitySurfaceRadiusMetres:F3} m below the pad deck)");
+        Console.WriteLine($"geometry {name}: centre of mass (body) = ({com.X:F3},{com.Y:F3},{com.Z:F3})");
+        Console.WriteLine($"geometry {name}: up.X={Vec3.Dot(up, q.Rotate(Vec3.UnitX)):F3} up.Y={Vec3.Dot(up, q.Rotate(Vec3.UnitY)):F3} up.Z={Vec3.Dot(up, q.Rotate(Vec3.UnitZ)):F3}");
+        foreach (var e in session.PrimaryContactElements)
+            Console.WriteLine($"geometry {name}: element {e.PartId} kind={e.Kind} anchor=({e.AnchorVesselFrame.X:F3},{e.AnchorVesselFrame.Y:F3},{e.AnchorVesselFrame.Z:F3}) "
+                + $"height={Height(e.AnchorVesselFrame):F3} radius={e.RadiusMetres:F3} travel={e.TravelMetres:F3}");
+        var hull = session.HullPointsVesselFrame;
+        var lowest = hull.Select(p => (P: p, H: Height(p))).OrderBy(t => t.H).Take(6);
+        Console.WriteLine($"geometry {name}: hull points={hull.Count} loaded contacts={session.LastContactSummary.LoadedContactCount} hull in contact={session.HullPointsInContact}");
+        foreach (var (p, h) in lowest)
+            Console.WriteLine($"geometry {name}: hull lowest ({p.X:F3},{p.Y:F3},{p.Z:F3}) height={h:F3}");
+        // The lowest points aft of the centre of mass (body +Y is the tail of an SPH plane): what holds a tail-down craft up.
+        foreach (var (p, h) in hull.Where(p => p.Y > com.Y).Select(p => (P: p, H: Height(p))).OrderBy(t => t.H).Take(4))
+            Console.WriteLine($"geometry {name}: hull lowest aft of CoM ({p.X:F3},{p.Y:F3},{p.Z:F3}) height={h:F3}");
     }
 
     private static double TiltDegrees(DemoFreePlaySession session)

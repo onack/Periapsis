@@ -28,13 +28,11 @@ None open.
 
 ## P2 — slow or wrong, met often
 
-### Stock craft rest tilted after spawning on the pad or runway (plan 2266) - [open]
+### Runway stock craft rest tilted after spawning (plans 2266, 2270) - [open]
 
-Game path, current main, stock install: 55 of 59 stock craft are upright 30 s after spawn (`2266-pad-settle-sweep.md`). Four are not:
-AeroEquus on the pad (7.8 degrees final), and M2X ESTOC (16.5), M2X Zephyr (20.1) and Satellite Launcher (6.2) on the runway. Each reaches
-its tilt within 1 to 5 s and holds it. The flat deck is not the cause (identical numbers with one flat deck box). Not checked: whether a
-non-ground facility collider read as a roof sends these craft to the legacy rigid hold (plan 544 path). Whether the original keeps
-them upright is unknown; an owner check in the shipped game would settle it.
+Game path, stock install: M2X ESTOC (16.5 degrees final), M2X Zephyr (20.1) and Satellite Launcher (6.2, after a 0.625 m rise) do not end upright
+(`2270-tilted-stock-craft.md`). Their centre of mass lies outside the gear and hull contacts as the dump reads it. Open: either the centre of
+mass's Y sign differs from the anchors for SPH planes, or the runway surface under the belly is not the level the wheels stand on.
 
 ### Linux: five install-free tests fail (plan 2265) - [diagnosed]
 ADR-015 says Linux is supported, but on `ubuntu-latest` (GitHub run 48628542016) five tests fail that pass on Windows:
