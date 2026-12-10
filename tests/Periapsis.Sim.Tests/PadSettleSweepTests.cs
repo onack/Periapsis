@@ -1,0 +1,167 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Onack and the Periapsis contributors
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Text;
+using Periapsis.Data.Geometry;
+using Periapsis.Data.Scene;
+using Periapsis.Data.Tests;
+using Periapsis.Sim.Collision;
+using Periapsis.Sim.Math;
+using Periapsis.Sim.Presentation;
+using Xunit.Abstractions;
+using GVec = Periapsis.Data.Geometry.Vec3d;
+
+namespace Periapsis.Sim.Tests;
+
+/// <summary>
+/// Plan 2266: every stock craft (Ships/VAB on the pad, Ships/SPH on the runway) is spawned, the launch-site collision world is attached as
+/// the head attaches it, and it settles 30 s of sim time with no input. Per craft: the largest tilt, the final tilt, the largest rise above the
+/// spawn altitude, and whether it ends upright (tilt under 5 degrees). Rows go to the file named by <c>PERIAPSIS_PAD_SWEEP_OUT</c>. Run once
+/// The test never fails on the numbers: it is a measurement. <c>PERIAPSIS_PAD_SWEEP_ONLY</c> (comma-separated craft names) and
+/// <c>PERIAPSIS_PAD_SWEEP_TRACE=1</c> (a line every second) are for tracing one craft.
+/// </summary>
+[Trait("Tier", "Install")]
+public sealed class PadSettleSweepTests
+{
+    private const double SettleSeconds = 30.0;
+    private const double StepSeconds = 1.0 / 30.0;
+    private const double UprightDegrees = 5.0;
+    private const string SweepOutVariable = "PERIAPSIS_PAD_SWEEP_OUT";
+
+    private readonly ITestOutputHelper _out;
+
+    public PadSettleSweepTests(ITestOutputHelper output) => _out = output;
+
+    /// <summary>One row of the sweep.</summary>
+    private sealed record Row(string Site, string Craft, double MaxTiltDegrees, double FinalTiltDegrees, double MaxRiseMetres, bool Upright, bool Landed, string? Error);
+
+    [InstallFact]
+    public void Every_stock_craft_settles_on_the_pad_or_runway_and_is_measured()
+    {
+        var root = KspCorpus.InstallRoot;
+        if (root is null)
+        {
+            _out.WriteLine("no install: the sweep did not run");
+            return;
+        }
+        var rows = new List<Row>();
+        // PERIAPSIS_PAD_SWEEP_ONLY=name1,name2 measures only those craft (a trace run); unset measures every stock craft.
+        var onlyVariable = Environment.GetEnvironmentVariable("PERIAPSIS_PAD_SWEEP_ONLY");
+        var only = string.IsNullOrEmpty(onlyVariable) ? null : onlyVariable.Split(',').Select(s => s.Trim()).ToHashSet(StringComparer.Ordinal);
+        foreach (var (site, folder) in new[] { ("pad", "VAB"), ("runway", "SPH") })
+        {
+            var dir = Path.Combine(root, "Ships", folder);
+            foreach (var craftPath in Directory.GetFiles(dir, "*.craft").OrderBy(p => p, StringComparer.Ordinal))
+            {
+                var name = Path.GetFileNameWithoutExtension(craftPath);
+                if (only is not null && !only.Contains(name))
+                    continue;
+                var row = Settle(root, craftPath, name, site == "runway");
+                rows.Add(row);
+                _out.WriteLine($"{site,-6} {name,-28} max {row.MaxTiltDegrees,7:F2}  final {row.FinalTiltDegrees,7:F2}  rise {row.MaxRiseMetres,6:F3} m  upright {row.Upright}  landed {row.Landed}  {row.Error}");
+            }
+        }
+
+        var output = Environment.GetEnvironmentVariable(SweepOutVariable);
+        if (!string.IsNullOrEmpty(output))
+            File.WriteAllText(output, Format(rows), Encoding.UTF8);
+        var upright = rows.Count(r => r.Upright && r.Error is null);
+        var measured = rows.Count(r => r.Error is null);
+        _out.WriteLine($"upright {upright} of {measured} measured ({rows.Count} craft)");
+    }
+
+    private static string Format(IEnumerable<Row> rows)
+    {
+        var sb = new StringBuilder();
+        sb.AppendLine("site,craft,max_tilt_deg,final_tilt_deg,max_rise_m,upright,landed_at_end,error");
+        foreach (var r in rows)
+            sb.AppendLine(string.Join(",", r.Site, "\"" + r.Craft + "\"",
+                r.MaxTiltDegrees.ToString("F3", CultureInfo.InvariantCulture), r.FinalTiltDegrees.ToString("F3", CultureInfo.InvariantCulture),
+                r.MaxRiseMetres.ToString("F3", CultureInfo.InvariantCulture), r.Upright, r.Landed, (r.Error ?? string.Empty).Replace(',', ';')));
+        return sb.ToString();
+    }
+
+    private static bool Trace => Environment.GetEnvironmentVariable("PERIAPSIS_PAD_SWEEP_TRACE") == "1";
+
+    private static Row Settle(string root, string craftPath, string name, bool runway)
+    {
+        var site = runway ? "runway" : "pad";
+        try
+        {
+            var result = FlightSessionBootstrap.Create(new FlightSessionRequest
+            {
+                InstallRoot = root, Data = SharedElevation.Data(root), ElevationCatalog = Plane355.SharedElevation.Value,
+                CraftPath = craftPath, RequestRunway = runway, SpawnOnPad = true, AltitudeMetres = 100_000,
+            });
+            var session = result.Session;
+            AttachLaunchSite(session, root);
+
+            var maxTilt = 0.0;
+            var maxRise = 0.0;
+            var startAltitude = Altitude(session, out _);
+            for (var i = 0; i < (int)System.Math.Round(SettleSeconds / StepSeconds); i++)
+            {
+                session.Step(StepSeconds);
+                var tilt = TiltDegrees(session);
+                maxTilt = System.Math.Max(maxTilt, tilt);
+                maxRise = System.Math.Max(maxRise, Altitude(session, out _) - startAltitude);
+                if (Trace && i % 30 == 29)
+                    Console.WriteLine($"trace {name} t={(i + 1) * StepSeconds:F1}s tilt={tilt:F3} rise={Altitude(session, out _) - startAltitude:F3} landed={session.IsLanded} clamp={session.IsClampHeld} padDeck={session.StandingOnPadDeck}");
+            }
+            var finalTilt = TiltDegrees(session);
+            return new Row(site, name, maxTilt, finalTilt, maxRise, finalTilt < UprightDegrees, session.IsLanded, null);
+        }
+        catch (Exception ex)
+        {
+            return new Row(site, name, double.NaN, double.NaN, double.NaN, false, false, $"{ex.GetType().Name}: {ex.Message}");
+        }
+    }
+
+    /// <summary>Builds the launch-site collision world the way the head does (the roster in pad-first order, the pad's tier) and attaches it.</summary>
+    private static void AttachLaunchSite(DemoFreePlaySession session, string root)
+    {
+        var source = FacilitySiteSource.Open(root);
+        if (source is null)
+            return;
+        var stockPad = session.PadBodyFixedPosition;
+        var frame = SpaceCentreSiteFrame.Create(new GVec(stockPad.X, stockPad.Y, stockPad.Z), (447.36, 29.70, 0.0));
+        var world = new FacilityCollisionWorld();
+        var builder = new FacilityCollisionWorldBuilder(world, frame);
+        var index = 0;
+        foreach (var node in FacilitySelection.PadFirstOrder(source.Catalogue.Nodes))
+        {
+            var prefab = node.Tiers is not null ? FacilitySelection.ChosenTierRef(node, PadTier) : node.PlacedConnectorRef;
+            if (prefab is not { } p)
+                continue;
+            var extracted = source.Extract(p);
+            if (extracted.RootNode is not null)
+                builder.AddRosterNode(node, index++, extracted.RootNode);
+        }
+        session.AttachFacilityCollision(world);
+    }
+
+    /// <summary>The pad's build tier in the sweep (the head's sandbox level is not read here; tier 3 is the drawn deck).</summary>
+    private const int PadTier = 3;
+
+    private static double Altitude(DemoFreePlaySession session, out Vec3 position)
+    {
+        position = Vec3.Zero;
+        if (!session.TryGetPrimaryRelativeState(out var rel, out _))
+            return 0;
+        position = rel.Position;
+        return rel.Position.Magnitude;
+    }
+
+    private static double TiltDegrees(DemoFreePlaySession session)
+    {
+        if (!session.TryGetPrimaryRelativeState(out var rel, out _))
+            return 0;
+        var up = rel.Position.Normalized;
+        var nose = session.EffectiveAttitude.Rotate(Vec3.UnitZ).Normalized;
+        return System.Math.Acos(System.Math.Clamp(Vec3.Dot(up, nose), -1.0, 1.0)) * 180.0 / System.Math.PI;
+    }
+}
