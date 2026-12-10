@@ -19,11 +19,11 @@ namespace Periapsis.Mod.Readouts.Head;
 /// </remarks>
 public sealed class ReadoutsHead : IModUiHead
 {
-    /// <summary>The panels the head draws: built once, so the layout and the refresh see the same boxes.</summary>
-    private readonly AltitudeReadoutPanel _altitude = new();
+    /// <summary>The panels the head draws: built once per flight HUD, so the layout and the refresh see the same boxes.</summary>
+    private AltitudeReadoutPanel _altitude = new();
 
-    /// <summary>The orbit and thrust box, built once with the altitude box.</summary>
-    private readonly OrbitReadoutPanel _orbit = new();
+    /// <summary>The orbit and thrust box, built with the altitude box.</summary>
+    private OrbitReadoutPanel _orbit = new();
 
     /// <summary>The head's name for the mods report.</summary>
     public string Name => "Readouts";
@@ -34,8 +34,21 @@ public sealed class ReadoutsHead : IModUiHead
     /// <summary>No tool: the readouts have no rail button, so the mod adds none to the rails.</summary>
     public IReadOnlyList<ModToolContribution> Tools { get; } = Array.Empty<ModToolContribution>();
 
-    /// <summary>The flight panels the head draws: the altitude box (left of the centre) and the orbit and thrust box (right of it).</summary>
-    public IReadOnlyList<IModFlightPanel> FlightPanels => new IModFlightPanel[] { _altitude, _orbit };
+    /// <summary>
+    /// The flight panels the head draws: the altitude box (left of the centre) and the orbit and thrust box (right of it). Plan 2274: a flight that ends frees its
+    /// HUD and the boxes with it, so a freed box is replaced here and the next flight's HUD adds live controls.
+    /// </summary>
+    public IReadOnlyList<IModFlightPanel> FlightPanels
+    {
+        get
+        {
+            if (!Godot.GodotObject.IsInstanceValid(_altitude.Control))
+                _altitude = new AltitudeReadoutPanel();
+            if (!Godot.GodotObject.IsInstanceValid(_orbit.Control))
+                _orbit = new OrbitReadoutPanel();
+            return new IModFlightPanel[] { _altitude, _orbit };
+        }
+    }
 
     /// <summary>The harness scenario the head adds: <c>readouts</c>, a flight check of the boxes' texts and their picture.</summary>
     public IReadOnlyList<ModHarnessScenario> Scenarios { get; } = new[]

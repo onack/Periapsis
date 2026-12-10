@@ -1088,9 +1088,18 @@ public partial class Boot : Node3D
         AddChild(_hud);
         // Plan 2198: a mod's item icon (KIS's) in a flight window draws the part's picture, rendered by the flight's own renderer on the first need.
         var installGameData = Path.Combine(roots.InstallRoot, "GameData");
-        _hud.ExternalGui!.PartPictureMaker = () => _boot?.PartCatalogue is { } partCatalogue
-            ? new PartPreviewRenderer(new EditorPartModels(partCatalogue, installGameData, message => GD.Print(message)))
-            : null;
+        // Plan 2274: the mod window layer is null when the HUD's build stopped before it (a failing mod panel, logged by the HUD). That is logged here and the
+        // flight goes on without mod windows, instead of a null reference that failed the whole load.
+        if (_hud.ExternalGui is { } externalGui)
+        {
+            externalGui.PartPictureMaker = () => _boot?.PartCatalogue is { } partCatalogue
+                ? new PartPreviewRenderer(new EditorPartModels(partCatalogue, installGameData, message => GD.Print(message)))
+                : null;
+        }
+        else
+        {
+            Log("[Periapsis.Godot] the mod window layer is missing from the HUD (its build stopped before it: see the error above); mod windows are off this flight");
+        }
         // Plan 436: PERIAPSIS_NAVBALL_PREFS="<x 0..1>,<size>" sets the navball's place and size for a harness run (the settings sliders are the player's way).
         var navballEnv = System.Environment.GetEnvironmentVariable("PERIAPSIS_NAVBALL_PREFS")?.Split(',');
         if (navballEnv is { Length: 2 } && double.TryParse(navballEnv[0], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var envX)

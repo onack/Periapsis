@@ -59,7 +59,7 @@ Owner's reading (2026-11-28, gaming PC, every test3 mod): 39 s to the space cent
 - The planet pack's elevation maps: about 10 s (bundle open 2.6 to 2.7 s, decode 1.3 to 1.8 s, 43 loads; plan 2238).
 - 174 mod exceptions logged during the start (`ReflectionTypeLoadException`, `Kopernicus.Templates` initialiser,
   `ICommAntenna`, `PQS.relativeTargetPosition`). Plan 2261 could not reproduce the count (the harness report does not carry it); the logged
-  groups are listed in its plan doc, and the stand-in gap among them is the `ZipStorer` codepage 437 type initialiser (3 logged).
+  groups are listed in plan 2274's doc.
 - Two of nine runs of plan 2099 had a 10 to 20 s stall inside one unit; unexplained, probably machine noise, not reproduced.
 - The boot allocates about 7.8 GB on the main thread before the hub, with a 6 to 7 s cumulative GC pause (plan 2269). The
   shared asset file's 527 MB whole-file read, the TypeTree parse copies (about 600 MB) and Kopernicus's pixel clones (about
@@ -67,7 +67,20 @@ Owner's reading (2026-11-28, gaming PC, every test3 mod): 39 s to the space cent
 Not measured on a player's path: how much of the menu's read-ahead (config database 6.2 s, part catalogue 7.2 s, drag cubes
 10.9 s, part models 11.2 s) a player who does not wait at the menu pays.
 
+### FerramAerospaceResearch: its settings do not save, and its exposure renderer throws when a craft is removed (plan 2274) - [verified]
+
+Every scenario save of a modded game logs `NullReferenceException` at `FerramAerospaceResearch.Threading.MainThread.StartCoroutine` (from
+`FARDebugAndSettings.SaveConfigs` via `FARSettingsScenarioModule.OnSave`), so FAR's settings node is not written into the save. The mod's
+`MainThread` instance is null at that point: the object is made with `AddComponent` and `DontDestroyOnLoad` (both stood in), and the addon that
+makes it has not been identified. Also logged at each craft's `OnDestroy` and at quit: `FARAeroComponents.VehicleExposure.OnDestroy` ->
+`Geometry.Exposure.Renderer.ReleaseUnmanagedResources` NRE. Not a stand-in gap that was confirmed; plan 2274's loading run shows both.
+
 ## P3 — cosmetic, rare, or waiting on the owner
+
+### Kopernicus logs "No main menu object!" at each start (4 to 6 lines; plan 2274) - [reported]
+
+Kopernicus's `MainMenuFixer` (Awake and Start) finds no stock main-menu object, because the menu is not the stock scene. A stand-in gap (the menu object the
+stand-in does not provide). Its effect on the bodies is not checked.
 
 ### Kerbal Inventory System: the portrait's head is too large (plans 2128, 2236, 2237, 2239) - [diagnosed]
 

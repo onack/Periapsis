@@ -343,8 +343,19 @@ public partial class Hud : CanvasLayer
             () => ClickGroup(Periapsis.Sim.Craft.ActionGroupFlags.Light));
         root.AddChild(Readouts);
         // Plan 2029: the flight panels the enabled mods draw (the readouts mod's orbit and thrust box), in the readouts' layer; a switched-off mod has none.
+        // Plan 2274: one panel that cannot be added (a freed control, or a head that fails) is logged and skipped. An exception here would end the HUD's build
+        // before the mod window layer below, which then stays null for the whole flight.
         foreach (var panel in ModFlightPanels.All)
-            root.AddChild(panel.Control);
+        {
+            try
+            {
+                root.AddChild(panel.Control);
+            }
+            catch (Exception ex)
+            {
+                _log("[Periapsis.Godot] a mod's flight panel was not added to the HUD, and is left out of this flight: " + ex.GetType().Name + ": " + ex.Message);
+            }
+        }
         // Plan 2082: the altitude box is now the readouts mod's; a mod window first shown keeps off it as it did off the core box (plan 2065).
         foreach (var leftBox in ModFlightPanels.LeftOfCentreControls())
             ModReservedHud.Add(leftBox);

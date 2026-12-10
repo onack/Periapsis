@@ -81,6 +81,7 @@ public sealed partial class NativeModuleProvider : IExternalModuleProvider, IExt
     /// </summary>
     public NativeModuleProvider(string installRoot, IEnumerable<string>? folders = null, string? pluginRoot = null)
     {
+        NativeHostStartup.Begin(); // plan 2274: the tests and any other entry build a provider without the install call
         // Plan 1895: a first-chance exception's trace names the member its method's IL reads before the faulting offset (the census reads the tokens).
         Periapsis.ModHost.Native.WrappedExceptions.NearMember = NativeLoadCensus.MemberBefore;
         Periapsis.ModHost.Native.WrappedExceptions.Tokens = NativeLoadCensus.MembersUsedWithOffsets;
@@ -196,6 +197,7 @@ public sealed partial class NativeModuleProvider : IExternalModuleProvider, IExt
     /// </summary>
     public static NativeModuleProvider? InstallIfEnabled(string? installRoot, IEnumerable<string>? enabledMods = null)
     {
+        NativeHostStartup.Begin(); // plan 2274: before any mod's type initialiser can ask for a code page
         Bodies.NativeBodySources.InstallIfEnabled(enabledMods); // plan 1730: planet packs and overlays, before the body catalogue is read
         if (!NativeModules.Enabled || string.IsNullOrEmpty(installRoot))
             return null;

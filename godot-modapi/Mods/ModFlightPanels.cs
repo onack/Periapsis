@@ -58,15 +58,26 @@ public interface IModFlightPanel
 /// </summary>
 public static class ModFlightPanels
 {
-    /// <summary>
-    /// Every flight panel of every enabled mod head, in head order. Read once per process (the heads are found once and each keeps its own panels), since the flight
-    /// asks for them every frame.
-    /// </summary>
-    private static readonly Lazy<IReadOnlyList<IModFlightPanel>> Panels =
-        new(() => ModUi.Heads.SelectMany(head => head.FlightPanels).ToList(), LazyThreadSafetyMode.ExecutionAndPublication);
+    private static IReadOnlyList<IModFlightPanel> _panels = Array.Empty<IModFlightPanel>();
+    private static bool _panelsBuilt;
 
-    /// <summary>Every flight panel of every enabled mod head, in head order (see <see cref="Panels"/>).</summary>
-    public static IReadOnlyList<IModFlightPanel> All => Panels.Value;
+    /// <summary>
+    /// Every flight panel of every enabled mod head, in head order. The list is kept while its panels live (the flight asks for them every frame). Plan 2274: a
+    /// flight ends by freeing its HUD, and each panel is a child of that HUD, so the panel is freed with it. The next flight then gets the list built again by the
+    /// heads (a head hands out new panels for freed ones). A list cached once held freed panels, and that flight's HUD failed to build.
+    /// </summary>
+    public static IReadOnlyList<IModFlightPanel> All
+    {
+        get
+        {
+            if (!_panelsBuilt || _panels.Any(panel => !Godot.GodotObject.IsInstanceValid(panel.Control)))
+            {
+                _panels = ModUi.Heads.SelectMany(head => head.FlightPanels).ToList();
+                _panelsBuilt = true;
+            }
+            return _panels;
+        }
+    }
 
     /// <summary>The panel with <paramref name="key"/> (ignoring case), or null when no enabled mod draws it (the harness reads panels this way).</summary>
     public static IModFlightPanel? Find(string key) =>
