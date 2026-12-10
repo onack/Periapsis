@@ -37,7 +37,7 @@ public class KerbalMassReferenceTests
         Assert.Equal(49.0, evaKg - kerbalKg, 6);
 
         // Our EVA person (no jetpack or parachute can be taken off it, so it is always the 94 kg one): dry mass, the propellant on top.
-        Assert.Equal(evaKg, EvaMotion.DryMassKg, 6);
+        Assert.Equal(EvaMotion.DryMassKg, evaKg, 6);
         _out.WriteLine($"EvaMotion.DryMassKg {EvaMotion.DryMassKg:F1} kg; jetpack propellant on top {EvaMotion.PropellantCapacityUnits * EvaMotion.PropellantKgPerUnit:F1} kg when full");
     }
 

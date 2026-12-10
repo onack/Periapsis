@@ -215,7 +215,7 @@ public sealed partial class KasFromDllTests
         using var second = ResumeFlight(saveText, padCraft);
         AssertResumedLinks(first, second, 1, TetherKind.Rigid, 600_000.0, "KAS.TB60", "KAS.JS1");
         // The replaced craft's tow bar (flight id 2 too) is gone from the flight part tree: one part holds the id the save gave the bar.
-        Assert.Single(second.Provider.FlightPartsOfVessels().Where(p => p.Part.flightID == 2));
+        Assert.Single(second.Provider.FlightPartsOfVessels(), p => p.Part.flightID == 2);
         first.Dispose();
     }
 
