@@ -184,6 +184,8 @@ public partial class Boot
         _bodies?.Shutdown();
         // Plan 450: the JIT warm-up thread (it can run 30 s) is stopped and joined too.
         JitWarmup.Stop();
+        // Plan 2258: the mods' method warm-up is stopped and joined the same way.
+        Periapsis.ModHost.Native.ModMethodWarmUp.Stop();
         // Plan 700: the part templates are models outside the tree; only their owner can free them.
         _vessel?.FreeTemplates();
         // The crew portrait tiles are viewports with worlds of their own: still alive when the renderer shuts down they leave its framebuffers in use and the engine segfaults at exit

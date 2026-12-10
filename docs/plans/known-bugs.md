@@ -28,11 +28,13 @@ None open.
 
 ## P2 — slow or wrong, met often
 
-### Entering the space centre with mods: one frame of 2.3 to 4.8 s (plans 2098, 2099, 2253, 2258) - [verified]
+### Entering the space centre with mods: one frame of about 3 to 6 s (plans 2098, 2099, 2253, 2258) - [verified]
 
 After plan 2253 the hub frame of a modded resume is 2.9 to 5.1 s (was 6.2 to 10 s); what is left is the native host's space-centre
 scene start (`NativeModuleProvider.EnterScene` -> `StartScene`: the addons' Awake, the first world tick, the level events) in that one
-frame. Being worked on in plan 2258. A first scene that is not the hub (a flight or the editor started first) still starts the mods in one frame.
+frame. Inside its tick: a gen2 GC pause of 0.5 to 0.9 s, the mods' own Start (FerramAerospaceResearch 0.8 to 1.0 s, KerbalEngineer 0.6 to 0.8 s),
+and about 700 main-thread JIT compiles. A first scene that is not the hub
+(a flight or the editor started first) still starts the mods in one frame.
 
 ### A modded cold start is about 31 to 35 s, with frames that stall (plans 1841, 2097, 2099, 2230, 2238) - [verified]
 

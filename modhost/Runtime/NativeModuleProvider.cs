@@ -261,6 +261,8 @@ public sealed partial class NativeModuleProvider : IExternalModuleProvider, IExt
                 Log?.Invoke("Error", "the mods did not load, the rest of the game runs without them: " + e.GetType().Name + ": " + e.Message);
                 _loader = new NativeModLoader();
             }
+            // Plan 2258: the mods' methods are compiled on a worker now, so the scene start does not wait for the JIT.
+            ModMethodWarmUp.Start(_loader.Assemblies);
             foreach (var failure in _loader.Failures)
                 // A DLL held back on purpose ("not loaded: ...": a dependency that is not installed, a duplicate assembly name, a name the host answers) is
                 // what the original's loader does too: info. Anything else is a real failure.
