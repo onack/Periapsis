@@ -469,8 +469,10 @@ public sealed partial class EditorCheck
                 var podAngle = (containerIndex >= 0 ? 2 * Math.PI * containerIndex / wanted.Length : 2 * Math.PI * wanted.Length / (wanted.Length + 1.0)) + Math.PI / 4;
                 var podPos = root.AssemblyPose.Position + new Vec3(5.0 * Math.Cos(podAngle), 0, 5.0 * Math.Sin(podAngle));
                 var podTurn = Quat.FromAxisAngle(Vec3.UnitY, Math.PI);
-                // Not in <c>present</c>: the sweep presses the mod parts' buttons, and a stock pod's presses would only send its person out (and cost the run).
+                // Plan 2248: in <c>present</c>, so the sweep presses this pod's buttons as it did on the ring (Control from here, Transfer resources, Lights, Vessel
+                // properties with its rename dialog, Crew report). Go EVA is not pressed (the sweep's GUI guard), so the person stays in the seat, 45 degrees from the container.
                 Editor.Draft.AttachAt(root.EntryId, rootNode, KisEvaPod, podChild, new Pose(podPos, podTurn), evaPod.MassTonnes);
+                present.Add(("stock", KisEvaPod));
             }
             Editor.Scene.Rebuild(Editor.Draft);
             report["missingParts"] = missing.ToArray();
