@@ -705,6 +705,22 @@ public sealed partial class EditorCheck
             // Plan 1706: read after 0.3 s, and while nothing has changed up to 6 s: DMagic's experiments wait for their clip (4 s on the surface laser) before
             // they file, and a clip plays for seconds. A press that changes its part reads at 0.3 s, as before.
             Add(() => _stepSeconds > 0.3 && (_stepSeconds > 6.0 || PartSweepPressChanged(pendingId, pendingBefore)));
+            // Plan 2235: a press that opens a dialog with a text field (the pod's Vessel properties: the rename dialog) leaves it up with the keyboard. The head
+            // holds every key while a text field has the keyboard (the forwarder's text-input guard), so KIS's backpack key stopped for the rest of the sweep.
+            // The player closes such a dialog (Cancel changes nothing); the sweep does the same, once the press has taken effect.
+            Do(() =>
+            {
+                var focus = (Engine.GetMainLoop() as SceneTree)?.Root.GuiGetFocusOwner();
+                for (Node? node = focus; node is not null; node = node.GetParent())
+                {
+                    if (node is not Periapsis.GodotHead.Ui.RenameDialog dialog)
+                        continue;
+                    GD.Print("[Periapsis.Godot] part sweep closed the rename dialog the press opened (Cancel)");
+                    rows.Add("rename dialog | closed by Cancel: its text field held the keyboard");
+                    dialog.CancelButton.EmitSignal(BaseButton.SignalName.Pressed);
+                    break;
+                }
+            });
             // A press's effect is read after the modules stepped: the row's state stamp is replaced by what changed.
             Do(() =>
             {

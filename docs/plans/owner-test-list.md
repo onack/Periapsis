@@ -28,3 +28,8 @@ is in `known-bugs.md` and `backlog/modded-startup-log-clean.md`.
   tips over and about when. The head's craft tips over with the bar below the core after about 2.5 seconds (`known-bugs.md`,
   "Kerbal Attachment System"); if the original stays upright, the head's pad physics is the defect.
 
+
+- **The backpack key with the Vessel properties dialog open (plan 2235).** Build a stock pod with a kerbal, open its Vessel properties (the
+  rename dialog, its name field has the keyboard) and leave it open. Then get out with Go EVA and press Tab: tell whether the original opens
+  the kerbal's inventory window with the dialog still up, or only after you close it. The head holds every key while a text field has the
+  keyboard, so Tab does nothing until the dialog closes (`docs/plans/2235-kis-tab-key.md`; the harness closes the dialog after the press).
