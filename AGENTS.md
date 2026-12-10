@@ -369,6 +369,8 @@ framerate when it did not need to.
   the building (drawn partly transparent), not the placement preview.
 - Never push without being asked, even after a commit/merge lands.
 - After a squash merge, `git branch -d <feature-branch>` will always fail ("not fully merged") — that
-  is expected, not an error. Confirm with the user before `-D`.
+  is expected, not an error. An orchestrator may `-D` a branch whose plan is merged without asking (owner, 2026-12-10),
+  after checking it really is: the plan's commit is on `origin/main` after a fetch and no running agent uses the branch
+  (orchestrator guide section 6). Anyone else confirms with the user before `-D`.
 - If a "finish"/"ship it" signal arrives alongside a report that something in the plan's acceptance
   criteria doesn't work, ask which they mean rather than assuming.

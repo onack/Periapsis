@@ -1,7 +1,7 @@
 # Advisory reminders of the orchestrator's recurring rules (docs/plans/orchestrator-guide.md; plan 1518).
 # Usage: orchestrator-reminders.ps1 <usage|stop|prompt>   (hook payload on stdin)
 #   usage : PostToolUse on mcp__ccd_session_mgmt__get_usage. Reads plan.windows[] ("5-hour limit", "Weekly ... all models",
-#           percentUsed each) and context.percentUsed from the tool response and prints a verdict per figure as
+#           percentUsed each) from the tool response and prints a verdict per figure as (context gets none since plan 2262)
 #           additionalContext. It also marks this session as an orchestrator (only an orchestrator calls get_usage).
 #   stop  : SubagentStop. Prints "a slot is free ..." (orchestrator sessions only).
 #   prompt: UserPromptSubmit. Prints a 4-line reminder (orchestrator sessions only).
@@ -68,11 +68,6 @@ try {
                 if ($five -ge 80) { $lines += "5-hour $f % >= 80 % -> STOP starting work (stop all agents until the window resets)" }
                 else { $lines += "5-hour $f % < 80 % -> ok" }
             }
-            if ($null -ne $ctx) {
-                $x = [math]::Round($ctx)
-                if ($ctx -ge 75) { $lines += "context $x % >= 75 % -> HAND OVER now (guide section 6)" }
-                else { $lines += "context $x % < 75 % -> ok" }
-            }
             $msg = "Orchestrator usage check: " + ($lines -join '; ') + "."
             ConvertTo-Json -Compress -InputObject ([ordered]@{ hookSpecificOutput = [ordered]@{ hookEventName = 'PostToolUse'; additionalContext = $msg } })
         }
@@ -82,7 +77,7 @@ try {
         'prompt' {
             if ($isOrch) {
                 Write-Output '- Orchestrator: use the weekly budget to the last percent of the day''s cap; the limit only pauses agents.'
-                Write-Output '- Orchestrator: hand over to a new session at 75 % context (guide section 6).'
+                Write-Output '- Orchestrator: write owner decisions and agent instructions to the state note or repo at once; compaction may drop the chat (guide section 6).'
                 Write-Output '- Orchestrator: do not pull or build in the main checkout unless the owner asks.'
                 Write-Output '- Orchestrator: report to the owner in plain language (what changed for them, what was not verified).'
             }

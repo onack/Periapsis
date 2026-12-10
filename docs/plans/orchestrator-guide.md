@@ -38,7 +38,7 @@ only what the orchestrator does; it doesn't repeat those.
 - Check `get_usage` before every new start.
 - **Reminder hooks (plan 1518, advisory only, never block).** `.claude/hooks/orchestrator-reminders.ps1` (`.sh` twin; tests
   `orchestrator-reminders.tests.ps1`) does three things. After each `get_usage` it prints a verdict per figure (weekly vs the
-  day's cap: START or cap reached; 5-hour at 80 %: STOP; context at 75 %: HAND OVER). On a finished agent (`SubagentStop`) it says
+  day's cap: START or cap reached; 5-hour at 80 %: STOP; no context verdict since plan 2262). On a finished agent (`SubagentStop`) it says
   a slot is free. On each owner message (`UserPromptSubmit`) it prints a 4-line reminder of the budget, hand-over, main-checkout
   and plain-language rules. The last two run only in an orchestrator session, which is any session that has called `get_usage`
   (the hook drops `orchestrator-<session id>.marker` in the state folder at the first call; so the first prompt of a day carries
@@ -111,11 +111,21 @@ The owner files bugs with the pause menu's Report bug button as issues on `KSP-P
   background with `PERIAPSIS_KSP_INSTALL` set.
 - After many merges, run a harness sweep like plans 460 and 497.
 
-## 6. Handing over at 75 % context (owner, 2026-10-24; 75 % since 2026-12-10)
+## 6. Long sessions: rely on compaction, keep the state note current (owner, 2026-12-10)
 
-The orchestrator keeps nothing an agent or the repo does not already hold, so a long session only costs tokens. Check
-`get_usage` for the session's own context with every usage check. At **75 %** context (the owner raised it from 50 % on
-2026-12-10, when the context window went from 1M to 500k tokens):
+There is no context threshold for a handover any more (it was 50 %, then 75 %; dropped 2026-12-10 because
+auto-compaction keeps a long session working). Compaction may blur or drop older chat, so nothing the orchestrator
+needs may live only in the chat:
+- Write an owner decision or answer at once into the repo (AGENTS.md, this guide, a plan, `owner-test-list.md`) or the
+  orchestrator's memory.
+- Write what you told a running agent (a decision, a changed scope) into the state note in the session's notes folder,
+  and update the note after every merge (main's hash, running agents with worktree and branch, the queue).
+
+**Merged branches (owner, 2026-12-10).** The orchestrator deletes a plan's local branch (`git branch -D`, its own
+command) once that plan is merged, without asking. Check first that it really is merged: the plan's commit is on
+`origin/main` (`git log origin/main --grep "^Plan NNN"` finds it after a fetch) and no running agent uses the branch.
+
+A handover is still the owner's call or for a session that has lost track. Then:
 1. Push any notes (known-bugs, backlog stubs, guide changes) so the queue lives in the repo, not in the session.
 2. Write a short hand-over brief: running agents (plan number, worktree, what is left, their agent names for
    `SendMessage`), the open queue in order, owner decisions waiting for an answer, today's cap and current usage.
