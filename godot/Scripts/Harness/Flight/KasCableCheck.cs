@@ -162,6 +162,12 @@ public sealed partial class KasCableCheck
     /// </summary>
     public static readonly bool OrbitMode = Environment.GetEnvironmentVariable("PERIAPSIS_KAS_ORBIT") == "1";
 
+    /// <summary>
+    /// Plan 2251b: the strut's port in orbit sits across the track (along the orbit normal), perpendicular to the strut, which hangs along the track.
+    /// <c>PERIAPSIS_KAS_ORBIT_TRACK=1</c> puts it ahead along the track instead (plan 2249's layout, which KAS refuses: the port is on the strut's line).
+    /// </summary>
+    public static readonly bool AcrossTrack = Environment.GetEnvironmentVariable("PERIAPSIS_KAS_ORBIT_TRACK") != "1";
+
     /// <summary>Plan 2245: the port's distance in orbit: inside the winch's 4.22 m rope, so the rope is slack at the link and taut once the drift passes it.</summary>
     public const double OrbitPortMetres = 4.0;
 
@@ -217,7 +223,9 @@ public sealed partial class KasCableCheck
         var n = Math.Sqrt(body.Mu / (a * a * a));
         var meanNow = elements.MeanAnomaly + n * (_session.UniversalTime - elements.Epoch);
         var meanDeg = (meanNow + OrbitPortDistance / a) * 180.0 / Math.PI;
-        var index = _session.TryAddOrbitalVessel(path, _catalogue!, _densities, bodyId, a - radius, meanDeg);
+        var index = StrutMode && AcrossTrack
+            ? _session.TryAddOrbitalVesselAcrossTrack(path, _catalogue!, _densities, bodyId, StrutPortMetres)
+            : _session.TryAddOrbitalVessel(path, _catalogue!, _densities, bodyId, a - radius, meanDeg);
         if (index < 0)
         {
             _log("[Periapsis.Godot] kas-orbit: the port craft was not added in orbit");
@@ -687,8 +695,21 @@ public sealed partial class KasCableCheck
         var now = _session.UniversalTime;
         var meanNow = el.MeanAnomaly + n * (now - el.Epoch);
         var gap = SeparationOf(_pairA, _portIndex);
-        var moved = el with { MeanAnomaly = meanNow + (OrbitDriftMetres - gap) / a, Epoch = now };
-        world.ReplaceVessel(_portIndex, new Periapsis.Sim.Vessel.RailsVessel(port.DominantBodyId, moved, now, port.Name));
+        if (StrutMode && AcrossTrack)
+        {
+            // Plan 2251b: across the track, along the orbit normal, at the port's own velocity: the stretch is the normal's, the orbit stays the controlled craft's.
+            var portRel = port.RelativeState(body.Mu);
+            var normal = Vec3.Cross(portRel.Position, portRel.Velocity).Normalized;
+            var offsetPosition = portRel.Position + normal * (OrbitDriftMetres - gap);
+            var state = new Periapsis.Sim.Orbit.StateVector(offsetPosition, portRel.Velocity);
+            var elements = Periapsis.Sim.Orbit.TwoBody.ElementsFromState(body.Mu, state, now, port.DominantBodyId);
+            world.ReplaceVessel(_portIndex, new Periapsis.Sim.Vessel.RailsVessel(port.DominantBodyId, elements, now, port.Name));
+        }
+        else
+        {
+            var moved = el with { MeanAnomaly = meanNow + (OrbitDriftMetres - gap) / a, Epoch = now };
+            world.ReplaceVessel(_portIndex, new Periapsis.Sim.Vessel.RailsVessel(port.DominantBodyId, moved, now, port.Name));
+        }
         // Plan 2247: the port is in physics (the rope keeps it there), and its physics state would ignore the record moved above: its next unpack reads the record.
         _session.ForgetNeighbourPhysics(_portIndex);
         var keys = $"winch key {_session.ExternalVesselKey(_pairA)[^6..]}, port key {_session.ExternalVesselKey(_portIndex)[^6..]}";

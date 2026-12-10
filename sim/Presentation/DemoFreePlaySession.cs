@@ -5046,6 +5046,63 @@ Periapsis.Sim.Diagnostics.FrameProfiler.Lap("hud.manoeuvre", ref lapH);
     }
 
     /// <summary>
+    /// Plan 2251b: a developer fixture like <see cref="TryAddOrbitalVessel"/>, for a craft that sits across the track from the primary: it is
+    /// <paramref name="metres"/> from the primary along the orbit's normal (the primary's position cross its velocity), at the primary's velocity, so its
+    /// orbit is the primary's to a fraction of a metre and the two stay together on rails. Returns its index, or -1 when the craft or body cannot be used.
+    /// </summary>
+    public int TryAddOrbitalVesselAcrossTrack(
+        string absoluteCraftPath,
+        PartCatalogue catalogue,
+        IReadOnlyDictionary<string, double>? resourceDensities,
+        int bodyId,
+        double metres)
+    {
+        if (string.IsNullOrEmpty(absoluteCraftPath) || !File.Exists(absoluteCraftPath) || catalogue.Parts.Count == 0)
+            return -1;
+        BodyRecord? found = null;
+        foreach (var b in World.Bodies)
+        {
+            if (b.Id == bodyId)
+                found = b;
+        }
+        if (found is not { } body || body.EquatorialRadius is not double radius || radius <= 0 || body.Mu <= 0)
+            return -1;
+        var primaryRel = World.Vessels[PrimaryVesselIndex].Vessel.RelativeState(body.Mu);
+        var normal = Vec3.Cross(primaryRel.Position, primaryRel.Velocity).Normalized;
+
+        var craft = ParseCraftFile(absoluteCraftPath, catalogue);
+        var assembly = CraftAssembly.Build(craft, catalogue, resourceDensities);
+        var partNames = assembly.Parts.Select(p => p.PartName).ToList();
+        var maxIstg = 0;
+        foreach (var part in assembly.Parts)
+        {
+            if (part.Stage is int stage && stage > maxIstg)
+                maxIstg = stage;
+        }
+
+        // The spawn gives the craft its parts, mass and inventory; its orbit is then replaced by the primary's state, offset across the track.
+        var spawned = CraftSpawn.ToCircularOrbitRadius(
+            craft, catalogue.Parts.ToDictionary(p => p.Name, StringComparer.Ordinal), body, radiusFromCentre: primaryRel.Position.Magnitude, UniversalTime,
+            allowMissingParts: true, useAssemblyCom: true,
+            resourceDensities: resourceDensities, currentStage: maxIstg,
+            meanAnomalyRadians: 0, vesselName: VesselNameFor(craft, absoluteCraftPath));
+        // The parts sit at a vessel's origin, not at its centre of mass (the sim's position): the port's origin is put <paramref name="metres"/> from the
+        // primary's origin, so the port is where its parts are across the track (plan 2251b). Centres of mass are taken in the inertial frame.
+        var primaryRecord = World.Vessels[PrimaryVesselIndex];
+        var primaryAttitude = EffectiveAttitude; // the primary's own attitude (the record's is the one it was spawned with)
+        var primaryComInertial = primaryAttitude.Rotate(CraftAssembly.AssemblyToBodyPosition(CraftAssembly.ComputeCom(primaryRecord.AssemblyParts ?? new List<CraftAssemblyPart>())));
+        var originPrimary = primaryRel.Position - primaryComInertial;
+        var attitude = FlightControls.LookRotation(primaryRel.Velocity, primaryRel.Position);
+        var portComInertial = attitude.Rotate(CraftAssembly.AssemblyToBodyPosition(CraftAssembly.ComputeCom(assembly.Parts)));
+        var state = new StateVector(originPrimary + normal * metres + portComInertial, primaryRel.Velocity);
+        var elements = TwoBody.ElementsFromState(body.Mu, state, UniversalTime, body.Id);
+        var placed = spawned with { Vessel = new RailsVessel(body.Id, elements, UniversalTime, VesselNameFor(craft, absoluteCraftPath)) };
+        World.AddVessel(placed.Vessel, placed.Inventory, partNames, sit: null,
+            assemblyParts: assembly.Parts, attitude: attitude);
+        return World.Vessels.Count - 1;
+    }
+
+    /// <summary>
     /// Developer fixture (plan 114): move and push the primary while it is in physics, inertial frame, to
     /// set up a collision pass in the harness. False when the primary is on rails.
     /// </summary>
