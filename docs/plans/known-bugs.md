@@ -39,8 +39,11 @@ ADR-015 says Linux is supported, but on `ubuntu-latest` (GitHub run 48628542016)
 
 After plan 2253 the hub frame of a modded resume is 2.9 to 5.1 s (was 6.2 to 10 s); what is left is the native host's space-centre
 scene start (`NativeModuleProvider.EnterScene` -> `StartScene`: the addons' Awake, the first world tick, the level events) in that one
-frame. Inside its tick: a gen2 GC pause of 0.5 to 0.9 s, the mods' own Start (FerramAerospaceResearch 0.8 to 1.0 s, KerbalEngineer 0.6 to 0.8 s),
-and about 700 main-thread JIT compiles. A first scene that is not the hub
+frame. Inside its tick: a gen2 GC pause of 0.5 to 0.8 s (plan 2260: a budget-triggered gen2 on the main thread, after the tick's own
+270 MB of allocation against a live heap of about 2.5 GB; a collection before the hub and a sustained-latency mode did not remove it), the mods' own
+Start (FerramAerospaceResearch 0.8 to 1.0 s, KerbalEngineer 0.6 to 0.8 s; plan 2260 found no slow stand-in in our component lookups, the cost is
+the mods' own allocation and work), and about 700 main-thread JIT compiles. The load before the hub allocates about 7.7 GB on the main thread
+and spends 7 to 9 s in GC pauses (plan 2260, the same boot): the source of most of it is not yet identified. A first scene that is not the hub
 (a flight or the editor started first) still starts the mods in one frame.
 
 ### A modded cold start is about 31 to 35 s, with frames that stall (plans 1841, 2097, 2099, 2230, 2238, 2261) - [verified]
