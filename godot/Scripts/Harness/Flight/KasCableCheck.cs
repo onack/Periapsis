@@ -146,7 +146,9 @@ public sealed partial class KasCableCheck
     /// </summary>
     public static readonly bool StrutMode = Environment.GetEnvironmentVariable("PERIAPSIS_KAS_STRUT") == "1";
     /// <summary>The port's distance (<c>PERIAPSIS_KAS_STRUT_PORT</c> overrides it: the tow bar links only inside 0.78 to 1.68 m and 60 degrees of its axis).</summary>
-    public static readonly double StrutPortMetres = double.TryParse(Environment.GetEnvironmentVariable("PERIAPSIS_KAS_STRUT_PORT"), NumberStyles.Float, CultureInfo.InvariantCulture, out var port) && port > 0 ? port : 1.3;
+    /// <remarks>Plan 2234: the tow bar's default is 2.0 m: its anchor sits about 0.7 m from the pad's origin now (the bar stands out from the tank's side).</remarks>
+    public static readonly double StrutPortMetres = double.TryParse(Environment.GetEnvironmentVariable("PERIAPSIS_KAS_STRUT_PORT"), NumberStyles.Float, CultureInfo.InvariantCulture, out var port) && port > 0
+        ? port : Environment.GetEnvironmentVariable("PERIAPSIS_KAS_STRUT_PART")?.Trim() == "KAS_TB60" ? 2.0 : 1.3;
     public const double StrutYankMetres = 3.0;
 
     /// <summary>
@@ -163,16 +165,19 @@ public sealed partial class KasCableCheck
 
 
     /// <summary>
-    /// Plan 2219: writes the pad craft for the tow bar case (a probe core with <c>KAS_TB60</c> hanging from it, turned to face east, where the port stands), the
-    /// same craft as the native test <c>Kas_tow_bar_inside_its_range_holds_the_second_craft_at_its_length</c>. Returns its path.
+    /// Plan 2234: writes the pad craft for the tow bar case. The first craft (plan 2219: a lone probe core with the bar hung 1 m below it) tipped over on the
+    /// pad, which is an unstable build and not a sim bug. This one stands on a wide base: a flat 1.25 m tank (<c>fuelTankSmallFlat</c>, its bottom disc on the
+    /// pad), the probe core on the tank's top node, and the tow bar on the tank's side (radial) node, turned to face east where the port stands. The bar's
+    /// centre of mass sits about 0.45 m east of the centre, inside the tank's 0.625 m radius. The tank's origin is the craft's origin.
     /// </summary>
     public static string WriteTowBarPad(string outDir)
     {
         Directory.CreateDirectory(outDir);
         var path = Path.Combine(outDir, "kas-towbar-pad.craft");
         File.WriteAllText(path, "ship = KAS Tow Pad\nversion = periapsis-kas-cable\ntype = VAB\n\n"
-            + "PART\n{\n\tpart = probeCoreCube_100\n\tpos = 0,0,0\n\trot = 0,0,0,1\n\tistg = 0\n}\n\n"
-            + "PART\n{\n\tpart = KAS_TB60_101\n\tpos = 0,-1,0\n\trot = " + TowBarFacingRot + "\n\tistg = 0\n}\n\n");
+            + "PART\n{\n\tpart = fuelTankSmallFlat_100\n\tpos = 0,0,0\n\trot = 0,0,0,1\n\tistg = 0\n}\n\n"
+            + "PART\n{\n\tpart = probeCoreCube_101\n\tpos = 0,0.597,0\n\trot = 0,0,0,1\n\tistg = 0\n}\n\n"
+            + "PART\n{\n\tpart = KAS_TB60_102\n\tpos = 0.665,0,0\n\trot = " + TowBarFacingRot + "\n\tistg = 0\n}\n\n");
         return path;
     }
 
@@ -308,6 +313,8 @@ public sealed partial class KasCableCheck
     private bool _windowOpened, _windowReleased, _strutRead;
 
     private double _nextTrace;
+    private double _nextLean;
+    private bool _aimWaitLogged;
     private double _lastSecondMark = -1;
     private int _lastSecondRecomputes;
 
@@ -409,6 +416,22 @@ public sealed partial class KasCableCheck
         {
             _retracted = true;
             WinchCall("StretchCable");
+        }
+        // Plan 2234: the tow bar's lean, every 0.5 s: the craft's up (the sim's Z axis, which reads 1 against the pad's inertial radial at spawn) against
+        // that radial (the body-fixed radial reads 15 degrees on an unmoved craft, so it is not used). X and Y are logged too.
+        if (TowBarMode && StrutMode && !_shot && simSeconds >= _nextLean && _session.World.Vessels.Count > 0)
+        {
+            _nextLean = simSeconds + 0.5;
+            var body = _session.World.Vessels[0].Vessel.DominantBodyId;
+            if (_session.World.BodyPositions.TryGetValue(body, out var centre))
+            {
+                var radial = (PositionOf(0) - centre).Normalized;
+                var att = _session.EffectiveAttitude;
+                var ux = Vec3.Dot(att.Rotate(Vec3.UnitX), radial);
+                var uy = Vec3.Dot(att.Rotate(Vec3.UnitY), radial);
+                var uz = Vec3.Dot(att.Rotate(Vec3.UnitZ), radial);
+                _log($"[Periapsis.Godot] kas-lean: t {simSeconds:F2} s, up Z tilt {Math.Acos(Math.Min(1.0, Math.Abs(uz))) * 180 / Math.PI:F2} deg (dot {uz:F5}), X dot {ux:F4}, Y dot {uy:F4} (inertial radial)");
+            }
         }
         // Plan 1877 trace (PERIAPSIS_KAS_TRACE=1): every 0.25 s, the primary's mode, its physics speed, held flags and the separation.
         if (_linked && !_shot && Environment.GetEnvironmentVariable("PERIAPSIS_KAS_TRACE") == "1" && simSeconds >= _nextTrace)
@@ -632,7 +655,15 @@ public sealed partial class KasCableCheck
             var bar = provider.FlightModules("KASLinkSourceInteractive").FirstOrDefault();
             var port = provider.FlightModules("KASLinkTargetBase").FirstOrDefault(m => m.Vessel != bar.Vessel);
             if (bar.Module is null || port.Module is null)
-                return; // the native host builds a part's modules a few frames after the craft lands: wait for them
+            {
+                // the native host builds a part's modules a few frames after the craft lands: wait for them (logged once, with the counts)
+                if (!_aimWaitLogged)
+                {
+                    _aimWaitLogged = true;
+                    _log($"[Periapsis.Godot] kas-aim: waiting for modules at {simSeconds:F2} s: bar {(bar.Module is null ? "none" : "found")}, port {(port.Module is null ? "none" : "found")}, source modules {provider.FlightModules("KASLinkSourceInteractive").Count()}, target modules {provider.FlightModules("KASLinkTargetBase").Count()}, vessels {_session.World.Vessels.Count}");
+                }
+                return;
+            }
             // The heights of the two nodes as the stand-in has them (the bar is hung level with the port's node, see TowBarDropMetres).
             var barP = Vec(bar.Module.GetType().GetProperty("transform")!.GetValue(bar.Module)!, "position");
             var portP = Vec(port.Module.GetType().GetProperty("transform")!.GetValue(port.Module)!, "position");

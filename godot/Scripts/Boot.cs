@@ -2850,6 +2850,15 @@ public partial class Boot : Node3D
         if (_vessel is null || _camera is null)
             return;
         var basis = _vessel.Root.GlobalBasis;
+        if (KasCableCheck.TowBarMode)
+        {
+            // Plan 2234: the tow bar's pad craft (a base, a core and the bar on its side) and the port beside it, from the side, fixed from the first frame.
+            _kasHookBasis ??= basis;
+            var fixedBasis = _kasHookBasis.Value;
+            var aim = _vessel.Root.GlobalPosition + fixedBasis.Y * 0.6f;
+            _camera.SetFreeView(aim + fixedBasis.Z * 7.0f + fixedBasis.Y * 1.2f, aim, fixedBasis.Y);
+            return;
+        }
         if (KasCableCheck.HookMode)
         {
             // Plan 2118: the winch craft is one body with a hook under it: a close view of the winch and the hook from the side.
