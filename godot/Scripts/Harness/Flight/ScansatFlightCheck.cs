@@ -155,6 +155,44 @@ public sealed class ScansatFlightCheck
         }
     }
 
+    /// <summary>Plan 2241: the probe that also lists the stub's cameras (at the first probe and at this one).</summary>
+    public const double CamerasLastAt = 60.0;
+
+    /// <summary>
+    /// Plan 2241: every camera the native stub knows (<c>UnityEngine.Camera.allCameras</c>), with its layer mask, whether layer 10 (scaled space) is in
+    /// it, its target (a render texture or none) and whether it is enabled. Reads only.
+    /// </summary>
+    private void LogCameras(string tag)
+    {
+        try
+        {
+            var cameraType = AppDomain.CurrentDomain.GetAssemblies().Select(a => a.GetType("UnityEngine.Camera")).FirstOrDefault(t => t is not null);
+            if (cameraType is null)
+            {
+                _log($"{tag} cameras: no UnityEngine.Camera type");
+                return;
+            }
+            var all = cameraType.GetProperty("allCameras", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.Public)?.GetValue(null) as System.Collections.IEnumerable;
+            var count = 0;
+            if (all is not null)
+            {
+                foreach (var cam in all)
+                {
+                    count++;
+                    var mask = Raw(cam, "cullingMask");
+                    var maskText = mask is int bits ? "0x" + bits.ToString("X") + ", layer 10 " + (((bits >> 10) & 1) != 0) : Show(mask);
+                    var target = Raw(cam, "targetTexture") is null ? "none" : "render texture";
+                    _log($"{tag} camera '{Show(Raw(cam, "name"))}' culling {maskText}, target {target}, enabled {Show(Raw(cam, "enabled"))}");
+                }
+            }
+            _log($"{tag} cameras: {count} in the stub's list");
+        }
+        catch (Exception e)
+        {
+            _log($"{tag} cameras: {e.GetType().Name}: {e.Message}");
+        }
+    }
+
     /// <summary>
     /// Plan 1846: one reflection read of SCANsat's height-map build queue (SCANcontroller), its scanner and vessel registry, the scanning
     /// module on the craft, and the big and zoom maps' progress (SCANmap). Reads only; the values are written as they are.
@@ -162,6 +200,8 @@ public sealed class ScansatFlightCheck
     private void Probe(double t)
     {
         var tag = $"[Periapsis.Godot] scansat-flight: probe t={t:F0} s";
+        if (Math.Abs(t - ProbeFirstAt) < 1e-6 || Math.Abs(t - CamerasLastAt) < 1e-6)
+            LogCameras(tag);
         try
         {
             var world = _provider?.World;
