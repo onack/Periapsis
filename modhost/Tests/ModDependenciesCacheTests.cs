@@ -5,7 +5,11 @@ using Xunit;
 
 namespace Periapsis.ModHost.Native.Tests;
 
-/// <summary>The boot reads every installed mod's DLL headers on all cores and keeps them between starts (size and write time decide when one is read again).</summary>
+/// <summary>
+/// The boot reads every installed mod's DLL headers on all cores and keeps them between starts (size and write time decide when one is read again).
+/// The memo and the cache file are process-wide, so this class is in the <c>NativeWorld</c> collection: no other test that loads mods runs beside it (plan 2242).
+/// </summary>
+[Collection("NativeWorld")]
 public sealed class ModDependenciesCacheTests
 {
     private static string MakeGameData(string root, out string[] dlls)
@@ -26,7 +30,8 @@ public sealed class ModDependenciesCacheTests
     private static string Describe(IReadOnlyDictionary<string, IReadOnlyList<string>> map) =>
         string.Join("|", map.OrderBy(p => p.Key, StringComparer.Ordinal).Select(p => p.Key + "=" + string.Join(",", p.Value)));
 
-    private static string NewRoot() => Path.Combine(Path.GetTempPath(), "periapsis-tests", "moddep-" + Guid.NewGuid().ToString("N")[..8]);
+    // The modhost test temp base (CorpusCopy.RunRoot: C:\tmp\periapsis-tests on Windows, one run folder per process), not the shared system temp folder.
+    private static string NewRoot() => Path.Combine(CorpusCopy.RunRoot, "moddep-" + Guid.NewGuid().ToString("N")[..8]);
 
     [Fact]
     public void A_parallel_read_gives_what_reading_each_header_one_by_one_gives()

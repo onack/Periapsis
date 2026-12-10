@@ -7,6 +7,7 @@ namespace Periapsis.ModHost.Native.Tests;
 /// the host; the stand-in list answers it from the install's <c>ModuleManager*.dll</c>), so KSPCommunityFixes, and ROUtils and ProceduralParts through it,
 /// load when the player's list does not name the patcher's file. ReStock's install check walks the root's first GameData child for its own folder.
 /// </summary>
+[Collection("NativeWorld")]
 public sealed class ModDependencyPresenceTests : IDisposable
 {
     private readonly string _root = Path.Combine(

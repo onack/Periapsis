@@ -6,6 +6,7 @@ using Xunit;
 namespace Periapsis.ModHost.Native.Tests;
 
 /// <summary>Plan 2008: the DLL load order (a library before its dependents) and the folder order the native host starts from.</summary>
+[Collection("NativeWorld")]
 public sealed class NativeModLoaderOrderTests
 {
     private static ModDependencyOrder.Item Dll(string key, string? assembly, params string[] references) =>

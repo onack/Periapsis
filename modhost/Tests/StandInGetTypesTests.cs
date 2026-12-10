@@ -12,6 +12,7 @@ namespace Periapsis.ModHost.Native.Tests;
 /// assembly; one type a stand-in lacks (KSPTextureLoader names <c>Unity.IO.LowLevel.Unsafe.ReadCommand</c>) fails the type initialisers of KSPe's
 /// <c>Hierarchy`1</c> and <c>Reflection.Version`1</c> and TweakScale's icons. The stand-in test runs everywhere; the corpus tests need the mod corpus.
 /// </summary>
+[Collection("NativeWorld")]
 public sealed class StandInGetTypesTests
 {
     private readonly ITestOutputHelper _out;

@@ -93,9 +93,36 @@ public static class ModDependencies
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(_cacheFile))!);
-            var temp = _cacheFile + ".tmp";
-            File.WriteAllLines(temp, Memo.Select(p => string.Join('\t', p.Key, p.Value.Size, p.Value.Ticks, p.Value.Item.Assembly ?? "", string.Join(';', p.Value.Item.References))));
-            File.Move(temp, _cacheFile, true);
+            // A temp name of its own per write: two writers (two starts, or two tests) never share one file.
+            var temp = _cacheFile + "." + Guid.NewGuid().ToString("N")[..8] + ".tmp";
+            try
+            {
+                File.WriteAllLines(temp, Memo.Select(p => string.Join('\t', p.Key, p.Value.Size, p.Value.Ticks, p.Value.Item.Assembly ?? "", string.Join(';', p.Value.Item.References))));
+                // The replace is refused while a reader holds the old file open (a start reading it): wait a little and try again.
+                for (var attempt = 1; ; attempt++)
+                {
+                    try
+                    {
+                        File.Move(temp, _cacheFile, true);
+                        break;
+                    }
+                    catch (IOException) when (attempt < 5)
+                    {
+                        Thread.Sleep(20 * attempt);
+                    }
+                }
+            }
+            finally
+            {
+                try
+                {
+                    File.Delete(temp);
+                }
+                catch (IOException)
+                {
+                    // moved already, or still held: the next start overwrites nothing of it
+                }
+            }
         }
         catch (Exception)
         {
