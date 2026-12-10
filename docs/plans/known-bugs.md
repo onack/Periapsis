@@ -75,12 +75,6 @@ camera differs; the install data does not say which. Owner check in `owner-test-
 The native host runs KIS's own rule unchanged: the window closes unless a pick-up module of the active vessel is within the
 container's `maxDistance` (3 m). Whether the original closes it the same way is an owner question (`owner-test-list.md`).
 
-### A maximised window's picture is drawn below the window's pixels (plan 2229) - [reported]
-
-The 3D view is drawn at the window's pixels times the render scale, which the quality preset sets (Medium 77 %, Low 59 %, Medium
-by default on an integrated GPU; High 100 %). The original draws at the window's pixels. Whether the default should change is a
-GPU-cost owner call (`owner-test-list.md`).
-
 ### SCANsat's scaled-space texture path may need the scaled-space layer (plans 2237, 2241) - [reported]
 
 `CameraRaster` skips layer 10 (scaled space) for every world camera. No SCANsat picture measured so far is drawn by a camera, but

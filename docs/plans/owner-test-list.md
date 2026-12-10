@@ -12,10 +12,7 @@ is in `known-bugs.md` and `backlog/modded-startup-log-clean.md`.
 
 ## Design calls
 
-- **3D render scale of the quality presets (plan 2229).** The 3D view is drawn at the window's pixels times the render scale:
-  Medium 77 % (the default on an integrated GPU), Low 59 %, High 100 %. Decide whether Medium (and Low) should draw at 100 %; it costs
-  GPU time (`known-bugs.md`, "A maximised window's picture is drawn below the window's pixels"). Owner, 2026-12-10: maximising a window
-  below 100 % and pressing M keeps it maximised (confirmed).
+(none open)
 
 ## Compared with the original
 
