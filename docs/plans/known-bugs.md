@@ -24,12 +24,7 @@ player meets often; **P3** cosmetic, rare, or waiting on an owner check. Work P1
 
 ## P1 — breaks play
 
-### Kerbal Attachment System: a tow bar at 2.0 m loses its link on resume (plans 2254, 2257) - [verified]
-
-A tow bar (`KAS_TB60`) linked with its port 2.0 m away saves linked (`persistedLinkLength` 1.453 m, inside its 0.78 to 1.68 m
-range) but on resume KAS logs `Cannot create joint:` (KAS passes no reason) at the first step and no link is made. The same pair
-at 1.2 m restores, and so does the winch pair in orbit (plan 2254). Being worked on in plan 2257. Not measured: a link in a save
-written before the flight id was kept, and a link to a part of a vessel beyond the 2.5 km load range at the resume.
+None open.
 
 ## P2 — slow or wrong, met often
 
@@ -86,7 +81,9 @@ opens the big map's projection or changes a body, with `PERIAPSIS_CAMERA_DIAG=1`
 Links are point masses: a joint's angular limits, springs and dampers are not simulated, and a joint between two parts of one craft
 is no link (the craft is one rigid body). KAS's own `.mu` model prefabs and the EVA construction hooks are not looked into. The
 telescopic pipe's null prefab throws in the bare test host that has no model hook (`Kas_parts_tick_on_the_pad_without_logged_exceptions`),
-not in a flight.
+not in a flight. Not measured on resume (plans 2254, 2257): a link in a save written before the flight id was kept or before plan
+2257 (its rigid rest is the centre-to-centre distance), a rope between two parts with no rest given (it still measures between the
+centres), and a link to a part of a vessel beyond the 2.5 km load range.
 
 ### Modded part visuals: 13 DMagic parts draw the placeholder cube (plan 1472) - [reported]
 

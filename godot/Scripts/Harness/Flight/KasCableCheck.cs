@@ -303,36 +303,8 @@ public sealed partial class KasCableCheck
             }
             if (!logRefusals)
                 continue;
-            // Why KAS said no: its own check, which logs the reason, and the two parts' places.
-            // Plan 2231: the earlier "()" was a null method (not on ILinkSource), so the lookup now searches the module's own type and every interface it has.
-            var candidates = source.Module.GetType().GetMethods(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance)
-                .Concat(source.Module.GetType().GetInterfaces().SelectMany(i => i.GetMethods(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance)))
-                .Where(m => m.Name.Contains("CanLink", StringComparison.OrdinalIgnoreCase) || m.Name.Contains("Check", StringComparison.OrdinalIgnoreCase))
-                .Distinct()
-                .ToList();
-            _log("[Periapsis.Godot] kas-strut: KAS methods named Check/CanLink: " + string.Join("; ", candidates.Select(m => m.DeclaringType?.Name + "." + m.Name + "(" + string.Join(", ", m.GetParameters().Select(p => p.ParameterType.Name)) + ") -> " + m.ReturnType.Name)));
-            // Plan 2231: KAS's own check is CheckBasicLinkConditions(ILinkTarget, bool) -> string[] (the reasons that fail, empty when none), which is the
-            // refusal's text; CheckCanLinkTo has four flags. Both are called through the source's type and their results are logged as they are.
-            string Call(string name, object?[] args)
-            {
-                var m = candidates.FirstOrDefault(c => c.Name == name && c.GetParameters().Length == args.Length);
-                if (m is null)
-                    return $"{name}: no such method";
-                try
-                {
-                    return $"{name} -> {Describe(m.Invoke(source.Module, args))}";
-                }
-                catch (TargetInvocationException ex)
-                {
-                    return $"{name} threw {ex.InnerException?.GetType().FullName}: {ex.InnerException?.Message}";
-                }
-            }
-            var reason = Call("CheckBasicLinkConditions", new object?[] { port.Module, true }) + "; "
-                + Call("CheckCanLinkTo", new object?[] { port.Module, true, true, true });
-            // Plan 2249: the four flags of CheckCanLinkTo, one at a time, to see which check says no (the reason list above is empty).
-            var flagged = new[] { (false, false, false), (true, false, false), (false, true, false), (false, false, true), (true, true, false), (true, false, true), (false, true, true) }
-                .Select(f => $"({(f.Item1 ? 1 : 0)}{(f.Item2 ? 1 : 0)}{(f.Item3 ? 1 : 0)}) " + Call("CheckCanLinkTo", new object?[] { port.Module, f.Item1, f.Item2, f.Item3 }));
-            reason += "; flags " + string.Join(", ", flagged);
+            // Why KAS said no: its own checks, which the refusal text is read from, and the two parts' places.
+            var reason = KasRefusalReasons(source.Module, port.Module, logCandidates: true);
             static string Place(object module) => PlaceOf(module);
             // Plan 2245: the two link types and the vessels' situations (the orbit pair's port is refused where the pad's is not).
             string Typed(object module)
@@ -370,6 +342,43 @@ public sealed partial class KasCableCheck
             _log($"[Periapsis.Godot] kas-strut: refused by KAS: {reason}; source part {Place(source.Module)}; target part {Place(port.Module)}; link types source {Typed(source.Module)} target {Typed(port.Module)}; {situation}");
         }
         return false;
+    }
+
+    /// <summary>
+    /// Plan 2257: KAS's own link checks of a source module against a port, as text: <c>CheckBasicLinkConditions</c> (the reasons that fail, empty when none)
+    /// and the four flags of <c>CheckCanLinkTo</c>, one at a time. Called through the source's type; a check that throws is reported with its exception. Used
+    /// by the strut's refusal log and by the save and resume logs (the restored ends are checked the way a new link is).
+    /// </summary>
+    internal string KasRefusalReasons(object sourceModule, object portModule, bool logCandidates)
+    {
+        var candidates = sourceModule.GetType().GetMethods(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance)
+            .Concat(sourceModule.GetType().GetInterfaces().SelectMany(i => i.GetMethods(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance)))
+            .Where(m => m.Name.Contains("CanLink", StringComparison.OrdinalIgnoreCase) || m.Name.Contains("Check", StringComparison.OrdinalIgnoreCase))
+            .Distinct()
+            .ToList();
+        if (logCandidates)
+            _log("[Periapsis.Godot] kas-strut: KAS methods named Check/CanLink: " + string.Join("; ", candidates.Select(m => m.DeclaringType?.Name + "." + m.Name + "(" + string.Join(", ", m.GetParameters().Select(p => p.ParameterType.Name)) + ") -> " + m.ReturnType.Name)));
+        string Call(string name, object?[] args)
+        {
+            var m = candidates.FirstOrDefault(c => c.Name == name && c.GetParameters().Length == args.Length);
+            if (m is null)
+                return $"{name}: no such method";
+            try
+            {
+                return $"{name} -> {Describe(m.Invoke(sourceModule, args))}";
+            }
+            catch (TargetInvocationException ex)
+            {
+                return $"{name} threw {ex.InnerException?.GetType().FullName}: {ex.InnerException?.Message}";
+            }
+        }
+        // Plan 2231: KAS's own check is CheckBasicLinkConditions(ILinkTarget, bool) -> string[] (the reasons that fail, empty when none), which is the refusal's
+        // text; CheckCanLinkTo has four flags. Plan 2249: the four flags one at a time, to see which check says no (the reason list above is empty).
+        var reason = Call("CheckBasicLinkConditions", new object?[] { portModule, true }) + "; "
+            + Call("CheckCanLinkTo", new object?[] { portModule, true, true, true });
+        var flagged = new[] { (false, false, false), (true, false, false), (false, true, false), (false, false, true), (true, true, false), (true, false, true), (false, true, true) }
+            .Select(f => $"({(f.Item1 ? 1 : 0)}{(f.Item2 ? 1 : 0)}{(f.Item3 ? 1 : 0)}) " + Call("CheckCanLinkTo", new object?[] { portModule, f.Item1, f.Item2, f.Item3 }));
+        return reason + "; flags " + string.Join(", ", flagged);
     }
 
     /// <summary>Plan 2249: a KAS module's transform (position, up, forward), as text for the log.</summary>

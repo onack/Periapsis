@@ -156,9 +156,31 @@ public sealed partial class DemoFreePlaySession : IExternalVesselLinks
             return null;
         link.PartA = partIdA;
         link.PartB = partIdB;
+        // Plan 2257: a rigid link tied to parts with no rest length given is as long as its two ends are now. LinkVessels measured the vessels' centres,
+        // which a tow bar's ends do not sit on: the 2.0 m tow bar's ends were 1.655 m apart at the link, the solver pulled them out to the centres' 2.0 m, past
+        // KAS's 1.68 m range, and KAS refused to make the joint again on resume.
+        if (restLength <= 0 && kind == TetherKind.Rigid && partIdA is not null && partIdB is not null)
+        {
+            var ends = AnchoredDistance(vesselKeyA, partIdA, vesselKeyB, partIdB);
+            if (ends > 0)
+                link.Tether.SetRestLength(ends);
+        }
         var handle = _nextLinkHandle++;
         _linkHandles[handle] = link;
         return handle;
+    }
+
+    /// <summary>
+    /// Plan 2257: the distance now between the two ends of a link tied to parts: each vessel's centre plus the offset of its part (the solver's own ends,
+    /// <see cref="LinkAnchorOffset"/>). NaN when a vessel is not in the flight.
+    /// </summary>
+    private double AnchoredDistance(string pidA, string partIdA, string pidB, string partIdB)
+    {
+        var a = IndexOfPid(pidA);
+        var b = IndexOfPid(pidB);
+        if (a < 0 || b < 0 || !TryVesselInertialPosition(a, out var pa) || !TryVesselInertialPosition(b, out var pb))
+            return double.NaN;
+        return (pa + LinkAnchorOffset(a, partIdA, Vec3.Zero) - (pb + LinkAnchorOffset(b, partIdB, Vec3.Zero))).Magnitude;
     }
 
     int? IExternalVesselLinks.Link(string vesselKeyA, string vesselKeyB, TetherKind kind, double restLength, string? partIdA, string? partIdB,

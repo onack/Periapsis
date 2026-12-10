@@ -54,10 +54,32 @@ public sealed partial class KasCableCheck
     {
         _resumeLogged = true;
         _log($"[Periapsis.Godot] kas-resume: restored at t {simSeconds:F2} s, {LinkState()}");
+        LogLinkEnds("resume");
         // Plan 2254: the flight parts the host holds after the resume (name and flight id) and the links each KAS module reports.
         if (ExternalModules.Provider is NativeModuleProvider host)
             foreach (var (vessel, partId, part) in host.FlightPartsOfVessels())
                 _log($"[Periapsis.Godot] kas-resume: part {part?.name} flight id {part?.flightID} (vessel {vessel}, part {partId}), vessel {part?.vessel?.vesselName}");
+    }
+
+    /// <summary>
+    /// Plan 2257: the link's two ends as KAS holds them (each module's transform and its part's and vessel's places, up and forward) and KAS's own
+    /// link checks of the source against the port, logged at the save and again after a resume so the two can be compared.
+    /// </summary>
+    private void LogLinkEnds(string tag)
+    {
+        if (ExternalModules.Provider is not NativeModuleProvider provider)
+            return;
+        var source = provider.FlightModules("KASLinkSourceInteractive").FirstOrDefault();
+        if (source.Module is null)
+        {
+            _log($"[Periapsis.Godot] kas-ends {tag}: no link source module");
+            return;
+        }
+        foreach (var port in provider.FlightModules("KASLinkTargetBase").Where(m => m.Vessel != source.Vessel))
+        {
+            _log($"[Periapsis.Godot] kas-ends {tag}: source {PlaceOf(source.Module)}; port {PlaceOf(port.Module)}");
+            _log($"[Periapsis.Godot] kas-ends {tag}: KAS checks {KasRefusalReasons(source.Module, port.Module, logCandidates: false)}");
+        }
     }
 
     /// <summary>Plan 2254: the flight to the sandbox game's quicksave, as F5 writes it; then the run ends (the save is the product, not the picture).</summary>
@@ -71,6 +93,7 @@ public sealed partial class KasCableCheck
             return;
         }
         _log($"[Periapsis.Godot] kas-save: before the save at t {simSeconds:F2} s, {LinkState()}");
+        LogLinkEnds("save");
         var result = FlightSaveService.Quicksave(SavesFolder, null, _session, null, FlightSavePoint.FlightMode);
         _log($"[Periapsis.Godot] kas-save: {(result.Saved ? "saved" : "NOT saved: " + result.Error)} to game '{result.GameSlug}' point {GameFolder.QuicksaveName}");
         _finish();
