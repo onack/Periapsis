@@ -94,17 +94,6 @@ Not measured on a player's path: how much of the menu's read-ahead (config datab
 
 ## P3 — cosmetic, rare, or waiting on the owner
 
-### Orbital craft spawns still strip a part that is not installed - [verified]
-
-A craft that names a part the install does not hold is refused by the editor, the launch, a revert, a contract's craft, a
-direct start and a save. The orbital spawns still strip it and fly without the part: `ParseCraftFile` (in
-`DemoFreePlaySession.Messages.cs`, which posts a "Parts not installed" message) is used by `TrySpawnSingleCraftOrbital`,
-`TryAddOrbitalVessel`, `TryAddOrbitalVesselAcrossTrack` and `TrySpawnOrbitalDockingPair`. Today only harness checks and
-fixtures reach them (the parameterless `SpawnDockingPair()` has no caller), so no player action strips a part yet; the
-first player action that spawns one would. Expected: refused, as the launch is, with `RefuseCraftWithMissingParts`. Open:
-the same refusal in these four spawns; whether the original refuses a docking pair with a missing part.
-
-
 ### SCANsat's scaled-space texture path may need the scaled-space layer (plans 2237, 2241, 2275) - [reported]
 
 `CameraRaster` skips layer 10 (scaled space) for every world camera. Plan 2275 ran `scansat-flight` with the big map's Projection

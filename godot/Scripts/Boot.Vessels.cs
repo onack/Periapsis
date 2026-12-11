@@ -393,25 +393,9 @@ public partial class Boot
     // ---- the docking fixture -----------------------------------------------------------------------------------------------------
 
     /// <summary>
-    /// The docking tool's "orbit pair": two copies of the docking craft (the active game's <c>dock.craft</c>, else the craft of this flight) in a 100 km circular orbit, 40 m apart, the
-    /// second targeted, RCS on. The flight's vessels are replaced; the scene starts over for the new craft as a hub launch does.
+    /// Spawns the docking pair from a craft file (the harness gives its own): two copies in a 100 km circular orbit, the second targeted, RCS on. The flight's vessels are
+    /// replaced. A part the install does not hold refuses the spawn (plan 2296): the message is posted and false returned.
     /// </summary>
-    public bool SpawnDockingPair()
-    {
-        if (_session is null || _boot?.PartCatalogue is not { } catalogue)
-            return false;
-        var slug = ActiveGameSlug;
-        var vab = slug is null ? null : GameFolderOrOpen().ShipsVabPath(slug);
-        var path = OrbitalSpawnCraft.Resolve(vab, LastLaunchedCraft ?? _session.CraftSource);
-        if (path is null)
-        {
-            _hud?.Messages?.Show("Docking pair: no dock.craft in the game's Ships/VAB and no craft to copy");
-            return false;
-        }
-        return SpawnDockingPair(path);
-    }
-
-    /// <summary>Spawns the docking pair from a craft file (the harness gives its own).</summary>
     public bool SpawnDockingPair(string path, double? separationMetres = null)
     {
         if (_session is null || _boot?.PartCatalogue is not { } catalogue)

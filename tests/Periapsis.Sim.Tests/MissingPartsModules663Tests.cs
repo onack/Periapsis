@@ -18,8 +18,8 @@ using SimWorld = Periapsis.Sim.World.World;
 namespace Periapsis.Sim.Tests;
 
 /// <summary>
-/// Plan 663 (phase 6 of plan 623): a craft or save that names a part the catalogue does not hold loads without it and the player is told; a part module the engine does not
-/// implement is inert, listed once, and its config and state travel through craft and save files unchanged. Fixtures are hand-written; nothing of a pack is read.
+/// Plan 663 (phase 6 of plan 623) and plans 2286 to 2296: a craft or save that names a part the catalogue does not hold is refused and names it (plan 663 loaded it without the part;
+/// that was retired); a part module the engine does not implement is inert, listed once, and its config and state travel through craft and save files unchanged. Fixtures are hand-written; nothing of a pack is read.
 /// </summary>
 public class MissingPartsModules663Tests
 {
@@ -92,74 +92,6 @@ public class MissingPartsModules663Tests
         PartBlock("podPart_1", 0, new[] { "goneTank_2" }, new[] { "bottom,goneTank_2" }),
         PartBlock("goneTank_2", -2, new[] { "enginePart_3" }, new[] { "top,podPart_1", "bottom,enginePart_3" }),
         PartBlock("enginePart_3", -4, Array.Empty<string>(), new[] { "top,goneTank_2" }));
-
-    [Fact]
-    public void Strip_of_a_craft_with_nothing_missing_returns_the_same_document()
-    {
-        var doc = CraftDocument.Parse(Craft(PartBlock("podPart_1", 0, Array.Empty<string>(), Array.Empty<string>())));
-
-        var stripped = CraftMissingParts.Strip(doc, Catalogue(false), out var report);
-
-        Assert.Same(doc, stripped);
-        Assert.False(report.Any);
-        Assert.Equal("", report.Notice);
-    }
-
-    [Fact]
-    public void Strip_leaves_out_a_missing_middle_part_and_joins_what_hung_on_it_to_the_part_above()
-    {
-        var doc = CraftDocument.Parse(StackWithMissingMiddle());
-
-        var stripped = CraftMissingParts.Strip(doc, Catalogue(false), out var report);
-
-        Assert.Equal(new[] { "goneTank" }, report.MissingNames);
-        Assert.Equal(1, report.MissingInstances);
-        Assert.Equal(2, report.RemainingParts);
-        Assert.Equal(1, report.ReattachedParts);
-        Assert.False(report.RootMissing);
-        Assert.Equal(new[] { "podPart_1", "enginePart_3" }, stripped.Parts.Select(p => p.PartValue));
-        // The pod no longer lists the missing part and lists the engine that hung on it; nothing points at the missing part any more.
-        Assert.Equal(new[] { "enginePart_3" }, stripped.Parts[0].Links);
-        Assert.DoesNotContain(stripped.Parts, p => p.Elements.OfType<ConfigPair>().Any(pair => pair.Value.Contains("goneTank")));
-        // The document it came from is untouched.
-        Assert.Equal(3, doc.Parts.Count);
-        Assert.Contains("1 part is not installed", report.Notice);
-        Assert.Contains("goneTank", report.Notice);
-        Assert.Contains("joined to the part above", report.Notice);
-    }
-
-    [Fact]
-    public void Strip_with_the_root_missing_makes_the_largest_piece_left_the_root()
-    {
-        // goneRoot has two children: a lone tank and an engine with a tank under it (the larger piece).
-        var doc = CraftDocument.Parse(Craft(
-            PartBlock("goneRoot_1", 0, new[] { "tankPart_2", "enginePart_3" }, new[] { "bottom,tankPart_2" }),
-            PartBlock("tankPart_2", -2, Array.Empty<string>(), new[] { "top,goneRoot_1" }),
-            PartBlock("enginePart_3", -4, new[] { "tankPart_4" }, new[] { "top,goneRoot_1", "bottom,tankPart_4" }),
-            PartBlock("tankPart_4", -6, Array.Empty<string>(), new[] { "top,enginePart_3" })));
-
-        var stripped = CraftMissingParts.Strip(doc, Catalogue(false), out var report);
-
-        Assert.True(report.RootMissing);
-        Assert.Equal(3, report.RemainingParts);
-        Assert.Equal("enginePart_3", stripped.Parts[0].PartValue);
-        Assert.Equal(new[] { "enginePart_3", "tankPart_2", "tankPart_4" }, stripped.Parts.Select(p => p.PartValue));
-        Assert.Contains("tankPart_2", stripped.Parts[0].Links);
-        Assert.Contains("tankPart_4", stripped.Parts[0].Links);
-        Assert.Contains("root part was among them", report.Notice);
-    }
-
-    [Fact]
-    public void Strip_with_every_part_missing_leaves_an_empty_craft_and_says_so()
-    {
-        var doc = CraftDocument.Parse(Craft(PartBlock("goneA_1", 0, Array.Empty<string>(), Array.Empty<string>())));
-
-        var stripped = CraftMissingParts.Strip(doc, Catalogue(false), out var report);
-
-        Assert.Empty(stripped.Parts);
-        Assert.Equal(0, report.RemainingParts);
-        Assert.Contains("Nothing is left of the craft", report.Notice);
-    }
 
     /// <summary>Plan 2286: a craft that names a part the install does not hold is refused by the editor load (the original game refuses it too); nothing is left out.</summary>
     [Fact]
@@ -343,7 +275,6 @@ public class MissingPartsModules663Tests
         // A whole craft starts as before, and says nothing.
         var whole = SessionFor(Craft(PartBlock("podPart_1", 0, Array.Empty<string>(), Array.Empty<string>())), Catalogue(false));
         Assert.Single(whole.World.Vessels);
-        Assert.False(whole.LastMissingParts.Any);
     }
 
     /// <summary>Plan 2293 (fast): the refusal lists every missing part, once, in ordinal order, and nothing for an empty list.</summary>
@@ -388,7 +319,6 @@ public class MissingPartsModules663Tests
         Assert.Equal(new[] { "goneTank" }, ex.MissingNames);
         Assert.Equal(vesselsBefore, session.World.Vessels.Count);
         Assert.Equal(firstBefore.PartNames, session.World.Vessels[0].PartNames);
-        Assert.False(session.LastMissingParts.Any);
         // The module the save holds on a part that is installed is kept by the save (the same text reads back from the file).
         Assert.Equal(TextOf(kept), TextOf(parts[2].KeptModules!.Single()));
 
@@ -416,7 +346,6 @@ public class MissingPartsModules663Tests
         FlightResume.Apply(session, world.ToFlightSaveText());
 
         Assert.Equal(2, session.World.Vessels[0].AssemblyParts!.Count);
-        Assert.False(session.LastMissingParts.Any);
     }
 
     private readonly Xunit.Abstractions.ITestOutputHelper _output;

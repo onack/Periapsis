@@ -43,31 +43,17 @@ public sealed partial class DemoFreePlaySession
         return message;
     }
 
-    /// <summary>
-    /// Plan 663: what the last craft or save the session loaded left out because the part catalogue does not hold the part (a pack that was uninstalled); <see cref="MissingPartsReport.None"/> before one.
-    /// The player was told through the message log (and a toast in a career game) when something was left out.
-    /// </summary>
-    public Periapsis.Sim.Craft.MissingPartsReport LastMissingParts { get; private set; } = Periapsis.Sim.Craft.MissingPartsReport.None;
-
-    /// <summary>The game-message title of a load that left parts out (plan 663).</summary>
+    /// <summary>The game-message title of a refused load with parts the install does not hold (plan 663).</summary>
     public static string MissingPartsTitle => Periapsis.Data.Localization.OwnText.Get("#PERI_sim_missing_parts_title");
 
-    /// <summary>Reads a craft file for a launch: a part the catalogue does not hold is left out and the player is told (plan 663); the file itself is not touched.</summary>
-    private Periapsis.Data.Craft.CraftDocument ParseCraftFile(string path, Periapsis.Data.Parts.PartCatalogue catalogue)
+    /// <summary>
+    /// Plan 2296: reads a craft file for an orbital spawn. A part the catalogue does not hold is refused (<see cref="RefuseCraftWithMissingParts"/> posts the message) and null is
+    /// returned, so the caller changes nothing; nothing is stripped. The file itself is not touched.
+    /// </summary>
+    private Periapsis.Data.Craft.CraftDocument? ReadOrbitalCraftFile(string path, Periapsis.Data.Parts.PartCatalogue catalogue)
     {
         var craft = Periapsis.Data.Craft.CraftDocument.Parse(File.ReadAllText(path));
-        craft = Periapsis.Sim.Craft.CraftMissingParts.Strip(craft, catalogue, out var missing);
-        NoteMissingParts(missing, craft.Ship);
-        return craft;
-    }
-
-    /// <summary>Remembers and announces what a load left out (plan 663). Nothing is posted for a load that left nothing out.</summary>
-    private void NoteMissingParts(Periapsis.Sim.Craft.MissingPartsReport missing, string? vesselName)
-    {
-        LastMissingParts = missing;
-        if (!missing.Any)
-            return;
-        PostMessage(MessageCategory.Vessel, MessageSeverity.Warning, MissingPartsTitle + (string.IsNullOrWhiteSpace(vesselName) ? "" : ": " + vesselName), missing.Notice, toast: true);
+        return RefuseCraftWithMissingParts(Periapsis.Sim.Craft.CraftMissingParts.NamesMissing(craft, catalogue)) ? null : craft;
     }
 
     /// <summary>Plan 663: the modules of the part type <paramref name="partName"/> this build leaves inert (a third-party plugin's), empty for none or an unknown part.</summary>

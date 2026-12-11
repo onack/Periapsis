@@ -4904,7 +4904,9 @@ Periapsis.Sim.Diagnostics.FrameProfiler.Lap("hud.manoeuvre", ref lapH);
         if (body.EquatorialRadius is not double radius || radius <= 0 || body.Mu <= 0)
             return false;
 
-        var craft = ParseCraftFile(absoluteCraftPath, catalogue);
+        var craft = ReadOrbitalCraftFile(absoluteCraftPath, catalogue);
+        if (craft is null)
+            return false;
         var assembly = CraftAssembly.Build(craft, catalogue, resourceDensities);
         var partNames = assembly.Parts.Select(p => p.PartName).ToList();
         var maxIstg = 0;
@@ -5024,7 +5026,9 @@ Periapsis.Sim.Diagnostics.FrameProfiler.Lap("hud.manoeuvre", ref lapH);
         if (found is not { } body || body.EquatorialRadius is not double radius || radius <= 0 || body.Mu <= 0)
             return -1;
 
-        var craft = ParseCraftFile(absoluteCraftPath, catalogue);
+        var craft = ReadOrbitalCraftFile(absoluteCraftPath, catalogue);
+        if (craft is null)
+            return -1;
         var assembly = CraftAssembly.Build(craft, catalogue, resourceDensities);
         var partNames = assembly.Parts.Select(p => p.PartName).ToList();
         var maxIstg = 0;
@@ -5072,7 +5076,9 @@ Periapsis.Sim.Diagnostics.FrameProfiler.Lap("hud.manoeuvre", ref lapH);
         var primaryRel = World.Vessels[PrimaryVesselIndex].Vessel.RelativeState(body.Mu);
         var normal = Vec3.Cross(primaryRel.Position, primaryRel.Velocity).Normalized;
 
-        var craft = ParseCraftFile(absoluteCraftPath, catalogue);
+        var craft = ReadOrbitalCraftFile(absoluteCraftPath, catalogue);
+        if (craft is null)
+            return -1;
         var assembly = CraftAssembly.Build(craft, catalogue, resourceDensities);
         var partNames = assembly.Parts.Select(p => p.PartName).ToList();
         var maxIstg = 0;
@@ -5140,7 +5146,9 @@ Periapsis.Sim.Diagnostics.FrameProfiler.Lap("hud.manoeuvre", ref lapH);
         if (body.EquatorialRadius is not double radius || radius <= 0 || body.Mu <= 0)
             return false;
 
-        var craft = ParseCraftFile(absoluteCraftPath, catalogue);
+        var craft = ReadOrbitalCraftFile(absoluteCraftPath, catalogue);
+        if (craft is null)
+            return false;
         var assembly = CraftAssembly.Build(craft, catalogue, resourceDensities);
         var partNames = assembly.Parts.Select(p => p.PartName).ToList();
         var maxIstg = 0;

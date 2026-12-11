@@ -360,7 +360,6 @@ public sealed partial class KasFromDllTests
     {
         using var flight = StartFlight(ModRoot()!, CraftText("KAS Winch Strut", ("probeCoreCube_100", "0,0,0"), ("KAS_W1_101", "0,-1,0"), ("truss-micro-02_102", "0,-1.5,0")), "winch-strut");
         Assert.True(_data!.Parts.Value!.ByName.ContainsKey("truss-micro-02"), "the strut is not in the part catalogue (a Near Future Construction part)");
-        Assert.False(flight.Session.LastMissingParts.Any, "the craft lost a part: " + flight.Session.LastMissingParts.Notice);
         var winch = FindModule(flight.Provider.FlightPartsOfVessels(), "KASLinkWinch");
         Assert.NotNull(winch);
         var module = winch!.Value.Module;
@@ -502,7 +501,6 @@ public sealed partial class KasFromDllTests
     {
         using var flight = StartFlight(ModRoot()!, WinchWithHookCraft(), "winch-hook");
         var session = flight.Session;
-        Assert.False(session.LastMissingParts.Any, "the craft lost a part: " + session.LastMissingParts.Notice);
         var winch = FindModule(flight.Provider.FlightPartsOfVessels(), "KASLinkWinch")!.Value.Module;
         var peer = Iface(winch, "ILinkPeer");
         _out.WriteLine($"at start: vessels {session.World.Vessels.Count}, links {session.VesselLinks.Count}, cable {Cable(winch).ToString("F3", CultureInfo.InvariantCulture)} m, link state {peer.GetProperty("linkState")!.GetValue(winch)}");
@@ -671,7 +669,6 @@ public sealed partial class KasFromDllTests
         var session = flight.Session;
         var winch = FindModule(flight.Provider.FlightPartsOfVessels(), "KASLinkWinch")!.Value.Module;
         var winchPart = ((PartModule)winch).part;
-        Assert.False(session.LastMissingParts.Any, "the craft lost a part: " + session.LastMissingParts.Notice);
         UnityEngine.Rigidbody? Connector() => winchPart.GetComponentsInChildren<UnityEngine.Joint>().Select(j => j.connectedBody).FirstOrDefault(b => b != null);
         double Down() => Connector() is { } rb ? (winchPart.transform.position - rb.transform.position).magnitude : -1.0;
         // Plan 2124: what KAS draws its cable between: the cable renderer's two end nodes (the body's origin is the head's centre, 0.15 m from where the cable meets it).
