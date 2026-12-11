@@ -36,9 +36,26 @@ public static class VesselPartCollision
         out Vec3 positionChangeB,
         out Vec3 velocityChangeB)
     {
+        return ComputeFromContact(a, b, DeepestContact(a, b, boxesA, boxesB, radiusA, radiusB, skipA, skipB),
+            out positionChangeA, out velocityChangeA, out positionChangeB, out velocityChangeB);
+    }
+
+    /// <summary>
+    /// Plan 2307: the push of <see cref="TryCompute"/> for a contact already found by <see cref="DeepestContact"/> on the same boxes (a caller that
+    /// needs the contact too does not search the box pairs twice). Null contact: no push.
+    /// </summary>
+    public static bool ComputeFromContact(
+        in PhysicsState a,
+        in PhysicsState b,
+        VesselPartContact? found,
+        out Vec3 positionChangeA,
+        out Vec3 velocityChangeA,
+        out Vec3 positionChangeB,
+        out Vec3 velocityChangeB)
+    {
         positionChangeA = velocityChangeA = positionChangeB = velocityChangeB = Vec3.Zero;
 
-        if (DeepestContact(a, b, boxesA, boxesB, radiusA, radiusB, skipA, skipB) is not { } contact)
+        if (found is not { } contact)
             return false;
         var bestDepth = contact.Depth;
         var bestNormal = contact.Normal;

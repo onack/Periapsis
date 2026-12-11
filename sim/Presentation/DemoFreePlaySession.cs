@@ -6618,7 +6618,10 @@ Periapsis.Sim.Diagnostics.FrameProfiler.Lap("hud.manoeuvre", ref lapH);
             skip.Add(key);
         Periapsis.Sim.Diagnostics.FrameProfiler.Lap("nb.docking", ref lapN);
         PruneSeparating();
+        Periapsis.Sim.Diagnostics.FrameProfiler.Lap("nb.prune-separating", ref lapN);
         ResolveUnpackedCollisions(body);
+        CollideLaps.Flush(); // Plan 2307: the pair laps of this step, once
+        Periapsis.Sim.Diagnostics.FrameProfiler.Lap("nb.collide-unpacked", ref lapN);
         ResolveRockContacts(body); // plan 697
         Periapsis.Sim.Diagnostics.FrameProfiler.Lap("nb.collisions", ref lapN);
         ResolveHeldPieceCollisions(body, skip);
@@ -6712,6 +6715,10 @@ Periapsis.Sim.Diagnostics.FrameProfiler.Lap("hud.manoeuvre", ref lapH);
     /// the two port parts and the parts they hang off do not collide, so the magnet and capture take over there.
     /// Returns the same four changes as <see cref="VesselActivationRanges.TryComputeSphereCollision"/>.
     /// </summary>
+    /// <summary>Plan 2307: where one vessel-vessel pair's collision test spends its time (the broad phase, the boxes of each side, the ports, the deepest pair, the push), given to the profiler once a call.</summary>
+    private static readonly Periapsis.Sim.Diagnostics.LapSet CollideLaps = new(
+        "nbc.broad", "nbc.boxes-a", "nbc.boxes-b", "nbc.ports", "nbc.deepest", "nbc.push");
+
     private bool TryComputeVesselCollision(
         in PhysicsState a,
         Quat attitudeA,
@@ -6743,16 +6750,20 @@ Periapsis.Sim.Diagnostics.FrameProfiler.Lap("hud.manoeuvre", ref lapH);
 
         // Plan 401: out of reach of each other's bounding reach, nothing touches (the box broad phase and the sphere test both say so),
         // and building every part box of both vessels to find that out cost 0.8 MB a frame with debris about.
+        var lap = Periapsis.Sim.Diagnostics.FrameProfiler.Mark();
         if ((b.Position - a.Position).Magnitude >= radiusA + radiusB)
         {
             positionChangeA = velocityChangeA = positionChangeB = velocityChangeB = Vec3.Zero;
             return false;
         }
+        CollideLaps.Lap(0, ref lap);
 
         var boxesA = CollisionBoxesOf(partsA, attitudeA);
+        CollideLaps.Lap(1, ref lap);
         var boxesB = boxesA.Count == 0
             ? boxesA
             : CollisionBoxesOf(partsB, attitudeB);
+        CollideLaps.Lap(2, ref lap);
         if (boxesA.Count == 0 || boxesB.Count == 0)
             return VesselActivationRanges.TryComputeSphereCollision(
                 a, b, radiusA, radiusB,
@@ -6761,22 +6772,28 @@ Periapsis.Sim.Diagnostics.FrameProfiler.Lap("hud.manoeuvre", ref lapH);
         HashSet<string>? skipA = null;
         HashSet<string>? skipB = null;
         if (DockingMagnet.TryBestPair(
-                DockingMagnet.PortsOn(partsA, World.DockNodeOf), attitudeA, a.Position,
-                DockingMagnet.PortsOn(partsB, World.DockNodeOf), attitudeB, b.Position,
+                PortsOfParts(partsA), attitudeA, a.Position,
+                PortsOfParts(partsB), attitudeB, b.Position,
                 out _, out _, out var portA, out var portB))
         {
             skipA = PortAndParentIds(partsA, portA.PartInstanceId);
             skipB = PortAndParentIds(partsB, portB.PartInstanceId);
         }
+        CollideLaps.Lap(3, ref lap);
 
-        if (VesselPartCollision.DeepestContact(a, b, boxesA, boxesB, radiusA, radiusB, skipA, skipB) is { } contact)
+        // Plan 2307: the deepest pair is searched once; the push is worked out from that same contact (it used to search the box pairs a second time).
+        var contact = VesselPartCollision.DeepestContact(a, b, boxesA, boxesB, radiusA, radiusB, skipA, skipB);
+        if (contact is { } found)
         {
-            LastVesselPartContact = contact;
-            _grappleContact = contact;
+            LastVesselPartContact = found;
+            _grappleContact = found;
         }
-        return VesselPartCollision.TryCompute(
-            a, b, boxesA, boxesB, radiusA, radiusB, skipA, skipB,
+        CollideLaps.Lap(4, ref lap);
+        var hit = VesselPartCollision.ComputeFromContact(
+            a, b, contact,
             out positionChangeA, out velocityChangeA, out positionChangeB, out velocityChangeB);
+        CollideLaps.Lap(5, ref lap);
+        return hit;
     }
 
     /// <summary>Plan 323: the person's collision radius when these parts are one person outside (a single <see cref="EvaPartName"/> part), else null.</summary>
@@ -6820,6 +6837,22 @@ Periapsis.Sim.Diagnostics.FrameProfiler.Lap("hud.manoeuvre", ref lapH);
         }
         return ids;
     }
+
+    /// <summary>Plan 2307: the docking ports of a part list, read once per list (a list is replaced, never edited, when the craft changes): the pair test asked for them for every piece every tick, and the primary's list is 600 parts.</summary>
+    private IReadOnlyList<DockingMagnet.Port> PortsOfParts(IReadOnlyList<CraftAssemblyPart>? parts)
+    {
+        if (parts is null)
+            return DockingMagnet.PortsOn(parts, World.DockNodeOf);
+        if (_portsOfParts.TryGetValue(parts, out var known) && ReferenceEquals(known.NodeOf, World.DockNodeOf))
+            return known.Ports;
+        var ports = DockingMagnet.PortsOn(parts, World.DockNodeOf);
+        _portsOfParts.AddOrUpdate(parts, new PortsOfPartsEntry(World.DockNodeOf, ports));
+        return ports;
+    }
+
+    private sealed record PortsOfPartsEntry(Func<string, DockingMagnet.DockNode?>? NodeOf, IReadOnlyList<DockingMagnet.Port> Ports);
+
+    private readonly System.Runtime.CompilerServices.ConditionalWeakTable<IReadOnlyList<CraftAssemblyPart>, PortsOfPartsEntry> _portsOfParts = new();
 
     private static HashSet<string> PortAndParentIds(IReadOnlyList<CraftAssemblyPart>? parts, string? portId)
     {

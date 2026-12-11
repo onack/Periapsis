@@ -1176,21 +1176,33 @@ public sealed partial class DemoFreePlaySession
 
         // Plan 1538: the boxes of one part list at one attitude are the same wherever they are asked for in a step (the primary's, once for every piece in reach of it);
         // a few are kept, the lists are never edited. A new attitude or a new part list builds a new one.
-        foreach (var kept in _collisionBoxMemo)
+        // Plan 2307: least recently used replacement. The primary's boxes are asked for by every piece in reach of it; first-in replacement evicted them
+        // after every fourth piece and rebuilt the primary's 600 boxes each time.
+        var clock = ++_collisionBoxMemoClock;
+        for (var i = 0; i < _collisionBoxMemo.Length; i++)
         {
+            var kept = _collisionBoxMemo[i];
             if (kept is not null && ReferenceEquals(kept.Parts, parts) && SameBits(kept.Attitude, attitude))
+            {
+                _collisionBoxMemoUsed[i] = clock;
                 return kept.Boxes;
+            }
         }
         var built = VesselCollisionShape.PartBoxes(parts, _partExtentsByPartName, attitude, CompoundPartIds(parts));
-        _collisionBoxMemo[_collisionBoxMemoNext] = new CollisionBoxesMemo(parts, attitude, built);
-        _collisionBoxMemoNext = (_collisionBoxMemoNext + 1) % _collisionBoxMemo.Length;
+        var slot = 0;
+        for (var i = 1; i < _collisionBoxMemo.Length; i++)
+            if (_collisionBoxMemoUsed[i] < _collisionBoxMemoUsed[slot])
+                slot = i;
+        _collisionBoxMemo[slot] = new CollisionBoxesMemo(parts, attitude, built);
+        _collisionBoxMemoUsed[slot] = clock;
         return built;
     }
 
     private sealed record CollisionBoxesMemo(IReadOnlyList<CraftAssemblyPart> Parts, Quat Attitude, IReadOnlyList<PartBox> Boxes);
 
     private readonly CollisionBoxesMemo?[] _collisionBoxMemo = new CollisionBoxesMemo?[4];
-    private int _collisionBoxMemoNext;
+    private readonly long[] _collisionBoxMemoUsed = new long[4];
+    private long _collisionBoxMemoClock;
 
     private static bool SameBits(Quat a, Quat b) =>
         BitConverter.DoubleToInt64Bits(a.X) == BitConverter.DoubleToInt64Bits(b.X)

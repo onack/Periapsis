@@ -28,12 +28,13 @@ None open.
 
 ## P2 — slow or wrong, met often
 
-### Stage press with a 600-part craft: about 8 frames of 25 to 38 ms (plan 2306) - [verified]
+### Stage press with a 600-part craft: press frames of 38 to 69 ms (plans 2306, 2307) - [verified]
 
-In `-harness launch` with `PERIAPSIS_LAUNCH_STAGE_EVERY=2` (601 parts, stock install), each stage press is followed by about eight frames
-where `session-step` is 30 to 38 ms, of which `pw.nearby` (`DemoFreePlaySession.MaintainNearbyPhysics`: the debris and neighbour vessels stepped
-at full precision, `nb.collisions`, `nb.step-debris`) is 18 to 32 ms. Plan 2306's Outcome has the runs. Open: keep the debris physics exact and
-cut its per-tick cost.
+In `-harness launch` with `PERIAPSIS_LAUNCH_STAGE_EVERY=2` (601 parts, stock install), each stage press is followed by frames of 38 to 69 ms
+wall, of which `session-step` is 12 to 31 ms. `pw.nearby` (`DemoFreePlaySession.MaintainNearbyPhysics`, the debris and neighbour vessels at
+full precision) is now 6 to 17 ms in those frames (plan 2307's Outcome has the runs). Still open, in `pw.nearby`: each debris piece's aero
+sampling every tick (`nb.step-debris`, `db.integrate`, about 2 ms a frame) and the box-pair search of each piece against the primary
+(`VesselPartCollision.DeepestContact`, about 0.2 ms a pair). Keep the debris physics exact. The rest of the press frame is `pose-nodes` and vessel layout.
 
 ### First explosion: one frame of 65 to 110 ms (plan 2306) - [verified]
 
