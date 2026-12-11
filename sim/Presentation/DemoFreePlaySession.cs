@@ -3279,7 +3279,6 @@ Periapsis.Sim.Diagnostics.FrameProfiler.Lap("hud.manoeuvre", ref lapH);
         var thruster = DemoEngineModule.CreateFallbackThruster();
         var aftClearance = 0.0;
 
-        (Periapsis.Sim.Craft.MissingPartsReport Report, string? Name)? missingAtCreate = null;
         // Plan 1795: a craft's part-scale probe runs a throwaway part's modules (their Start too) while the craft loads, before the first step
         // gives the layer its bodies. The hub and the editor give them before a flight (SupplySceneBodies); a flight started on its own did not,
         // and a curved solar panel's Start read a null body. The same list the step gives follows (EnsureExternalHosts).
@@ -3288,8 +3287,7 @@ Periapsis.Sim.Diagnostics.FrameProfiler.Lap("hud.manoeuvre", ref lapH);
         TryAddCraftFromFile(
             world, body, spawnPosition, spawnOnPad, altitudeAboveSurface,
             externalCraftPath, externalPartCatalogue, externalResourceDensities,
-            ref thruster, ref aftClearance, ref craftSource, localization, dragCubesByPartName,
-            (report, name) => missingAtCreate = (report, name));
+            ref thruster, ref aftClearance, ref craftSource, localization, dragCubesByPartName);
 
         // Probe fallback when no craft files available (skipped for Space Center entry).
         if (!suppressProbeFallback && world.Vessels.Count == 0)
@@ -3382,8 +3380,6 @@ Periapsis.Sim.Diagnostics.FrameProfiler.Lap("hud.manoeuvre", ref lapH);
 
         // Plan 097: the dictionary the first spawn above already named the vessel with.
         session._localization = localization;
-        if (missingAtCreate is { } leftOut)
-            session.NoteMissingParts(leftOut.Report, leftOut.Name); // plan 663
         session.CreateTimings = string.Join(", ", createLaps) + " ms";
         session._partHullPoints = hullPointsByPartName;
         session._deployedHulls = deployedHullsByPartName;
@@ -3462,6 +3458,9 @@ Periapsis.Sim.Diagnostics.FrameProfiler.Lap("hud.manoeuvre", ref lapH);
             return false;
         if (catalogue == null || catalogue.Parts.Count == 0)
             return false;
+        // Plan 2294: a revert to the launch or a contract craft that names a part the install does not hold is refused before anything changes (the vessels stay, the message says why).
+        if (RefuseCraftWithMissingParts(CraftFileMissingParts(absoluteCraftPath, catalogue)))
+            return false;
 
         // Plan 792: a launch adds a craft; it never removes the others (a station, a craft left in orbit, debris, a landed vessel). Plan 796: a vessel standing on the
         // site is refused before this (TrySpawnCraftAtSite, the head offers to recover it); only the controlled craft resting on the point (a revert's flown craft) is replaced here.
@@ -3498,7 +3497,7 @@ Periapsis.Sim.Diagnostics.FrameProfiler.Lap("hud.manoeuvre", ref lapH);
                 World, body, spawnPosition, spawnOnPad: true,
                 altitudeAboveSurface: 0,
                 absoluteCraftPath, catalogue, resourceDensities,
-                ref thruster, ref aft, ref source, _localization, _dragCubesByPartName, NoteMissingParts))
+                ref thruster, ref aft, ref source, _localization, _dragCubesByPartName))
         {
             // Plan 792: a craft that cannot be built does not cost the vessels that were there.
             while (World.Vessels.Count > 0)
@@ -3593,6 +3592,7 @@ Periapsis.Sim.Diagnostics.FrameProfiler.Lap("hud.manoeuvre", ref lapH);
     /// <summary>
     /// Shared craft load used by <see cref="Create"/> and <see cref="TrySpawnCraftOnPad"/>.
     /// Returns false when the file is missing or the catalogue cannot resolve parts.
+    /// Plan 2294: a craft with a part the catalogue does not hold throws <see cref="Periapsis.Sim.Craft.CraftPartsMissingException"/> (nothing is stripped); every caller checks first.
     /// </summary>
     private static bool TryAddCraftFromFile(
         SimWorld world,
@@ -3607,18 +3607,16 @@ Periapsis.Sim.Diagnostics.FrameProfiler.Lap("hud.manoeuvre", ref lapH);
         ref double aftClearance,
         ref string? craftSource,
         Data.Localization.LocalizationDictionary? localization = null,
-        IReadOnlyDictionary<string, Data.Parts.PartDragCubes>? dragCubesByPartName = null,
-        Action<Periapsis.Sim.Craft.MissingPartsReport, string?>? onMissingParts = null)
+        IReadOnlyDictionary<string, Data.Parts.PartDragCubes>? dragCubesByPartName = null)
     {
         if (string.IsNullOrEmpty(externalCraftPath) || !File.Exists(externalCraftPath))
             return false;
         if (externalPartCatalogue == null)
             return false;
 
-        // Plan 663: a part the catalogue does not hold is left out and the caller tells the player (the session may not exist yet).
-        var craft = Periapsis.Sim.Craft.CraftMissingParts.Strip(CraftDocument.Parse(File.ReadAllText(externalCraftPath)), externalPartCatalogue, out var missingParts);
-        if (missingParts.Any)
-            onMissingParts?.Invoke(missingParts, craft.Ship);
+        // Plan 2294: a part the catalogue does not hold is refused, as the original game does (plan 663 stripped it; the revert and the contract craft were the last to).
+        var craft = CraftDocument.Parse(File.ReadAllText(externalCraftPath));
+        Periapsis.Sim.Craft.CraftMissingParts.ThrowIfMissing(Periapsis.Sim.Craft.CraftMissingParts.NamesMissing(craft, externalPartCatalogue));
         var assembly = CraftAssembly.Build(craft, externalPartCatalogue, resourceDensities);
         var partNames = assembly.Parts.Select(p => p.PartName).ToList();
         var assemblyParts = assembly.Parts;

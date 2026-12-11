@@ -71,8 +71,8 @@ public sealed class CraftPartsMissingException : InvalidOperationException
 }
 
 /// <summary>
-/// Plan 2293: a launch, a direct start and a save that names a part the catalogue does not hold are refused (<see cref="CraftPartsMissingException"/>); only the revert
-/// to a launch and the contract craft still strip, and what is left after a refusal needs no strip. Stripping (plan 663, owner answer 4
+/// Plan 2293 and 2294: a launch, a revert, a contract's craft, a direct start and a save that names a part the catalogue does not hold are refused (<see cref="CraftPartsMissingException"/>
+/// or the session's message); only the orbital spawns (a docking pair, the tracking station's fixtures, <c>ParseCraftFile</c>) still strip. Stripping (plan 663, owner answer 4
 /// of plan 623). Unsupported behaviour never stops a load. The original game refuses to load such a craft, so there is no original behaviour to follow for the parts that hung on
 /// a missing one: <b>[H]</b> they stay and are joined to the nearest part above that is left (the craft stays one connected tree, which staging, the editor draft and the joint
 /// graph all need), the editor then shows them as surface mounts and says so. When the root itself is missing the largest piece left becomes the root. Nothing here edits the file
@@ -295,131 +295,6 @@ public static class CraftMissingParts
 
         report = new MissingPartsReport(names.ToList(), instances, kept.Count, newParent.Count, rootMissing);
         return new CraftDocument(craft.HeaderPairs, kept);
-    }
-
-    /// <summary>
-    /// The saved-vessel counterpart of <see cref="Strip(CraftDocument, Func{string, bool}, out MissingPartsReport)"/>: the part records of a loaded save without the parts
-    /// <paramref name="isInstalled"/> rejects (it is given <see cref="CraftAssemblyPart.PartName"/>). The parts that hung on a missing one are joined to the nearest part above that is
-    /// left (or the largest piece left becomes the root when the root was missing, and moves to index 0); links and fuel-line and strut targets that name a removed part are cleared.
-    /// Returns <paramref name="parts"/> itself when nothing is missing. <paramref name="removed"/> holds the records that were left out, for the resources they carried.
-    /// </summary>
-    public static IReadOnlyList<CraftAssemblyPart> StripAssembly(
-        IReadOnlyList<CraftAssemblyPart> parts,
-        Func<string, bool> isInstalled,
-        out MissingPartsReport report,
-        out IReadOnlyList<CraftAssemblyPart> removed)
-    {
-        Guard.ThrowIfNull(parts);
-        Guard.ThrowIfNull(isInstalled);
-        var missing = new bool[parts.Count];
-        var any = false;
-        for (var i = 0; i < parts.Count; i++)
-        {
-            if (!isInstalled(parts[i].PartName))
-            {
-                missing[i] = true;
-                any = true;
-            }
-        }
-        if (!any)
-        {
-            report = MissingPartsReport.None;
-            removed = Array.Empty<CraftAssemblyPart>();
-            return parts;
-        }
-
-        var indexById = new Dictionary<string, int>(StringComparer.Ordinal);
-        for (var i = 0; i < parts.Count; i++)
-            indexById.TryAdd(parts[i].PartInstanceId, i);
-        int ParentOf(int i) => parts[i].ParentInstanceId is { } id && indexById.TryGetValue(id, out var p) ? p : -1;
-        int Survivor(int i)
-        {
-            var guard = 0;
-            for (var p = ParentOf(i); p >= 0 && guard++ <= parts.Count; p = ParentOf(p))
-                if (!missing[p])
-                    return p;
-            return -1;
-        }
-
-        var names = new SortedSet<string>(StringComparer.Ordinal);
-        var removedList = new List<CraftAssemblyPart>();
-        for (var i = 0; i < parts.Count; i++)
-        {
-            if (!missing[i])
-                continue;
-            names.Add(parts[i].PartName);
-            removedList.Add(parts[i]);
-        }
-        removed = removedList;
-
-        var removedIds = new HashSet<string>(removedList.Select(p => p.PartInstanceId), StringComparer.Ordinal);
-        var newParent = new Dictionary<int, int>(); // kept part -> its new parent index, -1 for the new root
-        var rootMissing = missing[0];
-        var rootIndex = 0;
-        if (rootMissing)
-        {
-            var tops = new List<int>();
-            for (var i = 1; i < parts.Count; i++)
-                if (!missing[i] && Survivor(i) < 0)
-                    tops.Add(i);
-            if (tops.Count == 0)
-            {
-                report = new MissingPartsReport(names.ToList(), removedList.Count, 0, 0, true);
-                return Array.Empty<CraftAssemblyPart>();
-            }
-            int Size(int top)
-            {
-                var n = 0;
-                for (var i = 0; i < parts.Count; i++)
-                {
-                    if (missing[i])
-                        continue;
-                    var up = i;
-                    var guard = 0;
-                    while (up >= 0 && up != top && guard++ <= parts.Count)
-                        up = ParentOf(up);
-                    if (up == top)
-                        n++;
-                }
-                return n;
-            }
-            rootIndex = tops.OrderByDescending(Size).ThenBy(t => t).First();
-            newParent[rootIndex] = -1;
-            foreach (var t in tops)
-                if (t != rootIndex)
-                    newParent[t] = rootIndex;
-        }
-        for (var i = 0; i < parts.Count; i++)
-        {
-            if (missing[i] || newParent.ContainsKey(i))
-                continue;
-            if (ParentOf(i) is var p && p >= 0 && missing[p] && Survivor(i) is var s && s >= 0)
-                newParent[i] = s;
-        }
-
-        var order = Enumerable.Range(0, parts.Count).Where(i => !missing[i]).ToList();
-        if (rootMissing)
-        {
-            order.Remove(rootIndex);
-            order.Insert(0, rootIndex);
-        }
-        var kept = new List<CraftAssemblyPart>(order.Count);
-        foreach (var i in order)
-        {
-            var part = parts[i];
-            if (newParent.TryGetValue(i, out var np))
-                part = part with { ParentInstanceId = np >= 0 ? parts[np].PartInstanceId : null };
-            if (part.AttachLinks is { } links && links.Any(l => removedIds.Contains(l.OtherInstanceId)))
-                part = part with { AttachLinks = links.Where(l => !removedIds.Contains(l.OtherInstanceId)).ToList() };
-            if (part.FuelLineTargetInstanceId is { } fuel && removedIds.Contains(fuel))
-                part = part with { FuelLineTargetInstanceId = null };
-            if (part.StrutTargetInstanceId is { } strut && removedIds.Contains(strut))
-                part = part with { StrutTargetInstanceId = null };
-            kept.Add(part);
-        }
-
-        report = new MissingPartsReport(names.ToList(), removedList.Count, kept.Count, newParent.Count(kv => kv.Value >= 0), rootMissing);
-        return kept;
     }
 
     private static int FirstNodeIndex(List<ConfigElement> elements)

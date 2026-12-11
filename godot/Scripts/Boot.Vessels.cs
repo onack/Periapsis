@@ -229,6 +229,13 @@ public partial class Boot
 
     private string BuildingName() => Txt.Get(_session?.Revert is { } r ? (r.Facility == RevertRecord.SphFacility ? "#PERI_building_hangar" : "#PERI_building_vab") : (FromRunway() ? "#PERI_building_hangar" : "#PERI_building_vab"));
 
+    /// <summary>
+    /// Plan 2294: a revert to the launch of a craft with a part the install does not hold is refused before the clock goes back or the flown craft is discarded; the session
+    /// posts the message and the flight goes on as it was.
+    /// </summary>
+    private bool RevertRefusedForMissingParts(string path) =>
+        _session is not null && _boot?.PartCatalogue is { } catalogue && _session.RefuseCraftWithMissingParts(_session.CraftFileMissingParts(path, catalogue));
+
     private void RevertToLaunchNow()
     {
         CloseFlightReport();
@@ -244,6 +251,8 @@ public partial class Boot
             return;
         }
         var path = target.CraftPath;
+        if (RevertRefusedForMissingParts(path))
+            return;
         var runway = target.Site.IsRunway();
         _session!.DiscardFlownCraftForRevert(); // plan 1549: the flown craft is no vessel of the new flight (it was kept when it did not rest on the launch point)
         var entry = new CraftListEntry(Path.GetFileNameWithoutExtension(path), path, CraftSource.Game, runway ? CraftFacility.Sph : CraftFacility.Vab, DateTime.UtcNow);
@@ -301,6 +310,8 @@ public partial class Boot
         if (_session is null)
             return;
         var path = WriteRevertCraft(record);
+        if (RevertRefusedForMissingParts(path))
+            return;
         var facility = record.Facility == RevertRecord.SphFacility ? CraftFacility.Sph : CraftFacility.Vab;
         var entry = new CraftListEntry(record.CraftName, path, CraftSource.Game, facility, DateTime.UtcNow);
         _session.RestoreLaunchClock(record);

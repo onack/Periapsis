@@ -877,7 +877,7 @@ public sealed partial class KasCableCheck
         var beside = PointEast(metres ?? (StrutMode ? StrutPortMetres : PortMetres));
         var body = _session.World.Bodies.First(b => b.Id == _session.PadBodyId);
         var load = typeof(DemoFreePlaySession).GetMethod("TryAddCraftFromFile", BindingFlags.NonPublic | BindingFlags.Static)!;
-        object?[] args = { _session.World, body, beside, true, 0.0, path, _catalogue, _densities, null, 0.0, null, _session.Localization, null, null };
+        object?[] args = { _session.World, body, beside, true, 0.0, path, _catalogue, _densities, null, 0.0, null, _session.Localization, null };
         var added = (bool)load.Invoke(null, args)!;
         if (added)
         {

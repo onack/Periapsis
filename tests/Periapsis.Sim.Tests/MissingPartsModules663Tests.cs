@@ -147,21 +147,6 @@ public class MissingPartsModules663Tests
         Assert.Contains("tankPart_2", stripped.Parts[0].Links);
         Assert.Contains("tankPart_4", stripped.Parts[0].Links);
         Assert.Contains("root part was among them", report.Notice);
-
-        // The same on the assembly list: the largest piece moves to the front and the removed root is named.
-        var assemblyParts = new[]
-        {
-            new CraftAssemblyPart("goneRoot_1", "goneRoot", new Pose(Vec3.Zero, Quat.Identity), 100.0),
-            new CraftAssemblyPart("tankPart_2", "tankPart", new Pose(Vec3.Zero, Quat.Identity), 100.0, ParentInstanceId: "goneRoot_1"),
-            new CraftAssemblyPart("enginePart_3", "enginePart", new Pose(Vec3.Zero, Quat.Identity), 100.0, ParentInstanceId: "goneRoot_1"),
-            new CraftAssemblyPart("tankPart_4", "tankPart", new Pose(Vec3.Zero, Quat.Identity), 100.0, ParentInstanceId: "enginePart_3"),
-        };
-        var kept = CraftMissingParts.StripAssembly(assemblyParts, name => name != "goneRoot", out var assemblyReport, out var removed);
-        Assert.True(assemblyReport.RootMissing);
-        Assert.Equal(new[] { "enginePart_3", "tankPart_2", "tankPart_4" }, kept.Select(p => p.PartInstanceId));
-        Assert.Null(kept[0].ParentInstanceId);
-        Assert.Equal("enginePart_3", kept[1].ParentInstanceId);
-        Assert.Equal("goneRoot_1", Assert.Single(removed).PartInstanceId);
     }
 
     [Fact]

@@ -35,10 +35,24 @@ public class ConfigContractSessionVesselTests : IDisposable
             pos = 0,0,0
             rot = 0,0,0,1
         }
+        """;
+
+    /// <summary>Plan 2294: a craft that names a part the catalogue does not hold (a pack that was uninstalled); a contract's craft with it is not spawned.</summary>
+    private const string GoneCraftText = """
+        ship = Gone
+        version = periapsis-demo
+        type = VAB
 
         PART
         {
-            part = no.such.part_2
+            part = test.pod_1
+            pos = 0,0,0
+            rot = 0,0,0,1
+        }
+
+        PART
+        {
+            part = zzGone_2
             pos = 0,1,0
             rot = 0,0,0,1
         }
@@ -50,6 +64,7 @@ public class ConfigContractSessionVesselTests : IDisposable
     {
         Directory.CreateDirectory(Path.Combine(_root, "Pack"));
         File.WriteAllText(Path.Combine(_root, "Pack", "Marker.craft"), CraftText);
+        File.WriteAllText(Path.Combine(_root, "Pack", "Gone.craft"), GoneCraftText);
         File.WriteAllText(Path.Combine(_root, "Pack", "Empty.craft"), "ship = Empty\nversion = periapsis-demo\n");
     }
 
@@ -89,7 +104,7 @@ public class ConfigContractSessionVesselTests : IDisposable
         var vessel = s.World.Vessels.Single(v => v.Pid == key);
         Assert.Equal("Marker", vessel.Vessel.Name);
         Assert.Equal("Unknown", vessel.TypeName);
-        Assert.Single(vessel.PartNames!); // the part the catalogue lacks is left out
+        Assert.Single(vessel.PartNames!); // the craft's one part, installed
         var seen = s.BuildContractObservations().Single(o => o.Key == key);
         Assert.Equal(ContractSituation.Orbiting, seen.Situation);
         Assert.Equal("Home", seen.Body);
@@ -139,5 +154,25 @@ public class ConfigContractSessionVesselTests : IDisposable
         Assert.Null(s.SpawnContractVessel(Spec(orbit: orbit with { Eccentricity = 1.5 })));
         Assert.Null(s.SpawnContractVessel(Spec())); // neither an orbit nor a place
         Assert.Equal(before, s.World.Vessels.Count);
+    }
+
+    /// <summary>Plan 2294: a contract's craft with a part the install does not hold is not spawned (nothing is stripped) and the reason is posted to the log once.</summary>
+    [Fact]
+    public void A_contract_craft_with_a_part_that_is_not_installed_is_not_spawned_and_the_reason_is_logged_once()
+    {
+        var s = Session();
+        var before = s.World.Vessels.Count;
+        var logged = s.Messages.Count;
+        var orbit = new ContractVesselOrbit(900_000, 0.1, 0, 0, 0, 0, 0, 1);
+
+        Assert.Null(s.SpawnContractVessel(Spec(url: "Pack/Gone.craft", orbit: orbit)));
+
+        Assert.Equal(before, s.World.Vessels.Count);
+        Assert.Equal(logged + 1, s.Messages.Count);
+        var reason = s.Messages.NewestFirst()[0];
+        Assert.Contains("zzGone", reason.Body);
+        Assert.Equal(Periapsis.Sim.Messages.MessageSeverity.Warning, reason.Severity);
+        // The craft with every part installed still spawns from the same session.
+        Assert.NotNull(s.SpawnContractVessel(Spec(orbit: orbit)));
     }
 }

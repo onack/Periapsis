@@ -238,6 +238,20 @@ public sealed partial class DemoFreePlaySession
         }
     }
 
+    /// <summary>
+    /// Plan 2294: a craft that is about to be launched (a revert to the launch, a contract's craft, a hub launch that reaches the session) with parts the install does not hold is
+    /// refused: the message (<c>#PERI_craft_missing_parts_x</c>) is posted as a toast and the log, and true is returned. Nothing of the session changes. False, and nothing posted,
+    /// for an empty list (the craft's parts all exist).
+    /// </summary>
+    public bool RefuseCraftWithMissingParts(System.Collections.Generic.IReadOnlyList<string> missingNames)
+    {
+        if (missingNames.Count == 0)
+            return false;
+        PostMessage(Periapsis.Sim.Messages.MessageCategory.Vessel, Periapsis.Sim.Messages.MessageSeverity.Warning, MissingPartsTitle,
+            Periapsis.Data.Localization.OwnText.Get("#PERI_craft_missing_parts_x", string.Join(", ", missingNames)), toast: true);
+        return true;
+    }
+
     private static System.Collections.Generic.IReadOnlyList<string> MissingPartsOfCraftText(string text, PartCatalogue catalogue)
     {
         try

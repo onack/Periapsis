@@ -22,6 +22,11 @@ An item that needs both games has two tags. Our own reading is given in the item
   anything loads and the message names the missing parts (`Cannot load: parts not installed: <names>.`); a craft started directly is
   refused the same way. Please tell us the original's exact wording, whether it stays on the menu or opens the save, and whether a
   subassembly with a missing part is listed greyed or hidden in its parts list.
+- `[Original + mods: any]` **Does the original refuse a revert to the launch when a part of the craft has since been removed (plan 2294)?**
+  Launch a craft that holds a pack's part, quit the flight, remove the pack, then use Revert to launch (the flight report or the pause
+  menu). Our reading: the revert is refused before anything changes (the flight stays, the clock stays where it is) and the message is
+  `Cannot load: parts not installed: <names>.`. Please tell us whether the original refuses the revert, what it shows, and whether the
+  flight stays as it was.
 
 ## Mods
 

@@ -823,7 +823,7 @@ public sealed partial class KasFromDllTests
     {
         var load = typeof(DemoFreePlaySession).GetMethod("TryAddCraftFromFile", BindingFlags.NonPublic | BindingFlags.Static)!;
         var body = session.World.Bodies.First(b => b.Id == session.PadBodyId);
-        object?[] args = { session.World, body, surface, true, 0.0, path, catalogue, session.ResourceDensitiesKgPerUnit, null, 0.0, null, session.Localization, null, null };
+        object?[] args = { session.World, body, surface, true, 0.0, path, catalogue, session.ResourceDensitiesKgPerUnit, null, 0.0, null, session.Localization, null };
         return (bool)load.Invoke(null, args)!;
     }
 

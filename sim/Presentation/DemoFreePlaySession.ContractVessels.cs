@@ -30,8 +30,8 @@ public sealed partial class DemoFreePlaySession
 
     /// <summary>
     /// Plan 1441: places the craft of a configured contract's <c>SpawnVessel</c> in the world, on rails: on the orbit given (the body is the one named, else the orbit's <c>REF</c>th body of the world's list) or on the
-    /// ground at the latitude and longitude. The craft file is read like a launch's (a part the catalogue does not hold is left out, silently: nobody launched it). Returns the vessel's key (its <see cref="WorldVessel.Pid"/>),
-    /// or null when the file, the body or every part is missing. The vessel is a point-mass craft of the type given (<c>Unknown</c> stays that, so no contract treats it as the player's); it has no crew.
+    /// ground at the latitude and longitude. A part the catalogue does not hold refuses the craft (plan 2294: not spawned, the reason posted once to the message log). Returns the vessel's key (its <see cref="WorldVessel.Pid"/>),
+    /// or null when the file, the body, every part or any part of the craft is missing. The vessel is a point-mass craft of the type given (<c>Unknown</c> stays that, so no contract treats it as the player's); it has no crew.
     /// </summary>
     public string? SpawnContractVessel(ContractVesselSpec spec)
     {
@@ -46,13 +46,16 @@ public sealed partial class DemoFreePlaySession
         CraftDocument craft;
         try
         {
-            craft = CraftMissingParts.Strip(CraftDocument.Parse(File.ReadAllText(path)), catalogue, out _);
+            craft = CraftDocument.Parse(File.ReadAllText(path));
         }
         catch (Exception ex) when (ex is IOException or FormatException or InvalidOperationException or ArgumentException)
         {
             return null;
         }
         if (craft.Parts.Count == 0)
+            return null;
+        // Plan 2294: a craft with a part the install does not hold is not spawned (nothing is stripped); the message is posted once, the attempt returns null.
+        if (RefuseCraftWithMissingParts(CraftMissingParts.NamesMissing(craft, catalogue)))
             return null;
         var assembly = CraftAssembly.Build(craft, catalogue, _resourceDensities);
         var built = CraftResourceBuilder.BuildInventory(craft, catalogue, _resourceDensities, 0);
