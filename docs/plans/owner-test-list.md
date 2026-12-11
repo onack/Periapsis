@@ -33,3 +33,6 @@ with what you saw). Newest first.
 - **Tab with the Vessel properties dialog open (plan 2235).** Open a pod's Vessel properties (the rename dialog) and leave it open, go
   EVA and press Tab. Ours does nothing until the dialog closes, because a text field holds the keyboard. Tell whether the original opens
   the kerbal's inventory with the dialog still up.
+- **Mod settings kept after returning to the menu (plan 2279).** In a modded game, change a FAR or Kerbal Alarm Clock setting, return
+  to the main menu, load the game again. Mods now get their quit messages only when the program closes, not at every return to the
+  menu (as the original). Tell whether the setting is still there, and again after closing and restarting.
