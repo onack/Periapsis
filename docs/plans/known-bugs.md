@@ -73,7 +73,9 @@ Owner's reading (2026-11-28, gaming PC, every test3 mod): 39 s to the space cent
 - Open: the modded boot's main-thread GC pause (4.5 to 6.3 s over four runs of one build) comes mostly from worker allocation during
   the session task's wait (about 560 gen0 collections with no main-thread allocation).
 - Open: the hub's flight allocates about 11 GB on the main thread over one scenario (Godot node-tree enumeration: iterators over
-  `GetChildren()` and their collections, about 5.3 GB); its caller is not yet identified.
+  `GetChildren()` and their collections, about 5.3 GB); plan 2285 found one walk on the pad (the launch clamps' ground probe,
+  about 100 KiB a call, about 0.04 a frame) and kept its list. The hub-flight window is not reproduced: `-harness hub` fails its
+  pad-click check before any flight, so its caller is not yet identified.
 Not measured on a player's path: how much of the menu's read-ahead (config database 6.2 s, part catalogue 7.2 s, drag cubes
 10.9 s, part models 11.2 s) a player who does not wait at the menu pays.
 

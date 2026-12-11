@@ -269,11 +269,15 @@ public sealed class SpaceCentreNodes
         if (_current?.Name == nodeName)
             return false; // being built right now: the caller asks again once it is done
         _holders.Remove(nodeName);
+        MeshesChanged();
         _centres.Remove(nodeName);
         // Plan 517: the old model stays drawn until the new one is complete (a building's tree takes several frames to build, and a pad or crawlerway extraction a few hundred
         // milliseconds), so an upgrade swaps the model in one frame instead of leaving a hole.
         if (_retiring.Remove(nodeName, out var earlier))
+        {
             FreeHolder(earlier);
+            MeshesChanged();
+        }
         _retiring[nodeName] = old;
         if (nodeName == "FlagPole")
             PoleFlagShown = null; // the new pole's cloth has the stand-in material until it is painted again
@@ -297,7 +301,10 @@ public sealed class SpaceCentreNodes
     private void SwapIn(string nodeName)
     {
         if (_retiring.Remove(nodeName, out var old))
+        {
             FreeHolder(old);
+            MeshesChanged();
+        }
         if (_holders.TryGetValue(nodeName, out var holder))
             holder.Visible = true;
     }
@@ -503,6 +510,7 @@ public sealed class SpaceCentreNodes
                 if (_current is not null)
                     SwapIn(_current.Name);
                 _tree = null;
+                MeshesChanged();
                 _current = null;
             }
             if (Time.GetTicksUsec() >= deadline)
@@ -601,6 +609,7 @@ public sealed class SpaceCentreNodes
             var holder = new Node3D { Name = name, Transform = placement, Visible = !_retiring.ContainsKey(name) };
             SiteRoot.AddChild(holder);
             _holders[name] = holder;
+            MeshesChanged();
             _current = node;
             _tree = new FacilityTreeBuild(holder, result, _textures, generateLods: true);
         }
@@ -701,7 +710,10 @@ public sealed class SpaceCentreNodes
         {
             _propTree.Step(deadline);
             if (_propTree.Done)
+            {
                 _propTree = null;
+                MeshesChanged();
+            }
             return;
         }
         if (_propQueue.Count == 0)
@@ -730,6 +742,7 @@ public sealed class SpaceCentreNodes
             };
             SiteRoot.AddChild(holder);
             _holders[prop.Name] = holder;
+            MeshesChanged();
             _propNames.Add(prop.Name);
             PlacedProps[prop.Name] = prop;
             // Solid like the roster's objects (plan 591): its colliders go into the facility world at the same placement; a rebuilt world gets them again.
@@ -749,11 +762,39 @@ public sealed class SpaceCentreNodes
         facility is null ? FacilityAnimator.Under(SiteRoot) : _holders.TryGetValue(facility, out var holder) ? FacilityAnimator.Under(holder) : new List<FacilityAnimator>();
 
     /// <summary>Every drawn mesh under the named facility (or under the whole site when <paramref name="facility"/> is null).</summary>
+    // Plan 2285: the walk ran for every ray cast of a launch clamp (the ground probe of VesselNodes), about 100 KiB of iterators and collection
+    // enumerators a call. The list is kept while the site's tree is the same: stored only when no building is running (a building's meshes arrive
+    // over frames), and dropped whenever a holder is added or removed or a tree changes (MeshesChanged, _meshVersion).
     public IEnumerable<MeshInstance3D> Meshes(string? facility = null)
+    {
+        if (_tree is not null || _propTree is not null)
+            return WalkMeshes(facility);
+        if (_meshCacheVersion != _meshVersion)
+        {
+            _meshCache.Clear();
+            _meshCacheVersion = _meshVersion;
+        }
+        var key = facility ?? string.Empty;
+        if (!_meshCache.TryGetValue(key, out var list))
+        {
+            list = WalkMeshes(facility).ToList();
+            _meshCache[key] = list;
+        }
+        return list;
+    }
+
+    private IEnumerable<MeshInstance3D> WalkMeshes(string? facility)
     {
         var roots = facility is null ? new[] { (Node)SiteRoot } : _holders.TryGetValue(facility, out var h) ? new Node[] { h } : Array.Empty<Node>();
         return roots.SelectMany(Collect);
     }
+
+    /// <summary>Plan 2285: the site's holders, or their trees, changed; the cached mesh lists are no longer the drawn ones.</summary>
+    private void MeshesChanged() => _meshVersion++;
+
+    private int _meshVersion;
+    private int _meshCacheVersion = -1;
+    private readonly Dictionary<string, List<MeshInstance3D>> _meshCache = new(StringComparer.Ordinal);
 
     private static IEnumerable<MeshInstance3D> Collect(Node node)
     {
