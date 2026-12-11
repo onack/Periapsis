@@ -286,7 +286,13 @@ public sealed partial class NativeModuleProvider
         {
             go.AddComponent<MeshFilter>().sharedMesh = NativePartHost.MeshOf(drawn, node.Name);
             var renderer = go.AddComponent<MeshRenderer>();
-            renderer.sharedMaterial = new Material(Shader.Find("KSP/Bumped")) { name = node.Name, mainTexture = FigureTextureOf(assets, node.Name) };
+            // Plan 2287: the visor's install material is the Standard shader in its Transparent mode; its queue makes the picture blend it, so the face shows through.
+            renderer.sharedMaterial = new Material(Shader.Find("KSP/Bumped"))
+            {
+                name = node.Name,
+                mainTexture = FigureTextureOf(assets, node.Name),
+                renderQueue = IsTransparentFigureNode(assets, node.Name) ? CameraRaster.TransparentQueue : 2000,
+            };
             if (CrewFigureVisibility.IsHelmetPiece(path))
                 helmetPieces.Add(go);
         }
@@ -295,6 +301,25 @@ public sealed partial class NativeModuleProvider
             var childPath = path.Length == 0 ? child.Name : path + "/" + child.Name;
             BuildFigureNode(assets, child, childPath, go.transform, shown && child.IsActive && !CrewFigureVisibility.IsHidden(childPath), helmetPieces);
         }
+    }
+
+    /// <summary>
+    /// Plan 2287: whether the node's install material is the Standard shader in a transparent mode (<c>_Mode</c> 2 fade or 3 transparent; the visor is 3, with
+    /// <c>_SrcBlend</c> one and <c>_DstBlend</c> one minus source alpha, <c>_ZWrite</c> 0, and its colour alpha 1: the alpha is the main texture's).
+    /// </summary>
+    private static bool IsTransparentFigureNode(KerbalFigureAssets assets, string nodeName)
+    {
+        if (!assets.Model.Model.MaterialsByGoName.TryGetValue(nodeName, out var entries))
+            return false;
+        foreach (var entry in entries)
+        {
+            if (!(entry.Material.ShaderName ?? "").StartsWith("Standard", StringComparison.Ordinal))
+                continue;
+            foreach (var p in entry.Material.Properties)
+                if (p.Kind == MaterialPropertyKind.Scalar && p.Name == "_Mode" && p.Floats is { Length: >= 1 } mode && mode[0] >= 2f)
+                    return true;
+        }
+        return false;
     }
 
     /// <summary>The skin texture of the node's material entries (<c>_MainTex</c>), built once per texture; null when the entry has none that was decoded.</summary>

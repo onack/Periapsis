@@ -53,6 +53,54 @@ public sealed class CameraRasterTests
         Assert.Equal(0, px[0].a); // a corner: outside the quad
     }
 
+    /// <summary>Plan 2287: a quad of one colour at <paramref name="z"/>; a transparent one has its alpha in the colour and the transparent render queue.</summary>
+    private static void AddQuad(float z, Color colour, bool transparent)
+    {
+        var quad = new GameObject("quad" + z.ToString("0.0")) { layer = 9 };
+        quad.transform.position = new Vector3(0f, 0f, z);
+        quad.AddComponent<MeshFilter>().sharedMesh = new Mesh
+        {
+            vertices = new[] { new Vector3(-1f, -1f, 0f), new Vector3(1f, -1f, 0f), new Vector3(1f, 1f, 0f), new Vector3(-1f, 1f, 0f) },
+            triangles = new[] { 0, 1, 2, 0, 2, 3 },
+        };
+        var material = new Material(Shader.Find("KSP/Bumped")) { renderQueue = transparent ? CameraRaster.TransparentQueue : 2000 };
+        material.color = colour;
+        quad.AddComponent<MeshRenderer>().sharedMaterial = material;
+    }
+
+    /// <summary>Plan 2287: the centre pixel of a camera at the origin looking down +z, with a near quad at z 3 and a far one at z 5.</summary>
+    private static Color32 CentreOf(Color near, bool nearTransparent, Color far, bool farTransparent)
+    {
+        EngineRuntime.Reset();
+        AddQuad(3f, near, nearTransparent);
+        AddQuad(5f, far, farTransparent);
+        var cam = new GameObject("cam").AddComponent<Camera>();
+        cam.fieldOfView = 60f;
+        cam.cullingMask = 1 << 9;
+        var target = new RenderTexture(64, 64, 0);
+        cam.targetTexture = target;
+        cam.Render();
+        return target.PeriapsisPixels[32 * 64 + 32];
+    }
+
+    [Fact]
+    public void A_transparent_surface_in_front_lets_the_opaque_one_behind_show_through()
+    {
+        // Plan 2287, the visor: blue glass at half alpha in front of red. Both colours reach the picture; the glass is neither solid blue nor missing.
+        var centre = CentreOf(new Color(0f, 0f, 1f, 0.5f), true, new Color(1f, 0f, 0f, 1f), false);
+        Assert.Equal(255, centre.a);
+        Assert.True(centre.r > 40 && centre.b > 40, $"red {centre.r} blue {centre.b}");
+        Assert.True(centre.g < 10);
+    }
+
+    [Fact]
+    public void An_opaque_surface_in_front_hides_a_transparent_one_behind_it()
+    {
+        var centre = CentreOf(new Color(1f, 0f, 0f, 1f), false, new Color(0f, 0f, 1f, 0.5f), true);
+        Assert.True(centre.r > 100, $"red {centre.r}");
+        Assert.True(centre.b < 10, $"blue {centre.b}");
+    }
+
     [Fact]
     public void A_mesh_on_a_layer_the_camera_does_not_cull_in_is_not_drawn()
     {

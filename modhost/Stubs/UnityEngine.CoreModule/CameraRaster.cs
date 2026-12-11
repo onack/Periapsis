@@ -30,6 +30,9 @@ namespace UnityEngine
         /// <summary>Plan 2237: the layer of a body's scaled-space object (<c>StockSystemPrefab</c> puts it there); no world camera draws it (see <see cref="RenderCore"/>).</summary>
         public const int ScaledSpaceLayer = 10;
 
+        /// <summary>Plan 2287: the render queue from which a material is transparent (Unity's Transparent queue; the Standard shader's Transparent mode sets it).</summary>
+        public const int TransparentQueue = 3000;
+
         /// <summary>
         /// Plan 2198: the part a mesh was built for (a part's icon model, <c>NativeWorld.IconPrefabOf</c>). KIS's icon copies share the mesh, so a
         /// render texture that draws one is a picture of that part (<see cref="DrawnParts"/>).
@@ -229,7 +232,7 @@ namespace UnityEngine
             Array.Fill(depth, float.PositiveInfinity);
             int onLayers = 0, withMesh = 0, trianglesDrawn = 0, trianglesSeen = 0, trianglesClipped = 0;
             var drawn = new List<string>();
-            foreach (var r in visible)
+            foreach (var r in OpaqueFirst(visible))
             {
                 if (r is not MeshRenderer || r.gameObject is not { } go || ((cam.cullingMask >> go.layer) & 1) == 0)
                     continue;
@@ -242,6 +245,7 @@ namespace UnityEngine
                 trianglesSeen += tris.Length / 3;
                 var uv = mesh.uv ?? Array.Empty<Vector2>();
                 var mat = r.PeriapsisMaterialInUse;
+                var blend = mat != null && mat.renderQueue >= TransparentQueue;
                 var tex = mat?.mainTexture as Texture2D;
                 if (tex != null && !tex.PeriapsisHasPixels)
                     tex = null;
@@ -342,7 +346,10 @@ namespace UnityEngine
                     var textured = tex != null && uv.Length == verts.Length;
                     if (!textured && tint.a <= 0f)
                         continue;
-                    var flat = textured ? default : new Color32(ToByte((float)(tint.r * shadeR)), ToByte((float)(tint.g * shadeG)), ToByte((float)(tint.b * shadeB)), 255);
+                    var flatR = (float)(tint.r * shadeR);
+                    var flatG = (float)(tint.g * shadeG);
+                    var flatB = (float)(tint.b * shadeB);
+                    var flat = textured ? default : new Color32(ToByte(flatR), ToByte(flatG), ToByte(flatB), 255);
                     for (var y = minY; y <= maxY; y++)
                     {
                         double qy = y + 0.5;
@@ -361,8 +368,14 @@ namespace UnityEngine
                                 continue;
                             if (!textured)
                             {
-                                depth[at] = z;
-                                px[at] = flat;
+                                // Plan 2287: a transparent surface blends over the picture and leaves the depth as the opaque surfaces left it.
+                                if (blend)
+                                    BlendOver(px, at, flatR, flatG, flatB, tint.a);
+                                else
+                                {
+                                    depth[at] = z;
+                                    px[at] = flat;
+                                }
                                 trianglesDrawn++;
                                 continue;
                             }
@@ -375,8 +388,13 @@ namespace UnityEngine
                             var col = new Color(tint.r * s.r, tint.g * s.g, tint.b * s.b, tint.a * s.a);
                             if (col.a <= 0f)
                                 continue;
-                            depth[at] = z;
-                            px[at] = new Color32(ToByte((float)(col.r * shadeR)), ToByte((float)(col.g * shadeG)), ToByte((float)(col.b * shadeB)), 255);
+                            if (blend)
+                                BlendOver(px, at, (float)(col.r * shadeR), (float)(col.g * shadeG), (float)(col.b * shadeB), col.a);
+                            else
+                            {
+                                depth[at] = z;
+                                px[at] = new Color32(ToByte((float)(col.r * shadeR)), ToByte((float)(col.g * shadeG)), ToByte((float)(col.b * shadeB)), 255);
+                            }
                             trianglesDrawn++;
                         }
                     }
@@ -932,6 +950,48 @@ namespace UnityEngine
         }
 
         private static byte ToByte(float v) => (byte)Math.Clamp((int)(v * 255f + 0.5f), 0, 255);
+
+        /// <summary>
+        /// Plan 2287: a surface blended over the picture by its alpha (the Standard shader's Transparent mode: the colour is multiplied by the alpha and the
+        /// picture behind keeps the rest). Its alpha is the picture's own, so the face of a kerbal shows through a visor's glass.
+        /// </summary>
+        private static void BlendOver(Color32[] px, int at, float r, float g, float b, float a)
+        {
+            var d = px[at];
+            var keep = 1f - a;
+            px[at] = new Color32(
+                ToByte(r * a + d.r / 255f * keep),
+                ToByte(g * a + d.g / 255f * keep),
+                ToByte(b * a + d.b / 255f * keep),
+                ToByte(a + d.a / 255f * keep));
+        }
+
+        /// <summary>
+        /// Plan 2287: the renderers with the opaque ones first and the transparent ones after them, so the transparent ones are drawn against the opaque depth
+        /// (the list is returned as it is when nothing is transparent).
+        /// </summary>
+        private static List<Renderer> OpaqueFirst(List<Renderer> renderers)
+        {
+            var anyTransparent = false;
+            foreach (var r in renderers)
+                if (IsTransparent(r))
+                {
+                    anyTransparent = true;
+                    break;
+                }
+            if (!anyTransparent)
+                return renderers;
+            var ordered = new List<Renderer>(renderers.Count);
+            foreach (var r in renderers)
+                if (!IsTransparent(r))
+                    ordered.Add(r);
+            foreach (var r in renderers)
+                if (IsTransparent(r))
+                    ordered.Add(r);
+            return ordered;
+        }
+
+        private static bool IsTransparent(Renderer r) => r.PeriapsisMaterialInUse is { } m && m.renderQueue >= TransparentQueue;
 
         private static Color32 ToColor32(Color c) => new Color32(ToByte(c.r), ToByte(c.g), ToByte(c.b), ToByte(c.a));
 

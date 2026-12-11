@@ -79,11 +79,6 @@ Not measured on a player's path: how much of the menu's read-ahead (config datab
 
 ## P3 — cosmetic, rare, or waiting on the owner
 
-### Kerbal Inventory System: the portrait's visor hides the face (plans 2128, 2236, 2237, 2239) - [reported]
-
-The person's inventory portrait shows the helmet and visor from the front, centred (plan 2239). Owner, 2026-12-11, against the
-original: size and framing are fine, but ours shows no head, only the helmet. The visor should be partly transparent, with the face
-seen through it. Likely the visor material is drawn opaque, or the head is not drawn in the portrait render.
 
 ### SCANsat's scaled-space texture path may need the scaled-space layer (plans 2237, 2241, 2275) - [reported]
 
