@@ -169,4 +169,40 @@ public class CrewAnimationRules348Tests
         // In the air with the pack on: the pack pose even when no key is held.
         Assert.Equal("jp_suspended", Controller().Update(new CrewMotion(OnGround: false, JetpackOn: true), 0.02).Clip);
     }
+
+    /// <summary>Plan 2303: the figure's lengths with the install's stand-up clip (stUp_back, male 2.4583 s) added.</summary>
+    private static CrewAnimationController GetUpController(bool hasGetUp = true) =>
+        new(name => name == CrewClipTable.GetUpBack ? (hasGetUp ? 2.4583 : 0.0) : Lengths.TryGetValue(name, out var l) ? l : 0.0);
+
+    [Fact]
+    public void Recovering_from_a_limp_fall_plays_the_stand_up_once_and_blocks_other_clips_until_it_ends()
+    {
+        var c = GetUpController();
+        Assert.Equal("suspended", c.Update(new CrewMotion(Limp: true), 0.02).Clip);
+
+        // Recovered: the stand-up starts, and walking input does not cut it short.
+        var first = c.Update(new CrewMotion(ForwardSpeed: 2.0), 0.02);
+        Assert.Equal(CrewClipTable.GetUpBack, first.Clip);
+        Assert.False(first.Loop);
+        Assert.Equal(1.0, first.Speed, 1e-9);
+        Assert.Equal(CrewClipTable.GetUpBack, c.Update(new CrewMotion(ForwardSpeed: 2.0), 2.0).Clip);
+
+        // Once it has run its length, the ground clips play again.
+        Assert.Equal("wkC_run", c.Update(new CrewMotion(ForwardSpeed: 2.0), 1.0).Clip);
+    }
+
+    [Fact]
+    public void A_standing_figure_still_gets_the_stand_up_once_and_a_figure_without_the_clip_skips_it()
+    {
+        var c = GetUpController();
+        c.Update(new CrewMotion(Limp: true), 0.02);
+        Assert.Equal(CrewClipTable.GetUpBack, c.Update(CrewMotion.Standing, 0.02).Clip);
+        Assert.Equal(CrewClipTable.GetUpBack, c.Update(CrewMotion.Standing, 0.02).Clip);
+        Assert.Equal("idle", c.Update(CrewMotion.Standing, 3.0).Clip);
+        Assert.Equal("idle", c.Update(CrewMotion.Standing, 0.02).Clip);
+
+        var missing = GetUpController(hasGetUp: false);
+        missing.Update(new CrewMotion(Limp: true), 0.02);
+        Assert.Equal("idle", missing.Update(CrewMotion.Standing, 0.02).Clip);
+    }
 }

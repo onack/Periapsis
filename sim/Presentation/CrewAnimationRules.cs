@@ -88,6 +88,17 @@ public static class CrewClipTable
     public const string ChuteLeft = "chute_leftTurn";
     public const string ChuteRight = "chute_rightTurn";
     public const string FlagPlant = "flag_plant";
+
+    /// <summary>
+    /// Plan 2303: the stand-up from lying on the back (the install's <c>stUp_back</c>, male 2.4583 s, female 2.125 s; docs/30 section 6.2). Played once when a limp person
+    /// comes to rest and stands, holding its last pose until it ends. <c>stUp_front</c> (the same length, face down) is the other: the ragdoll's lie is not in
+    /// <see cref="CrewMotion"/>, so the back clip is the one used (<b>[H]</b>, plan 2303 Outcome).
+    /// </summary>
+    public const string GetUpBack = "stUp_back";
+
+    /// <summary>The face-down stand-up (install <c>stUp_front</c>); not played yet, see <see cref="GetUpBack"/>.</summary>
+    public const string GetUpFront = "stUp_front";
+
     public const string JumpStillStart = "jumpStill_start";
     public const string JumpStillEnd = "jumpStill_end";
     public const string JumpForwardStart = "jump_forward_start";
@@ -149,6 +160,7 @@ public sealed class CrewAnimationController
     private bool _wasOnLadder;
     private bool _wasChuteOpen;
     private bool _wasPlanting;
+    private bool _wasLimp;
     private bool _wasJumping;
     private bool _jumpForward;
     private bool _landing;
@@ -190,11 +202,22 @@ public sealed class CrewAnimationController
         // Plan 442: limp after a hard hit: the loose pose of floating (no clip carries a ragdoll), nothing else plays until they stand up.
         if (m.Limp)
         {
+            _wasLimp = true;
             _oneShot = null;
             _landing = false;
             _idleSeconds = 0.0;
             return new CrewClipRequest(Pick(CrewClipTable.Float, CrewClipTable.FloatJetpack), true, 1.0, CrewClipTable.FadeAir);
         }
+
+        // Plan 2303: the limp state ends when they have lain still long enough: the stand-up plays once, and it blocks every other clip until it ends.
+        if (_wasLimp)
+        {
+            _wasLimp = false;
+            if (Has(CrewClipTable.GetUpBack))
+                StartOneShot(CrewClipTable.GetUpBack, CrewClipTable.FadeGround);
+        }
+        if (_oneShot == CrewClipTable.GetUpBack)
+            return OneShot();
 
         // A flag planted: the plant clip once.
         if (m.PlantingFlag && !_wasPlanting && Has(CrewClipTable.FlagPlant))
