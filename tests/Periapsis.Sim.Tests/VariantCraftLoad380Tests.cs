@@ -29,7 +29,7 @@ public class VariantCraftLoad380Tests
             craftCount++;
             var doc = CraftDocument.Parse(File.ReadAllText(file));
             // Plan 663: a craft with parts this install lacks is left out as before.
-            if (EditorAssemblyDraftCraftLoader.Load(doc, catalogue) is not EditorAssemblyDraftCraftLoader.LoadResult.Success { Missing.Any: false } ok)
+            if (EditorAssemblyDraftCraftLoader.Load(doc, catalogue) is not EditorAssemblyDraftCraftLoader.LoadResult.Success ok)
                 continue;
             loaded++;
             foreach (var w in ok.Warnings)

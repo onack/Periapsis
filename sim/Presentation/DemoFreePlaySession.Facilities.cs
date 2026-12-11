@@ -218,7 +218,37 @@ public sealed partial class DemoFreePlaySession
         double? charge = null;
         if (!revert && FundsActive && CostOfCraftText(text) is { } cost)
             charge = LaunchChargeOf(cost);
-        return LaunchChecks.Build(violations, locked, charge, _funds?.Balance ?? 0.0);
+        // Plan 2286: a craft that names a part the install does not hold cannot be launched (nor loaded); the check lists which parts.
+        return LaunchChecks.Build(violations, locked, charge, _funds?.Balance ?? 0.0, MissingPartsOfCraftText(text, catalogue));
+    }
+
+    /// <summary>
+    /// Plan 2286: the parts a craft file names that <paramref name="catalogue"/> does not hold, in ordinal order; empty when all exist, or when the file cannot be read or parsed
+    /// (its own failure is reported when it is loaded). The picker marks a craft with any of them and the launch refuses it.
+    /// </summary>
+    public System.Collections.Generic.IReadOnlyList<string> CraftFileMissingParts(string path, PartCatalogue catalogue)
+    {
+        try
+        {
+            return MissingPartsOfCraftText(System.IO.File.ReadAllText(path), catalogue);
+        }
+        catch (System.Exception ex) when (ex is System.IO.IOException or System.UnauthorizedAccessException)
+        {
+            return System.Array.Empty<string>();
+        }
+    }
+
+    private static System.Collections.Generic.IReadOnlyList<string> MissingPartsOfCraftText(string text, PartCatalogue catalogue)
+    {
+        try
+        {
+            return Periapsis.Sim.Craft.CraftMissingParts.NamesMissing(CraftDocument.Parse(text), catalogue);
+        }
+        catch (System.InvalidOperationException)
+        {
+            // an unreadable file is the load's to report
+            return System.Array.Empty<string>();
+        }
     }
 
     /// <summary>The install's resource densities in kg per unit (set by the bootstrap); null when none were read.</summary>

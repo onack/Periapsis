@@ -127,8 +127,6 @@ public static class EditorLooseParts
                 found.Add("A loose part's file does not load; the part is not restored.");
                 continue;
             }
-            if (success.Missing is { Any: true } missing)
-                found.Add(missing.Notice);
             if (success.Draft.Entries.Count == 0)
             {
                 found.Add("A loose part's file holds no part; it is not restored.");

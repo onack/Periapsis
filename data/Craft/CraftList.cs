@@ -30,6 +30,12 @@ public enum CraftSource
 /// <param name="LastWriteUtc">The file's last write time (UTC).</param>
 public sealed record CraftListEntry(string Name, string Path, CraftSource Source, CraftFacility Facility, DateTime LastWriteUtc)
 {
+    /// <summary>
+    /// Plan 2286: the parts the craft names that are not installed (the head fills it from the part catalogue). A craft with any cannot be loaded or launched; the list marks it.
+    /// Empty when all its parts exist, or when the head has not checked it.
+    /// </summary>
+    public IReadOnlyList<string> MissingParts { get; init; } = Array.Empty<string>();
+
     /// <summary>Plan 649: where this craft's thumbnail picture is (it may not exist), see <see cref="CraftThumbnails"/>.</summary>
     public string? ThumbnailPath => CraftThumbnails.PathFor(Path);
 }

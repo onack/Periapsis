@@ -336,6 +336,15 @@ public sealed partial class CraftPicker : Control
             CustomMinimumSize = new Vector2(UiTheme.Px(ThumbnailWidth), UiTheme.Px(ThumbnailHeight)),
             MouseFilter = MouseFilterEnum.Ignore,
         };
+        // Plan 2286: a craft with a part that is not installed is marked first, at the row's left edge (a warning icon, its tooltip names the parts), so
+        // the mark stays in view when the row is wider than the window. Pressing the row still opens the launch check, which lists the same parts.
+        if (entry.MissingParts.Count > 0)
+        {
+            var mark = UiKit.GlyphButton("MissingParts", Txt.Get("#PERI_pick_missing_tip", string.Join(", ", entry.MissingParts)), false,
+                (icon, _, s, _) => UiKit.DrawWarning(icon, s, UiTheme.Loss));
+            mark.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+            row.AddChild(mark);
+        }
         _pictures[entry.Name] = (entry, picture);
         row.AddChild(picture);
         button.CustomMinimumSize = new Vector2(0, UiTheme.Px(ThumbnailHeight + 8f));

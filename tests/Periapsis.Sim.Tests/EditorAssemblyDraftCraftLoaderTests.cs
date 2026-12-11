@@ -403,11 +403,9 @@ PART
         // Load with the reduced catalogue. Plan 663: a missing part no longer fails the load: it is left out and the notice names it.
         var result = EditorAssemblyDraftCraftLoader.Load(doc, reducedCatalogue);
 
-        var success = Assert.IsType<EditorAssemblyDraftCraftLoader.LoadResult.Success>(result);
-        Assert.True(success.Missing!.Any);
-        Assert.Contains("enginePart", success.Missing.MissingNames);
-        Assert.DoesNotContain(success.Draft.Entries, e => e.PartName == "enginePart");
-        Assert.Contains("enginePart", success.Warnings[0]);
+        // Plan 2286: a part the catalogue does not hold refuses the load and the problem names it.
+        var failure = Assert.IsType<EditorAssemblyDraftCraftLoader.LoadResult.Failure>(result);
+        Assert.Contains("Missing part: enginePart", failure.Problems);
     }
 
     /// <summary>

@@ -6,10 +6,12 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text;
+using Periapsis.Data.Craft;
 using Periapsis.Data.Geometry;
 using Periapsis.Data.Scene;
 using Periapsis.Data.Tests;
 using Periapsis.Sim.Collision;
+using Periapsis.Sim.Craft;
 using Periapsis.Sim.Math;
 using Periapsis.Sim.Presentation;
 using Xunit.Abstractions;
@@ -55,6 +57,9 @@ public sealed class PadSettleSweepTests
             return;
         }
         var rows = new List<Row>();
+        // Plan 2286: the part catalogue of the install (the stock parts and the pack's, as the game reads them); a craft with a part it does not hold is skipped.
+        var (catalogue, _) = InstallCache.PartCatalogueFrom(Path.Combine(root, "GameData"));
+        var skipped = new List<string>();
         // PERIAPSIS_PAD_SWEEP_ONLY=name1,name2 measures only those craft (a trace run); unset measures every stock craft.
         var onlyVariable = Environment.GetEnvironmentVariable("PERIAPSIS_PAD_SWEEP_ONLY");
         var only = string.IsNullOrEmpty(onlyVariable) ? null : onlyVariable.Split(',').Select(s => s.Trim()).ToHashSet(StringComparer.Ordinal);
@@ -66,6 +71,14 @@ public sealed class PadSettleSweepTests
                 var name = Path.GetFileNameWithoutExtension(craftPath);
                 if (only is not null && !only.Contains(name))
                     continue;
+                // Plan 2286: a craft that names a part the install does not hold cannot be loaded (nor launched); it is not measured.
+                var missingParts = CraftMissingParts.NamesMissing(CraftDocument.Parse(File.ReadAllText(craftPath)), catalogue);
+                if (missingParts.Count > 0)
+                {
+                    skipped.Add(name);
+                    _out.WriteLine($"{site,-6} {name,-28} skipped: parts not installed: {string.Join(", ", missingParts)}");
+                    continue;
+                }
                 var row = Settle(root, craftPath, name, site == "runway");
                 rows.Add(row);
                 _out.WriteLine($"{site,-6} {name,-28} max {row.MaxTiltDegrees,7:F2}  final {row.FinalTiltDegrees,7:F2}  pitch {row.FinalPitchDegrees,7:F2}  roll {row.FinalRollDegrees,7:F2}  "
@@ -78,7 +91,8 @@ public sealed class PadSettleSweepTests
             File.WriteAllText(output, Format(rows), Encoding.UTF8);
         var upright = rows.Count(r => r.Upright && r.Error is null);
         var measured = rows.Count(r => r.Error is null);
-        _out.WriteLine($"upright {upright} of {measured} measured ({rows.Count} craft)");
+        // Plan 2286: the denominator is the craft whose parts all exist; the skipped ones are named above.
+        _out.WriteLine($"upright {upright} of {measured} craft whose parts all exist ({rows.Count + skipped.Count} stock craft, {skipped.Count} skipped: parts not installed)");
     }
 
     private static string Format(IEnumerable<Row> rows)

@@ -4,6 +4,7 @@ using Periapsis.Data.Config;
 using Periapsis.Data.Craft;
 using Periapsis.Data.Parts;
 using Periapsis.Sim.Bodies;
+using Periapsis.Sim.Career;
 using Periapsis.Sim.Config;
 using Periapsis.Sim.Craft;
 using Periapsis.Sim.Math;
@@ -175,41 +176,61 @@ public class MissingPartsModules663Tests
         Assert.Contains("Nothing is left of the craft", report.Notice);
     }
 
+    /// <summary>Plan 2286: a craft that names a part the install does not hold is refused by the editor load (the original game refuses it too); nothing is left out.</summary>
     [Fact]
-    public void The_editor_loads_a_craft_with_a_removed_part_without_it_and_with_the_notice()
+    public void The_editor_refuses_a_craft_with_a_part_that_is_not_installed_and_names_it()
     {
         var doc = CraftDocument.Parse(StackWithMissingMiddle());
 
         var result = EditorAssemblyDraftCraftLoader.Load(doc, Catalogue(false));
 
-        var success = Assert.IsType<EditorAssemblyDraftCraftLoader.LoadResult.Success>(result);
-        Assert.Equal(new[] { "podPart", "enginePart" }, success.Draft.Entries.Select(e => e.PartName));
-        Assert.True(success.Missing!.Any);
-        Assert.Equal(new[] { "goneTank" }, success.Missing.MissingNames);
-        Assert.Contains("goneTank", success.Warnings[0]);
-        Assert.Contains("not installed", success.Warnings[0]);
-        // The engine is still hanging on the pod, not on nothing.
-        var engine = success.Draft.Entries.Single(e => e.PartName == "enginePart");
-        Assert.Equal(success.Draft.Entries.Single(e => e.PartName == "podPart").EntryId, engine.ParentEntryId);
+        var failure = Assert.IsType<EditorAssemblyDraftCraftLoader.LoadResult.Failure>(result);
+        Assert.Equal(new[] { "Missing part: goneTank" }, failure.Problems);
     }
 
+    /// <summary>Plan 2286: the file-based editor load (the picker, the hub's launch) refuses it, names every missing part, and leaves the file on disk alone.</summary>
     [Fact]
-    public void A_craft_file_of_the_editor_load_path_reports_the_missing_parts()
+    public void A_craft_file_with_a_part_that_is_not_installed_does_not_load_and_names_it()
     {
         var dir = Path.Combine(TestTemp.Root, "periapsis-663-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(dir);
         var path = Path.Combine(dir, "gone.craft");
         File.WriteAllText(path, StackWithMissingMiddle());
 
-        var draft = EditorCraftFiles.Load(path, Catalogue(false), out var warnings, out var error, out var missing);
+        var draft = EditorCraftFiles.Load(path, Catalogue(false), out _, out var error);
 
-        Assert.NotNull(draft);
-        Assert.Equal("", error);
-        Assert.True(missing.Any);
-        Assert.Equal(missing.Notice, warnings[0]);
-        Assert.Equal(2, draft!.Entries.Count);
+        Assert.Null(draft);
+        Assert.Contains("goneTank", error);
+        Assert.DoesNotContain("\n", error);
         // The file on disk still names the part: loading changes nothing there.
         Assert.Contains("goneTank_2", File.ReadAllText(path));
+    }
+
+    /// <summary>Plan 2286 (fast): the names are the distinct parts the catalogue does not hold, in ordinal order; a craft whose parts all exist names none.</summary>
+    [Fact]
+    public void NamesMissing_lists_each_missing_part_once_in_order_and_none_when_all_exist()
+    {
+        var catalogue = Catalogue(false);
+        var gone = CraftDocument.Parse(Craft(
+            PartBlock("zzB_1", 0, Array.Empty<string>(), Array.Empty<string>()),
+            PartBlock("podPart_2", -2, Array.Empty<string>(), Array.Empty<string>()),
+            PartBlock("zzA_3", -4, Array.Empty<string>(), Array.Empty<string>()),
+            PartBlock("zzB_4", -6, Array.Empty<string>(), Array.Empty<string>())));
+
+        Assert.Equal(new[] { "zzA", "zzB" }, CraftMissingParts.NamesMissing(gone, catalogue));
+        Assert.Empty(CraftMissingParts.NamesMissing(CraftDocument.Parse(Craft(PartBlock("podPart_1", 0, Array.Empty<string>(), Array.Empty<string>()))), catalogue));
+    }
+
+    /// <summary>Plan 2286 (fast): the launch check lists the missing parts as the first failure, so the window and the log say which parts; none when nothing is missing.</summary>
+    [Fact]
+    public void The_launch_check_fails_a_craft_with_missing_parts_first_and_names_them()
+    {
+        var checks = LaunchChecks.Build(Array.Empty<FacilityViolation>(), Array.Empty<(string, string)>(), null, 0.0, new[] { "zzA", "zzB" });
+
+        var only = Assert.Single(checks);
+        Assert.Equal(LaunchCheckKind.MissingParts, only.Kind);
+        Assert.Equal("zzA, zzB", only.CraftValue);
+        Assert.Empty(LaunchChecks.Build(Array.Empty<FacilityViolation>(), Array.Empty<(string, string)>(), null, 0.0));
     }
 
     [Fact]
@@ -258,7 +279,6 @@ public class MissingPartsModules663Tests
         var catalogue = Catalogue(withModPart: true);
         var original = CraftWithMysteryModule();
         var loaded = Assert.IsType<EditorAssemblyDraftCraftLoader.LoadResult.Success>(EditorAssemblyDraftCraftLoader.Load(CraftDocument.Parse(original), catalogue));
-        Assert.False(loaded.Missing!.Any);
         var tank = loaded.Draft.Entries.Single(e => e.PartName == "modTank");
         Assert.Single(loaded.Draft.KeptModulesOf(tank.EntryId)!);
 
@@ -419,7 +439,7 @@ public class MissingPartsModules663Tests
     /// </summary>
     [ModFact]
     [Trait("Tier", "Install")]
-    public void The_corpus_crafts_load_with_the_pack_keep_unsupported_modules_and_load_without_it_with_the_notice()
+    public void The_corpus_crafts_load_with_the_pack_keep_unsupported_modules_and_are_refused_without_it_by_name()
     {
         var root = ModTier.RootRequired();
         var ships = Path.Combine(root, "Ships");
@@ -436,26 +456,27 @@ public class MissingPartsModules663Tests
             var doc = CraftDocument.Parse(ConfigParser.ParseFile(file).File!);
             var original = doc.Parts.SelectMany(p => modded.Modules.UnsupportedNodesOf(p.ChildNodes) ?? Array.Empty<ConfigNode>()).Select(TextOf).OrderBy(t => t, StringComparer.Ordinal).ToList();
 
+            // Plan 2286: a craft left over from a pack that is no longer installed (the owner's install has seven Mk3 expansion crafts from 2025) is refused,
+            // as the original game refuses it, and the refusal names its missing parts.
+            var absent = doc.Parts.Count(p => !modded.TryGet(p.GetPartName(), out _));
+            if (absent > 0)
+            {
+                leftOver++;
+                if (EditorAssemblyDraftCraftLoader.Load(doc, modded) is not EditorAssemblyDraftCraftLoader.LoadResult.Failure refused
+                    || refused.Problems.Count == 0 || !refused.Problems.All(p => p.StartsWith("Missing part: ", StringComparison.Ordinal)))
+                    failures.Add($"{Path.GetFileName(file)}: names {absent} parts no pack installs and was not refused by name");
+                continue;
+            }
             if (EditorAssemblyDraftCraftLoader.Load(doc, modded) is not EditorAssemblyDraftCraftLoader.LoadResult.Success ok)
             {
                 failures.Add(Path.GetFileName(file) + ": did not load with the pack installed");
                 continue;
             }
             loaded++;
-            // A craft left over from a pack that is no longer installed (the owner's install has seven Mk3 expansion crafts from 2025): it cannot load
-            // whole; it must load without those parts and say so.
-            var absent = doc.Parts.Count(p => !modded.TryGet(p.GetPartName(), out _));
-            if (absent > 0)
-            {
-                leftOver++;
-                if (!ok.Missing!.Any || ok.Missing.MissingInstances != absent || ok.Draft.Entries.Count != doc.Parts.Count - absent)
-                    failures.Add($"{Path.GetFileName(file)}: names {absent} parts no pack installs; loaded {ok.Draft.Entries.Count} of {doc.Parts.Count} ({ok.Missing.Notice})");
-                continue;
-            }
-            if (ok.Missing!.Any || ok.Draft.Entries.Count != doc.Parts.Count)
+            if (ok.Draft.Entries.Count != doc.Parts.Count)
             {
                 notWhole++;
-                failures.Add($"{Path.GetFileName(file)}: {ok.Draft.Entries.Count} of {doc.Parts.Count} parts with the pack installed ({ok.Missing.Notice})");
+                failures.Add($"{Path.GetFileName(file)}: {ok.Draft.Entries.Count} of {doc.Parts.Count} parts with the pack installed");
                 continue;
             }
             var written = EditorAssemblyDraftCraftWriter.Write(ok.Draft, modded, "Corpus");
@@ -477,21 +498,18 @@ public class MissingPartsModules663Tests
             if (modParts == 0)
                 continue;
             withoutPack++;
+            // Plan 2286: without the pack the craft is refused, and the refusal names the pack's parts.
             switch (EditorAssemblyDraftCraftLoader.Load(doc, stockOnly))
             {
-                case EditorAssemblyDraftCraftLoader.LoadResult.Success without when without.Missing!.Any && without.Missing.MissingInstances == modParts && without.Draft.Entries.Count == doc.Parts.Count - modParts:
-                    Assert.Contains("not installed", without.Warnings[0]);
-                    break;
-                case EditorAssemblyDraftCraftLoader.LoadResult.Success without:
-                    failures.Add($"{Path.GetFileName(file)}: without the pack {without.Draft.Entries.Count} of {doc.Parts.Count} parts, {modParts} are the pack's");
+                case EditorAssemblyDraftCraftLoader.LoadResult.Failure refusedWithout when refusedWithout.Problems.Count > 0:
+                    withoutPackRefused++;
                     break;
                 default:
-                    withoutPackRefused++;
-                    failures.Add(Path.GetFileName(file) + ": refused without the pack");
+                    failures.Add(Path.GetFileName(file) + ": loads without the pack's " + modParts + " parts; it must be refused");
                     break;
             }
         }
-        _output.WriteLine($"{files.Count} corpus crafts: {loaded} load with the pack ({leftOver} name parts no pack installs and load without them; {notWhole} not whole); {withKept} carry unsupported module nodes ({keptNodes} nodes, all written back unchanged unless listed below); {withoutPack} use the pack's parts and load without it ({withoutPackRefused} refused)");
+        _output.WriteLine($"{files.Count} corpus crafts: {loaded} load with the pack ({notWhole} not whole); {leftOver} name parts no pack installs and are refused by name; {withKept} carry unsupported module nodes ({keptNodes} nodes, all written back unchanged unless listed below); {withoutPack} use the pack's parts and are refused without it ({withoutPackRefused} refused)");
         foreach (var f in failures)
             _output.WriteLine(f);
         Assert.Empty(failures);

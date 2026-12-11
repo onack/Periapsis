@@ -25,9 +25,8 @@ public static class EditorAssemblyDraftCraftLoader
     {
         /// <summary>Successful load: the draft is fully populated and ready for editing. <c>Warnings</c> lists attachments placed through the surface path instead of the named node (plan 081).</summary>
         /// <param name="Draft">The draft.</param>
-        /// <param name="Warnings">The notices; when parts were left out (<see cref="Missing"/>) the first one is the notice the player is told (plan 663).</param>
-        /// <param name="Missing">Plan 663: the parts the catalogue does not hold that were left out (null or <see cref="MissingPartsReport.None"/> when none).</param>
-        public sealed record Success(EditorAssemblyDraft Draft, IReadOnlyList<string> Warnings, MissingPartsReport? Missing = null) : LoadResult
+        /// <param name="Warnings">The notices.</param>
+        public sealed record Success(EditorAssemblyDraft Draft, IReadOnlyList<string> Warnings) : LoadResult
         {
             /// <summary>A load with no warnings.</summary>
             public Success(EditorAssemblyDraft draft) : this(draft, Array.Empty<string>())
@@ -60,14 +59,10 @@ public static class EditorAssemblyDraftCraftLoader
         // Parse facility type from craft header
         var facility = ParseFacility(craft.Type);
 
-        // Plan 663: a part the catalogue does not hold (a pack that was uninstalled) is left out and the player is told; the load goes on without it.
-        craft = CraftMissingParts.Strip(craft, catalogue, out var missingReport);
+        // Plan 2286: a part the catalogue does not hold refuses the load (pass 1 names every one); nothing is left out.
         var warnings = new List<string>();
-        if (missingReport.Any)
-            warnings.Add(missingReport.Notice);
-
         if (craft.Parts.Count == 0)
-            return new LoadResult.Success(new EditorAssemblyDraft(facility) { MissionFlag = craft.MissionFlag }, warnings, missingReport);
+            return new LoadResult.Success(new EditorAssemblyDraft(facility) { MissionFlag = craft.MissionFlag }, warnings);
 
         // Pass 1: Validate all part names exist in the catalogue.
         var missingParts = new HashSet<string>(StringComparer.Ordinal);
@@ -326,7 +321,7 @@ public static class EditorAssemblyDraftCraftLoader
                 draft.SetLinkedMesh(linkedEntryId, linked);
         }
 
-        return new LoadResult.Success(draft, warnings, missingReport);
+        return new LoadResult.Success(draft, warnings);
     }
 
     /// <summary>

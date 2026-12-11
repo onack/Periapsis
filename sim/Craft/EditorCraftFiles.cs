@@ -222,31 +222,33 @@ public static class EditorCraftFiles
     /// <summary>
     /// Loads a craft file into a new draft. On failure <paramref name="error"/> holds the parse diagnostics or the loader's problems, one per line.
     /// </summary>
-    public static EditorAssemblyDraft? Load(string path, PartCatalogue catalogue, out IReadOnlyList<string> warnings, out string error) =>
-        Load(path, catalogue, out warnings, out error, out _);
-
-    /// <summary>
-    /// As <see cref="Load(string, PartCatalogue, out IReadOnlyList{string}, out string)"/>, and says which parts of the file the catalogue does not hold (plan 663): they are left out of the draft,
-    /// <paramref name="missing"/> names them, and the first of <paramref name="warnings"/> is the notice to show the player.
-    /// </summary>
-    public static EditorAssemblyDraft? Load(string path, PartCatalogue catalogue, out IReadOnlyList<string> warnings, out string error, out MissingPartsReport missing)
+    /// <remarks>
+    /// Plan 2286: a part the catalogue does not hold refuses the load and <paramref name="error"/> names every such part (the original game refuses such a craft too);
+    /// nothing is left out of the draft.
+    /// </remarks>
+    public static EditorAssemblyDraft? Load(string path, PartCatalogue catalogue, out IReadOnlyList<string> warnings, out string error)
     {
         warnings = Array.Empty<string>();
         error = "";
-        missing = MissingPartsReport.None;
         var parsed = ConfigParser.ParseFile(path);
         if (!parsed.Success || parsed.File is null)
         {
             error = "Failed to parse craft file:\n" + string.Join("\n", parsed.Diagnostics.Select(d => d.Message));
             return null;
         }
-        switch (EditorAssemblyDraftCraftLoader.Load(CraftDocument.Parse(parsed.File), catalogue))
+        var document = CraftDocument.Parse(parsed.File);
+        var missingNames = CraftMissingParts.NamesMissing(document, catalogue);
+        if (missingNames.Count > 0)
+        {
+            error = Periapsis.Data.Localization.OwnText.Get("#PERI_craft_missing_parts_x", string.Join(", ", missingNames));
+            return null;
+        }
+        switch (EditorAssemblyDraftCraftLoader.Load(document, catalogue))
         {
             case EditorAssemblyDraftCraftLoader.LoadResult.Success success:
                 // Plan 2189: the loose parts saved beside the craft come back with it (their problems are warnings, the craft still loads).
                 EditorLooseParts.RestoreSidecar(success.Draft, catalogue, path, out var looseProblems);
                 warnings = looseProblems.Count == 0 ? success.Warnings : success.Warnings.Concat(looseProblems).ToList();
-                missing = success.Missing ?? MissingPartsReport.None;
                 return success.Draft;
             case EditorAssemblyDraftCraftLoader.LoadResult.Failure failure:
                 error = string.Join("\n", failure.Problems);

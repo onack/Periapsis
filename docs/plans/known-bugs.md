@@ -28,15 +28,6 @@ None open.
 
 ## P2 — slow or wrong, met often
 
-### The pad sweep counts mod craft whose parts are missing (plans 2266, 2270, 2272) - [verified]
-
-The reference install's `Ships/SPH` holds eight `M2X *.craft` files (dated 2025-08-23) from the Mk2 Expansion mod, whose parts
-(`M2X.ESTOC`, `M2X.Precooler`, ...) are not in its `GameData` (only `Squad` and `SquadExpansion`). The original refuses to load them
-("parts missing", owner, 2026-12-11). Our sweep (`PadSettleSweepTests`, "59 stock craft") loaded them anyway, so the M2X ESTOC and
-Zephyr tail-down rests (16.5 and 20.1 degrees) were measured on craft with parts dropped: that is why their centre of mass read behind
-every wheel. Open: the sweep (and the game's craft load) must treat a craft with unknown parts as the original does, refuse or skip
-it and say so, and the sweep's denominator must count only craft whose parts all exist.
-
 ### Entering the space centre with mods: one frame of about 3 to 6 s (plans 2098, 2099, 2253, 2258, 2260, 2281) - [verified]
 
 After plan 2253 the hub frame of a modded resume is 2.9 to 5.1 s (was 6.2 to 10 s); what is left is the native host's space-centre

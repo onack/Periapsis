@@ -11,6 +11,9 @@ namespace Periapsis.Sim.Career;
 /// <summary>What a failed launch check looks at.</summary>
 public enum LaunchCheckKind
 {
+    /// <summary>Plan 2286: parts of the craft that are not installed (the craft cannot be loaded at all).</summary>
+    MissingParts,
+
     /// <summary>The part count against the editor building.</summary>
     Parts,
 
@@ -58,10 +61,14 @@ public static class LaunchChecks
     /// <param name="locked">Each part that is not researched, with the title of the node that unlocks it.</param>
     /// <param name="launchCharge">What the launch costs, or null when funds do not apply.</param>
     /// <param name="funds">The funds in hand (read only with a charge).</param>
+    /// <param name="missingParts">Plan 2286: the parts the craft names that are not installed (empty when all are); the craft fails the check first.</param>
     public static IReadOnlyList<LaunchCheckFailure> Build(
-        IReadOnlyList<FacilityViolation> violations, IReadOnlyList<(string Part, string Node)> locked, double? launchCharge, double funds)
+        IReadOnlyList<FacilityViolation> violations, IReadOnlyList<(string Part, string Node)> locked, double? launchCharge, double funds,
+        IReadOnlyList<string>? missingParts = null)
     {
         var list = new List<LaunchCheckFailure>();
+        if (missingParts is { Count: > 0 } missing)
+            list.Add(new LaunchCheckFailure(LaunchCheckKind.MissingParts, Txt.Get("#PERI_lc_missing"), string.Join(", ", missing), Txt.Get("#PERI_lc_must_be_installed"), ""));
         foreach (var v in violations)
         {
             var source = Txt.Get("#PERI_fl_building", HubFacilityRules.DisplayName(v.Building), v.Level.ToString(Inv));

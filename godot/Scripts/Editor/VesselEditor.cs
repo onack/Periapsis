@@ -1061,7 +1061,7 @@ public sealed partial class VesselEditor : Node
         _placement.Cancel();
         _gizmo.ClearSelection();
         _partWindows.CloseAll();
-        var loaded = EditorCraftFiles.Load(path, _catalogue, out var warnings, out var error, out var missingParts);
+        var loaded = EditorCraftFiles.Load(path, _catalogue, out var warnings, out var error);
         if (loaded is null)
         {
             Note(Txt.Get("#PERI_ed_load_failed_x", error.Split('\n')[0]));
@@ -1083,12 +1083,9 @@ public sealed partial class VesselEditor : Node
         var lockedOnLoad = LockedPartsInDraft();
         _lockedCount = lockedOnLoad.Count;
         RefreshCost(); // plan 415
-        // Plan 663: parts the catalogue does not hold (a pack that was uninstalled) are left out; the notice leads and stays longer than a usual note.
-        var missingNotice = missingParts.Any ? Txt.Get("#PERI_ed_warning_x_saving_without", missingParts.Notice) + " " : "";
-        var otherWarnings = warnings.Count - (missingParts.Any ? 1 : 0);
-        Note(missingNotice + Txt.Get("#PERI_ed_loaded_x", Path.GetFileName(path)) + (otherWarnings > 0 ? " (" + Txt.Get("#PERI_ed_n_warnings", otherWarnings.ToString()) + ")" : "")
+        Note(Txt.Get("#PERI_ed_loaded_x", Path.GetFileName(path)) + (warnings.Count > 0 ? " (" + Txt.Get("#PERI_ed_n_warnings", warnings.Count.ToString()) + ")" : "")
             + (lockedOnLoad.Count > 0 ? ". " + Txt.Get("#PERI_ed_locked_on_load", lockedOnLoad.Count.ToString(), string.Join(", ", System.Linq.Enumerable.Select(lockedOnLoad, DisplayName))) : ""),
-            missingParts.Any ? MissingPartsNoteSeconds : NoteSeconds);
+            NoteSeconds);
         GD.Print($"[Periapsis.Godot] editor loaded {path}: {_draft.Entries.Count} part(s)");
         return true;
     }

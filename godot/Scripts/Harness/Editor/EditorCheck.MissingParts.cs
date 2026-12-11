@@ -5,13 +5,16 @@ using System.IO;
 using System.Linq;
 using Godot;
 using Periapsis.Data.Craft;
+using Periapsis.Sim.Craft;
+using Periapsis.Sim.Save;
 
 namespace Periapsis.GodotHead;
 
 /// <summary>
-/// The <c>editor-missing-parts</c> scenario (plan 663, phase 6 of plan 623): a craft file that names a part the install does not hold (a pack that was uninstalled) is opened in the editor. It must load without that part, the
-/// parts that hung on it must stay (joined to the part above), and the status line must tell the player which part is missing. The craft is written by the scenario (a stock pod and engine around a part no install defines);
-/// nothing of a pack is needed. Arguments as for <c>editor</c>. Writes <c>harness-editor-missing-parts.json</c> and <c>editor-missing-parts.png</c>.
+/// The <c>editor-missing-parts</c> scenario (plan 663, refused by plan 2286, phase 6 of plan 623): a craft file that names a part the install does not hold (a pack that was
+/// uninstalled) is opened in the editor, and the original game refuses it. The editor must refuse the load, the status line must name the missing part, and the file on disk must be
+/// left as it was. The craft is also written into the game's own <c>Ships/VAB</c>, so the Load picker lists it and must mark it as missing parts (screenshot
+/// <c>editor-missing-parts.png</c>). Arguments as for <c>editor</c>. Writes <c>harness-editor-missing-parts.json</c>.
 /// </summary>
 public sealed partial class EditorCheck
 {
@@ -21,6 +24,8 @@ public sealed partial class EditorCheck
     private bool _missingPartsMode;
 
     private const string MissingPartName = "zzPackFuelTank";
+
+    private const string MissingPartsCraftName = "missing-part-demo";
 
     private static string MissingPartsCraftText() => string.Join("\n",
         "ship = Missing Part Demo",
@@ -60,26 +65,33 @@ public sealed partial class EditorCheck
     private void AddMissingPartsScript()
     {
         OpenAndWait(CraftFacility.Vab);
-        var path = Path.Combine(_outDir, "missing-part-demo.craft");
+        var path = Path.Combine(_outDir, MissingPartsCraftName + ".craft");
+        var gamePath = Path.Combine(new GameFolder(_flow.SavesRoot).ShipsVabPath(Flight!.ActiveGameSlug!), MissingPartsCraftName + ".craft");
         Do(() =>
         {
             File.WriteAllText(path, MissingPartsCraftText());
+            Directory.CreateDirectory(Path.GetDirectoryName(gamePath)!);
+            File.WriteAllText(gamePath, MissingPartsCraftText());
             Check(!_catalogue.TryGet(MissingPartName, out _), "the part the craft names must not be in the catalogue");
-            Check(Editor.LoadFile(path), "a craft with a missing part must still load");
+            Check(!Editor.LoadFile(path), "a craft with a part that is not installed must be refused by the editor load");
         });
         Add(() => _stepSeconds > 0.8);
         Do(() =>
         {
             var note = Editor.LastNote;
             _report["statusNote"] = note;
-            _report["parts"] = Editor.Draft.Entries.Select(e => e.PartName).ToArray();
-            Check(Editor.Draft.Entries.Count == 2, $"the draft must hold the 2 parts that are installed, holds {Editor.Draft.Entries.Count}");
             Check(note.Contains(MissingPartName) && note.Contains("not installed"), "the status line must name the missing part: " + note);
-            var pod = Editor.Draft.Entries.FirstOrDefault(e => e.PartName == "mk1pod_v2");
-            var engine = Editor.Draft.Entries.FirstOrDefault(e => e.PartName == "liquidEngine");
-            Check(pod.EntryId is not null && engine.EntryId is not null && engine.ParentEntryId == pod.EntryId, "the engine that hung on the missing part must stay, joined to the pod");
-            Check(File.ReadAllText(path).Contains(MissingPartName), "the craft file on disk must be left as it was");
-            Shot("editor-missing-parts.png");
+            Check(File.ReadAllText(path) == MissingPartsCraftText(), "the craft file on disk must be left as it was");
+            Editor.OpenLoad();
+            var picker = Editor.OpenPicker;
+            picker?.SelectTab(CraftSource.Game);
+            var button = picker?.ButtonFor(MissingPartsCraftName);
+            var mark = button?.GetNodeOrNull<Button>("Row/MissingParts");
+            _report["pickerMark"] = mark is null ? null : mark.TooltipText;
+            Check(picker is not null && button is not null && button.Visible, "the Load picker must list the craft with the missing parts");
+            Check(mark is not null && mark.TooltipText.Contains(MissingPartName), "the craft's row must carry the missing-parts mark, naming the part in its tooltip");
         });
+        Add(() => _stepSeconds > 0.8);
+        Do(() => Shot("editor-missing-parts.png"));
     }
 }

@@ -62,6 +62,22 @@ public sealed record MissingPartsReport(
 /// </summary>
 public static class CraftMissingParts
 {
+    /// <summary>
+    /// Plan 2286: the distinct names of the parts of <paramref name="craft"/> that <paramref name="catalogue"/> does not hold, in ordinal order; empty when every part exists.
+    /// A craft with any of them is refused by the loads and the launch (the original refuses it too), so nothing is stripped here.
+    /// </summary>
+    public static IReadOnlyList<string> NamesMissing(CraftDocument craft, PartCatalogue catalogue)
+    {
+        Guard.ThrowIfNull(craft);
+        Guard.ThrowIfNull(catalogue);
+        return craft.Parts
+            .Select(p => p.GetPartName())
+            .Where(name => !catalogue.TryGet(name, out var def) || def is null)
+            .Distinct(StringComparer.Ordinal)
+            .OrderBy(name => name, StringComparer.Ordinal)
+            .ToList();
+    }
+
     /// <summary>Strips the parts <paramref name="catalogue"/> does not hold.</summary>
     public static CraftDocument Strip(CraftDocument craft, PartCatalogue catalogue, out MissingPartsReport report) =>
         Strip(craft, name => catalogue.TryGet(name, out var def) && def is not null, out report);

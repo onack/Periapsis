@@ -501,6 +501,15 @@ public static class UiKit
         icon.DrawLine(new Vector2(s * 0.58f, s * 0.36f), new Vector2(s * 0.57f, s * 0.78f), tint, line, true);
     }
 
+    /// <summary>Plan 2286: a warning triangle with an exclamation mark (a craft with parts that are not installed) into the square <paramref name="s"/>.</summary>
+    public static void DrawWarning(Control icon, float s, Color tint)
+    {
+        var line = Mathf.Max(1.5f, s * 0.09f);
+        icon.DrawPolyline(new[] { new Vector2(s * 0.5f, s * 0.1f), new Vector2(s * 0.92f, s * 0.86f), new Vector2(s * 0.08f, s * 0.86f), new Vector2(s * 0.5f, s * 0.1f) }, tint, line, true);
+        icon.DrawLine(new Vector2(s * 0.5f, s * 0.38f), new Vector2(s * 0.5f, s * 0.62f), tint, line, true);
+        icon.DrawCircle(new Vector2(s * 0.5f, s * 0.74f), line * 0.8f, tint);
+    }
+
     /// <summary>Plan 1731: a square outline (a check box) into the square <paramref name="s"/>.</summary>
     private static void DrawCheckBox(Control icon, float s, Color tint)
     {

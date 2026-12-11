@@ -71,11 +71,12 @@ public static class SubassemblyLibrary
             var names = new List<string>(document.Parts.Count);
             foreach (var part in document.Parts)
                 names.Add(part.GetPartName());
-            CraftMissingParts.Strip(document, catalogue, out var missing);
+            // Plan 2286: a subassembly with a part that is not installed cannot be attached; the list says which parts.
+            var missing = CraftMissingParts.NamesMissing(document, catalogue);
             var (mass, cost) = EditorSubassembly.Totals(names, catalogue);
             result.Add(new SubassemblyInfo(
                 string.IsNullOrWhiteSpace(document.Ship) ? fallbackName : document.Ship!, EditorSubassembly.DecodeDescription(document.Description), document.Parts.Count, path, picture, document.Type, mass, cost,
-                document.Parts.Count == 0 ? "The subassembly holds no parts." : missing.Any ? missing.Notice : null, names));
+                document.Parts.Count == 0 ? "The subassembly holds no parts." : missing.Count > 0 ? Periapsis.Data.Localization.OwnText.Get("#PERI_craft_missing_parts_x", string.Join(", ", missing)) : null, names));
         }
         result.Sort((a, b) => string.Compare(a.Name, b.Name, StringComparison.OrdinalIgnoreCase));
         return result;

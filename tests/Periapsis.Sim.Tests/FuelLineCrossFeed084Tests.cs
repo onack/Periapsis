@@ -237,7 +237,7 @@ public class FuelLineCrossFeed084Tests
                 failures.Add($"{label}: Build resolved {before.Count} of {tgtCount} targets");
 
             var loadResult = EditorAssemblyDraftCraftLoader.Load(doc, catalogue);
-            if (loadResult is EditorAssemblyDraftCraftLoader.LoadResult.Success { Missing.Any: true })
+            if (loadResult is EditorAssemblyDraftCraftLoader.LoadResult.Failure)
             {
                 // Plan 663: parts the install does not define are left out now (the editor used to refuse the file): the fuel lines are not whole, so the file is excluded as before.
                 // Parts the install does not define (plan 081's exclusion): the editor cannot open the file at all.

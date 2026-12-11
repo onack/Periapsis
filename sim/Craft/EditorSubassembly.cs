@@ -71,15 +71,10 @@ public static class EditorSubassembly
     public static SubassemblyBranch? Instantiate(string path, PartCatalogue catalogue, out string problem)
     {
         problem = "";
-        var draft = EditorCraftFiles.Load(path, catalogue, out _, out var error, out var missing);
+        var draft = EditorCraftFiles.Load(path, catalogue, out _, out var error);
         if (draft is null)
         {
             problem = error;
-            return null;
-        }
-        if (missing.Any)
-        {
-            problem = missing.Notice;
             return null;
         }
         if (draft.Entries.Count == 0)

@@ -404,7 +404,11 @@ public partial class Boot
         var slug = ActiveGameSlug;
         var gameRoot = slug is null ? null : GameFolderOrOpen().GameDirectoryPath(slug);
         var folders = CraftFolders.FromRoots(gameRoot, _installRoot);
-        return CraftList.ForFacility(CraftList.Compose(folders), facility);
+        var entries = CraftList.ForFacility(CraftList.Compose(folders), facility);
+        // Plan 2286: a craft with a part the install does not hold is listed and marked (the picker shows the names; the launch refuses it).
+        if (_session is null || _boot?.PartCatalogue is not { } catalogue)
+            return entries;
+        return entries.Select(e => e with { MissingParts = _session.CraftFileMissingParts(e.Path, catalogue) }).ToList();
     }
 
     private TechIcons? _techIcons;
