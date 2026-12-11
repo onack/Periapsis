@@ -1889,8 +1889,16 @@ public partial class Boot : Node3D
     }
 
     /// <summary>The quickload: asks the boot flow to rebuild the flight from a save point of the active game (carrying the harness's expectation across).</summary>
-    private void RequestEnter(string slug, string point) =>
+    private void RequestEnter(string slug, string point)
+    {
+        // Plan 2299: a quicksave (F9) or a save the pause menu sends with a part the install does not hold is refused; the flight stays as it is.
+        if (SaveValidityNow().MissingForNow(GameFolderOrOpen(), slug, point) is { Count: > 0 } missing)
+        {
+            _hud?.Messages?.Show(Txt.Get("#PERI_save_missing_parts_x", string.Join(", ", missing)));
+            return;
+        }
         EnterRequested?.Invoke(new BootRequest(_installRoot, _savesRoot, slug, point, null, HudText.QuickloadedMessage, _quickCheck?.Expectation, RewindCareer: true));
+    }
 
     /// <summary>
     /// One frame of the quicksave scenario (plan 272): the check reads the quicksave keys, then the session steps at the fixed rate the other scenarios

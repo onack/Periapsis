@@ -57,6 +57,9 @@ public sealed partial class StartMenu : Control
     private readonly Label _pointCaption = UiKit.Section(Txt.Get("#PERI_menu_save_points"));
     private readonly List<string> _listedGames = new();
     private readonly List<string> _listedPoints = new();
+
+    /// <summary>Plan 2299: the game whose save points the Load page lists (null: none), so a change of the check can list it again.</summary>
+    private string? _selectedSlug;
     private readonly List<string> _listedPictures = new();
 
     /// <summary>Plan 649: the save points listed with a picture (the harness reads it).</summary>
@@ -457,6 +460,35 @@ public sealed partial class StartMenu : Control
     /// <summary>The games listed in the Load page, newest first (display names), as of the last refresh.</summary>
     public IReadOnlyList<string> ListedGames => _listedGames;
 
+    /// <summary>
+    /// Plan 2299: which save points are invalid games (a part the install does not hold). Null checks nothing: no game is marked, every save can be loaded
+    /// (the load still refuses a save with a missing part). Set by the boot flow; <see cref="RefreshSaves"/> lists again when it changes.
+    /// </summary>
+    public SaveValidity? Validity
+    {
+        get => _validity;
+        set
+        {
+            _validity = value;
+            RefreshSaves();
+        }
+    }
+
+    private SaveValidity? _validity;
+
+    /// <summary>Plan 2299: lists the games and the Continue button again with the current <see cref="Validity"/> (the install's parts were read, or a save changed).</summary>
+    public void RefreshSaves()
+    {
+        if (_continue is null)
+            return;
+        RefreshContinue();
+        if (!_loadPage.Visible)
+            return;
+        RefreshGameList();
+        if (_selectedSlug is { } slug)
+            SelectGame(slug);
+    }
+
     /// <summary>The save points listed for the selected game (names), as of the last selection.</summary>
     public IReadOnlyList<string> ListedSavePoints => _listedPoints;
 
@@ -616,6 +648,7 @@ public sealed partial class StartMenu : Control
         ClearList(_pointList);
         _listedPoints.Clear();
         _listedPictures.Clear();
+        _selectedSlug = slug;
         var game = _folder.TryGetGame(slug);
         _pointCaption.Text = Txt.Get("#PERI_menu_save_points_of", game?.Info.Name ?? slug).ToUpperInvariant();
         var points = _folder.ListSavePoints(slug);
@@ -629,7 +662,9 @@ public sealed partial class StartMenu : Control
             _pointList.AddChild(start);
         }
         // Plan 850: the rows are the shared SavePointList's (the pause menu's Load page uses it too).
-        SavePointList.Fill(_pointList, _folder, slug, point => ResumeRequested?.Invoke(slug, point), _listedPoints, _listedPictures);
+        // Plan 2299: an invalid save is marked and cannot be pressed (see SavePointList.Fill).
+        SavePointList.Fill(_pointList, _folder, slug, point => ResumeRequested?.Invoke(slug, point), _listedPoints, _listedPictures,
+            point => _validity?.MissingFor(point.SfsPath, slug) ?? Array.Empty<string>());
     }
 
     /// <summary>Enters a save point (what clicking it in the list does).</summary>
@@ -1115,6 +1150,15 @@ public sealed partial class StartMenu : Control
             button.Alignment = HorizontalAlignment.Left;
             button.CustomMinimumSize = new Vector2(0, UiTheme.Px(UiTheme.MenuButtonHeight));
             button.Pressed += () => SelectGame(slug);
+            // Plan 2299: a game with a save that holds a part the install does not hold is marked (the name's left edge); it is greyed when none of its saves can be loaded.
+            var points = _folder.ListSavePoints(slug);
+            var missingBy = points.Select(p => _validity?.MissingFor(p.SfsPath, slug) ?? Array.Empty<string>()).ToList();
+            var missing = missingBy.SelectMany(m => m).Distinct(StringComparer.Ordinal).OrderBy(n => n, StringComparer.Ordinal).ToList();
+            if (missing.Count > 0)
+            {
+                SavePointList.AddMissingMark(button, missing);
+                button.Disabled = points.Count > 0 && missingBy.All(m => m.Count > 0);
+            }
             var delete = UiKit.ActionButton("x", Txt.Get("#PERI_menu_delete_game_tip"));
             delete.Name = "Delete_" + slug;
             delete.SizeFlagsHorizontal = SizeFlags.ShrinkEnd;
@@ -1146,6 +1190,8 @@ public sealed partial class StartMenu : Control
             {
                 var style = UiKit.ButtonStyle(look, hover);
                 style.ContentMarginRight = tagWidth + gap * 2;
+                if (missing.Count > 0)
+                    style.ContentMarginLeft = UiTheme.Px(SavePointList.MarkInset); // Plan 2299: the warning mark sits in this margin
                 button.AddThemeStyleboxOverride(state, style);
             }
             row.AddChild(delete);
@@ -1163,7 +1209,8 @@ public sealed partial class StartMenu : Control
     /// <summary>Plan 1741: the save Continue enters (the game's persistent save, never a quicksave or a named save).</summary>
     private (string Slug, string Name, SavePointEntry Point)? FindContinue()
     {
-        if (_folder.FindResumePoint() is { } found)
+        // Plan 2299: an invalid game (a part the install does not hold) is passed over.
+        if (_folder.FindResumePoint((game, point) => _validity is null || _validity.MissingFor(point.SfsPath, game.Slug).Count == 0) is { } found)
             return (found.Game.Slug, found.Game.Info.Name, found.Point);
         return null;
     }

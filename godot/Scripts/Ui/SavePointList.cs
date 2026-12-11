@@ -4,6 +4,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using Godot;
+using Txt = Periapsis.Data.Localization.OwnText;
 using Periapsis.Sim.Presentation;
 using Periapsis.Sim.Save;
 
@@ -40,9 +41,12 @@ public static class SavePointList
     /// <summary>
     /// Adds a button for each save point of <paramref name="slug"/> to <paramref name="list"/>. <paramref name="chosen"/> gets the point's name when one is pressed. The names of the rows
     /// go into <paramref name="names"/> and those that carry a picture into <paramref name="pictures"/>. Returns the buttons by point name (the harness presses them; a caller may disable one).
+    /// <paramref name="missingOf"/> (plan 2299) gives the part names a save point holds that the install does not: such a save is an invalid game, its row is marked
+    /// (<see cref="AddMissingMark"/>), greyed and cannot be pressed. Null checks nothing.
     /// </summary>
     public static IReadOnlyDictionary<string, Button> Fill(
-        Container list, GameFolder folder, string slug, Action<string> chosen, List<string> names, List<string> pictures)
+        Container list, GameFolder folder, string slug, Action<string> chosen, List<string> names, List<string> pictures,
+        Func<SavePointEntry, IReadOnlyList<string>>? missingOf = null)
     {
         var buttons = new Dictionary<string, Button>(StringComparer.Ordinal);
         foreach (var point in folder.ListSavePoints(slug))
@@ -63,10 +67,61 @@ public static class SavePointList
                 button.CustomMinimumSize = new Vector2(0, UiTheme.Px(ThumbnailWidth * 9f / 16f + 8f));
                 pictures.Add(point.Name);
             }
+            // Plan 2299: an invalid save (a part not installed) is marked, greyed and refuses the press.
+            var missing = missingOf?.Invoke(point) ?? Array.Empty<string>();
+            if (missing.Count > 0)
+            {
+                AddMissingMark(button, missing);
+                IndentForMark(button, UiTheme.Px(MarkInset));
+                button.Disabled = true;
+            }
             button.Pressed += () => chosen(captured);
             list.AddChild(button);
             buttons[point.Name] = button;
         }
         return buttons;
+    }
+
+    /// <summary>Plan 2299: the left space a warning mark takes in a button, in unscaled pixels (the mark is 22 px, 6 px from the edge).</summary>
+    public const float MarkInset = 34f;
+
+    /// <summary>
+    /// Plan 2299: the button's text starts after the warning mark: every state's left content margin is <paramref name="left"/>. The states keep the kit's own looks
+    /// (as an invalid game's row does in the start menu).
+    /// </summary>
+    public static void IndentForMark(Button button, float left)
+    {
+        foreach (var (state, look, hover) in new[]
+                 {
+                     ("normal", UiKit.ButtonLook.Idle, false), ("hover", UiKit.ButtonLook.Idle, true),
+                     ("pressed", UiKit.ButtonLook.Active, false), ("disabled", UiKit.ButtonLook.Disabled, false),
+                 })
+        {
+            var style = UiKit.ButtonStyle(look, hover);
+            style.ContentMarginLeft = left;
+            button.AddThemeStyleboxOverride(state, style);
+        }
+    }
+
+    /// <summary>
+    /// Plan 2299: the warning mark of an invalid game (the craft picker's icon, plan 2286), drawn at the left of <paramref name="button"/>, vertically centred; its tooltip
+    /// names the parts the install does not hold. The caller indents the text (<see cref="IndentForMark"/>).
+    /// </summary>
+    public static Button AddMissingMark(Button button, IReadOnlyList<string> missing)
+    {
+        var side = UiTheme.Px(22);
+        var mark = UiKit.GlyphButton("MissingParts", Txt.Get("#PERI_save_missing_parts_x", string.Join(", ", missing)), false,
+            (icon, _, s, _) => UiKit.DrawWarning(icon, s, UiTheme.Loss));
+        mark.CustomMinimumSize = new Vector2(side, side);
+        mark.AnchorLeft = 0f;
+        mark.AnchorRight = 0f;
+        mark.AnchorTop = 0.5f;
+        mark.AnchorBottom = 0.5f;
+        mark.OffsetLeft = UiTheme.Px(6);
+        mark.OffsetRight = UiTheme.Px(6) + side;
+        mark.OffsetTop = -side / 2f;
+        mark.OffsetBottom = side / 2f;
+        button.AddChild(mark);
+        return mark;
     }
 }

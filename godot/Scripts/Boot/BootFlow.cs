@@ -767,6 +767,32 @@ public partial class BootFlow : Node
     /// <summary>
     /// Plan 2174: reads the career words (they wait for the config database) and the mod scan on a worker and hands them to the menu on the main thread; the menu is on screen meanwhile.
     /// </summary>
+    /// <summary>
+    /// Plan 2299: the install's parts, read in the background and given to <paramref name="validity"/>; the menu lists the saves again when they are there. A save
+    /// is not judged before (nothing is marked). Nothing happens without an install.
+    /// </summary>
+    private void LoadSaveCatalogue(StartMenu menu, SaveValidity validity)
+    {
+        if (string.IsNullOrEmpty(_installRoot))
+            return;
+        var installRoot = _installRoot;
+        // A background check that has its answer draws the list again (on the main thread: CallDeferred from the worker).
+        validity.Settled += () => Callable.From(() =>
+        {
+            if (IsInstanceValid(menu))
+                menu.RefreshSaves();
+        }).CallDeferred();
+        System.Threading.Tasks.Task.Run(() => Periapsis.Sim.Presentation.BootstrapData.Preload(installRoot).Parts.Value)
+            .ContinueWith(task => Callable.From(() =>
+            {
+                if (!IsInstanceValid(menu) || !task.IsCompletedSuccessfully || task.Result is not { } catalogue)
+                    return;
+                validity.Catalogue = catalogue;
+                menu.RefreshSaves();
+                BootTimeline.Mark("save validity (menu)");
+            }).CallDeferred());
+    }
+
     private void StartMenuData(StartMenu menu)
     {
         System.Threading.Tasks.Task.Run(() =>
@@ -787,6 +813,7 @@ public partial class BootFlow : Node
                 GD.PushError($"[Periapsis.Godot] the menu's data could not be read in the background ({task.Exception?.GetBaseException().Message}); reading it here");
                 menu.SetData(CareerTextsForInstall(), ModInfo());
             }
+            menu.RefreshSaves(); // Plan 2299: the mod scan is there now, so the saves of the games can be judged
             BootTimeline.Mark("menu data in the menu");
         }).CallDeferred());
     }
@@ -913,13 +940,26 @@ public partial class BootFlow : Node
                 StartFlight(new BootRequest(_installRoot, _savesRoot, slug, null, null, SpaceCentre: true));
             });
         };
+        // Plan 2299: the saves are judged against the install's parts, read in the background (the menu lists without them until then).
+        var validity = new SaveValidity(slug => GameModsAsLoaded(folder, slug));
+        menu.Validity = validity;
+        LoadSaveCatalogue(menu, validity);
         menu.ResumeRequested += (slug, point) =>
+        {
+            // Plan 2299: a save with a part the install does not hold is an invalid game: it is refused, and the menu says which parts.
+            var missing = validity.MissingForNow(folder, slug, point);
+            if (missing.Count > 0)
+            {
+                menu.ShowMessage(Txt.Get("#PERI_save_missing_parts_x", string.Join(", ", missing)), true);
+                return;
+            }
             GuardGameMods(menu, folder, slug, point, () =>
             {
                 folder.TouchLastPlayed(slug);
                 GD.Print($"[Periapsis.Godot] loading {slug}/{point}");
                 StartFlight(new BootRequest(_installRoot, _savesRoot, slug, point, null));
             });
+        };
         menu.SettingsRequested += OpenMenuSettings;
         menu.ChangeInstallRequested += () => ShowPicker(_installRoot);
         menu.ExitRequested += () => GetTree().Quit();

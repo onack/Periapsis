@@ -465,14 +465,16 @@ public sealed class GameFolder
     /// Plan 1741: the save point the start menu's Resume (Continue) enters. It is the persistent save (<see cref="PersistentName"/>, what the autosave
     /// writes) of the most recently played game that has one. Quicksaves and named manual saves are never resumed: they are loaded only on purpose
     /// (F9, the Load page). A game with no persistent save is passed over; null when no game has one.
+    /// Plan 2299: <paramref name="usable"/> (null: every save is usable) passes over a persistent save it refuses, as an invalid game (a part not installed) is
+    /// passed over by Continue; the next game's save is taken.
     /// </summary>
-    public (GameEntry Game, SavePointEntry Point)? FindResumePoint()
+    public (GameEntry Game, SavePointEntry Point)? FindResumePoint(Func<GameEntry, SavePointEntry, bool>? usable = null)
     {
         foreach (var game in EnumerateGames())
         {
             foreach (var point in ListSavePoints(game.Slug))
             {
-                if (point.Name == PersistentName)
+                if (point.Name == PersistentName && (usable is null || usable(game, point)))
                     return (game, point);
             }
         }

@@ -187,6 +187,25 @@ public partial class BootFlow
     /// Enters <paramref name="proceed"/> (a load) when the game's mods are the loaded ones; otherwise shows the warning with Load anyway, Restart with this game's mods (when the sets differ) and
     /// Cancel. A game with no list yet is given the loaded set (it was made with what is loaded now) and loads without a question.
     /// </summary>
+    /// <summary>
+    /// Plan 2299: whether a game's mod list is the set loaded now (or it has none). A game whose mods differ is not judged for missing parts: its load asks for
+    /// its mods first (<see cref="GuardGameMods"/>).
+    /// </summary>
+    private bool GameModsAsLoaded(GameFolder folder, string slug)
+    {
+        var saved = folder.ReadMods(slug);
+        if (saved is null)
+            return true;
+        // The mod scan is read by the menu's worker (plan 2174): until it is there a game is not judged, and the menu lists again when it is (StartMenuData).
+        bool scanned;
+        lock (_modInfoLock)
+            scanned = _modInfo is not null;
+        if (!scanned)
+            return false;
+        var info = ModInfo();
+        return ModSetDiff.Compare(saved, info.Installed.Select(i => i.Folder).ToList(), info.Loaded).IsEmpty;
+    }
+
     private void GuardGameMods(StartMenu menu, GameFolder folder, string slug, string? point, Action proceed)
     {
         var saved = folder.ReadMods(slug);

@@ -1025,7 +1025,7 @@ public partial class Boot
             _hubActive ? null : () => _session!.ActiveRecoverRefusal(), _hubActive ? null : AskRecoverFromPause, _session!.Difficulty, ModeLine(), OpenSaveAs, ReportBugFromPause,
             // Plan 850: Load lists the active game's save points; a game-less run (command line) has none.
             ActiveGameSlug is null || EnterRequested is null ? null : LoadFromPause, ActiveGameSlug is null ? null : GameFolderOrOpen(), ActiveGameSlug, () => _quick?.HasUnsavedProgress ?? false,
-            _hubActive ? null : () => _session!.ActiveRevertRefusal()));
+            _hubActive ? null : () => _session!.ActiveRevertRefusal(), SaveValidityNow()));
         _hub?.SetInputEnabled(false);
         _modalLayer.AddChild(_pauseMenu);
         GD.Print($"[Periapsis.Godot] paused at UT {_session!.UniversalTime.ToString("F1", CultureInfo.InvariantCulture)}");
@@ -1035,10 +1035,35 @@ public partial class Boot
     /// Plan 850: the pause menu's Load: asks the boot flow to enter the save point <paramref name="point"/> of the active game, in the scene it was saved in. The career state is put back as
     /// that point had it (<see cref="BootRequest.RewindCareer"/>), the autosaves included.
     /// </summary>
+    /// <summary>Plan 2299: the save check of this flight's game, against the catalogue the flight holds (null while there is none).</summary>
+    private SaveValidity SaveValidityNow()
+    {
+        if (_saveValidity is null)
+        {
+            _saveValidity = new SaveValidity();
+            // A check that finishes in the background redraws the pause menu's Load page, if it is the page on screen.
+            _saveValidity.Settled += () => Callable.From(() =>
+            {
+                if (_pauseMenu is not null && IsInstanceValid(_pauseMenu))
+                    _pauseMenu.RefreshLoadPage();
+            }).CallDeferred();
+        }
+        _saveValidity.Catalogue = _boot?.PartCatalogue;
+        return _saveValidity;
+    }
+
+    private SaveValidity? _saveValidity;
+
     private void LoadFromPause(string point)
     {
         if (ActiveGameSlug is not { } slug)
             return;
+        // Plan 2299: an invalid save is refused (its list entry cannot be pressed; this is the same refusal for any other caller).
+        if (SaveValidityNow().MissingForNow(GameFolderOrOpen(), slug, point) is { Count: > 0 } missing)
+        {
+            GD.PushWarning($"[Periapsis.Godot] pause menu: {slug}/{point} not loaded, parts not installed: {string.Join(", ", missing)}");
+            return;
+        }
         GD.Print($"[Periapsis.Godot] pause menu: loading {slug}/{point}");
         ClosePauseMenu();
         EnterRequested?.Invoke(new BootRequest(_installRoot, _savesRoot, slug, point, null, point == GameFolder.QuicksaveName ? HudText.QuickloadedMessage : HudText.LoadedMessage, null, RewindCareer: true));

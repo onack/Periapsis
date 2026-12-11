@@ -34,7 +34,8 @@ namespace Periapsis.GodotHead.Ui;
 public sealed record PauseMenuActions(
     Action Resume, Action Settings, Action SpaceCentre, Action<bool> Quit, Action<bool>? MainMenu, RevertRecord? Revert, Action RevertToLaunch, Action RevertToEditor,
     Action? Save = null, Action? Debug = null, bool InHub = false, Func<string?>? RecoverRefusal = null, Action? Recover = null, Periapsis.Sim.Career.GameDifficulty? Difficulty = null, string? ModeLine = null, Action? SaveAs = null,
-    Action? ReportBug = null, Action<string>? Load = null, GameFolder? LoadFolder = null, string? LoadSlug = null, Func<bool>? HasUnsavedProgress = null, Func<string?>? RevertRefusal = null);
+    Action? ReportBug = null, Action<string>? Load = null, GameFolder? LoadFolder = null, string? LoadSlug = null, Func<bool>? HasUnsavedProgress = null, Func<string?>? RevertRefusal = null,
+    SaveValidity? Validity = null);
 
 /// <summary>
 /// The pause menu (plan 279): what Escape opens in flight. Resume, Settings, the reverts (plan 324: "Revert to launch" and "Revert to VAB" or "Revert to SPH", only when the flight
@@ -227,6 +228,13 @@ public sealed partial class PauseMenu : Control
     /// <summary>Plan 850: the question the load prompt asks while it is shown (Load / Cancel), or null.</summary>
     public string? LoadPromptText => _prompt.Visible && !_promptSave.Visible ? _promptText.Text : null;
 
+    /// <summary>Plan 2299: lists the Load page again when it is on screen (a save check finished in the background).</summary>
+    public void RefreshLoadPage()
+    {
+        if (_loadPage.Visible)
+            ShowLoadPage();
+    }
+
     /// <summary>Plan 850: opens the Load page: lists the game's save points afresh.</summary>
     public void ShowLoadPage()
     {
@@ -239,7 +247,9 @@ public sealed partial class PauseMenu : Control
         }
         _loadPoints.Clear();
         _loadPictures.Clear();
-        _loadButtons = SavePointList.Fill(_loadList, folder, slug, ChooseLoad, _loadPoints, _loadPictures);
+        // Plan 2299: an invalid save (a part the install does not hold) is marked and cannot be chosen.
+        _loadButtons = SavePointList.Fill(_loadList, folder, slug, ChooseLoad, _loadPoints, _loadPictures,
+            point => _actions.Validity?.MissingFor(point.SfsPath, slug) ?? Array.Empty<string>());
         // Plan 402: only the quicksave follows the difficulty's quickload permission (as F9 does).
         if (_actions.Difficulty is { AllowQuickload: false } && _loadButtons.TryGetValue(GameFolder.QuicksaveName, out var quick))
         {
