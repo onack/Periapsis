@@ -106,11 +106,6 @@ not in a flight. Not measured on resume (plans 2254, 2257): a link in a save wri
 2257 (its rigid rest is the centre-to-centre distance), a rope between two parts with no rest given (it still measures between the
 centres), and a link to a part of a vessel beyond the 2.5 km load range.
 
-### Modded part visuals: 13 DMagic parts draw the placeholder cube (plan 1472) - [reported]
-
-They name a model in `UniversalStorage/Parts/US_1M110_Wedge_ScienceBay`, a folder the modded copy does not have (a dependency of that
-part group). Nothing to change unless the dependency is meant to be optional.
-
 ### Sound that is still missing - [data missing]
 
 No data file names a clip for crew and EVA (jetpack, footsteps; Q-29-clips) or for the 104 `EFFECTS` groups no module names

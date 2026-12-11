@@ -78,7 +78,7 @@ public static class PartModelPathResolver
     {
         var (reference, isMesh) = ModelReference(partNode);
         if (!isMesh && partNode.GetValues("model").Count == 0)
-            reference = ChooseVariantModel(partNode, gameDataPath) ?? reference;
+            reference = ChooseVariantModel(partNode, gameDataPath) ?? PrimaryBlockReference(partNode, gameDataPath) ?? reference;
         if (string.IsNullOrEmpty(reference))
             return ImplicitModel(configDirectory);
 
@@ -108,6 +108,45 @@ public static class PartModelPathResolver
         return File.Exists(modelV2)
             ? new PartModelResolution(modelV2, reference, PartModelSource.V2Fallback)
             : new PartModelResolution(model, reference, PartModelSource.Named);
+    }
+
+    /// <summary>The <c>MODEL</c> children of a part that name a model (a non-empty <c>model</c> key), in file order.</summary>
+    public static IReadOnlyList<ConfigNode> ModelBlocks(ConfigNode partNode)
+    {
+        var blocks = new List<ConfigNode>();
+        foreach (var child in partNode.Nodes)
+            if (child.Name == "MODEL" && child.GetValues("model") is { Count: > 0 } names && !string.IsNullOrEmpty(names[0]))
+                blocks.Add(child);
+        return blocks;
+    }
+
+    /// <summary>
+    /// Plan 2280: the index, in <see cref="ModelBlocks"/>, of the block that carries the part's model. The first block, unless its file is missing and a later block's file exists:
+    /// the DMagic Universal Storage parts name a wedge model of a mod the install lacks in their first <c>MODEL</c>, and their own model in the next block (its <c>parent</c> is that
+    /// absent wedge). Such a part draws the block that exists, at its own placement and with its own texture lines; a part whose first block exists keeps it. 0 when no block exists.
+    /// </summary>
+    public static int PrimaryModelIndex(ConfigNode partNode, string gameDataPath)
+    {
+        var blocks = ModelBlocks(partNode);
+        if (blocks.Count < 2 || ModelFileExists(blocks[0].GetValues("model")[0], gameDataPath))
+            return 0;
+        for (var i = 1; i < blocks.Count; i++)
+            if (ModelFileExists(blocks[i].GetValues("model")[0], gameDataPath))
+                return i;
+        return 0;
+    }
+
+    /// <summary>The reference of the block <see cref="PrimaryModelIndex"/> picks, or null when the part has no <c>MODEL</c> block with a model.</summary>
+    private static string? PrimaryBlockReference(ConfigNode partNode, string gameDataPath)
+    {
+        var blocks = ModelBlocks(partNode);
+        return blocks.Count == 0 ? null : blocks[PrimaryModelIndex(partNode, gameDataPath)].GetValues("model")[0].Trim();
+    }
+
+    private static bool ModelFileExists(string reference, string gameDataPath)
+    {
+        var model = Path.Combine(gameDataPath, reference.Trim().Replace('/', Path.DirectorySeparatorChar) + ".mu");
+        return File.Exists(model) || File.Exists(V2Path(model, keepExtension: false));
     }
 
     /// <summary>

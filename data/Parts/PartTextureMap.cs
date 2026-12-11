@@ -19,7 +19,7 @@ namespace Periapsis.Data.Parts;
 public static class PartTextureMap
 {
     /// <summary>
-    /// The replacements of the <c>MODEL</c> block that names the part's model (the first with a <c>model</c> key, as <see cref="PartModelPathResolver"/> picks it), keyed by the model's
+    /// The replacements of the <c>MODEL</c> block that names the part's model (the first with a <c>model</c> key, or the first later one whose file exists, as <see cref="PartModelPathResolver"/> picks it, plan 2280), keyed by the model's
     /// texture name without extension (case-insensitive); the value is the replacement's absolute path without extension. Empty when there are none.
     /// </summary>
     public static IReadOnlyDictionary<string, string> Read(PartDefinition definition, string gameDataPath)
@@ -30,22 +30,20 @@ public static class PartTextureMap
             node = FirstPart(node) ?? node;
         if (node.GetValues("model").Count > 0)
             return map; // a part-level model key: no MODEL block applies
-        foreach (var child in node.Nodes)
+        var blocks = PartModelPathResolver.ModelBlocks(node);
+        if (blocks.Count == 0)
+            return map;
+        // Plan 2280: the block that carries the model (the first, unless its file is missing; see PartModelPathResolver.PrimaryModelIndex).
+        foreach (var line in blocks[PartModelPathResolver.PrimaryModelIndex(node, gameDataPath)].GetValues("texture"))
         {
-            if (child.Name != "MODEL" || child.GetValues("model").Count == 0)
+            var comma = line.IndexOf(',');
+            if (comma <= 0)
                 continue;
-            foreach (var line in child.GetValues("texture"))
-            {
-                var comma = line.IndexOf(',');
-                if (comma <= 0)
-                    continue;
-                var name = Path.GetFileNameWithoutExtension(line.Substring(0, comma).Trim().Replace('\\', '/'));
-                var path = line.Substring(comma + 1).Trim().Replace('\\', '/');
-                if (name.Length == 0 || path.Length == 0)
-                    continue;
-                map[name] = Path.Combine(gameDataPath, path.Replace('/', Path.DirectorySeparatorChar));
-            }
-            break;
+            var name = Path.GetFileNameWithoutExtension(line.Substring(0, comma).Trim().Replace('\\', '/'));
+            var path = line.Substring(comma + 1).Trim().Replace('\\', '/');
+            if (name.Length == 0 || path.Length == 0)
+                continue;
+            map[name] = Path.Combine(gameDataPath, path.Replace('/', Path.DirectorySeparatorChar));
         }
         return map;
     }

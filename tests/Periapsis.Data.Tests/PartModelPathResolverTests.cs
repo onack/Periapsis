@@ -36,6 +36,46 @@ public class PartModelPathResolverTests : IDisposable
 
     private string GameData => Path.Combine(_temp, "GameData");
 
+    // ----- Plan 2280: a first MODEL whose file the install lacks (the DMagic Universal Storage parts) -----
+
+    [Fact]
+    public void Missing_first_model_draws_the_first_later_block_whose_file_exists()
+    {
+        var own = Touch("GameData", "Dep", "Own", "modelOwn.mu");
+        var part = Part("name = a\nMODEL\n{\nmodel = Missing/Wedge/model\n}\nMODEL\n{\nmodel = Dep/Own/modelOwn\nparent = Missing/Wedge/model\n}");
+
+        var r = PartModelPathResolver.Resolve(part, Path.Combine(GameData, "Dep"), GameData);
+
+        Assert.Equal(own, r!.Value.Path);
+        Assert.Equal("Dep/Own/modelOwn", r.Value.Reference);
+        Assert.Equal(1, PartModelPathResolver.PrimaryModelIndex(part, GameData));
+    }
+
+    [Fact]
+    public void Missing_first_model_with_no_present_block_keeps_the_named_path()
+    {
+        var part = Part("name = a\nMODEL\n{\nmodel = Missing/Wedge/model\n}\nMODEL\n{\nmodel = Dep/Gone/modelGone\n}");
+
+        var r = PartModelPathResolver.Resolve(part, Path.Combine(GameData, "Dep"), GameData);
+
+        Assert.Equal(Path.Combine(GameData, "Missing", "Wedge", "model.mu"), r!.Value.Path);
+        Assert.Equal("Missing/Wedge/model", r.Value.Reference);
+        Assert.Equal(0, PartModelPathResolver.PrimaryModelIndex(part, GameData));
+    }
+
+    [Fact]
+    public void Present_first_model_is_kept_even_when_a_later_block_exists()
+    {
+        var first = Touch("GameData", "Dep", "First", "modelFirst.mu");
+        Touch("GameData", "Dep", "Second", "modelSecond.mu");
+        var part = Part("name = a\nMODEL\n{\nmodel = Dep/First/modelFirst\n}\nMODEL\n{\nmodel = Dep/Second/modelSecond\n}");
+
+        var r = PartModelPathResolver.Resolve(part, Path.Combine(GameData, "Dep"), GameData);
+
+        Assert.Equal(first, r!.Value.Path);
+        Assert.Equal(0, PartModelPathResolver.PrimaryModelIndex(part, GameData));
+    }
+
     // ----- Synthetic tree: branches stock does not exercise -----
 
     [Fact]

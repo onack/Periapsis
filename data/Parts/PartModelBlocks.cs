@@ -38,15 +38,16 @@ public static class PartModelBlocks
             node = FirstPart(node) ?? node;
         if (node.GetValues("model").Count > 0)
             return Array.Empty<PartModelBlock>();
-        var blocks = new List<ConfigNode>();
-        foreach (var child in node.Nodes)
-            if (child.Name == "MODEL" && child.GetValues("model").Count > 0 && !string.IsNullOrEmpty(child.GetValues("model")[0]))
-                blocks.Add(child);
+        var blocks = PartModelPathResolver.ModelBlocks(node);
         if (blocks.Count < 2 || PartModelPathResolver.ChooseVariantModel(node, gameDataPath) is not null || OwnsItsModels(node))
             return Array.Empty<PartModelBlock>();
+        // Plan 2280: every block but the one that carries the part's model (normally the first; a later one when the first's file is missing).
+        var primary = PartModelPathResolver.PrimaryModelIndex(node, gameDataPath);
         var result = new List<PartModelBlock>();
-        for (var i = 1; i < blocks.Count; i++)
+        for (var i = 0; i < blocks.Count; i++)
         {
+            if (i == primary)
+                continue;
             var reference = blocks[i].GetValues("model")[0].Trim();
             var path = ResolveReference(reference, gameDataPath);
             if (path is null)
@@ -68,17 +69,11 @@ public static class PartModelBlocks
             node = FirstPart(node) ?? node;
         if (node.GetValues("model").Count > 0)
             return none;
-        ConfigNode? first = null;
-        var count = 0;
-        foreach (var child in node.Nodes)
-        {
-            if (child.Name != "MODEL" || child.GetValues("model").Count == 0)
-                continue;
-            first ??= child;
-            count++;
-        }
-        if (first is null || OwnsItsModels(node) || (count > 1 && PartModelPathResolver.ChooseVariantModel(node, gameDataPath) is not null))
+        var blocks = PartModelPathResolver.ModelBlocks(node);
+        if (blocks.Count == 0 || OwnsItsModels(node) || (blocks.Count > 1 && PartModelPathResolver.ChooseVariantModel(node, gameDataPath) is not null))
             return none;
+        // Plan 2280: the block that carries the model (see PartModelPathResolver.PrimaryModelIndex).
+        var first = blocks[PartModelPathResolver.PrimaryModelIndex(node, gameDataPath)];
         return (new PartPlacement(Vec(first, "position", 0), Vec(first, "rotation", 0), Vec(first, "scale", 1)), true);
     }
 
