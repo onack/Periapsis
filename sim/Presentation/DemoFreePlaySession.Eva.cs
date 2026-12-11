@@ -1015,6 +1015,9 @@ public sealed partial class DemoFreePlaySession
                 }
             }
             var gravity = up * -(body.Mu / posBf.SqrMagnitude);
+            // Plan 2304: the walk keys are relative to the camera (the head's heading, body-fixed here); the person turns to the walk, and the turn is the one the animation reads.
+            var cameraBf = EvaCameraForward is { } cameraInertial ? BodyFixedFrame.FromInertial(cameraInertial, theta0) : (Vec3?)null;
+            input = EvaMotion.WalkAlongCamera(input, attBf, hit.Normal, cameraBf);
             var g = EvaMotion.StepGround(posBf, velRel, attBf, hit.Point, hit.Normal, gravity, input, deltaTime);
             // Plan 1492: a craft that moves carries what stands on it (its part is where the ground was, one step later).
             var carried = g.Position + carryBf * deltaTime;

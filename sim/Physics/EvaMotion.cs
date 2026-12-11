@@ -10,6 +10,9 @@ namespace Periapsis.Sim.Physics;
 /// translation axes fire the jetpack in the person's own frame (+X right, +Y up, +Z facing), and
 /// <see cref="Pitch"/>/<see cref="Turn"/>/<see cref="Roll"/> rotate them (positive: right, right turn, right-hand side down; plan 358 made the right and the turn match the ground's). On the ground <see cref="Right"/> strafes and <see cref="Jump"/> (held; plan 358) is the jump key, and
 /// <see cref="Up"/> is the jetpack's lift. All inputs in [-1, 1]. <see cref="Run"/> (plan 395) is 0 for a walk, else the multiplier on the forward speed (the session sets it while the run key is held with the pack off).
+/// Plan 2304: with <see cref="AlongCamera"/> set, the ground walk is camera-relative: <see cref="Forward"/> walks away from the camera (+1) or toward it (-1) and <see cref="Across"/>
+/// walks right (+1) or left (-1) on the screen; the person turns to face the walk (<see cref="EvaMotion.WalkAlongCamera"/> turns it into the person's own <see cref="Forward"/> and <see cref="Turn"/>).
+/// <see cref="Turn"/> is then the converted turn, not a key.
 /// </summary>
 public readonly record struct EvaInput(
     double Forward = 0,
@@ -19,7 +22,9 @@ public readonly record struct EvaInput(
     double Pitch = 0,
     double Roll = 0,
     double Jump = 0,
-    double Run = 0)
+    double Run = 0,
+    bool AlongCamera = false,
+    double Across = 0)
 {
     /// <summary>Nothing pressed.</summary>
     public static EvaInput None => default;
@@ -169,6 +174,45 @@ public static class EvaMotion
         moved += n * (RadiusMetres - height);
         return new GroundStep(moved, tangentVelocity, attitude, sliding);
     }
+
+    /// <summary>Plan 2304: the error off the walk direction at which a camera-relative walk turns at full rate, rad. Smaller errors turn proportionally slower. [H]</summary>
+    public const double CameraWalkFullTurnRadians = 0.5;
+
+    /// <summary>
+    /// Plan 2304: a camera-relative ground walk, as the person's own input for <see cref="StepGround"/>. The walk direction is the camera's forward and right on the ground
+    /// (<paramref name="cameraForward"/> projected onto the ground plane at <paramref name="groundNormal"/>; right is forward x up, the person's own right too), combined by
+    /// <see cref="EvaInput.Forward"/> (away from the camera) and <see cref="EvaInput.Across"/> (right on the screen); the diagonals are normalised. The person turns about the
+    /// normal toward it, at a rate proportional to the error (full at <see cref="CameraWalkFullTurnRadians"/>), and walks at the cosine of the error, so they turn in place
+    /// before walking back toward the camera. With no camera direction the facing stands in for it. <see cref="EvaInput.Right"/> (the Q/E strafe), the run and the jump are kept.
+    /// An input that is not camera-relative, or no walk keys at all, comes back with the walk cleared and the flag off.
+    /// </summary>
+    public static EvaInput WalkAlongCamera(EvaInput input, Quat attitude, Vec3 groundNormal, Vec3? cameraForward)
+    {
+        if (!input.AlongCamera)
+            return input;
+        var n = groundNormal.Normalized;
+        var facing = TangentPart(attitude.Rotate(Vec3.UnitZ), n);
+        var look = cameraForward is { } cam ? TangentPart(cam, n) : facing;
+        if (look.Magnitude < 1e-9)
+            look = facing;
+        var keysOnly = input with { AlongCamera = false, Forward = 0, Turn = 0, Across = 0 };
+        if (look.Magnitude < 1e-9 || facing.Magnitude < 1e-9)
+            return keysOnly;
+        look = look.Normalized;
+        var right = Vec3.Cross(look, n).Normalized;
+        var walk = look * input.Forward + right * input.Across;
+        if (walk.Magnitude < 1e-9)
+            return keysOnly;
+        var target = walk.Normalized;
+        facing = facing.Normalized;
+        // The angle from the facing to the walk, positive about the normal (right-hand): StepGround turns by -Turn about the normal, so the turn is minus the error.
+        var error = System.Math.Atan2(Vec3.Dot(Vec3.Cross(facing, target), n), Vec3.Dot(facing, target));
+        var turn = System.Math.Clamp(-error / CameraWalkFullTurnRadians, -1, 1);
+        var speed = System.Math.Min(walk.Magnitude, 1.0) * System.Math.Max(0, System.Math.Cos(error));
+        return keysOnly with { Forward = speed, Turn = turn };
+    }
+
+    private static Vec3 TangentPart(Vec3 v, Vec3 n) => v - n * Vec3.Dot(v, n);
 
     /// <summary>Plan 411: forward swim speed, m/s. A person in a suit swims slowly. [H]</summary>
     public const double SwimSpeedMetresPerSecond = 1.0;

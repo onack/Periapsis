@@ -82,7 +82,7 @@ public sealed partial class EvaCheck
             case "k_back":
                 // The person comes out facing the pod: walk backwards, away from it, so the camera sees them clear of the hull. Plan 2183: the jump is
                 // made from further off: beside the hull the held-piece collision (ResolveHeldPieceCollisions) pushes the person back onto the ground.
-                if (InStage >= 8.0)
+                if (InStage >= 10.0)
                     Go("k_settle");
                 break;
             case "k_settle":
@@ -191,13 +191,15 @@ public sealed partial class EvaCheck
                     StrafeResult("Q", -1.0f);
                     _kFacing0 = DrawnFacing();
                     _kRight0 = DrawnFacing().Cross(DrawnUp());
+                    _kStartLocal = PersonLocal();
                     Go("k_turnR");
                 }
                 break;
             case "k_turnR":
-                if (InStage >= 0.5)
+                // Plan 2304: D walks to the right of the camera's view on the ground (the person turns to the walk), it no longer turns them where they stand.
+                if (InStage >= 3.0)
                 {
-                    TurnResult("ground");
+                    CameraRightResult("ground");
                     Go("k_packOn");
                 }
                 break;

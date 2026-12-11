@@ -244,11 +244,15 @@ public sealed partial class EvaCheck
             case "cWalk" or "cBoardKey" or "cBrake" or "cOut2":
                 CollideKeys(ref keys);
                 break;
+            // Plan 2304: the walk keys are relative to the camera, which stands behind the person (its forward is their facing), so S walks them away from the craft.
             case "walk":
-                keys.EvaForward = true;
+                keys.EvaBack = true;
+                break;
+            case "cw_w" or "cw_d":
+                CameraWalkKeys(ref keys);
                 break;
             case "away":
-                keys.EvaYawRight = true;
+                keys.EvaBack = true;
                 break;
             case "flag" when InStage < 0.01:
                 keys.PlantFlag = true;
@@ -653,6 +657,9 @@ public sealed partial class EvaCheck
             case "w_start" or "w_run":
                 WarpStages();
                 break;
+            case "cw_settle" or "cw_w" or "cw_rest" or "cw_d":
+                CameraWalkSample();
+                break;
             case "rs_wait" or "rs_turned" or "rs_go" or "rs_ladder" or "rs_letgo":
                 RescueSample();
                 break;
@@ -663,10 +670,13 @@ public sealed partial class EvaCheck
                         ["camPos"] = _camera.GlobalPosition, ["camUpAxis"] = _camera.GlobalBasis.Y, ["orbitUp"] = _camera.Up, ["rootPos"] = _vessel.Root.GlobalPosition, ["drawnUp"] = DrawnUp() }, true);
                     if (!FlagOnly)
                         _saveShot(System.IO.Path.Combine(_outDir, "eva-ground.png"));
-                    // The person comes out facing the craft: the A/D (turn) keys turn them round before they walk away.
+                    // The person comes out facing the craft: S (walk back, camera-relative, plan 2304) turns them round before they walk away.
                     _facingAtStart = DrawnFacing();
                     _facingAtStartLocal = BodyLocalDirection(_facingAtStart);
-                    Go(Collide ? "cPlace" : Controls ? "k_back" : FlagOnly ? "flag" : "away");
+                    // Plan 2304: the backward walk (S) is relative to the camera, so the camera goes behind the person first (as the jump's camera does), and S walks them back.
+                    if (Controls || !(Collide || CameraWalk || FlagOnly))
+                        PlaceCameraBehindPerson();
+                    Go(Collide ? "cPlace" : Controls ? "k_back" : CameraWalk ? "cw_settle" : FlagOnly ? "flag" : "away");
                 }
                 else if (InStage > 12.0)
                 {
@@ -715,7 +725,8 @@ public sealed partial class EvaCheck
                     Go("walk");
                 break;
             case "away":
-                if (BodyLocalDirection(DrawnFacing()).Dot(_facingAtStartLocal) < -0.97 || InStage > 5.0)
+                // Plan 2304: the walk waits until the turn has settled (under about 5 degrees off), so its path lies along the facing.
+                if (BodyLocalDirection(DrawnFacing()).Dot(_facingAtStartLocal) < -0.996 || InStage > 5.0)
                 {
                     var drawn = DrawnFacing();
                     var turned = Mathf.RadToDeg(BodyLocalDirection(drawn).AngleTo(_facingAtStartLocal));

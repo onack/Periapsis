@@ -27,7 +27,7 @@ public readonly record struct CrewKeyFrame
     /// <summary>Plan 395: switch the person's headlamp (U, the original's <c>EVA_Lights</c>), pressed this frame.</summary>
     public bool ToggleLampPressed { get; init; }
 
-    // Plan 358: the person's own keys, the original's (Qwerty.cfg EVA_*): W/S walk (or fly) forward and back, A/D turn, Q/E strafe (plan 362 swapped the original's pairs), Shift/Ctrl the jetpack up and down, Space jump.
+    // Plan 358: the person's own keys, the original's (Qwerty.cfg EVA_*): W/S walk (or fly) forward and back, A/D turn in free flight and walk across the camera's view on the ground (plan 2304), Q/E strafe (plan 362 swapped the original's pairs), Shift/Ctrl the jetpack up and down, Space jump.
     // With a person controlled these replace the flight-axis keys below, which a craft uses.
     public bool EvaForwardHeld { get; init; }
     public bool EvaBackHeld { get; init; }
@@ -130,7 +130,7 @@ public static class CrewInputRules
     }
 
     /// <summary>
-    /// The person's controls from the keys (plan 358, the original's defaults). Holding a ladder: W/S climb, Space jumps off. On the ground: W/S walk, Q/E strafe, A/D turn, Space
+    /// The person's controls from the keys (plan 358, the original's defaults). Holding a ladder: W/S climb, Space jumps off. On the ground (plan 2304): W/S walk away from or toward the camera, A/D walk right or left on the screen (the person turns to the walk), Q/E strafe, Space
     /// jumps, Shift is the jetpack's lift (it lifts only with the jetpack on and thrust beating gravity). In free flight: W/S and Q/E thrust forward and sideways, Shift/Ctrl up and
     /// down, A/D turn about the person's up, I/K pitch, J/L roll (the original has no pitch or roll key; these two pairs are our own [H]). The jetpack being off is the session's rule, not the keys'.
     /// </summary>
@@ -143,7 +143,11 @@ public static class CrewInputRules
         if (holdingLadder)
             return new EvaInput(Forward: forward, Up: jump);
         if (onGround)
-            return new EvaInput(Forward: forward, Right: sideways, Turn: turn, Up: keys.EvaUpHeld ? 1.0 : 0.0, Jump: jump);
+        {
+            // Plan 2304: W/S and A/D walk relative to the camera (the session turns them toward the walk); Q/E strafe the person's own sideways.
+            var across = Axis(keys.EvaYawRightHeld, keys.EvaYawLeftHeld);
+            return new EvaInput(Forward: forward, Right: sideways, Up: keys.EvaUpHeld ? 1.0 : 0.0, Jump: jump, AlongCamera: true, Across: across);
+        }
         return new EvaInput(
             Forward: forward,
             Right: sideways,

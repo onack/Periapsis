@@ -291,8 +291,8 @@ public static class InputActionCatalog
         // Plan 362 (owner): the turn and strafe pairs are swapped against the original's: A/D turn left and right, Q/E strafe left and right (the actions keep their ids, so a rebinding still works).
         list.Add(Action("crew.eva_left", "Strafe left / thrust left", "Q", ControlState.Eva));
         list.Add(Action("crew.eva_right", "Strafe right / thrust right", "E", ControlState.Eva));
-        list.Add(Action("crew.eva_yaw_left", "Turn left", "A", ControlState.Eva));
-        list.Add(Action("crew.eva_yaw_right", "Turn right", "D", ControlState.Eva));
+        list.Add(Action("crew.eva_yaw_left", "Walk left on screen / turn left in flight", "A", ControlState.Eva));
+        list.Add(Action("crew.eva_yaw_right", "Walk right on screen / turn right in flight", "D", ControlState.Eva));
         list.Add(Action("crew.eva_up", "Jetpack up", "LeftShift", ControlState.Eva));
         list.Add(Action("crew.eva_down", "Jetpack down", "LeftCtrl", ControlState.Eva));
         list.Add(Action("crew.eva_jump", "Jump", "Space", ControlState.Eva));

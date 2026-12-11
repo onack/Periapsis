@@ -16,21 +16,25 @@ public class CrewInputRulesTests
     private const double Eps = 1e-12;
 
     [Fact]
-    public void Ground_keys_are_the_originals_W_S_walk_A_D_strafe_Q_E_turn()
+    public void Ground_keys_walk_relative_to_the_camera_W_S_forward_back_A_D_across_Q_E_strafe()
     {
+        // Plan 2304: W/S walk away from or toward the camera, A/D (the yaw keys) walk across the screen, Q/E (the strafe keys) strafe the person's own sideways.
         var walk = CrewInputRules.EvaInputFor(new CrewKeyFrame { EvaForwardHeld = true, EvaYawRightHeld = true, EvaRightHeld = true }, holdingLadder: false, onGround: true);
         Assert.Equal(1.0, walk.Forward, Eps);
-        Assert.Equal(1.0, walk.Turn, Eps);
+        Assert.Equal(1.0, walk.Across, Eps);
         Assert.Equal(1.0, walk.Right, Eps);
+        Assert.True(walk.AlongCamera);
+        Assert.Equal(0.0, walk.Turn, Eps);
 
         var back = CrewInputRules.EvaInputFor(new CrewKeyFrame { EvaBackHeld = true, EvaYawLeftHeld = true, EvaLeftHeld = true }, false, true);
         Assert.Equal(-1.0, back.Forward, Eps);
-        Assert.Equal(-1.0, back.Turn, Eps);
+        Assert.Equal(-1.0, back.Across, Eps);
         Assert.Equal(-1.0, back.Right, Eps);
 
         // The craft's own flight keys are not the person's.
         var craftKeys = CrewInputRules.EvaInputFor(new CrewKeyFrame { PitchNoseDownHeld = true, YawPositiveHeld = true, ThrottleUpHeld = true, RollPositiveHeld = true }, false, true);
-        Assert.Equal(EvaInput.None, craftKeys);
+        Assert.Equal(EvaInput.None with { AlongCamera = true }, craftKeys);
+        Assert.Equal(0.0, craftKeys.Forward + craftKeys.Turn + craftKeys.Pitch + craftKeys.Roll + craftKeys.Up, Eps);
 
         // Space is the jump; shift is the pack's lift; ctrl does nothing on the ground.
         var jump = CrewInputRules.EvaInputFor(new CrewKeyFrame { EvaJumpHeld = true }, false, true);

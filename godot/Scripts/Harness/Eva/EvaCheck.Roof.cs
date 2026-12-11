@@ -52,11 +52,13 @@ public sealed partial class EvaCheck
     {
         switch (_stage)
         {
+            // Plan 2304: the walk keys are relative to the camera. The turn walks back (S) from the camera behind the hatch, which turns them round; the walk then goes
+            // forward (W) with the camera put behind their new facing (PlaceCameraBehindPerson at the end of the turn), so W is along the truss.
+            case "roofTurn":
+                keys.EvaBack = true;
+                break;
             case "roofWalk" or "roofDown":
                 keys.EvaForward = true;
-                break;
-            case "roofTurn":
-                keys.EvaYawRight = true;
                 break;
             case "roofBoard" when InStage < 0.01:
                 keys.Board = true;
@@ -83,6 +85,7 @@ public sealed partial class EvaCheck
     {
         _facingAtStart = DrawnFacing();
         _facingAtStartLocal = BodyLocalDirection(_facingAtStart);
+        PlaceCameraBehindPerson(); // plan 2304: S (walk back) is camera-relative
         Go("roofTurn");
     }
 
@@ -134,9 +137,11 @@ public sealed partial class EvaCheck
                 return true;
             case "roofTurn":
                 // The person comes out of the hatch facing the craft: turned about before they walk away along it (as the ground script does).
-                if (BodyLocalDirection(DrawnFacing()).Dot(_facingAtStartLocal) < -0.97 || InStage > 5.0)
+                // Plan 2304: the walk waits until the turn has settled (under about 5 degrees off), so it goes along the truss, not off its side.
+                if (BodyLocalDirection(DrawnFacing()).Dot(_facingAtStartLocal) < -0.996 || InStage > 5.0)
                 {
                     _roofStart = PersonAgainstCraft();
+                    PlaceCameraBehindPerson(); // plan 2304: the camera behind the new facing, so W walks along the truss
                     Go(_roofAfterTurn);
                 }
                 return true;
