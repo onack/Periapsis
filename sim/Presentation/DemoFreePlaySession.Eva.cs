@@ -221,6 +221,16 @@ public sealed partial class DemoFreePlaySession
     /// </summary>
     public void LockRevert() => World.SetRevertLocked(true);
 
+    /// <summary>
+    /// Plan 2301 (owner, 2026-12-11): a dock or an undock of the controlled vessel locks the revert exactly as a switch does. Called after a dock or undock
+    /// succeeded; a vessel the player does not control (another pair in the world) changes nothing.
+    /// </summary>
+    private void LockRevertIfControlled(int vesselIndex)
+    {
+        if (vesselIndex == PrimaryVesselIndex)
+            LockRevert();
+    }
+
     /// <summary>Plan 2300: whether the revert options are greyed out for the rest of this flight.</summary>
     public bool RevertLocked => World.RevertLocked;
 

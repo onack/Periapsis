@@ -209,6 +209,7 @@ public sealed partial class DemoFreePlaySession
         _unpacked.Clear();
         _separating.Clear();
         _primaryInventoryMerged = true;
+        LockRevertIfControlled(PrimaryVesselIndex); // plan 2301: taking a rock into the claw is a dock
         GrappleLatchCount++;
         LastGrappleEvent = Txt.Get(rock.IsComet ? "#PERI_ag_grabbed_comet" : "#PERI_ag_grabbed_asteroid");
         SyncPhysicsAfterDock();

@@ -1324,7 +1324,10 @@ public sealed partial class DemoFreePlaySession
         if (error is null && World.Vessels.Count > before)
             _undockHoldIndices.UnionWith(Enumerable.Range(before, World.Vessels.Count - before));
         if (error is null)
+        {
+            LockRevertIfControlled(vesselIndex); // plan 2301: an undock of the controlled vessel is a switch for the revert lock
             NoteDockingSound(DockingSoundKind.Undock, partInstanceId); // plan 1459
+        }
         return error;
     }
 

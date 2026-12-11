@@ -167,7 +167,10 @@ public sealed partial class DemoFreePlaySession
         _grappleCooldownUntilUt = UniversalTime + GrappleCooldownSeconds;
         var error = SplitAtParts(vesselIndex, new[] { cutId }, withEjection: false, pieceNameByCutPartId: names);
         if (error is null)
+        {
+            LockRevertIfControlled(vesselIndex); // plan 2301: letting go of a latched vessel is an undock
             LastGrappleEvent = "released the vessel";
+        }
         return error;
     }
 
@@ -265,6 +268,7 @@ public sealed partial class DemoFreePlaySession
         _unpacked.Clear();
         _separating.Clear();
         _primaryInventoryMerged = true;
+        LockRevertIfControlled(PrimaryVesselIndex); // plan 2301: a latch onto a vessel is a dock
         GrappleLatchCount++;
         LastGrappleEvent = "latched onto a vessel";
         SyncPhysicsAfterDock();

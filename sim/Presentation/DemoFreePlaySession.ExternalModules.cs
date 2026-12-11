@@ -260,6 +260,7 @@ public sealed partial class DemoFreePlaySession
         var result = World.TryDock(host, piece, 1e12, 1e12, hostPartId, piecePartId, PoseNow(host, body), PoseNow(piece, body));
         if (!result.Success)
             return false;
+        LockRevertIfControlled(host); // plan 2301: a join onto the controlled vessel is a dock
         ShiftIndicesAfterRemoval(piece);
         var survivor = host > piece ? host - 1 : host;
         var entry = World.Vessels[survivor];

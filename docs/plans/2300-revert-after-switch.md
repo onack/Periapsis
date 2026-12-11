@@ -39,9 +39,9 @@ Our revert options were already lost on one of the three triggers, and the loss 
 - **Load of an unlocked save.** Unchanged from plan 1160: `ForgetRevert` drops the record, since the vessels the launch left
   behind are not saved and a revert could not put them back. A locked save keeps its record (its revert is greyed out and
   refused, so the missing put-back state is never used); `Boot.cs` skips `ForgetRevert` when the flight is locked.
-- **Docking and undocking.** Our docs say nothing about docking and the revert, and the code does not switch the controlled vessel
-  when a dock or undock happens (`SwitchControlTo` is not called from the docking code), so docking sets no lock. The owner's
-  question about what the original does is in `docs/plans/owner-test-list.md` under "Revert" (`[Original, no mods]`).
+- **Docking and undocking.** Superseded by plan 2301: a dock or undock of the controlled vessel now sets the lock too (the owner
+  decided on 2026-12-11 that docking counts as a switch). The original sentence said the code does not switch on a dock; that was
+  true of `SwitchControlTo` but not of the rule.
 - **Not a trigger.** When the controlled vessel is removed and control passes to a replacement (`DemoFreePlaySession.Remove.cs`,
   `SwitchControlCore`), no lock is set: the owner's list names a switch, an EVA and boarding, and the replacement is none of them.
   Recorded as an open question below.

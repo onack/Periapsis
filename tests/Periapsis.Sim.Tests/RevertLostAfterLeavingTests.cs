@@ -186,4 +186,25 @@ public class RevertLostAfterLeavingTests
         Assert.DoesNotContain("REVERT", s.World.ToFlightSaveText(), StringComparison.OrdinalIgnoreCase);
         Assert.False(RevertRule.CanRevert(s.Revert));
     }
+
+    /// <summary>
+    /// Plan 2301 (owner, 2026-12-11): a dock counts as a switch of vessels, so docking the controlled vessel greys the revert out like going on EVA does.
+    /// The docking is the same call the player's dock makes (<see cref="DemoFreePlaySession.TryDockWithTarget"/>) on a target 5 m away.
+    /// </summary>
+    [Fact]
+    public void Docking_the_controlled_vessel_locks_the_revert_and_a_refused_dock_does_not()
+    {
+        var far = TestCraftHelper.CreateSession(bodyId: 2);
+        Assert.True(far.SpawnDockingTarget(offsetMetres: 30));
+        Assert.False(far.TryDockWithTarget());
+        Assert.False(far.RevertLocked); // a refused dock changes nothing
+        Assert.Null(far.ActiveRevertRefusal());
+
+        var s = TestCraftHelper.CreateSession(bodyId: 2);
+        Assert.True(s.SpawnDockingTarget(offsetMetres: 5));
+        Assert.True(s.TryDockWithTarget(), s.LastDockFailureReason);
+        Assert.Single(s.World.Vessels); // the two became one vessel, and it is the one the player controls
+        Assert.True(s.RevertLocked);
+        Assert.NotNull(s.ActiveRevertRefusal());
+    }
 }

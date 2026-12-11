@@ -5315,6 +5315,7 @@ Periapsis.Sim.Diagnostics.FrameProfiler.Lap("hud.manoeuvre", ref lapH);
             return false;
         }
         ContractsDocked(dockedA, dockedB);
+        LockRevertIfControlled(PrimaryVesselIndex); // plan 2301: a dock is a switch for the revert lock (the controlled vessel is always A here)
         NoteDockingSound(DockingSoundKind.Latch, result.HostPortId); // plan 1459
 
         TargetVesselIndex = null;
