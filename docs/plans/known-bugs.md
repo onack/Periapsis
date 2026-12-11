@@ -60,8 +60,13 @@ Plan 2292 (the planetary system's start, `-harness loading`, 58 mods; the plan d
 `Kopernicus.Injector` (`StartAddons` for the planetary-system startup), 26 to 33 s over seven runs. It allocates about 3.4 GB on the main
 thread, and GC pauses are 43 ms of it, so it is not the collector. Inside it: fifteen `Texture2D.GetPixels32` copies (2.5 to 3.0 s, 1.8 GB),
 the 3,651 components it adds (0.3 s apart from the Injector itself), no pixel reads, no object searches, no `Instantiate` time worth naming.
-About 22 to 25 s is inside the mod's own code, unattributed. It cannot be sliced or moved to a worker (one call, engine API on the main
-thread); a cheaper body set-up has to be found in that code.
+Plan 2295 (a CPU trace of the same step with `dotnet-trace`, 59 mods; the plan doc has the numbers) places the 29 s: the Injector's
+biome-map set-up (`PropertiesLoader.ParseBiomeMapAndBiomeDefinitions` into `KopernicusCBAttributeMapSO.CreateMap`, 25.7 s). Of that,
+22.7 s is the `ConvertFromTextureJob.Execute` loop, which runs on the main thread because our `IJobParallelFor.Schedule` stand-in calls every
+index in turn on the calling thread (Unity runs them on worker threads). Another 3.0 s is `Texture2D.GetPixels32`, 2.9 s the stub's per-pixel
+`Materialise`. Running the indices on the thread pool cut the step from 19.6 s to 6.7 s (one run each, the same warning and exception counts);
+not shipped, because it changes the thread every mod's job runs on, which needs an owner decision. Open: that decision, and the two stub
+pixel loops.
 
 ### A modded cold start is about 31 to 35 s, with frames that stall (plans 1841, 2097, 2099, 2230, 2238, 2261) - [verified]
 
