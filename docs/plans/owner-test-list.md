@@ -15,14 +15,6 @@ listed here. Delete an item once it is confirmed (or move a failure to `known-bu
 
 An item that needs both games has two tags. Our own reading is given in the item when an agent already measured it.
 
-## Kerbal on EVA
-
-
-
-- `[Original + mods: Kerbal Inventory System]` **Tab with the Vessel properties dialog open (plan 2235).** Open a pod's Vessel
-  properties (the rename dialog), leave it open, go EVA and press Tab. Ours does nothing until the dialog closes. Tell whether the
-  original opens the inventory with the dialog still up.
-
 ## Mods
 
 - `[Periapsis + mods: FerramAerospaceResearch or Kerbal Alarm Clock]` **Mod settings kept after returning to the menu (plan 2279).**
