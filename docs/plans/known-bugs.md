@@ -94,11 +94,6 @@ The person's inventory portrait shows the helmet and visor from the front, centr
 original: size and framing are fine, but ours shows no head, only the helmet. The visor should be partly transparent, with the face
 seen through it. Likely the visor material is drawn opaque, or the head is not drawn in the portrait render.
 
-### Kerbal Inventory System: does a container's window close beyond 3 m? (plans 2243, 2246) - [reported]
-
-The native host runs KIS's own rule unchanged: the window closes unless a pick-up module of the active vessel is within the
-container's `maxDistance` (3 m). Whether the original closes it the same way is an owner question (`owner-test-list.md`).
-
 ### SCANsat's scaled-space texture path may need the scaled-space layer (plans 2237, 2241, 2275) - [reported]
 
 `CameraRaster` skips layer 10 (scaled space) for every world camera. Plan 2275 ran `scansat-flight` with the big map's Projection

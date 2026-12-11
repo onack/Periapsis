@@ -18,9 +18,6 @@ An item that needs both games has two tags. Our own reading is given in the item
 ## Kerbal on EVA
 
 
-- `[Original + mods: Kerbal Inventory System]` **A container's inventory window with the kerbal outside (plans 2232, 2243, 2246).**
-  Put a pod and a KIS container a few metres apart on the pad, go EVA, and open the container's inventory from its part window. Ours
-  closes it once the kerbal is more than 3 m away. Tell whether the original does the same, and whether a kerbal 7 m away loses it.
 
 - `[Original + mods: Kerbal Inventory System]` **Tab with the Vessel properties dialog open (plan 2235).** Open a pod's Vessel
   properties (the rename dialog), leave it open, go EVA and press Tab. Ours does nothing until the dialog closes. Tell whether the
