@@ -5,6 +5,12 @@ visible in the main-thread allocation of a modded boot on this machine.
 **Fixes:** none. Known-bugs cold-start entry keeps its open lines; its allocation bullet is rewritten to the numbers below.
 **Task record:** `docs/plans/2282-boot-whole-file-read-task.md`.
 
+**Correction (plan 2284):** the 11.3 GB and the time figures below are not a modded boot. Those runs had no mods enabled (a fresh
+game-settings file, `Mods loaded: (no mods)`), and the `hub-enter-start` mark used was the second hub entry, after the scenario had
+flown a craft and returned. The first hub entry of the same run was at 143 MB. The modded boot is about 5.4 GB on the main thread
+(plan 2284). The "no measurable change" reading stands only for the no-mod window, where the cuts could not show; plan 2284's
+attribution table has the numbers.
+
 ## Problem
 
 Plan 2269 found that a modded boot reads `sharedassets9.assets` (526 MiB) whole through `SharedAssetBytes`, a six-second shared

@@ -71,10 +71,15 @@ Owner's reading (2026-11-28, gaming PC, every test3 mod): 39 s to the space cent
   `ICommAntenna`, `PQS.relativeTargetPosition`). Plan 2261 could not reproduce the count (the harness report does not carry it); the logged
   groups are listed in plan 2274's doc.
 - Two of nine runs of plan 2099 had a 10 to 20 s stall inside one unit; unexplained, probably machine noise, not reproduced.
-- The boot allocates about 11.3 GB on the main thread before the hub, with a 23 to 39 s cumulative GC pause (plan 2282, four runs
-  each). Open sites: Kopernicus's pixel clones (about 416 MB, mod code) and the body readers' parse of the biome and scene maps
-  (about 396 MB of the shared asset file's MonoBehaviours, all read at boot). Plan 2282's class projection and TypeTree views did not
-  show in the main-thread count.
+- A modded boot allocates about 5.4 GB on the main thread before the hub (plan 2284: four runs, spread 13 MB; the 11.3 GB of plan
+  2282 was a no-mod run's second hub entry after a flight, not the boot). Of it, about 2.5 GB is probed: `UnityFsContainer.Nodes`
+  1.09 GB, `BundleTextures.Decode` 0.84 GB, the body readers on the main thread 0.40 GB. Not yet attributed to a site: about 3.0 GB, mostly
+  byte and Color32 arrays (Color32 arrays are 1.26 GB; Kopernicus's pixel clones, about 416 MB by plan 2269, are one likely source).
+- Open: a stack-level attribution of the main thread's remaining ~3.0 GB (plan 2284 names the probe's gap).
+- Open: the modded boot's main-thread GC pause (4.5 to 6.3 s over four runs of one build) comes mostly from worker allocation during
+  the session task's wait (about 560 gen0 collections with no main-thread allocation).
+- Open: the hub's flight allocates about 11 GB on the main thread over one scenario (Godot node-tree enumeration: iterators over
+  `GetChildren()` and their collections, about 5.3 GB); its caller is not yet identified.
 Not measured on a player's path: how much of the menu's read-ahead (config database 6.2 s, part catalogue 7.2 s, drag cubes
 10.9 s, part models 11.2 s) a player who does not wait at the menu pays.
 
