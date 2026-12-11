@@ -854,6 +854,21 @@ public sealed partial class HubCheck : Node, IBootFlowCheck
     /// A screen point that picks the facility: the projection of its holder's origin when that picks it, else the point of a grid over the screen nearest the centre of
     /// all the points that do (<paramref name="gridOnly"/> skips the projection). (-1, -1) when no point does.
     /// </summary>
+    /// <summary>
+    /// Plan 2290: a visible site-vessel marker (<see cref="HubSiteMarkers"/>, a button over the pad's centre) takes a press before the hub does, and a press
+    /// on it asks about the vessel instead of opening the craft list. Its place on screen is refreshed a few times a second, so whether it covers the pad's
+    /// centre at the moment of a click depends on the frame; a point under it is not a facility point.
+    /// </summary>
+    private static bool UnderSiteMarker(Boot flight, Vector2 at)
+    {
+        foreach (var site in new[] { SpawnSite.Pad, SpawnSite.Runway })
+        {
+            if (flight.Hub?.Markers.ButtonFor(site) is { } button && button.GetGlobalRect().HasPoint(at))
+                return true;
+        }
+        return false;
+    }
+
     private Vector2 FindFacilityPoint(Boot flight, string facility, out string how, bool gridOnly = false)
     {
         var picker = flight.Hub!.Picker;
@@ -864,7 +879,7 @@ public sealed partial class HubCheck : Node, IBootFlowCheck
             var projected = camera.UnprojectPosition(holder.GlobalPosition);
             var hit = picker.PickAt(projected);
             _pickMs.Add(picker.LastPickMilliseconds);
-            if (hit?.Name == facility)
+            if (hit?.Name == facility && !UnderSiteMarker(flight, projected))
             {
                 how = "projected origin";
                 return projected;
@@ -877,7 +892,7 @@ public sealed partial class HubCheck : Node, IBootFlowCheck
             for (var x = 24f; x < size.X - 24f; x += 12f)
             {
                 var at = new Vector2(x, y);
-                if (picker.PickAt(at)?.Name == facility)
+                if (picker.PickAt(at)?.Name == facility && !UnderSiteMarker(flight, at))
                     points.Add(at);
                 _pickMs.Add(picker.LastPickMilliseconds);
             }

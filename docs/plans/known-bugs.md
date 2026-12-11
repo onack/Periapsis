@@ -80,10 +80,9 @@ Owner's reading (2026-11-28, gaming PC, every test3 mod): 39 s to the space cent
 - Open: a stack-level attribution of the main thread's remaining ~3.0 GB (plan 2284 names the probe's gap).
 - Open: the modded boot's main-thread GC pause (4.5 to 6.3 s over four runs of one build) comes mostly from worker allocation during
   the session task's wait (about 560 gen0 collections with no main-thread allocation).
-- Open: the hub's flight allocates about 11 GB on the main thread over one scenario (Godot node-tree enumeration: iterators over
-  `GetChildren()` and their collections, about 5.3 GB); plan 2285 found one walk on the pad (the launch clamps' ground probe,
-  about 100 KiB a call, about 0.04 a frame) and kept its list. The hub-flight window is not reproduced: `-harness hub` fails its
-  pad-click check before any flight, so its caller is not yet identified.
+- Open: the hub window of `-harness hub` (no mods, the first entry to the second after a flight) allocates about 1.15 GB on the main
+  thread: the space centre's tree build (`hub.pose.site`, 2 to 35 MB a frame for about 100 frames of the first entry) and the launch's
+  craft build (99 MB in one frame). Plan 2290: no per-frame node walk is left in the flight (the walks are cached, plan 2285).
 Not measured on a player's path: how much of the menu's read-ahead (config database 6.2 s, part catalogue 7.2 s, drag cubes
 10.9 s, part models 11.2 s) a player who does not wait at the menu pays.
 
