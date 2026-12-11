@@ -4038,15 +4038,19 @@ public sealed partial class NativeModuleProvider : IExternalModuleProvider, IExt
 
     /// <summary>
     /// Plan 2024: the game quits. Each live mod object is disabled as Unity does at quit (<c>OnDisable</c>), so a mod's settings reach their files:
-    /// Kerbal Changelog saves its seen versions there. Called by the head when its tree leaves (the process is ending).
+    /// Kerbal Changelog saves its seen versions there. Called once by the head's root node when the process quits (BootFlow's exit, after the
+    /// session's Boot has gone: a session's end is not a quit, plan 2279). A second call does nothing.
     /// </summary>
     public void QuitMods()
     {
-        if (_world is null)
+        if (_world is null || _modsQuit)
             return;
+        _modsQuit = true;
         using var installScope = new InstallFolderScope(_installRoot);
         _world.Runtime.DisableAll();
     }
+
+    private bool _modsQuit; // plan 2279: QuitMods runs once per process
 
     /// <inheritdoc />
     public void ToolbarPress(string key)

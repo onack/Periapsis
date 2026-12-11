@@ -67,15 +67,6 @@ Owner's reading (2026-11-28, gaming PC, every test3 mod): 39 s to the space cent
 Not measured on a player's path: how much of the menu's read-ahead (config database 6.2 s, part catalogue 7.2 s, drag cubes
 10.9 s, part models 11.2 s) a player who does not wait at the menu pays.
 
-### FerramAerospaceResearch: its settings do not save, and its exposure renderer throws when a craft is removed (plans 2274, 2276) - [verified]
-
-Every scenario save of a modded game logs `NullReferenceException` at `FerramAerospaceResearch.Threading.MainThread.StartCoroutine` (from
-`FARDebugAndSettings.SaveConfigs` via `FARSettingsScenarioModule.OnSave`), so FAR's settings node is not written into the save. The loader does create
-`MainThread` (through `AddComponent`, and it wakes with `Awake` run), and no teardown of it is seen before the save. The null is the
-`get_Instance()` result in `StartCoroutine`'s main-thread branch: either `shuttingDown` is set or `instance` is null. Not confirmed (plan 2276).
-Also logged at each craft's `OnDestroy` and at quit: `FARAeroComponents.VehicleExposure.OnDestroy` ->
-`Geometry.Exposure.Renderer.ReleaseUnmanagedResources` NRE, root cause not found.
-
 ## P3 — cosmetic, rare, or waiting on the owner
 
 ### Kerbal Inventory System: the portrait's head is too large (plans 2128, 2236, 2237, 2239) - [diagnosed]

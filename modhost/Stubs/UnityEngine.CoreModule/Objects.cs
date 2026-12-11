@@ -237,6 +237,12 @@ namespace UnityEngine
         /// </summary>
         internal int PeriapsisFailingEntries, PeriapsisMutedEntries;
 
+        /// <summary>
+        /// Plan 2279 (host only): the quit messages (<c>OnApplicationQuit</c>, <c>OnDisable</c>, <c>OnDestroy</c>) were sent to this object by
+        /// the runtime's DisableAll. Set once; a second quit or a later destroy sends it nothing (Unity sends each once).
+        /// </summary>
+        internal bool PeriapsisQuitNotified;
+
         public bool useGUILayout { get; set; } = true;
 
         public Coroutine StartCoroutine(IEnumerator routine) => EngineRuntime.Current.StartCoroutine(this, routine, null);

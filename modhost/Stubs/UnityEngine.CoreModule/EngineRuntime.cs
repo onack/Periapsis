@@ -1335,18 +1335,24 @@ namespace Periapsis.ModHost.Native.Engine
             var snapshot = new List<MonoBehaviour>(_behaviours);
             // Plan 2163: Unity sends OnApplicationQuit to every object before it disables and destroys them. KSPTextureLoader sets its quitting flag there
             // and logs "TextureLoader was destroyed! This should never happen." from OnDestroy when the flag is not set (IL read with modil).
+            // Plan 2279: a behaviour gets the quit messages once. A second call (the head's exit after a quit already ran) and a later DestroyNow
+            // do not send them again: a second OnDestroy disposed FAR's renderer twice, and an OnApplicationQuit set FAR's MainThread's shutdown flag
+            // for the rest of the process.
             foreach (var b in snapshot)
-                if (!b.Destroyed && Started(b) && !_asleep.Contains(b))
+                if (!b.Destroyed && !b.PeriapsisQuitNotified && Started(b) && !_asleep.Contains(b))
                     Send(b, "OnApplicationQuit");
             foreach (var b in snapshot)
-                if (!b.Destroyed && b.enabled && Started(b) && !_asleep.Contains(b))
+                if (!b.Destroyed && !b.PeriapsisQuitNotified && b.enabled && Started(b) && !_asleep.Contains(b))
                 {
                     PeriapsisBeforeDisable?.Invoke(b);
                     Send(b, "OnDisable");
                 }
             foreach (var b in snapshot)
-                if (!b.Destroyed && Started(b) && !_asleep.Contains(b))
+                if (!b.Destroyed && !b.PeriapsisQuitNotified && Started(b) && !_asleep.Contains(b))
+                {
                     Send(b, "OnDestroy");
+                    b.PeriapsisQuitNotified = true;
+                }
         }
 
         /// <summary>
@@ -1375,7 +1381,7 @@ namespace Periapsis.ModHost.Native.Engine
                     GameObject.ActiveVersion++; // plan 2085: the walk of a destroyed object's own activeInHierarchy changes (its transform is gone)
                     break;
                 case MonoBehaviour b:
-                    if (!_asleep.Remove(b))
+                    if (!_asleep.Remove(b) && !b.PeriapsisQuitNotified)
                     {
                         // Plan 2024: an enabled behaviour is disabled before it is destroyed (Unity's order). A mod's OnDisable unsubscribes its events
                         // and removes its toolbar button; without it the addon of an old scene stayed subscribed and added its button again.

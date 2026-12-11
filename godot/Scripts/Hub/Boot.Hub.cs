@@ -165,17 +165,10 @@ public partial class Boot
         BuildTracking();
     }
 
-    private bool _modsQuit;
-
     public override void _ExitTree()
     {
-        // Plan 2024: the game quits. The mods' objects are disabled first, as Unity does at quit: a mod saves its settings in its OnDisable (Kerbal
-        // Changelog's seen versions), which the next start reads back. Once per process.
-        if (!_modsQuit && Periapsis.Sim.World.ExternalModules.Provider is Periapsis.ModHost.Native.NativeModuleProvider native)
-        {
-            _modsQuit = true;
-            native.QuitMods();
-        }
+        // Plan 2279: this node is one session's head. Its exit is not the game's quit (a new game, a load or the start menu replaces it), so the
+        // mods are not told the game quits here: BootFlow's exit does that (QuitMods, plan 2024), once per process.
         if (Settings is not null)
             Settings.Changed -= OnSettingsChanged;
         // Plan 420: the space centre's prefab reader is a thread; a flight that is left must not leave it blocked on its queue, nor a loading screen over the menu.

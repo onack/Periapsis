@@ -76,7 +76,15 @@ public partial class BootFlow : Node
     public string InstallRoot => _installRoot;
 
     // Plan 700: the process is quitting; the statics' engine resources go before the servers do.
-    public override void _ExitTree() => ShutdownRelease.Run(this);
+    // Plan 2279: the mods' quit (OnApplicationQuit, OnDisable, OnDestroy) is sent here, once, before the head's objects go: this root is the process,
+    // so its exit is the quit. A session's Boot leaving the tree does not send it (it is replaced by the next session, and FAR's MainThread would
+    // read the quit as its shutdown for the rest of the process).
+    public override void _ExitTree()
+    {
+        if (Periapsis.Sim.World.ExternalModules.Provider is Periapsis.ModHost.Native.NativeModuleProvider native)
+            native.QuitMods();
+        ShutdownRelease.Run(this);
+    }
 
     public override void _Ready()
     {
