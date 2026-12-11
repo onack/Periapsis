@@ -112,12 +112,6 @@ not in a flight. Not measured on resume (plans 2254, 2257): a link in a save wri
 2257 (its rigid rest is the centre-to-centre distance), a rope between two parts with no rest given (it still measures between the
 centres), and a link to a part of a vessel beyond the 2.5 km load range.
 
-### Sound that is still missing - [data missing]
-
-No data file names a clip for crew and EVA (jetpack, footsteps; Q-29-clips) or for the 104 `EFFECTS` groups no module names
-(`docs/29` section 8 question 2; `docs/observations/OBS-2026-11-03-embedded-audio-clip-bindings.md`). No occlusion. These stay undone
-while the install holds no data to take them from.
-
 ### The behavioural observation queue is unrun - [reported]
 
 `docs/observations/QUEUE.md` is entirely unrun (`docs/00-project-plan.md` §6 and §8), and it has grown (`Q-01-craft-root`,
