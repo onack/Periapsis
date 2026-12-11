@@ -3792,20 +3792,36 @@ public sealed partial class NativeModuleProvider : IExternalModuleProvider, IExt
     private static bool SameBits(float a, float b) => BitConverter.SingleToInt32Bits(a) == BitConverter.SingleToInt32Bits(b);
 
     private IReadOnlyList<ExternalToolbarButton> _toolbar = Array.Empty<ExternalToolbarButton>();
+    private GameScenes? _toolbarScene; // plan 2289: the scene the list was made for
 
     /// <inheritdoc />
     public IReadOnlyList<ExternalToolbarButton> ToolbarButtons()
     {
         // Plan 2085: the comparison reads the buttons' recorded state only (no mod code, no relative path), so the folder is held only for a rebuild. The
         // head asks every frame; the folder changes of the unchanged frames were 6 % of the main thread in a modded flight.
+        // Plan 2289: a button kept across a scene change is listed only in the scenes its flags show it in (the toolbar keeps it, as the original does).
+        // Its key keeps its index in the toolbar's whole list, which is what ToolbarPress looks up.
         var buttons = KSP.UI.Screens.ApplicationLauncher.PeriapsisCurrent.Buttons;
-        var same = buttons.Count == _toolbar.Count;
+        var scene = HighLogic.LoadedScene;
+        var same = _toolbarScene == scene;
+        var listed = 0;
         for (var i = 0; same && i < buttons.Count; i++)
-            same = _toolbar[i].Key == ToolbarKey(i, buttons[i]) && _toolbar[i].On == ShownOn(buttons[i]) && _toolbar[i].TextureName == ButtonPicture(buttons[i]);
+        {
+            var b = buttons[i];
+            if (!KSP.UI.Screens.ApplicationLauncher.ShownInScene(b.Scenes, scene))
+                continue;
+            same = listed < _toolbar.Count && _toolbar[listed].Key == ToolbarKey(i, b) && _toolbar[listed].On == ShownOn(b) && _toolbar[listed].TextureName == ButtonPicture(b);
+            listed++;
+        }
+        same = same && listed == _toolbar.Count;
         if (!same)
         {
             using var installScope = new InstallFolderScope(_installRoot);
-            _toolbar = buttons.Select((b, i) => new ExternalToolbarButton(ToolbarKey(i, b), b.Owner, ButtonPicture(b), ShownOn(b), ToolbarTitle(ToolbarKey(i, b), b))).ToList();
+            _toolbar = buttons.Select((b, i) => (b, i))
+                .Where(p => KSP.UI.Screens.ApplicationLauncher.ShownInScene(p.b.Scenes, scene))
+                .Select(p => new ExternalToolbarButton(ToolbarKey(p.i, p.b), p.b.Owner, ButtonPicture(p.b), ShownOn(p.b), ToolbarTitle(ToolbarKey(p.i, p.b), p.b)))
+                .ToList();
+            _toolbarScene = scene;
         }
         return _toolbar;
     }

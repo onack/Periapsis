@@ -294,7 +294,11 @@ public sealed partial class LoadingCheck : Node, IBootFlowCheck
             _menu!.Proceed(GameName);
         }, 2);
         WaitUntil(() => Flight is { SceneReady: true, HubActive: true } && !LoadTimeline.Active, 300, "the hub");
-        Do(() => CheckLoad("new game to hub", fromMenu: true));
+        Do(() =>
+        {
+            CheckLoad("new game to hub", fromMenu: true);
+            _report["railFirstEntry"] = RailSnapshot();
+        });
         WaitSeconds(1.0);
 
         // B. The assembly building (the editor is built the first time).
@@ -334,7 +338,11 @@ public sealed partial class LoadingCheck : Node, IBootFlowCheck
             _menu!.Continue();
         }, 2);
         WaitUntil(() => Flight is { SceneReady: true } && !LoadTimeline.Active, 300, "the saved game");
-        Do(() => CheckLoad("saved game", fromMenu: true));
+        Do(() =>
+        {
+            CheckLoad("saved game", fromMenu: true);
+            _report["railSecondEntry"] = RailSnapshot(); // plan 2289: the second entry (the menu, then Continue) after the first hub
+        });
         WaitSeconds(1.0);
         Do(() =>
         {
@@ -358,6 +366,25 @@ public sealed partial class LoadingCheck : Node, IBootFlowCheck
             _report["refusedLoadMessage"] = _menu.MessageText;
             Shot("loading-refused.png");
         });
+    }
+
+    /// <summary>
+    /// Plan 2289: the tool rail's mod entries as the head reads them now (the toolbar's buttons: owner, key and whether each is on). FAR's
+    /// entries are listed, and every owner is named, so an entry lost at a session's second entry shows here.
+    /// </summary>
+    private Dictionary<string, object?> RailSnapshot()
+    {
+        var buttons = Periapsis.Sim.World.ExternalModules.Provider is Periapsis.ModHost.Native.NativeModuleProvider native
+            ? native.ToolbarButtons().ToList()
+            : new List<Periapsis.Sim.World.ExternalToolbarButton>();
+        bool IsFar(string owner) => owner.StartsWith("FerramAerospaceResearch", StringComparison.Ordinal);
+        return new Dictionary<string, object?>
+        {
+            ["hubActive"] = Flight?.HubActive,
+            ["total"] = buttons.Count,
+            ["farEntries"] = buttons.Where(b => IsFar(b.Owner)).Select(b => $"{b.Owner} key={b.Key} on={b.On}").ToArray(),
+            ["owners"] = buttons.Select(b => b.Owner).Distinct().OrderBy(o => o, StringComparer.Ordinal).ToArray(),
+        };
     }
 
     private void Fail(string what)

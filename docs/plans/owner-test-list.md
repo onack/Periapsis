@@ -20,3 +20,7 @@ An item that needs both games has two tags. Our own reading is given in the item
 - `[Periapsis + mods: FerramAerospaceResearch or Kerbal Alarm Clock]` **Mod settings kept after returning to the menu (plan 2279).**
   Change a FAR or Kerbal Alarm Clock setting, return to the main menu and load the game again: is the setting still there? Then close
   Periapsis, start it again and check once more. Mods now get their quit messages only when the program closes, as in the original.
+
+- `[Periapsis + mods: FerramAerospaceResearch]` **FAR's rail entry after a reload (plan 2289).** Start a game, visit the Vehicle Assembly
+  Building, return to the space centre: is FAR's entry in the right-hand rail? Then go to the main menu, Continue, and check the space
+  centre again. Expected: the entry is there both times (the second time was missing before this plan).

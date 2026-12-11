@@ -274,13 +274,17 @@ namespace KSP.UI.Screens
             var kept = new ApplicationLauncher();
             foreach (var b in _instance._buttons.ToArray())
             {
-                // Plan 1652: a button shown in the next scene whose callbacks outlive the scene (static, or on an object kept across scenes) stays, as the
-                // original's toolbar keeps its buttons and shows each in the scenes it was added for [P: its public modding reference; the aerodynamics
-                // mod adds its one button for space centre, flight and both editors (flags 27) once and never again, so with every button torn down it had
-                // none after the first scene, C: measured]. Others go as before (plan 1642: the autopilot adds a new one when its kept reference is gone).
-                if (ShownIn(b.Scenes, next) && OutlivesScene(b.OnTrue))
+                // Plan 1652: a button whose callbacks outlive the scene (static, or on an object kept across scenes) stays, as the original's toolbar keeps
+                // its buttons [P: its public modding reference; the aerodynamics mod adds its one button for space centre, flight and both editors (flags 27)
+                // once and never again, so with every button torn down it had none after the first scene, C: measured]. Plan 2289: it stays in every scene,
+                // not only the ones its flags show it in: the stock toolbar shows a button in its scenes and keeps it otherwise, and a mod that adds its
+                // button once (FAR, from a once addon that removes its ready handler after the first add) never adds it again. The head lists the buttons
+                // of the current scene only (ToolbarButtons). Others go as before (plan 1642: the autopilot adds a new one when its kept reference is gone).
+                if (OutlivesScene(b.OnTrue))
                 {
                     b.PeriapsisKept = true;
+                    if (!ShownIn(b.Scenes, next))
+                        b.SetFalse(false); // hidden in this scene: its press state does not carry into the scenes that show it
                     kept._buttons.Add(b);
                     continue;
                 }
@@ -310,9 +314,17 @@ namespace KSP.UI.Screens
             };
         }
 
-        /// <summary>Plan 1652: a callback outlives the scene when it is static or on an object kept across scenes.</summary>
+        /// <summary>
+        /// Plan 1652: a callback outlives the scene when it is static or on an object kept across scenes. Plan 2289: a behaviour of a kept game object
+        /// (a once addon's object is kept with DontDestroyOnLoad, which marks the object, not the behaviour) counts as kept.
+        /// </summary>
         private static bool OutlivesScene(Callback cb) =>
-            cb is not null && (cb.Target is null || cb.Target is UnityEngine.Object { PeriapsisKeptAcrossScenes: true });
+            cb is not null && (cb.Target is null
+                || cb.Target is UnityEngine.Object { PeriapsisKeptAcrossScenes: true }
+                || cb.Target is UnityEngine.Component { gameObject: { PeriapsisKeptAcrossScenes: true } });
+
+        /// <summary>Plan 2289: whether a button with these scene flags is shown in <paramref name="next"/> (the head lists only those).</summary>
+        public static bool ShownInScene(AppScenes scenes, GameScenes next) => ShownIn(scenes, next);
 
         /// <summary>The host: the toolbar is up. Sets <see cref="Ready"/> and fires the ready event once [H: after the scene's addons started].</summary>
         public static void MakeReady()
