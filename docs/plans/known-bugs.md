@@ -34,7 +34,7 @@ In `-harness launch` with `PERIAPSIS_LAUNCH_STAGE_EVERY=2` (601 parts, stock ins
 wall, of which `session-step` is 12 to 31 ms. `pw.nearby` (`DemoFreePlaySession.MaintainNearbyPhysics`, the debris and neighbour vessels at
 full precision) is now 6 to 17 ms in those frames (plan 2307's Outcome has the runs). Still open, in `pw.nearby`: each debris piece's aero
 sampling every tick (`nb.step-debris`, `db.integrate`, about 2 ms a frame) and the box-pair search of each piece against the primary
-(`VesselPartCollision.DeepestContact`, about 0.2 ms a pair). Keep the debris physics exact. The rest of the press frame is `pose-nodes` and vessel layout.
+(`VesselPartCollision.DeepestContact`, about 0.2 ms a pair). Keep the debris physics exact. The rest of the press frame is `pose-nodes`: the debris pieces' nodes built in the press frame (`others-update`, 25 ms at the fifth press), the handover `Settle` (2.5 to 3.7 ms), and the per-part posing of every frame. Plan 2308 has the numbers and the three next steps.
 
 ### First explosion: one frame of 65 to 110 ms (plan 2306) - [verified]
 

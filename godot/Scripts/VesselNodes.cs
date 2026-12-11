@@ -571,16 +571,27 @@ public sealed class VesselNodes
         }
     }
 
+    private readonly List<string> _expiredHandoverKeys = new();
+
     private void ExpireHandovers()
     {
         if (_handover.Items.Count == 0)
             return;
+        // Plan 2308: the stashes that expired are found in a kept list (the LINQ chain and its list were made every frame while any stash was waiting).
         var now = Engine.GetProcessFrames();
-        foreach (var key in _handover.Items.Where(p => now - p.Value.Frame > HandoverFrames).Select(p => p.Key).ToList())
+        var expired = _expiredHandoverKeys;
+        expired.Clear();
+        foreach (var pair in _handover.Items)
         {
-            FreeStash(_handover.Items[key]);
-            _handover.Items.Remove(key);
+            if (now - pair.Value.Frame > HandoverFrames)
+                expired.Add(pair.Key);
         }
+        for (var i = 0; i < expired.Count; i++)
+        {
+            FreeStash(_handover.Items[expired[i]]);
+            _handover.Items.Remove(expired[i]);
+        }
+        expired.Clear();
     }
 
     private void ForgetParts()
@@ -979,9 +990,24 @@ public sealed class VesselNodes
             return;
         // Plan 2168: a part drawn at another size than stock (a rescaled part) is another node set than the same part at stock size, so its factor is part of the layout.
         // Plan 2184: and an engine's thrust factor (its flame is sized by it).
-        var layout = string.Join("|", parts.Select(p => (Math.Abs(p.ModelScale - 1.0) > 1e-9 ? p.PartName + "*" + p.ModelScale.ToString("R", System.Globalization.CultureInfo.InvariantCulture) : p.PartName)
-            + (Math.Abs(p.EngineThrustFactor - 1.0) > 1e-9 ? "^" + p.EngineThrustFactor.ToString("R", System.Globalization.CultureInfo.InvariantCulture) : ""))) + "#" + parts.Count;
-        if (parts.Any(p => CrewFigureRules.IsCrewOrFlagPart(p.PartName)))
+        // Plan 2308: the same text, built in one pass with a builder and no LINQ (a press built a 600-part string through three enumerators and a closure each time).
+        var layoutText = new System.Text.StringBuilder(parts.Count * 16);
+        var hasCrewOrFlag = false;
+        for (var i = 0; i < parts.Count; i++)
+        {
+            var p = parts[i];
+            if (i > 0)
+                layoutText.Append('|');
+            layoutText.Append(p.PartName);
+            if (Math.Abs(p.ModelScale - 1.0) > 1e-9)
+                layoutText.Append('*').Append(p.ModelScale.ToString("R", System.Globalization.CultureInfo.InvariantCulture));
+            if (Math.Abs(p.EngineThrustFactor - 1.0) > 1e-9)
+                layoutText.Append('^').Append(p.EngineThrustFactor.ToString("R", System.Globalization.CultureInfo.InvariantCulture));
+            hasCrewOrFlag |= CrewFigureRules.IsCrewOrFlagPart(p.PartName);
+        }
+        layoutText.Append('#').Append(parts.Count);
+        var layout = layoutText.ToString();
+        if (hasCrewOrFlag)
             layout += "|" + (CrewRole?.Invoke() ?? "") + "|" + (CrewFemale?.Invoke() == true ? "f" : "m") + (CrewSlim?.Invoke() == true ? "s" : "");
         if (layout == _layout)
             return;
