@@ -28,7 +28,7 @@ None open.
 
 ## P2 — slow or wrong, met often
 
-### Entering the space centre with mods: one frame of about 3 to 6 s (plans 2098, 2099, 2253, 2258, 2260, 2281) - [verified]
+### Entering the space centre with mods: one frame of about 3 to 6 s (plans 2098, 2099, 2253, 2258, 2260, 2281, 2283, 2291) - [verified]
 
 After plan 2253 the hub frame of a modded resume is 2.9 to 5.1 s (was 6.2 to 10 s); what is left is the native host's space-centre
 scene start (`NativeModuleProvider.EnterScene` -> `StartScene`: the addons' Awake, the first world tick, the level events) in that one
@@ -45,9 +45,17 @@ reproduced here). Of it, about 0.9 s is the mods' Start in the tick (FerramAeros
 0.06 s), about 0.35 to 0.5 s is SCANsat's `SCAN_UI_Loader` coroutine (about 0.25 s of it the main-thread decode of 4096 x 2048 RGB24 bundle
 textures), and about 0.4 s is one budget gen2 pause whose trigger is FAR's `Start` (169 MB of the frame's 294 MB main-thread allocation).
 Not kept (plan 2281): `LowLatency` around the frame (no gen2, but 1,709 gen0 collections and a 2.8 s frame), `TryStartNoGCRegion` (it
-runs a blocking collection itself), and a row-parallel RGB24 decode (main-thread decode 0.4 s to under 0.01 s, frame unchanged within noise).
+runs a blocking collection itself).
 Plan 2283 named that allocation: it is `FARSettingsScenarioModule.Start`'s voxel chunk pool (FAR's own voxel budget, built before any part
 exists; no stand-in feeds it; 173 MB in one run). Open: how to run the scene's Starts before the frame.
+
+Plan 2291 (under the loading screen; `-harness loading`, the 58-mod set, three alternating pairs; the plan doc has the table): the screen is up
+through this frame (its Start pass runs inside the load the screen drives, and the screen ends only after the hub is ready), so nothing hides
+the freeze: the window keeps the screen's last picture. The hub frame is 1.9 to 2.1 s, and the frozen gap under the screen after the last
+mod slice is 6.3 to 8.4 s. That gap is the hub frame plus about 5 s of the first load frame after it (the bodies' and the space centre's
+set-up, the autosave; not attributed). Also under the screen, one mod unit, the planetary system's start, is one frame of 23 to 30 s in every
+run: the longest frame of the load. Open: a yield and an attribution of that 5 s after the hub; the planetary system's start (one unit,
+so it cannot be sliced); the scene's Start pass (above).
 
 ### A modded cold start is about 31 to 35 s, with frames that stall (plans 1841, 2097, 2099, 2230, 2238, 2261) - [verified]
 

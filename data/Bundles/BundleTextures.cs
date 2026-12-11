@@ -63,7 +63,12 @@ public static class BundleTextures
                 return o;
             case 3:
                 if (data.Length < 3 * n) return null;
-                for (var i = 0; i < n; i++) { o[4 * i] = data[3 * i]; o[4 * i + 1] = data[3 * i + 1]; o[4 * i + 2] = data[3 * i + 2]; o[4 * i + 3] = 255; }
+                // Plan 2291: a large image is converted in blocks on the thread pool (each pixel is written by one block, so the bytes are the serial loop's).
+                if (n >= RgbParallelPixels)
+                    System.Threading.Tasks.Parallel.For(0, (n + RgbBlockPixels - 1) / RgbBlockPixels, block =>
+                        Rgb24ToRgba(data, o, block * RgbBlockPixels, Math.Min(n, (block + 1) * RgbBlockPixels)));
+                else
+                    Rgb24ToRgba(data, o, 0, n);
                 return o;
             case 4:
                 if (data.Length < 4 * n) return null;
@@ -102,6 +107,23 @@ public static class BundleTextures
             }
             default:
                 return null;
+        }
+    }
+
+    /// <summary>Plan 2291: RGB24 images of this many pixels or more are converted on the thread pool, in blocks of <see cref="RgbBlockPixels"/>.</summary>
+    internal const int RgbParallelPixels = 262144;
+
+    internal const int RgbBlockPixels = 65536;
+
+    /// <summary>RGB24 to RGBA for the pixels from <paramref name="from"/> (inclusive) to <paramref name="to"/> (exclusive); alpha 255.</summary>
+    private static void Rgb24ToRgba(byte[] data, byte[] o, int from, int to)
+    {
+        for (var i = from; i < to; i++)
+        {
+            o[4 * i] = data[3 * i];
+            o[4 * i + 1] = data[3 * i + 1];
+            o[4 * i + 2] = data[3 * i + 2];
+            o[4 * i + 3] = 255;
         }
     }
 

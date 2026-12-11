@@ -1629,6 +1629,9 @@ public partial class Boot : Node3D
             // Plan 2098: the mods start a few to a frame under this screen (the hub's first frame comes after the load).
             foreach (var modStep in ModStartSteps(0.90, 0.07))
                 yield return modStep;
+            // Plan 2291: the hub's frame (EnterHub: the scene's first tick, the mods' Start pass, the hub's own set-up) runs in the advance after this step, so the
+            // screen draws the words for it before the frame is spent. The main thread is blocked for that frame, so the screen keeps showing this step until it ends.
+            yield return new LoadStep(0.97, Txt.Get("#PERI_boot_entering_the_space_centre"), 0.97);
             var enterClock = System.Diagnostics.Stopwatch.StartNew();
             EnterHub();
             if (enterClock.ElapsedMilliseconds >= 100)

@@ -32,6 +32,29 @@ public sealed class BundleTextureDecodeTests
         Assert.Equal(new byte[] { 255, 255, 255, 255 }, rgba[4..8]);
     }
 
+    [Theory]
+    [InlineData(4, 4)]     // serial path
+    [InlineData(512, 512)] // exactly the parallel threshold: whole blocks
+    [InlineData(600, 500)] // parallel, the last block partial
+    public void An_rgb24_image_converts_to_the_same_bytes_as_the_per_pixel_rule(int w, int h)
+    {
+        // Plan 2291: the row-parallel conversion (format 3, large images) writes each pixel once, so its bytes are the per-pixel rule's.
+        var n = w * h;
+        var data = new byte[3 * n];
+        for (var i = 0; i < data.Length; i++)
+            data[i] = (byte)(i * 73 + (i >> 9) * 31 + 19);
+        var expected = new byte[4 * n];
+        for (var i = 0; i < n; i++)
+        {
+            expected[4 * i] = data[3 * i];
+            expected[4 * i + 1] = data[3 * i + 1];
+            expected[4 * i + 2] = data[3 * i + 2];
+            expected[4 * i + 3] = 255;
+        }
+        Assert.Equal(expected, BundleTextures.Pixels(data, w, h, 3));
+        Assert.Null(BundleTextures.Pixels(data[..^1], w, h, 3)); // a short block is refused, as before
+    }
+
     [Fact]
     public void A_texture_with_pixels_is_published_top_row_first()
     {
