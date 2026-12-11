@@ -15,6 +15,14 @@ listed here. Delete an item once it is confirmed (or move a failure to `known-bu
 
 An item that needs both games has two tags. Our own reading is given in the item when an agent already measured it.
 
+## Missing parts
+
+- `[Original + mods: any]` **What the original does with a save or a craft that names a part not installed (plan 2293).** Use a pack
+  whose parts a save's vessel holds, then remove the pack (or load the save with the pack off). Our reading: the save is refused before
+  anything loads and the message names the missing parts (`Cannot load: parts not installed: <names>.`); a craft started directly is
+  refused the same way. Please tell us the original's exact wording, whether it stays on the menu or opens the save, and whether a
+  subassembly with a missing part is listed greyed or hidden in its parts list.
+
 ## Mods
 
 - `[Periapsis + mods: FerramAerospaceResearch]` **FAR's settings after a reload (plans 2279, 2289).** Start a game, visit the Vehicle

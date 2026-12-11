@@ -93,5 +93,62 @@ public sealed partial class EditorCheck
         });
         Add(() => _stepSeconds > 0.8);
         Do(() => Shot("editor-missing-parts.png"));
+        Do(() =>
+        {
+            // Plan 2293: the row's own parts stay inside the row (the trash button and the date were pushed out of the window at 1600x900). Read after the
+            // layout has run (the shot above waited for it).
+            var button = Editor.OpenPicker?.ButtonFor(MissingPartsCraftName);
+            var row = button?.GetNodeOrNull<Control>("Row");
+            Check(button is not null && row is not null, "the craft's row must exist");
+            if (button is not null && row is not null)
+            {
+                var rowRight = row.GetGlobalRect().End.X;
+                foreach (var child in row.GetChildren().OfType<Control>())
+                {
+                    _report["pickerRow_" + child.Name + "_right"] = child.GetGlobalRect().End.X;
+                    Check(child.GetGlobalRect().End.X <= rowRight + 1f, "the craft's row must keep its " + child.Name + " inside the row: " + child.GetGlobalRect().End.X + " > " + rowRight);
+                }
+                _report["pickerRowRight"] = rowRight;
+                _report["pickerButtonRight"] = button.GetGlobalRect().End.X;
+            }
+        });
+        AddMissingSubassemblySteps();
+    }
+
+    /// <summary>The name of the subassembly the scenario writes: the craft's own ship name (the list names a subassembly by it).</summary>
+    private const string MissingSubassemblyName = "Missing Part Demo";
+
+    /// <summary>
+    /// Plan 2293: a subassembly with a part the install does not hold is listed greyed with the warning mark (its tooltip names the part), and a press does not place it.
+    /// The file is written into the game's <c>Subassemblies</c> folder; the screenshot is <c>editor-missing-subassembly.png</c>.
+    /// </summary>
+    private void AddMissingSubassemblySteps()
+    {
+        var subPath = Path.Combine(new GameFolder(_flow.SavesRoot).SubassembliesPath(Flight!.ActiveGameSlug!), "missing-sub.craft");
+        var entriesBefore = 0;
+        Do(() =>
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(subPath)!);
+            File.WriteAllText(subPath, MissingPartsCraftText());
+            var picker = Editor.OpenPicker;
+            picker?.Cancel();
+            Editor.Catalogue.SelectCategory(Periapsis.GodotHead.Ui.CataloguePanel.SubassembliesCategory);
+            entriesBefore = Editor.Draft.Entries.Count;
+            var tile = Editor.Catalogue.SubassemblyButton(MissingSubassemblyName);
+            var mark = tile?.GetNodeOrNull<Button>("MissingParts");
+            _report["subassemblyMark"] = mark is null ? null : mark.TooltipText;
+            Check(tile is not null && Editor.Catalogue.BlockedSubassemblyNames.Contains(MissingSubassemblyName), "the subassembly with a missing part must be listed greyed");
+            Check(mark is not null && mark.TooltipText.Contains(MissingPartName), "its tile must carry the missing-parts mark, naming the part in its tooltip");
+        });
+        Add(() => _stepSeconds > 0.8);
+        Do(() => Shot("editor-missing-subassembly.png"));
+        Do(() =>
+        {
+            Editor.Catalogue.PickSubassembly(MissingSubassemblyName);
+            _report["subassemblyNote"] = Editor.LastNote;
+            Check(!Editor.Placement.HoldingSubassembly && !Editor.Placement.Placing, "a subassembly with a missing part must not be picked up to place");
+            Check(Editor.Draft.Entries.Count == entriesBefore, "pressing it must place nothing");
+            Check(Editor.LastNote.Contains(MissingPartName), "the press must say which part is not installed: " + Editor.LastNote);
+        });
     }
 }

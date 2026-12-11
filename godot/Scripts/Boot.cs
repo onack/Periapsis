@@ -892,6 +892,13 @@ public partial class Boot : Node3D
             GetTree().Quit(1);
             yield break;
         }
+        catch (Periapsis.Sim.Craft.CraftPartsMissingException ex)
+        {
+            // Plan 2293: a craft started directly (-craft) with a part the install does not hold is refused, as the original does; the message names the parts.
+            GD.PushError($"[Periapsis.Godot] craft refused: {ex.Message}");
+            GetTree().Quit(1);
+            yield break;
+        }
         yield return new LoadStep(0.45, resumeContent is not null ? Txt.Get("#PERI_boot_restoring_the_saved_flight") : Txt.Get("#PERI_boot_setting_up_the_game"), 0.5);
         {
             _session = _boot.Session;

@@ -3052,6 +3052,10 @@ Periapsis.Sim.Diagnostics.FrameProfiler.Lap("hud.manoeuvre", ref lapH);
             throw new ArgumentException(
                 "bodiesConfigText is required (generate from stock via StockBodyConfigGenerator).",
                 nameof(bodiesConfigText));
+        // Plan 2293: a direct start from a craft file (the -craft argument, a harness, a test) with a part the install does not hold is refused, as the
+        // original game refuses it; it is not flown without the part. The hub's launch is refused earlier, by its launch check.
+        if (!string.IsNullOrEmpty(externalCraftPath) && externalPartCatalogue is not null && File.Exists(externalCraftPath))
+            CraftMissingParts.ThrowIfMissing(CraftMissingParts.NamesMissing(CraftDocument.Parse(File.ReadAllText(externalCraftPath)), externalPartCatalogue));
 
         var cat = BodyCatalogueConfig.Parse(bodiesConfigText);
         var createClock = System.Diagnostics.Stopwatch.StartNew();

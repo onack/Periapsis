@@ -388,6 +388,23 @@ public sealed partial class CataloguePanel : Control
         delete.Pressed += () => SubassemblyDeleteRequested?.Invoke(picked);
         button.AddChild(delete);
         _subassemblyDeleteButtons[info.Name] = delete;
+        // Plan 2293: a subassembly with a part the install does not hold is marked as a craft is (plan 2286): a warning icon at the tile's top-left,
+        // its tooltip names the parts, and a press says why it cannot be placed. The tile is greyed as any blocked tile is.
+        if (info.MissingParts is { Count: > 0 } missingParts)
+        {
+            var mark = UiKit.GlyphButton("MissingParts", Txt.Get("#PERI_pick_missing_tip", string.Join(", ", missingParts)), false,
+                (icon, _, s, _) => UiKit.DrawWarning(icon, s, UiTheme.Loss));
+            mark.CustomMinimumSize = new Vector2(UiTheme.Px(22), UiTheme.Px(22));
+            mark.AnchorLeft = 0f;
+            mark.AnchorRight = 0f;
+            mark.OffsetLeft = UiTheme.Px(4);
+            mark.OffsetRight = UiTheme.Px(26);
+            mark.OffsetTop = UiTheme.Px(4);
+            mark.OffsetBottom = UiTheme.Px(26);
+            var reason = blocked ?? "";
+            mark.Pressed += () => BlockedSubassemblyPressed?.Invoke(picked, reason);
+            button.AddChild(mark);
+        }
         return button;
     }
 

@@ -346,28 +346,34 @@ public class MissingPartsModules663Tests
             externalResourceDensities: CraftResourceBuilder.DensityMap(ResourceDefinitionConfig.ParseAll(TestCraftHelper.TestResourcesText)));
     }
 
+    /// <summary>Plan 2293: a direct start (the -craft argument, a harness) of a craft with a part the install does not hold is refused and names the part; it is not flown without it.</summary>
     [Fact]
-    public void A_launch_of_a_craft_with_a_removed_part_flies_without_it_and_posts_a_message()
+    public void A_direct_start_of_a_craft_with_a_part_that_is_not_installed_is_refused_and_names_it()
     {
-        var session = SessionFor(StackWithMissingMiddle(), Catalogue(false));
+        var ex = Assert.Throws<CraftPartsMissingException>(() => SessionFor(StackWithMissingMiddle(), Catalogue(false)));
 
-        var parts = session.World.Vessels[0].AssemblyParts!;
-        Assert.Equal(new[] { "podPart", "enginePart" }, parts.Select(p => p.PartName));
-        Assert.Equal(parts[0].PartInstanceId, parts[1].ParentInstanceId);
-        Assert.True(session.LastMissingParts.Any);
-        Assert.Equal(new[] { "goneTank" }, session.LastMissingParts.MissingNames);
-        var message = Assert.Single(session.Messages.NewestFirst(), m => m.Title.StartsWith(DemoFreePlaySession.MissingPartsTitle, StringComparison.Ordinal));
-        Assert.Equal(MessageSeverity.Warning, message.Severity);
-        Assert.Contains("goneTank", message.Body);
+        Assert.Equal(new[] { "goneTank" }, ex.MissingNames);
+        Assert.Contains("goneTank", ex.Message);
 
-        // A launch of a whole craft says nothing.
+        // A whole craft starts as before, and says nothing.
         var whole = SessionFor(Craft(PartBlock("podPart_1", 0, Array.Empty<string>(), Array.Empty<string>())), Catalogue(false));
+        Assert.Single(whole.World.Vessels);
         Assert.False(whole.LastMissingParts.Any);
-        Assert.DoesNotContain(whole.Messages.NewestFirst(), m => m.Title.StartsWith(DemoFreePlaySession.MissingPartsTitle, StringComparison.Ordinal));
+    }
+
+    /// <summary>Plan 2293 (fast): the refusal lists every missing part, once, in ordinal order, and nothing for an empty list.</summary>
+    [Fact]
+    public void ThrowIfMissing_names_every_missing_part_and_does_nothing_for_none()
+    {
+        var ex = Assert.Throws<CraftPartsMissingException>(() => CraftMissingParts.ThrowIfMissing(new[] { "zzA", "zzB" }));
+        Assert.Equal(new[] { "zzA", "zzB" }, ex.MissingNames);
+        Assert.Contains("zzA, zzB", ex.Message);
+        CraftMissingParts.ThrowIfMissing(Array.Empty<string>());
+        Assert.Equal(new[] { "zzA" }, CraftMissingParts.NamesMissing(new[] { "podPart", "zzA", "podPart", "zzA" }, Catalogue(false)));
     }
 
     [Fact]
-    public void Resuming_a_save_with_a_removed_part_loads_the_vessel_without_it_and_keeps_the_unsupported_module()
+    public void Resuming_a_save_with_a_part_that_is_not_installed_is_refused_and_names_it_and_changes_nothing()
     {
         // A save whose middle part is not in the catalogue (a pack that was uninstalled) and whose engine carries a module nothing here implements.
         var kept = ConfigParser.Parse("MODULE\n{\n\tname = ModuleMysteryX\n\tdepth = 3\n}\n").File!.Nodes.Single();
@@ -389,20 +395,23 @@ public class MissingPartsModules663Tests
         world.SetUniversalTime(100);
         var text = world.ToFlightSaveText();
         var session = SessionFor(Craft(PartBlock("podPart_1", 0, Array.Empty<string>(), Array.Empty<string>())), Catalogue(false));
+        var vesselsBefore = session.World.Vessels.Count;
+        var firstBefore = session.World.Vessels[0];
 
-        FlightResume.Apply(session, text, Catalogue(false));
+        // Plan 2293: the original refuses a save with a part it does not hold and names it; nothing of the session changes.
+        var ex = Assert.Throws<CraftPartsMissingException>(() => FlightResume.Apply(session, text, Catalogue(false)));
+        Assert.Equal(new[] { "goneTank" }, ex.MissingNames);
+        Assert.Equal(vesselsBefore, session.World.Vessels.Count);
+        Assert.Equal(firstBefore.PartNames, session.World.Vessels[0].PartNames);
+        Assert.False(session.LastMissingParts.Any);
+        // The module the save holds on a part that is installed is kept by the save (the same text reads back from the file).
+        Assert.Equal(TextOf(kept), TextOf(parts[2].KeptModules!.Single()));
 
+        // The same save with every part installed resumes: the tank of a part that is not in the list is still weighed as saved.
+        var installed = Catalogue(false).Parts.Concat(new[] { PartCatalogue.FromText("PART\n{\n\tname = goneTank\n\tmass = 2\n}\n").Parts.Single() }).ToList();
+        FlightResume.Apply(session, text, new PartCatalogue(installed));
         var loaded = session.World.Vessels[0];
-        Assert.Equal(new[] { "podPart", "enginePart" }, loaded.AssemblyParts!.Select(p => p.PartName));
-        Assert.Equal("podPart_1", loaded.AssemblyParts![1].ParentInstanceId);
-        Assert.Equal(new[] { "podPart", "enginePart" }, loaded.PartNames!);
-        // The tank of the missing part is gone, and so is its weight (its saved mass less what it held).
-        Assert.Equal(new[] { "enginePart_3" }, loaded.Inventory!.Tanks.Select(t => t.OwnerPartInstanceId));
-        Assert.Equal(4300.0 - (2000.0 - 100 * 5.0), loaded.Inventory.DryMassKg, 6);
-        Assert.True(session.LastMissingParts.Any);
-        Assert.Contains(session.Messages.NewestFirst(), m => m.Title.StartsWith(DemoFreePlaySession.MissingPartsTitle, StringComparison.Ordinal) && m.Body.Contains("goneTank"));
-        // The module of the part that is left is still there as it was, to be saved again.
-        Assert.Equal(TextOf(kept), TextOf(loaded.AssemblyParts[1].KeptModules!.Single()));
+        Assert.Equal(new[] { "podPart", "goneTank", "enginePart" }, loaded.AssemblyParts!.Select(p => p.PartName));
     }
 
     [Fact]

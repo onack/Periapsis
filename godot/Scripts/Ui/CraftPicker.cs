@@ -348,17 +348,22 @@ public sealed partial class CraftPicker : Control
         _pictures[entry.Name] = (entry, picture);
         row.AddChild(picture);
         button.CustomMinimumSize = new Vector2(0, UiTheme.Px(ThumbnailHeight + 8f));
+        // Plan 2293: the name, and under it the source and the date, share one column that takes what the picture and the trash button leave. Each line
+        // is clipped with an ellipsis, so a long name or a narrow window cannot push the trash button out of the window (it did at 1600x900 when the
+        // name and the date stood side by side with their full widths).
+        var text = new VBoxContainer { Name = "Text", MouseFilter = MouseFilterEnum.Ignore, SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ShrinkCenter };
+        text.AddThemeConstantOverride("separation", 0);
         var name = UiKit.Text(entry.Name, UiTheme.FontBody);
-        name.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        name.VerticalAlignment = VerticalAlignment.Center;
-        name.MouseFilter = MouseFilterEnum.Ignore;
-        row.AddChild(name);
+        name.Name = "Name";
+        ClipLine(name);
+        text.AddChild(name);
         var meta = UiKit.Text(
             (entry.Source == CraftSource.Game ? Txt.Get("#PERI_cp_src_game") : Txt.Get("#PERI_cp_src_install")) + "   " + entry.LastWriteUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture),
             UiTheme.FontCaption, UiTheme.TextDim);
-        meta.VerticalAlignment = VerticalAlignment.Center;
-        meta.MouseFilter = MouseFilterEnum.Ignore;
-        row.AddChild(meta);
+        meta.Name = "Meta";
+        ClipLine(meta);
+        text.AddChild(meta);
+        row.AddChild(text);
         // Plan 1488: a craft of the game's own has a trash icon; a stock craft cannot be deleted.
         if (CraftDeletion.CanDelete(entry))
         {
@@ -371,5 +376,14 @@ public sealed partial class CraftPicker : Control
         button.AddChild(row);
         button.Pressed += () => Chosen?.Invoke(entry);
         return button;
+    }
+
+    /// <summary>A line of an entry: it takes the free width of its column and ends in an ellipsis instead of widening the row (plan 2293).</summary>
+    private static void ClipLine(Label line)
+    {
+        line.ClipText = true;
+        line.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
+        line.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        line.MouseFilter = MouseFilterEnum.Ignore;
     }
 }

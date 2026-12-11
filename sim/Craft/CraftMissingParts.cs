@@ -54,7 +54,25 @@ public sealed record MissingPartsReport(
 }
 
 /// <summary>
-/// A craft or saved vessel that names a part the catalogue does not hold (a pack that was uninstalled) loads without that part and the player is told (plan 663, owner answer 4
+/// Plan 2293: a craft (a direct flight start) or a save names parts the install does not hold, so it is refused, as the original game refuses it. The message is the one the
+/// editor and the picker show (<c>#PERI_craft_missing_parts_x</c>); <see cref="MissingNames"/> is every part, in ordinal order.
+/// </summary>
+public sealed class CraftPartsMissingException : InvalidOperationException
+{
+    /// <param name="missingNames">The distinct part names the install does not hold.</param>
+    public CraftPartsMissingException(IReadOnlyList<string> missingNames)
+        : base(Periapsis.Data.Localization.OwnText.Get("#PERI_craft_missing_parts_x", string.Join(", ", missingNames)))
+    {
+        MissingNames = missingNames;
+    }
+
+    /// <summary>The part names the install does not hold.</summary>
+    public IReadOnlyList<string> MissingNames { get; }
+}
+
+/// <summary>
+/// Plan 2293: a launch, a direct start and a save that names a part the catalogue does not hold are refused (<see cref="CraftPartsMissingException"/>); only the revert
+/// to a launch and the contract craft still strip, and what is left after a refusal needs no strip. Stripping (plan 663, owner answer 4
 /// of plan 623). Unsupported behaviour never stops a load. The original game refuses to load such a craft, so there is no original behaviour to follow for the parts that hung on
 /// a missing one: <b>[H]</b> they stay and are joined to the nearest part above that is left (the craft stays one connected tree, which staging, the editor draft and the joint
 /// graph all need), the editor then shows them as surface mounts and says so. When the root itself is missing the largest piece left becomes the root. Nothing here edits the file
@@ -69,13 +87,32 @@ public static class CraftMissingParts
     public static IReadOnlyList<string> NamesMissing(CraftDocument craft, PartCatalogue catalogue)
     {
         Guard.ThrowIfNull(craft);
+        return NamesMissing(craft.Parts.Select(p => p.GetPartName()), catalogue);
+    }
+
+    /// <summary>
+    /// Plan 2293: the distinct part names of <paramref name="partNames"/> that <paramref name="catalogue"/> does not hold, in ordinal order (a craft's, or a save's vessels').
+    /// </summary>
+    public static IReadOnlyList<string> NamesMissing(IEnumerable<string> partNames, PartCatalogue catalogue)
+    {
+        Guard.ThrowIfNull(partNames);
         Guard.ThrowIfNull(catalogue);
-        return craft.Parts
-            .Select(p => p.GetPartName())
+        return partNames
             .Where(name => !catalogue.TryGet(name, out var def) || def is null)
             .Distinct(StringComparer.Ordinal)
             .OrderBy(name => name, StringComparer.Ordinal)
             .ToList();
+    }
+
+    /// <summary>
+    /// Plan 2293: refuses a craft or a save with a part the install does not hold, as the original game does. Throws <see cref="CraftPartsMissingException"/> naming every
+    /// part; nothing happens for an empty list.
+    /// </summary>
+    public static void ThrowIfMissing(IReadOnlyList<string> missingNames)
+    {
+        Guard.ThrowIfNull(missingNames);
+        if (missingNames.Count > 0)
+            throw new CraftPartsMissingException(missingNames);
     }
 
     /// <summary>Strips the parts <paramref name="catalogue"/> does not hold.</summary>

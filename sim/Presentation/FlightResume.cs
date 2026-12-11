@@ -30,9 +30,10 @@ public static class FlightResume
     /// <param name="persistentSaveText">The save point's flight-state text; must be non-empty.</param>
     /// <exception cref="ArgumentException">The text is null or empty.</exception>
     /// <param name="catalogue">
-    /// Plan 663: the part catalogue of the game. A saved vessel that names a part it does not hold (a pack that was uninstalled) loads without that part and the player is told
-    /// (<see cref="DemoFreePlaySession.LastMissingParts"/>, a message); null keeps every part as saved (a fixture with no catalogue).
+    /// Plan 2293: the part catalogue of the game. A save that names a part it does not hold (a pack that was uninstalled) is refused before anything changes, as the
+    /// original game refuses it: <see cref="Periapsis.Sim.Craft.CraftPartsMissingException"/> names the parts. Null skips the check (a fixture with no catalogue).
     /// </param>
+    /// <exception cref="Periapsis.Sim.Craft.CraftPartsMissingException">The save names a part the catalogue does not hold.</exception>
     public static FlightResumeResult Apply(DemoFreePlaySession session, string persistentSaveText, Periapsis.Data.Parts.PartCatalogue? catalogue = null)
     {
         Guard.ThrowIfNull(session);
@@ -44,6 +45,11 @@ public static class FlightResume
             session.World.Bodies,
             session.World.BodyPositions,
             session.World.BodyVelocities);
+        if (catalogue is not null)
+        {
+            var savedNames = loadedWorld.Vessels.SelectMany(v => v.AssemblyParts ?? Array.Empty<Periapsis.Sim.Craft.CraftAssemblyPart>()).Select(p => p.PartName);
+            Periapsis.Sim.Craft.CraftMissingParts.ThrowIfMissing(Periapsis.Sim.Craft.CraftMissingParts.NamesMissing(savedNames, catalogue));
+        }
 
         // Plan 2223: the mod host's world is made by the first part-scale probe below; the bodies must reach it first (SupplyExternalBodiesBeforeResume).
         session.SupplyExternalBodiesBeforeResume();
@@ -59,26 +65,15 @@ public static class FlightResume
         // launch clamp) must never be there. A save of a career left from the hub holds only the flags, and the first entry
         // used to become the active vessel. The flyable vessels go first in their saved order, the rest after them.
         // Plan 626: and never debris (a craft with no pod or core): the craft last controlled, else the space centre.
-        var missingReports = new List<Periapsis.Sim.Craft.MissingPartsReport>();
         bool CanBePrimaryHere(Periapsis.Sim.World.WorldVessel v) => CanBePrimary(v) && !session.IsUncontrollableEntry(v) && !session.IsContractStranded(v); // plan 1511: and never the person or craft a contract strands
         var ordered = loadedWorld.Vessels.Where(v => CanBePrimaryHere(v)).Concat(loadedWorld.Vessels.Where(v => !CanBePrimaryHere(v))).ToList();
-        foreach (var loadedVessel in ordered)
+        foreach (var kept in ordered)
         {
-            // Plan 663: a part the catalogue does not hold is left out and the player is told (once for the whole save).
-            var vessel = catalogue is null ? loadedVessel : WithoutMissingParts(loadedVessel, catalogue, missingReports);
-            if (vessel is { } kept)
-            {
-                // Plan 2168: a part a DLL module rescaled (TweakScale) is drawn and given a hull at its size, as in a flight launched from the editor.
-                if (catalogue is not null && kept.AssemblyParts is { Count: > 0 } savedParts && Periapsis.Sim.Craft.CraftModuleMass.WithModelScales(savedParts, catalogue) is var sized && !ReferenceEquals(sized, savedParts))
-                    kept = kept with { AssemblyParts = sized };
-                session.World.AddVessel(kept);
-            }
-        }
-        if (missingReports.Count > 0)
-        {
-            session.NoteMissingPartsOfSave(new Periapsis.Sim.Craft.MissingPartsReport(
-                missingReports.SelectMany(r => r.MissingNames).Distinct(StringComparer.Ordinal).OrderBy(n => n, StringComparer.Ordinal).ToList(),
-                missingReports.Sum(r => r.MissingInstances), missingReports.Sum(r => r.RemainingParts), missingReports.Sum(r => r.ReattachedParts), missingReports.Any(r => r.RootMissing)));
+            var vessel = kept;
+            // Plan 2168: a part a DLL module rescaled (TweakScale) is drawn and given a hull at its size, as in a flight launched from the editor.
+            if (catalogue is not null && vessel.AssemblyParts is { Count: > 0 } savedParts && Periapsis.Sim.Craft.CraftModuleMass.WithModelScales(savedParts, catalogue) is var sized && !ReferenceEquals(sized, savedParts))
+                vessel = vessel with { AssemblyParts = sized };
+            session.World.AddVessel(vessel);
         }
 
         // Plan 071a: the roster travels with the save.
@@ -123,46 +118,6 @@ public static class FlightResume
             session.World.UniversalTime,
             loadedWorld.SkippedUnknownRef ?? Array.Empty<string>(),
             session.World.Vessels.Count == 0 || !CanBePrimaryHere(session.World.Vessels[DemoFreePlaySession.PrimaryVesselIndex]));
-    }
-
-    /// <summary>
-    /// Plan 663: a loaded vessel without the parts the catalogue does not hold. The tanks those parts owned go with them and the vessel's dry mass loses what they weighed empty. Null when
-    /// no part is left (the vessel is not loaded); the same vessel when nothing is missing. What was left out is added to <paramref name="reports"/>.
-    /// </summary>
-    private static Periapsis.Sim.World.WorldVessel? WithoutMissingParts(Periapsis.Sim.World.WorldVessel vessel, Periapsis.Data.Parts.PartCatalogue catalogue, List<Periapsis.Sim.Craft.MissingPartsReport> reports)
-    {
-        if (vessel.AssemblyParts is not { Count: > 0 } parts)
-            return vessel;
-        var kept = Periapsis.Sim.Craft.CraftMissingParts.StripAssembly(parts, name => catalogue.TryGet(name, out var def) && def is not null, out var report, out var removed);
-        if (!report.Any)
-            return vessel;
-        reports.Add(report);
-        if (kept.Count == 0)
-            return null;
-
-        var removedIds = new HashSet<string>(removed.Select(p => p.PartInstanceId), StringComparer.Ordinal);
-        var inventory = vessel.Inventory;
-        if (inventory is not null)
-        {
-            var ownedMassKg = 0.0;
-            var keptTanks = new List<Periapsis.Sim.Resources.ResourceTank>(inventory.Tanks.Count);
-            foreach (var tank in inventory.Tanks)
-            {
-                if (tank.OwnerPartInstanceId is { } owner && removedIds.Contains(owner))
-                    ownedMassKg += tank.ContentsMassKg;
-                else
-                    keptTanks.Add(tank);
-            }
-            // The saved mass of a part holds what its tanks held: the part's own dry mass is what is left of it.
-            var removedDryKg = System.Math.Max(0.0, removed.Sum(p => p.MassKg ?? 0.0) - ownedMassKg);
-            inventory = inventory.WithTanks(keptTanks).WithDryMassKg(System.Math.Max(1e-3, inventory.DryMassKg - removedDryKg));
-        }
-        return vessel with
-        {
-            AssemblyParts = kept,
-            PartNames = kept.Select(p => p.PartName).ToList(),
-            Inventory = inventory,
-        };
     }
 
     /// <summary>True for a vessel the player can fly: a craft or a person on EVA, never a flag or a ground fixture.</summary>

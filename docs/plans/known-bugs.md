@@ -88,6 +88,15 @@ Not measured on a player's path: how much of the menu's read-ahead (config datab
 
 ## P3 — cosmetic, rare, or waiting on the owner
 
+### A revert to the launch and a contract's craft still drop a part that is not installed - [verified]
+
+A craft that names a part the install does not hold is refused by the editor, the launch and a direct start, and a save
+is refused on load (plan 2293). Two paths still strip the part and fly without it: the revert to the launch (the
+`TryAddCraftFromFile` path of `DemoFreePlaySession.cs`, which posts a "Parts not installed" message) and a contract's
+craft (`DemoFreePlaySession.ContractVessels.cs`, which posts nothing). Both need the install to change between the
+launch and the revert or the contract. Expected: refused, as the launch is. Open: whether the original refuses the
+revert; `CraftMissingParts.StripAssembly` has no other production caller and can go with the fix.
+
 
 ### SCANsat's scaled-space texture path may need the scaled-space layer (plans 2237, 2241, 2275) - [reported]
 

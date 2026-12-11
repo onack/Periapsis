@@ -74,9 +74,6 @@ public sealed partial class DemoFreePlaySession
     public IReadOnlyList<string> UnsupportedModulesOf(string partName) =>
         _partCatalogueByName is not null && _partCatalogueByName.TryGetValue(partName, out var def) ? def.UnsupportedModules : Array.Empty<string>();
 
-    /// <summary>Plan 663: announces the parts a resumed save left out (<see cref="FlightResume"/>); the save's own file is not touched until the player saves again.</summary>
-    internal void NoteMissingPartsOfSave(Periapsis.Sim.Craft.MissingPartsReport missing) => NoteMissingParts(missing, null);
-
     private const int MaxQueuedCareerToasts = 8;
     private readonly List<CareerToast> _careerToasts = new();
 

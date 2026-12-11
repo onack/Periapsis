@@ -17,9 +17,10 @@ namespace Periapsis.Sim.Craft;
 /// <param name="Cost">The cost of its parts from the catalogue.</param>
 /// <param name="Problem">Why it cannot be attached (a part the catalogue lacks, a file that does not read), or null.</param>
 /// <param name="PartNames">The part names of the file (a career game checks them against what is unlocked).</param>
+/// <param name="MissingParts">Plan 2293: the parts of the file the install does not hold (the list marks the tile with them), empty when all exist.</param>
 public sealed record SubassemblyInfo(
     string Name, string Description, int PartCount, string Path, string PicturePath, string? SourceBuilding, double MassTonnes, double Cost, string? Problem,
-    IReadOnlyList<string>? PartNames = null);
+    IReadOnlyList<string>? PartNames = null, IReadOnlyList<string>? MissingParts = null);
 
 /// <summary>
 /// The subassembly files of a game (plan 751): <c>&lt;game&gt;/Subassemblies/&lt;name&gt;.craft</c>, the original's own place beside <c>Ships</c>, one list for both buildings (owner decision). A picture sits at
@@ -76,7 +77,7 @@ public static class SubassemblyLibrary
             var (mass, cost) = EditorSubassembly.Totals(names, catalogue);
             result.Add(new SubassemblyInfo(
                 string.IsNullOrWhiteSpace(document.Ship) ? fallbackName : document.Ship!, EditorSubassembly.DecodeDescription(document.Description), document.Parts.Count, path, picture, document.Type, mass, cost,
-                document.Parts.Count == 0 ? "The subassembly holds no parts." : missing.Count > 0 ? Periapsis.Data.Localization.OwnText.Get("#PERI_craft_missing_parts_x", string.Join(", ", missing)) : null, names));
+                document.Parts.Count == 0 ? "The subassembly holds no parts." : missing.Count > 0 ? Periapsis.Data.Localization.OwnText.Get("#PERI_craft_missing_parts_x", string.Join(", ", missing)) : null, names, missing));
         }
         result.Sort((a, b) => string.Compare(a.Name, b.Name, StringComparison.OrdinalIgnoreCase));
         return result;
