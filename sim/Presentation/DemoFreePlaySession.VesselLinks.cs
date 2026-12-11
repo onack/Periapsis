@@ -197,6 +197,13 @@ public sealed partial class DemoFreePlaySession : IExternalVesselLinks
 
     bool IExternalVesselLinks.Unlink(int handle) => _linkHandles.Remove(handle, out var link) && RemoveVesselLink(link);
 
+    /// <summary>Plan 2302: a mod's joint limit with a spring and damper makes its link soft (Unity's soft limit); zero stiffness keeps it hard.</summary>
+    void IExternalVesselLinks.SetLinkSpring(int handle, double stiffnessNewtonsPerMetre, double dampingNewtonSecondsPerMetre)
+    {
+        if (_linkHandles.TryGetValue(handle, out var link))
+            link.Tether.SetSpring(new TetherSpring(stiffnessNewtonsPerMetre, dampingNewtonSecondsPerMetre));
+    }
+
     private bool IsLinkableVessel(int index) =>
         index >= 0 && index < World.Vessels.Count && !string.IsNullOrEmpty(World.Vessels[index].Pid);
 
@@ -496,9 +503,20 @@ public sealed partial class DemoFreePlaySession : IExternalVesselLinks
 
             bodyA.Position += offsetA;
             bodyB.Position += offsetB;
-            var impulse = link.Tether.Solve(ref bodyA, ref bodyB);
+            var velocityA = bodyA.Velocity;
+            var velocityB = bodyB.Velocity;
+            var impulse = link.Tether.Solve(ref bodyA, ref bodyB, deltaTime); // plan 2302: a soft link (a spring) needs the tick
             bodyA.Position -= offsetA;
             bodyB.Position -= offsetB;
+            // Plan 2302: a soft link moves its ends through their velocities only, and a held end's velocity is not kept (it is the surface's each tick), so a
+            // held end takes the displacement its impulse gives over this tick here. A free end is stepped by the physics next tick with its new velocity.
+            if (link.Tether.Spring is not null)
+            {
+                if (!freeA)
+                    bodyA.Position += (bodyA.Velocity - velocityA) * deltaTime;
+                if (!freeB && link.PidB is not null)
+                    bodyB.Position += (bodyB.Velocity - velocityB) * deltaTime;
+            }
 
             StoreLinkEnd(indexA, freeA, stateA, bodyA);
             if (link.PidB is not null)

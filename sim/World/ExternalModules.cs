@@ -371,6 +371,15 @@ public interface IExternalVesselLinks
         (double X, double Y, double Z) offsetA, (double X, double Y, double Z) offsetB, double breakForceNewtons) =>
         Link(vesselKeyA, vesselKeyB, kind, restLength, partIdA, partIdB, offsetA, offsetB);
 
+    /// <summary>
+    /// Plan 2302: makes the link of this handle soft: a spring of <paramref name="stiffnessNewtonsPerMetre"/> (N/m) and a damper of
+    /// <paramref name="dampingNewtonSecondsPerMetre"/> (N s/m) on its stretch, as a mod's joint limit with a spring has (Unity's soft joint limit). Zero stiffness
+    /// keeps it hard. Default: nothing (the link stays hard).
+    /// </summary>
+    void SetLinkSpring(int handle, double stiffnessNewtonsPerMetre, double dampingNewtonSecondsPerMetre)
+    {
+    }
+
     /// <summary>Plan 2126: whether the link of this handle is still held (false once the flight broke it at its break force, or removed it). Default: true.</summary>
     bool IsHeld(int handle) => true;
 

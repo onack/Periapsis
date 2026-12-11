@@ -167,6 +167,86 @@ public class VesselTetherTests
         Assert.True(worst < 1e-6, $"length error {worst}");
     }
 
+    /// <summary>Plan 2302: a soft rope's spring, solved implicitly for one tick: the new rate is (v - w·dt·k·x) / (1 + w·dt·(c + dt·k)).</summary>
+    [Fact]
+    public void A_soft_rope_stretched_past_its_rest_is_pulled_back_by_its_spring_for_one_tick()
+    {
+        var tether = new VesselTether(TetherKind.Rope, 8.0);
+        tether.SetSpring(new TetherSpring(1000.0, 0.0));
+        var a = Body(Vec3.Zero, Vec3.Zero, 1.0);
+        var b = Body(new Vec3(10, 0, 0), Vec3.Zero, 1.0);
+        var impulse = tether.Solve(ref a, ref b, 0.1);
+        // w = 2, x = 2, dt = 0.1, k = 1000: v' = (0 - 2·0.1·1000·2) / (1 + 2·0.1·(0 + 0.1·1000)) = -400 / 21
+        var rate = Along(a, b);
+        Assert.True(System.Math.Abs(rate - (-400.0 / 21.0)) < 1e-9, $"rate {rate}");
+        Assert.True(System.Math.Abs(impulse - System.Math.Abs(-400.0 / 21.0 / 2.0)) < 1e-9);
+        Assert.True(System.Math.Abs(Gap(a, b) - 10.0) < Eps, "a soft link moves the bodies through their velocity, not by a projection");
+    }
+
+    /// <summary>Plan 2302: a very stiff soft link behaves as a hard one: the rate of stretch goes to minus the stretch over the tick (the constraint's answer).</summary>
+    [Fact]
+    public void A_very_stiff_soft_rope_closes_the_stretch_in_one_tick_as_a_hard_one_does()
+    {
+        var tether = new VesselTether(TetherKind.Rope, 8.0);
+        tether.SetSpring(new TetherSpring(1e9, 0.0));
+        var a = Body(Vec3.Zero, Vec3.Zero, 1.0);
+        var b = Body(new Vec3(10, 0, 0), Vec3.Zero, 1.0);
+        tether.Solve(ref a, ref b, 0.1);
+        Assert.True(System.Math.Abs(Along(a, b) - (-2.0 / 0.1)) < 1e-3, $"rate {Along(a, b)}");
+    }
+
+    /// <summary>Plan 2302: a damper slows the rate of stretch of a soft link: v' = v / (1 + w·dt·(c + dt·k)) when the spring is at its rest.</summary>
+    [Fact]
+    public void A_soft_rope_damper_slows_the_stretch_rate_when_the_spring_is_at_rest()
+    {
+        var tether = new VesselTether(TetherKind.Rigid, 8.0); // at the rest length exactly: a rope is slack there, so the damper is checked on a rigid link
+        tether.SetSpring(new TetherSpring(1000.0, 50.0));
+        var a = Body(Vec3.Zero, Vec3.Zero, 1.0);
+        var b = Body(new Vec3(8, 0, 0), new Vec3(5, 0, 0), 1.0);
+        tether.Solve(ref a, ref b, 0.1);
+        // w = 2, x = 0: v' = 5 / (1 + 2·0.1·(50 + 0.1·1000)) = 5 / 31
+        Assert.True(System.Math.Abs(Along(a, b) - 5.0 / 31.0) < 1e-9, $"rate {Along(a, b)}");
+    }
+
+    /// <summary>Plan 2302: a slack soft rope does nothing (no spring force before the rest length), as a hard rope does nothing.</summary>
+    [Fact]
+    public void A_slack_soft_rope_exerts_no_force()
+    {
+        var tether = new VesselTether(TetherKind.Rope, 12.0);
+        tether.SetSpring(new TetherSpring(1000.0, 5.0));
+        var a = Body(Vec3.Zero, Vec3.Zero, 1.0);
+        var b = Body(new Vec3(10, 0, 0), Vec3.Zero, 1.0);
+        Assert.Equal(0.0, tether.Solve(ref a, ref b, 0.1));
+        Assert.Equal(0.0, Along(a, b));
+    }
+
+    /// <summary>Plan 2302: the soft solve conserves momentum between unequal masses (what one body gains the other loses, in mass-weighted terms).</summary>
+    [Fact]
+    public void A_soft_link_between_unequal_masses_conserves_momentum()
+    {
+        var tether = new VesselTether(TetherKind.Rope, 8.0);
+        tether.SetSpring(new TetherSpring(500.0, 3.0));
+        var a = Body(Vec3.Zero, new Vec3(0.2, 0, 0), 1.0);
+        var b = Body(new Vec3(10, 0, 0), new Vec3(-0.4, 0, 0), 0.5);
+        var before = a.Velocity / a.InverseMass + b.Velocity / b.InverseMass;
+        tether.Solve(ref a, ref b, 0.05);
+        var after = a.Velocity / a.InverseMass + b.Velocity / b.InverseMass;
+        Assert.True((after - before).Magnitude < 1e-9);
+    }
+
+    /// <summary>Plan 2302: a zero spring is a hard link (a Unity soft limit with no spring holds), so SetSpring keeps none.</summary>
+    [Fact]
+    public void A_zero_spring_leaves_the_link_hard()
+    {
+        var tether = new VesselTether(TetherKind.Rope, 8.0);
+        tether.SetSpring(new TetherSpring(0.0, 5.0));
+        Assert.Null(tether.Spring);
+        tether.SetSpring(new TetherSpring(double.PositiveInfinity, 0.0));
+        Assert.Null(tether.Spring);
+        tether.SetSpring(new TetherSpring(100.0, double.NaN));
+        Assert.Equal(0.0, tether.Spring!.Value.Damping);
+    }
+
     [Fact]
     public void Coincident_bodies_get_no_impulse_and_no_nan()
     {

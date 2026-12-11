@@ -18,6 +18,22 @@ public sealed partial class NativeModuleProvider
     /// <summary>The force unit of a joint's break force in the engine's numbers is kN (masses in tonnes); the sim's is N.</summary>
     internal const double NewtonsPerBreakForceUnit = 1000.0;
 
+    /// <summary>
+    /// Plan 2302: a joint spring or damper number as the sim takes it (N/m or N s/m). A value that is not finite, or not positive, is zero: no spring (a hard
+    /// link), as a Unity soft limit with no spring holds.
+    /// </summary>
+    internal static double SpringRate(float value) => float.IsFinite(value) && value > 0f ? value : 0.0;
+
+    /// <summary>
+    /// Plan 2302 (decision: soft links for fixed-length joints only): a cable of a winch keeps its length by the winch, so its joint stays hard even when the
+    /// mod gives it a spring. True when either end's part carries a winch module (a module type whose name has "Winch").
+    /// </summary>
+    internal static bool IsWinchCable(Joint joint, Component other)
+    {
+        static bool HasWinch(Part? part) => part != null && part.Modules.Any(m => m != null && m.GetType().Name.IndexOf("Winch", System.StringComparison.OrdinalIgnoreCase) >= 0);
+        return HasWinch(joint.GetComponentInParent<Part>()) || HasWinch(other.GetComponentInParent<Part>());
+    }
+
     /// <summary>What a joint's break force is, in newtons: infinity (or any non-finite or non-positive value) is a joint that never breaks.</summary>
     internal static double BreakForceNewtons(Joint joint)
     {

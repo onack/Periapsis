@@ -103,10 +103,14 @@ lines in four runs), no `Graphics.Blit` or `Texture2D.ReadPixels` call reached t
 five stub cameras all had no target. So `CacheScaledSpaceTexture` is still not reached. Open: which SCANsat action runs it, and whether
 its copy through `Blit` matters (the stub's `Blit` and `ReadPixels` are still no-ops).
 
-### Kerbal Attachment System: what the links do not simulate (plans 1751, 2126) - [verified]
+### Kerbal Attachment System: what the links do not simulate (plans 1751, 2126, 2302) - [verified]
 
-Links are point masses: a joint's angular limits, springs and dampers are not simulated, and a joint between two parts of one craft
-is no link (the craft is one rigid body). KAS's own `.mu` model prefabs and the EVA construction hooks are not looked into. The
+Links are point masses: a joint's angular limits are not simulated (a link between two craft has no torque, so a cone or twist limit of a
+joint does nothing: KAS's flexible telescopic joint `KAS_TJ2` has a 100 degree cone limit), and a joint between two parts of one craft
+is no link (the craft is one rigid body, so a strut inside it is rigid already; a flexible joint inside one craft does not spring, plan 2302's
+decision, not measured in a flight). A linear limit's spring and damper act between two craft for braces and pipes (plan 2302); a winch
+cable stays hard on purpose (its length is the winch's, and a soft held hook does not reel in), so a winch's own spring is not read. A joint
+drive's position spring (`xDrive` and the others) is not read yet (every KAS joint probed had zero). KAS's own `.mu` model prefabs and the EVA construction hooks are not looked into. The
 telescopic pipe's null prefab throws in the bare test host that has no model hook (`Kas_parts_tick_on_the_pad_without_logged_exceptions`),
 not in a flight. Not measured on resume (plans 2254, 2257): a link in a save written before the flight id was kept or before plan
 2257 (its rigid rest is the centre-to-centre distance), a rope between two parts with no rest given (it still measures between the

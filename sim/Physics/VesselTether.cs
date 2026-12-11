@@ -15,6 +15,12 @@ public enum TetherKind
 }
 
 /// <summary>
+/// Plan 2302: a link's spring and damper. <see cref="Stiffness"/> is the force per metre of stretch past the rest length (N/m), <see cref="Damping"/> the
+/// force per metre per second of the stretch's rate (N s/m). Unity's soft joint limit has the same two numbers (the spring, the damper) and the same meaning.
+/// </summary>
+public readonly record struct TetherSpring(double Stiffness, double Damping);
+
+/// <summary>
 /// Plan 1754: one body the link acts on, as the solver reads and writes it. Point masses: the link acts at the body's position (its centre of mass) and
 /// changes no spin [H], so a link between two craft pulls their centres together and does not turn them.
 /// </summary>
@@ -56,8 +62,22 @@ public sealed class VesselTether
     /// <summary>The length the link holds (rope: the longest distance it allows), m. A winch changes it with <see cref="Reel"/>.</summary>
     public double RestLength { get; private set; }
 
+    /// <summary>
+    /// Plan 2302: the link's spring and damper, or null for a hard link (the constraint of <see cref="Solve(ref TetherBody, ref TetherBody, double)"/> with no
+    /// <c>deltaTime</c>). A soft link acts as a spring of <see cref="TetherSpring.Stiffness"/> with a damper of <see cref="TetherSpring.Damping"/> on the stretch.
+    /// </summary>
+    public TetherSpring? Spring { get; private set; }
+
     /// <summary>Sets the rest length, m (never below zero).</summary>
     public void SetRestLength(double metres) => RestLength = ClampRest(metres);
+
+    /// <summary>
+    /// Plan 2302: makes the link soft (a spring and damper, as a mod's joint limit with a spring), or hard again with null. A spring of zero stiffness is
+    /// hard, as Unity's soft joint limit is: a limit with no spring holds.
+    /// </summary>
+    public void SetSpring(TetherSpring? spring) => Spring = spring is { Stiffness: > 0 and < double.PositiveInfinity } s
+        ? new TetherSpring(s.Stiffness, double.IsFinite(s.Damping) && s.Damping > 0 ? s.Damping : 0)
+        : null;
 
     /// <summary>A winch: shortens (positive rate) or pays out (negative rate) the link over <paramref name="seconds"/>, m/s.</summary>
     public void Reel(double metresPerSecond, double seconds) => RestLength = ClampRest(RestLength - metresPerSecond * seconds);
@@ -66,7 +86,16 @@ public sealed class VesselTether
     /// Applies the link to a pair of bodies. Returns the magnitude of the impulse applied along the line (N s, per tick); the tension is that divided by
     /// the tick length. Zero when a rope is slack or the bodies are coincident.
     /// </summary>
-    public double Solve(ref TetherBody a, ref TetherBody b)
+    public double Solve(ref TetherBody a, ref TetherBody b) => Solve(ref a, ref b, 0);
+
+    /// <summary>
+    /// Plan 2302: the same link for a tick of <paramref name="deltaTime"/> seconds. A hard link (no spring, or <paramref name="deltaTime"/> zero) is the
+    /// constraint of <see cref="Solve(ref TetherBody, ref TetherBody)"/>. A soft link (<see cref="Spring"/> set) is a spring and damper on the stretch: its
+    /// impulse is solved implicitly in the tick (the new relative speed, not the old one), so a stiff spring stays stable at the physics tick, and it changes
+    /// the velocities only (the bodies are not projected back: the spring's force is what moves them over the next ticks). A rope with a spring is slack
+    /// (no force) while it is not stretched, as a hard rope is.
+    /// </summary>
+    public double Solve(ref TetherBody a, ref TetherBody b, double deltaTime)
     {
         var w = a.InverseMass + b.InverseMass;
         if (w <= 0)
@@ -79,6 +108,9 @@ public sealed class VesselTether
         var stretch = length - RestLength;
         if (Kind == TetherKind.Rope && stretch <= 0)
             return 0;
+
+        if (Spring is { } spring && deltaTime > 0)
+            return SolveSoft(ref a, ref b, n, w, stretch, spring, deltaTime);
 
         // Velocity: the relative speed along the line must not grow the distance (rope, stretched) or change it at all (rigid).
         var closing = Vec3.Dot(b.Velocity - a.Velocity, n);
@@ -94,6 +126,23 @@ public sealed class VesselTether
         var correction = stretch;
         a.Position += n * (correction * a.InverseMass / w);
         b.Position -= n * (correction * b.InverseMass / w);
+        return System.Math.Abs(impulse);
+    }
+
+    /// <summary>
+    /// Plan 2302: the soft solve. With the stretch <c>x</c>, the rate of stretch <c>v</c> (the relative speed along the line), the sum of the inverse masses
+    /// <c>w</c>, stiffness <c>k</c> and damping <c>c</c>, the implicit spring-damper gives the new rate <c>v' = (v - w·dt·k·x) / (1 + w·dt·(c + dt·k))</c>, and
+    /// the impulse is <c>(v' - v) / w</c> (the same convention as the hard solve: the relative speed changes by the impulse times <c>w</c>).
+    /// </summary>
+    private static double SolveSoft(ref TetherBody a, ref TetherBody b, Vec3 n, double w, double stretch, TetherSpring spring, double dt)
+    {
+        var rate = Vec3.Dot(b.Velocity - a.Velocity, n);
+        var k = spring.Stiffness;
+        var c = spring.Damping;
+        var next = (rate - w * dt * k * stretch) / (1 + w * dt * (c + dt * k));
+        var impulse = (next - rate) / w;
+        b.Velocity += n * (impulse * b.InverseMass);
+        a.Velocity -= n * (impulse * a.InverseMass);
         return System.Math.Abs(impulse);
     }
 

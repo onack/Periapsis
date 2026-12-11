@@ -28,9 +28,13 @@ public sealed partial class NativeModuleProvider
     /// <summary>The link each joint currently holds (its spec and the handle the flight gave it); a joint whose link was refused holds none and is retried.</summary>
     private readonly Dictionary<Joint, (LinkSpec Spec, int Handle)> _heldLinks = new();
 
-    /// <summary>What a joint asks of the flight: two vessel keys, the kind and the rest length (zero: the distance when made).</summary>
+    /// <summary>
+    /// What a joint asks of the flight: two vessel keys, the kind and the rest length (zero: the distance when made), its break force, and (plan 2302) the
+    /// spring and damper of its linear limit (N/m, N s/m; a zero spring is a hard limit).
+    /// </summary>
     private readonly record struct LinkSpec(string A, string B, TetherKind Kind, double Rest, string? PartA = null, string? PartB = null,
-        (double X, double Y, double Z) OffsetA = default, (double X, double Y, double Z) OffsetB = default, double BreakN = double.PositiveInfinity);
+        (double X, double Y, double Z) OffsetA = default, (double X, double Y, double Z) OffsetB = default, double BreakN = double.PositiveInfinity,
+        double SpringN = 0, double DampN = 0);
 
     /// <inheritdoc />
     public void SupplyVesselLinks(IExternalVesselLinks links)
@@ -114,7 +118,11 @@ public sealed partial class NativeModuleProvider
             }
             _pendingLinks.Remove(pendingKey);
             if (links.Link(spec.A, spec.B, spec.Kind, spec.Rest, spec.PartA, spec.PartB, spec.OffsetA, spec.OffsetB, spec.BreakN) is { } handle) // plans 2120, 2122: tied to the two joint anchors
+            {
                 _heldLinks[joint] = (spec, handle);
+                if (spec.SpringN > 0) // plan 2302: a soft linear limit (its spring and damper) makes the link soft
+                    links.SetLinkSpring(handle, spec.SpringN, spec.DampN);
+            }
         }
     }
 
@@ -124,7 +132,8 @@ public sealed partial class NativeModuleProvider
     /// <summary>The same link asked for twice (the rest length is read from the joint each step, so it is compared within a tolerance).</summary>
     private static bool SameSpec(LinkSpec x, LinkSpec y) =>
         x.A == y.A && x.B == y.B && x.Kind == y.Kind && System.Math.Abs(x.Rest - y.Rest) < 1e-6
-        && Near(x.OffsetA, y.OffsetA) && Near(x.OffsetB, y.OffsetB) && x.BreakN.Equals(y.BreakN);
+        && Near(x.OffsetA, y.OffsetA) && Near(x.OffsetB, y.OffsetB) && x.BreakN.Equals(y.BreakN)
+        && System.Math.Abs(x.SpringN - y.SpringN) < 1e-6 && System.Math.Abs(x.DampN - y.DampN) < 1e-6;
 
     private static bool Near((double X, double Y, double Z) p, (double X, double Y, double Z) q) =>
         System.Math.Abs(p.X - q.X) + System.Math.Abs(p.Y - q.Y) + System.Math.Abs(p.Z - q.Z) < 1e-3;
@@ -155,10 +164,15 @@ public sealed partial class NativeModuleProvider
             case FixedJoint:
                 return new LinkSpec(a.Vessel, b.Vessel, TetherKind.Rigid, 0.0, BreakN: BreakForceNewtons(joint));
             case SpringJoint spring:
-                return new LinkSpec(a.Vessel, b.Vessel, TetherKind.Rope, spring.maxDistance > 0 ? spring.maxDistance : 0.0, BreakN: BreakForceNewtons(joint));
+                // Plan 2302: a spring joint's spring and damper make its rope soft (a spring of zero is the hard rope it always was).
+                return new LinkSpec(a.Vessel, b.Vessel, TetherKind.Rope, spring.maxDistance > 0 ? spring.maxDistance : 0.0, BreakN: BreakForceNewtons(joint),
+                    SpringN: IsWinchCable(joint, other) ? 0 : SpringRate(spring.spring), DampN: IsWinchCable(joint, other) ? 0 : SpringRate(spring.damper));
             case ConfigurableJoint configurable when configurable.linearLimit.limit > 0 && float.IsFinite(configurable.linearLimit.limit): // plan 2126: an unlimited free joint joins nothing
+                // Plan 2302: the linear limit's spring and damper (Unity's soft limit: acts beyond the limit only) make the rope soft; a KAS brace (1000 N/m), a pipe (1 N/m).
                 return new LinkSpec(a.Vessel, b.Vessel, TetherKind.Rope, configurable.linearLimit.limit, a.PartId, b.PartId,
-                    AnchorOffset(joint, joint.anchor), AnchorOffset(other, joint.connectedAnchor), BreakForceNewtons(joint));
+                    AnchorOffset(joint, joint.anchor), AnchorOffset(other, joint.connectedAnchor), BreakForceNewtons(joint),
+                    SpringN: IsWinchCable(joint, other) ? 0 : SpringRate(configurable.linearLimitSpring.spring),
+                    DampN: IsWinchCable(joint, other) ? 0 : SpringRate(configurable.linearLimitSpring.damper));
             // Plan 2123: the rigid joint of a part joint (the host's own mark: an unconfigured joint has every axis locked too) holds the two bodies at the distance they have
             // (a rigid bar between two vessels: KAS's undocked strut).
             case ConfigurableJoint locked when locked.PeriapsisRigidBar && locked.xMotion == ConfigurableJointMotion.Locked && locked.yMotion == ConfigurableJointMotion.Locked && locked.zMotion == ConfigurableJointMotion.Locked:

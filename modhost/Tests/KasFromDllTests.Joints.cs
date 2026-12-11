@@ -26,7 +26,10 @@ public sealed partial class KasFromDllTests
     {
         var text = $"{joint.GetType().Name} -> {(joint.connectedBody == null ? "none" : joint.connectedBody.gameObject.name)} break {joint.breakForce}";
         if (joint is ConfigurableJoint c)
-            text += $" motion xyz {c.xMotion}/{c.yMotion}/{c.zMotion} ang {c.angularXMotion}/{c.angularYMotion}/{c.angularZMotion} linLimit {c.linearLimit.limit} rigidBar {c.PeriapsisRigidBar}";
+            text += $" motion xyz {c.xMotion}/{c.yMotion}/{c.zMotion} ang {c.angularXMotion}/{c.angularYMotion}/{c.angularZMotion} linLimit {c.linearLimit.limit} rigidBar {c.PeriapsisRigidBar}"
+                + $" | xDrive {c.xDrive.positionSpring}/{c.xDrive.positionDamper}/{c.xDrive.maximumForce} yDrive {c.yDrive.positionSpring}/{c.yDrive.positionDamper} zDrive {c.zDrive.positionSpring}/{c.zDrive.positionDamper}"
+                + $" | linSpring {c.linearLimitSpring.spring}/{c.linearLimitSpring.damper} angXDrive {c.angularXDrive.positionSpring}/{c.angularXDrive.positionDamper} angYZDrive {c.angularYZDrive.positionSpring}/{c.angularYZDrive.positionDamper}"
+                + $" | angY {c.angularYLimit.limit} angZ {c.angularZLimit.limit} lowX {c.lowAngularXLimit.limit} highX {c.highAngularXLimit.limit} angXSpring {c.angularXLimitSpring.spring}/{c.angularXLimitSpring.damper} angYZSpring {c.angularYZLimitSpring.spring}/{c.angularYZLimitSpring.damper}";
         if (joint is SpringJoint s)
             text += $" spring {s.spring} damper {s.damper} max {s.maxDistance}";
         return text;
@@ -234,6 +237,49 @@ public sealed partial class KasFromDllTests
             bare.Run(100);
             Assert.True(VesselGap(bare.Session) > 3.5, "without the joint the craft stays where it was pulled");
         }
+    }
+
+    /// <summary>
+    /// Plan 2302: KAS's cable brace (<c>KAS_PCB1</c>) has a linear limit of 1.48 m with a soft spring of 1000 N/m and a damper of 1 N s/m (Unity's soft limit:
+    /// it acts beyond the limit). Its link is a rope of that length with that spring, not a hard rope; with the brace's partner pulled out to 4 m, the
+    /// spring holds it inside 4 m (the hard rope it was before also held, so this checks the spring is there, not a new hold).
+    /// </summary>
+    [KasCorpusFact]
+    public void Kas_cable_brace_link_is_a_soft_rope_with_the_joint_spring_and_damper()
+    {
+        var (flight, linked) = LinkPartsByApi("KAS_PCB1", "KAS_CH1");
+        using var _ = flight;
+        Assert.True(linked, "KAS refused the brace");
+        var brace = flight.Provider.LinkJoints().OfType<ConfigurableJoint>().Single();
+        var link = flight.Session.VesselLinks.Single();
+        Assert.Equal(brace.linearLimitSpring.spring, link.Tether.Spring!.Value.Stiffness, 3);
+        Assert.Equal(brace.linearLimitSpring.damper, link.Tether.Spring!.Value.Damping, 3);
+        PullPortTo(flight, 4.0);
+        flight.Run(100);
+        var early = VesselGap(flight.Session);
+        flight.Run(500);
+        var late = VesselGap(flight.Session);
+        _out.WriteLine($"brace: gap {early:F3} m after 100 ticks, {late:F3} m after 600, limit {link.Tether.RestLength:F3} m, spring {link.Tether.Spring}");
+        // The spring pulls the held craft back toward the limit and does not overshoot it (a soft link converges; the held end has no inertia, so the
+        // closing is slow, and the check is convergence over a long run rather than a fixed gap after a short one).
+        Assert.True(early < 4.0 - 0.1, $"the brace's spring pulls the craft back from 4 m by 100 ticks, not {early}");
+        Assert.True(late < early - 0.02, $"the spring keeps closing the gap: {early} then {late}");
+        // The soft limit settles near its limit (the held end's closing overshoots a little: a spring with damping, no inertia at the held end).
+        Assert.True(Math.Abs(late - link.Tether.RestLength) < 0.25, $"the gap settles near the brace's limit {link.Tether.RestLength}: {late}");
+        Assert.Empty(flight.Exceptions);
+    }
+
+    /// <summary>Plan 2302: KAS's pipe (<c>KAS_RTS1</c>) has a linear spring of 1 N/m: a soft rope of its 30 m limit, not a hard one.</summary>
+    [KasCorpusFact]
+    public void Kas_pipe_link_is_soft_with_the_pipe_spring()
+    {
+        var (flight, linked) = LinkPartsByApi("KAS_RTS1", "KAS_PortPylon");
+        using var _ = flight;
+        Assert.True(linked, "KAS refused the pipe");
+        var pipe = flight.Provider.LinkJoints().OfType<ConfigurableJoint>().Single();
+        var link = flight.Session.VesselLinks.Single();
+        Assert.Equal(pipe.linearLimitSpring.spring, link.Tether.Spring!.Value.Stiffness, 3);
+        Assert.True(link.Tether.Spring!.Value.Stiffness > 0);
     }
 
     /// <summary>The distance between the first two vessels of the flight now (metres).</summary>
