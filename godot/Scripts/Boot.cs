@@ -1693,14 +1693,15 @@ public partial class Boot : Node3D
             RunPausedFrame(delta);
             return;
         }
-        if (_settingsWindow is null)
+        if (_settingsWindow is null && !NamingDialogOpen)
             _quick?.Poll();
 
         _elapsed += delta;
         var frameStart = Time.GetTicksUsec();
 
         // Plan 273: while the settings window is open the keys belong to it (a rebinding is listening), so the flight keeps its last controls.
-        if (_settingsWindow is null && !DebugTyping && !_loadingHold)
+        // Plan 2288: a naming dialog holds the keyboard the same way (the original blocks all input while its Vessel properties box is open).
+        if (_settingsWindow is null && !DebugTyping && !_loadingHold && !NamingDialogOpen)
         {
             if (_tickSmooth is { Done: false } smooth)
                 _input.Apply(smooth.Keys(), delta);
@@ -1714,7 +1715,7 @@ public partial class Boot : Node3D
         }
         // Plan 2119 (slice 2): the keys and mouse of the player go to a mod that reads them (KIS's kerbal) for the physics tick this frame ends in; nothing happens without a claim.
         ExternalInput.Update(ExternalModules.Provider, _input.Claim, _input.Bindings, GetViewport(),
-            blocked: _settingsWindow is not null || DebugTyping || _loadingHold || _hud?.ExternalGui?.Typing is not null || KeyBindings.TextInputHasFocus());
+            blocked: _settingsWindow is not null || DebugTyping || _loadingHold || NamingDialogOpen || _hud?.ExternalGui?.Typing is not null || KeyBindings.TextInputHasFocus());
         ExternalInput.SendCamera(ExternalModules.Provider, _input.Claim, _camera, GetViewport());
         // Plan 2119 (slice 7): the poses of the person's figure's bones, so what the mod holds in the hand is where the player sees the hand.
         ExternalInput.SendBones(ExternalModules.Provider, _input.Claim, _vessel?.PrimaryCrewFigure);

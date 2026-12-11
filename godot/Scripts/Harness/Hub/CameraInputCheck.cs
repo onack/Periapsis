@@ -34,6 +34,8 @@ public sealed partial class CameraInputCheck : Node, IBootFlowCheck
     public const string CameraScenario = "camera";
     public const string InputScenario = "input";
     public const string SwitchesScenario = "switches";
+    /// <summary>Plan 2288: the input scenario's pad flight with the Vessel properties box open: the EVA key, Space, Tab and a click on a HUD button do nothing; Escape closes the box; the EVA key then works.</summary>
+    public const string DialogScenario = "input-dialog";
 
     private const int SettleFrames = 6;
     private const double Timeout = 420.0;
@@ -48,7 +50,19 @@ public sealed partial class CameraInputCheck : Node, IBootFlowCheck
         WaitMenu, WaitHub, HubMeasure, HubLow, HubLowMeasure, HubSweep, HubDrag, LaunchPad, PadMeasure, PadDrag, ToHub, LaunchRunway, RunwayMeasure, RunwayDrag,
         InputSettle, CheckT1, PressT2, CheckT2, PressR1, CheckR1, PressR2, CheckR2, ClickRcs, CheckClickRcs, ClickSas, CheckClickSas2, RunBeforeEsc, PressEsc, CheckPaused, WaitPaused, CheckSettings, CloseSettings,
         PressEsc2, CheckResumed, WaitResumed, Keys, Switches, Finished,
+        // Plan 2288: the vessel rename box open on the pad; the flight keys, a click and Escape around it.
+        DialogOpened, DialogFocusOut, DialogKeyDown, DialogKeyUp, DialogClicked, DialogCheckKeys, DialogEscape, DialogCheckClosed, DialogEvaDown, DialogEvaUp, DialogCheckEva,
     }
+
+    /// <summary>Plan 2288: the keys pressed while the rename box is open (the EVA key, Space and Tab), in order; each is held for a few frames and must do nothing.</summary>
+    private static readonly Key[] DialogKeys = { Key.O, Key.Space, Key.Tab };
+    private int _dialogKey;
+    private int _dialogVessels, _dialogStage, _dialogFocusIndex, _dialogFocusBody;
+    private bool _dialogRcs;
+    private Periapsis.Sim.World.VesselKind _dialogKind;
+
+    /// <summary>Plan 2288: true for the <c>input-dialog</c> scenario.</summary>
+    private bool IsDialog => _scenario == DialogScenario;
 
     private BootFlow _flow = null!;
     private string _scenario = CameraScenario;
@@ -197,11 +211,61 @@ public sealed partial class CameraInputCheck : Node, IBootFlowCheck
                     _report["padFlight"] = new Dictionary<string, object?> { ["landed"] = session.IsLanded, ["ut"] = session.UniversalTime, ["hubActive"] = flight.HubActive };
                     Check(!flight.HubActive && session.IsLanded, "Kerbal X must be in flight on the pad");
                     Shot("input-start.png");
+                    if (IsDialog)
+                    {
+                        OpenVesselRename(flight);
+                        Next(Step.DialogOpened);
+                        break;
+                    }
                     _wasAssist = session.StabilityAssistEnabled;
                     _report["assistAtStart"] = _wasAssist;
                     Press(Key.T);
                     Next(Step.CheckT1);
                 }
+                break;
+
+            // ---- dialog: a naming box holds the keyboard (plan 2288) ----
+            case Step.DialogOpened when _frames >= 4:
+                DialogOpenedCheck(flight!);
+                break;
+            case Step.DialogFocusOut when _frames >= 3:
+                DialogFocusOutCheck(flight!);
+                break;
+            case Step.DialogKeyDown when _frames >= 3:
+                Press(DialogKeys[_dialogKey]);
+                Next(Step.DialogKeyUp);
+                break;
+            case Step.DialogKeyUp when _frames >= 5:
+                Release(DialogKeys[_dialogKey]);
+                _dialogKey++;
+                Next(_dialogKey < DialogKeys.Length ? Step.DialogKeyDown : Step.DialogClicked);
+                break;
+            case Step.DialogClicked when _frames >= 3:
+                // The RCS button is under the dialog's dim layer: a click there must not reach it.
+                FlowCheckInput.Click(flight!.GetViewport(), flight.FlightHud!.Readouts!.RcsButton.GetGlobalRect().GetCenter());
+                Next(Step.DialogCheckKeys);
+                break;
+            case Step.DialogCheckKeys when _frames >= 4:
+                DialogKeysCheck(flight!);
+                break;
+            case Step.DialogEscape:
+                Press(Key.Escape);
+                Release(Key.Escape);
+                Next(Step.DialogCheckClosed);
+                break;
+            case Step.DialogCheckClosed when _frames >= 4:
+                DialogClosedCheck(flight!);
+                break;
+            case Step.DialogEvaDown when _frames >= 3:
+                Press(Key.O);
+                Next(Step.DialogEvaUp);
+                break;
+            case Step.DialogEvaUp when _frames >= 5:
+                Release(Key.O);
+                Next(Step.DialogCheckEva);
+                break;
+            case Step.DialogCheckEva when _frames >= 6:
+                DialogEvaCheck(flight!);
                 break;
             case Step.CheckT1 when _frames >= 4:
                 Release(Key.T);
@@ -335,6 +399,94 @@ public sealed partial class CameraInputCheck : Node, IBootFlowCheck
                     break;
                 }
         }
+    }
+
+    // ---- dialog steps (plan 2288) -------------------------------------------------------------------------------------------------
+
+    /// <summary>Opens the Vessel properties box the way the Rename vessel button does (the first command part's action).</summary>
+    private void OpenVesselRename(Boot flight)
+    {
+        var session = flight.Session!;
+        var pid = session.World.Vessels[0].AssemblyParts!.Select(p => p.PartInstanceId).FirstOrDefault(id => session.GetAvailableActions(0, id).Any(a => a.ActionId == DemoFreePlaySession.ActionRenameVessel));
+        Check(pid is not null, "a command part must offer Rename vessel");
+        if (pid is not null)
+            Check(session.ExecuteAction(0, pid, DemoFreePlaySession.ActionRenameVessel) is null, "Rename vessel must open the box");
+    }
+
+    /// <summary>The box is open; the flight's state before the keys is recorded, and the first key goes down.</summary>
+    private void DialogOpenedCheck(Boot flight)
+    {
+        var session = flight.Session!;
+        Check(flight.RenameVesselDialog is not null, "the Vessel properties box must be open before the keys");
+        _dialogVessels = session.World.Vessels.Count;
+        _dialogStage = session.CurrentStage;
+        _dialogFocusIndex = flight.FlightKeys!.FocusIndex;
+        _dialogFocusBody = flight.FlightKeys.FocusBodyId;
+        _dialogRcs = session.RcsEnabled;
+        _dialogKind = session.PrimaryKind;
+        _report["dialogBefore"] = new Dictionary<string, object?> { ["kind"] = _dialogKind.ToString(), ["vessels"] = _dialogVessels, ["stage"] = _dialogStage, ["rcs"] = _dialogRcs };
+        Shot("dialog-open.png");
+        // The name box holds the keyboard focus when it opens, and KeyBindings ignores keys while a text field has focus (plan 762): the flight's keys only
+        // reach the gate once the focus has left the field (as when a player Tabs or clicks away from it). A click on the dim layer does not release it
+        // (measured), so the scenario releases the focus directly.
+        flight.GetViewport().GuiReleaseFocus();
+        Next(Step.DialogFocusOut);
+    }
+
+    /// <summary>After the background click: the focus owner is recorded, and the keys come next.</summary>
+    private void DialogFocusOutCheck(Boot flight)
+    {
+        var owner = flight.GetViewport().GuiGetFocusOwner();
+        _report["focusOwnerBeforeKeys"] = owner is null ? "none" : owner.GetType().Name + ":" + owner.Name;
+        Check(owner is not LineEdit, "the background click must take the keyboard focus out of the name box, or the keys would not test the flight's gate");
+        _dialogKey = 0;
+        Next(Step.DialogKeyDown);
+    }
+
+    /// <summary>The EVA key, Space and Tab with the box open, and the click: the flight must not have moved.</summary>
+    private void DialogKeysCheck(Boot flight)
+    {
+        var session = flight.Session!;
+        var kind = session.PrimaryKind;
+        var vessels = session.World.Vessels.Count;
+        var stage = session.CurrentStage;
+        var rcs = session.RcsEnabled;
+        var focusIndex = flight.FlightKeys!.FocusIndex;
+        var focusBody = flight.FlightKeys.FocusBodyId;
+        _report["dialogAfterKeys"] = new Dictionary<string, object?>
+        {
+            ["kind"] = kind.ToString(), ["vessels"] = vessels, ["stage"] = stage, ["rcs"] = rcs, ["focusIndex"] = focusIndex, ["focusBody"] = focusBody,
+            ["paused"] = flight.Paused, ["boxOpen"] = flight.RenameVesselDialog is not null,
+        };
+        Shot("dialog-keys-ignored.png");
+        Check(flight.RenameVesselDialog is not null, "the keys must not close the Vessel properties box");
+        Check(kind == _dialogKind, "the EVA key must not take a person outside while the box is open");
+        Check(vessels == _dialogVessels, "the EVA key must not add a vessel while the box is open");
+        Check(stage == _dialogStage, "Space must not stage while the box is open");
+        Check(rcs == _dialogRcs, "a click on the RCS button under the box must not toggle RCS");
+        Check(focusIndex == _dialogFocusIndex && focusBody == _dialogFocusBody, "Tab must not move the camera focus while the box is open");
+        Check(!flight.Paused, "the box must not pause the flight");
+        Next(Step.DialogEscape);
+    }
+
+    /// <summary>Escape closes the box, and it does not open the pause menu on the way.</summary>
+    private void DialogClosedCheck(Boot flight)
+    {
+        _report["pausedAfterDialogEscape"] = flight.Paused;
+        Check(flight.RenameVesselDialog is null, "Escape must close the Vessel properties box");
+        Check(!flight.Paused && flight.OpenPauseMenuWindow is null, "Escape on the box must not open the pause menu");
+        Shot("dialog-closed.png");
+        Next(Step.DialogEvaDown);
+    }
+
+    /// <summary>With the box closed the EVA key works again: a person is outside.</summary>
+    private void DialogEvaCheck(Boot flight)
+    {
+        var kind = flight.Session!.PrimaryKind;
+        _report["kindAfterClose"] = kind.ToString();
+        Check(kind == Periapsis.Sim.World.VesselKind.Eva, "with the box closed the EVA key must take a person outside");
+        Shot("dialog-eva.png");
+        Finish();
     }
 
     // ---- camera steps ------------------------------------------------------------------------------------------------------------

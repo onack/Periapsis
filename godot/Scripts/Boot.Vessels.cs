@@ -171,6 +171,13 @@ public partial class Boot
         _modalLayer.AddChild(dialog);
     }
 
+    /// <summary>
+    /// Plan 2288: true while a naming dialog (the vessel's Rename box, or the flag's Site Name box) is open. As in the original, it takes the keyboard: the flight's keys, the
+    /// mods' keys and the quicksave keys wait until it closes. Escape and the dialog's own buttons and text field still work (the dialog's own input runs first). The
+    /// settings-window gate and the mods' <c>blocked</c> argument read this too, so one rule covers every window that holds the keyboard.
+    /// </summary>
+    public bool NamingDialogOpen => _renameVesselDialog is not null || _flagDialog is not null;
+
     private void CloseRenameVesselDialog()
     {
         if (_renameVesselDialog is null)
