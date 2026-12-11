@@ -17,9 +17,6 @@ An item that needs both games has two tags. Our own reading is given in the item
 
 ## Kerbal on EVA
 
-- `[Original + mods: Kerbal Inventory System]` **The kerbal's portrait in the inventory window (plans 2236, 2239).** Go EVA from a pod
-  and press Tab. Ours shows the helmet and visor from the front, centred, the head about 85 % of the picture's width. Tell how big the
-  head is in the original, whether the face shows through the visor, and whether it is centred.
 
 - `[Original + mods: Kerbal Inventory System]` **A container's inventory window with the kerbal outside (plans 2232, 2243, 2246).**
   Put a pod and a KIS container a few metres apart on the pad, go EVA, and open the container's inventory from its part window. Ours

@@ -88,11 +88,11 @@ Not measured on a player's path: how much of the menu's read-ahead (config datab
 
 ## P3 — cosmetic, rare, or waiting on the owner
 
-### Kerbal Inventory System: the portrait's head is too large (plans 2128, 2236, 2237, 2239) - [diagnosed]
+### Kerbal Inventory System: the portrait's visor hides the face (plans 2128, 2236, 2237, 2239) - [reported]
 
-The person's inventory portrait now shows the helmet and visor from the front, centred (plan 2239). The head fills the frame: its
-helmet is about 0.6 m across in KIS's fixed 0.7 m orthographic picture. The original's head is small, so the figure's scale or the
-camera differs; the install data does not say which. Owner check in `owner-test-list.md`.
+The person's inventory portrait shows the helmet and visor from the front, centred (plan 2239). Owner, 2026-12-11, against the
+original: size and framing are fine, but ours shows no head, only the helmet. The visor should be partly transparent, with the face
+seen through it. Likely the visor material is drawn opaque, or the head is not drawn in the portrait render.
 
 ### Kerbal Inventory System: does a container's window close beyond 3 m? (plans 2243, 2246) - [reported]
 
