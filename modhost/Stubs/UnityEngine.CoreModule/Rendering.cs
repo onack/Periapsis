@@ -2,6 +2,9 @@
 // Copyright 2026 Onack and the Periapsis contributors
 using System;
 using System.Collections.Generic;
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
+using System.Threading.Tasks;
 
 // Plan 1615 (ADR-020): the rendering names a compiled mod refers to (type and member references into UnityEngine.CoreModule, found with
 // docs/analysis-tools/modsigs on DMagic.dll), so that modules whose fields hold materials and renderers load and run. Nothing is drawn:
@@ -130,10 +133,68 @@ namespace UnityEngine
                     return;
                 _adoptedRgba = null;
                 var px = new Color32[Math.Max(0, _adoptedWidth * _adoptedHeight)];
-                for (var k = 0; k < px.Length && 4 * k + 3 < rgba.Length; k++)
-                    px[k] = new Color32(rgba[4 * k], rgba[4 * k + 1], rgba[4 * k + 2], rgba[4 * k + 3]);
+                CopyRgbaToColours(rgba, px);
                 _colours = px;
             }
+        }
+
+        /// <summary>Plan 2298: the layout a block copy of RGBA bytes needs (a Color32 is four bytes, r g b a in that order). Checked once; when it fails the
+        /// per-pixel rule runs instead.</summary>
+        private static readonly bool Color32IsRgbaBytes = CheckColour32Layout();
+
+        /// <summary>Plan 2298: arrays of this many pixels or more are copied in blocks on the thread pool (memory-bound; each element is written by one block).</summary>
+        internal const int ColourParallelPixels = 262144;
+
+        /// <summary>Plan 2298: the pixels in one copy block of <see cref="ColourParallelPixels"/> arrays.</summary>
+        internal const int ColourBlockPixels = 65536;
+
+        private static bool CheckColour32Layout()
+        {
+            if (Unsafe.SizeOf<Color32>() != 4)
+                return false;
+            var probe = new Color32(1, 2, 3, 4);
+            var bytes = MemoryMarshal.AsBytes(MemoryMarshal.CreateReadOnlySpan(ref probe, 1));
+            return bytes[0] == 1 && bytes[1] == 2 && bytes[2] == 3 && bytes[3] == 4;
+        }
+
+        /// <summary>
+        /// Plan 2298: fills <paramref name="px"/> from RGBA bytes, four bytes a pixel, in the order they come. The rule is the per-pixel loop it
+        /// replaces: a pixel is taken only when its four bytes are all there, and pixels past the bytes stay clear. Same result, bit for bit.
+        /// </summary>
+        internal static void CopyRgbaToColours(byte[] rgba, Color32[] px)
+        {
+            var n = Math.Min(px.Length, rgba.Length / 4);
+            if (n <= 0)
+                return;
+            if (!Color32IsRgbaBytes)
+            {
+                for (var k = 0; k < n; k++)
+                    px[k] = new Color32(rgba[4 * k], rgba[4 * k + 1], rgba[4 * k + 2], rgba[4 * k + 3]);
+                return;
+            }
+            if (n >= ColourParallelPixels)
+                Parallel.For(0, (n + ColourBlockPixels - 1) / ColourBlockPixels, block =>
+                {
+                    var from = block * ColourBlockPixels;
+                    var to = Math.Min(n, from + ColourBlockPixels);
+                    rgba.AsSpan(4 * from, 4 * (to - from)).CopyTo(MemoryMarshal.AsBytes(px.AsSpan(from, to - from)));
+                });
+            else
+                rgba.AsSpan(0, 4 * n).CopyTo(MemoryMarshal.AsBytes(px.AsSpan(0, n)));
+        }
+
+        /// <summary>Plan 2298: copies the pixels of <paramref name="src"/> into <paramref name="dst"/> (same length): a bulk copy, in blocks on the thread pool for a large image.</summary>
+        internal static void CopyColours(Color32[] src, Color32[] dst)
+        {
+            var n = src.Length;
+            if (n >= ColourParallelPixels)
+                Parallel.For(0, (n + ColourBlockPixels - 1) / ColourBlockPixels, block =>
+                {
+                    var from = block * ColourBlockPixels;
+                    Array.Copy(src, from, dst, from, Math.Min(n, from + ColourBlockPixels) - from);
+                });
+            else
+                Array.Copy(src, dst, n);
         }
 
         /// <summary>The number of pixels the texture holds (decoding a pending texture first), without making its Color32 array.</summary>
@@ -331,7 +392,14 @@ namespace UnityEngine
                 }
         }
 
-        public Color32[] GetPixels32() => (Color32[])_pixels.Clone();
+        /// <summary>A fresh copy of the pixels (a mod may change it). Plan 2298: a bulk copy, in blocks for a large image.</summary>
+        public Color32[] GetPixels32()
+        {
+            var src = _pixels;
+            var copy = new Color32[src.Length];
+            CopyColours(src, copy);
+            return copy;
+        }
 
         public void SetPixels(Color[] colors)
         {

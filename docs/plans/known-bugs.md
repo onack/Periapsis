@@ -62,8 +62,7 @@ thread, and GC pauses are 43 ms of it, so it is not the collector. Inside it: fi
 the 3,651 components it adds (0.3 s apart from the Injector itself), no pixel reads, no object searches, no `Instantiate` time worth naming.
 Plan 2295 (a CPU trace of the same step, 59 mods) placed the 29 s in the Injector's biome-map set-up
 (`KopernicusCBAttributeMapSO.CreateMap`). Plan 2297 runs an `IJobParallelFor`'s indices on worker threads, which took that step from 13.7 to
-14.4 s to 6.3 to 7.1 s over three alternating runs each. Open: the two stub pixel loops, `Texture2D.GetPixels32` (about 3.0 s) and the stub's
-per-pixel `Materialise` (about 2.9 s).
+14.4 s to 6.3 to 7.1 s over three alternating runs each.
 
 ### A modded cold start is about 31 to 35 s, with frames that stall (plans 1841, 2097, 2099, 2230, 2238, 2261) - [verified]
 
