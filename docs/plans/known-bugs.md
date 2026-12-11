@@ -52,7 +52,8 @@ reproduced here). Of it, about 0.9 s is the mods' Start in the tick (FerramAeros
 textures), and about 0.4 s is one budget gen2 pause whose trigger is FAR's `Start` (169 MB of the frame's 294 MB main-thread allocation).
 Not kept (plan 2281): `LowLatency` around the frame (no gen2, but 1,709 gen0 collections and a 2.8 s frame), `TryStartNoGCRegion` (it
 runs a blocking collection itself), and a row-parallel RGB24 decode (main-thread decode 0.4 s to under 0.01 s, frame unchanged within noise).
-Open: what FAR's `Start` allocates per part (its input from our stand-ins), and how to run the scene's Starts before the frame.
+Plan 2283 named that allocation: it is `FARSettingsScenarioModule.Start`'s voxel chunk pool (FAR's own voxel budget, built before any part
+exists; no stand-in feeds it; 173 MB in one run). Open: how to run the scene's Starts before the frame.
 
 ### A modded cold start is about 31 to 35 s, with frames that stall (plans 1841, 2097, 2099, 2230, 2238, 2261) - [verified]
 
