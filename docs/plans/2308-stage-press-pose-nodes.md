@@ -64,7 +64,7 @@ The spread between identical builds (`pose-nodes` at press 152: 12 to 20 ms in t
 ## 5. Checks
 
 - Godot head: `dotnet build godot/Periapsis.Godot.csproj --no-incremental`: 0 warnings, 0 errors (branch and baseline).
-- Quick tier: see the Outcome line below.
+- Quick tier (`dotnet test Periapsis.sln --filter "Tier!=Install&Tier!=Slow"`): Data 1067 of 1067 passed; ModHost.Native 750 passed, 9 skipped (759); Sim 5518 of 5518 passed. Three `Passed!` lines.
 - Picture: not compared (no screenshot diff). The change does not touch what is drawn: the layout string is the same text, and the expired-stash keys are the same set in the same order.
 
 ## Not done
