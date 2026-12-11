@@ -66,7 +66,7 @@ public static class BodyScienceReader
         Guard.ThrowIfNull(kspDataDirectory);
         var path = Path.Combine(kspDataDirectory, AssetsFile);
         return File.Exists(path)
-            ? Read(SerializedFile.Parse(Periapsis.Data.Scene.SharedAssetBytes.Read(path)))
+            ? Read(SerializedFile.OpenClasses(path, SerializedFile.BodyObjectClasses))
             : new Dictionary<string, BodyScienceValues>(StringComparer.Ordinal);
     }
 

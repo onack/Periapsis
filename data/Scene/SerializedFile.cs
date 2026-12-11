@@ -222,6 +222,95 @@ public sealed class SerializedFile : IDisposable
     }
 
     /// <summary>
+    /// Plan 2282: the classes the body readers of <c>sharedassets9.assets</c> read: GameObject (1), Transform (4), Material (21),
+    /// MonoBehaviour (114) and RectTransform (224). Textures and meshes, most of the file, are not among them.
+    /// </summary>
+    public static readonly IReadOnlySet<int> BodyObjectClasses = new HashSet<int> { 1, 4, 21, 114, 224 };
+
+    /// <summary>
+    /// Plan 2282: opens the file and keeps only the objects whose class is in <paramref name="classIds"/>. The metadata is read
+    /// as <see cref="Open(string)"/> reads it; then only those objects' bytes are read from the file, into one compact in-memory
+    /// buffer, and the result is an in-memory file (<see cref="RawBytes"/>, <see cref="GetObjectData"/>) that holds those objects
+    /// alone. Each kept object keeps its path id, type and size, and <see cref="GetObjectOffset"/> gives its place in the buffer,
+    /// so a reader written against <see cref="Parse(byte[])"/> works unchanged on the result. Objects of other classes are not
+    /// in <see cref="Objects"/>: a reader that looks one up by path id finds nothing, so a caller names every class it reads.
+    /// The buffer starts with <see cref="SerializedFileHeader.DataOffset"/> bytes of padding so the offsets stay non-negative.
+    /// </summary>
+    public static SerializedFile OpenClasses(string path, IReadOnlySet<int> classIds)
+    {
+        Guard.ThrowIfNullOrEmpty(path);
+        Guard.ThrowIfNull(classIds);
+        using var file = Open(path);
+        var header = file.Header;
+        var selected = new List<ObjectEntry>();
+        long payload = 0;
+        foreach (var obj in file.Objects)
+        {
+            if (obj.TypeId < 0 || obj.TypeId >= file.Types.Count || !classIds.Contains(file.Types[obj.TypeId].ClassId))
+                continue;
+            selected.Add(obj);
+            payload += obj.ByteSize;
+        }
+
+        var dataOffset = (long)header.DataOffset;
+        // Each kept object is placed at a position congruent to its place in the file modulo 16: the readers align on absolute
+        // positions (Align4 after a string), so a shifted object would be read at other field boundaries.
+        var placed = new List<(ObjectEntry Source, long At)>(selected.Count);
+        long at = dataOffset;
+        foreach (var obj in selected)
+        {
+            var wanted = dataOffset + obj.ByteOffset;
+            at += ((wanted - at) % 16 + 16) % 16;
+            placed.Add((obj, at));
+            at += obj.ByteSize;
+        }
+        if (at > int.MaxValue)
+            throw new InvalidDataException($"selected objects of {path} need {at} bytes, more than an array holds");
+
+        var buffer = new byte[at];
+        var kept = new List<ObjectEntry>(placed.Count);
+        foreach (var (obj, objectAt) in placed)
+        {
+            file.CopyObjectInto(obj, buffer, (int)objectAt);
+            kept.Add(new ObjectEntry
+            {
+                PathId = obj.PathId,
+                ByteOffset = (uint)(objectAt - dataOffset),
+                ByteSize = obj.ByteSize,
+                TypeId = obj.TypeId,
+            });
+        }
+        return new SerializedFile(buffer, header, file.Types.ToList(), kept, file.Tail, file.MetadataBytesRead);
+    }
+
+    /// <summary>Plan 2282: copies an object's bytes into <paramref name="dest"/> at <paramref name="at"/> (no intermediate array).</summary>
+    internal void CopyObjectInto(ObjectEntry obj, byte[] dest, int at)
+    {
+        long start = GetObjectOffset(obj);
+        int size = (int)obj.ByteSize;
+        if (!IsFileBacked)
+        {
+            Array.Copy(RawBytes, (int)start, dest, at, size);
+            return;
+        }
+        lock (_readLock)
+        {
+            if (start + size > _stream!.Length)
+                throw new InvalidDataException(
+                    $"object at offset {start} size {size} exceeds file length {_stream.Length}");
+            _stream.Position = start;
+            int totalRead = 0;
+            while (totalRead < size)
+            {
+                int n = _stream.Read(dest, at + totalRead, size - totalRead);
+                if (n == 0)
+                    throw new InvalidDataException("unexpected end of file reading object data");
+                totalRead += n;
+            }
+        }
+    }
+
+    /// <summary>
     /// Get the absolute byte offset in the file for an object's data.
     /// </summary>
     public long GetObjectOffset(ObjectEntry obj) => Header.DataOffset + obj.ByteOffset;

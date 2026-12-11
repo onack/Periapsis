@@ -37,7 +37,9 @@ public static class BundleTextures
     /// </summary>
     public static byte[]? StoredBytes(BundleFile file, BundleObject o)
     {
-        var data = o.Fields.GetValueOrDefault("image data") as byte[];
+        // Plan 2282: the inline bytes are a view of the serialized file (see BundleFile's reader); the copy is made here, for the object being decoded only.
+        var inline = o.Fields.GetValueOrDefault("image data") as ArraySegment<byte>?;
+        var data = inline is { Count: > 0 } view ? view.ToArray() : null;
         if ((data is null || data.Length == 0) && o.Fields.GetValueOrDefault("m_StreamData") is Dictionary<string, object?> s)
         {
             var path = s.GetValueOrDefault("path") as string ?? "";

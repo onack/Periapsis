@@ -67,8 +67,7 @@ public sealed class BodyCatalogue
         if (!File.Exists(assetsPath))
             throw new FileNotFoundException($"sharedassets9.assets not found in {kspDataDirectory}");
 
-        var data = SharedAssetBytes.Read(assetsPath);
-        var sf = SerializedFile.Parse(data);
+        var sf = SerializedFile.OpenClasses(assetsPath, SerializedFile.BodyObjectClasses);
         return Build(sf);
     }
 

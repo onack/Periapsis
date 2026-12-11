@@ -70,9 +70,10 @@ Owner's reading (2026-11-28, gaming PC, every test3 mod): 39 s to the space cent
   `ICommAntenna`, `PQS.relativeTargetPosition`). Plan 2261 could not reproduce the count (the harness report does not carry it); the logged
   groups are listed in plan 2274's doc.
 - Two of nine runs of plan 2099 had a 10 to 20 s stall inside one unit; unexplained, probably machine noise, not reproduced.
-- The boot allocates about 7.8 GB on the main thread before the hub, with a 6 to 7 s cumulative GC pause (plan 2269). The
-  shared asset file's 527 MB whole-file read, the TypeTree parse copies (about 600 MB) and Kopernicus's pixel clones (about
-  416 MB) are the largest open sites; branch 2269-boot-allocations (not merged) lowers the allocation by about 2.1 GB and does not lower the pause.
+- The boot allocates about 11.3 GB on the main thread before the hub, with a 23 to 39 s cumulative GC pause (plan 2282, four runs
+  each). Open sites: Kopernicus's pixel clones (about 416 MB, mod code) and the body readers' parse of the biome and scene maps
+  (about 396 MB of the shared asset file's MonoBehaviours, all read at boot). Plan 2282's class projection and TypeTree views did not
+  show in the main-thread count.
 Not measured on a player's path: how much of the menu's read-ahead (config database 6.2 s, part catalogue 7.2 s, drag cubes
 10.9 s, part models 11.2 s) a player who does not wait at the menu pays.
 

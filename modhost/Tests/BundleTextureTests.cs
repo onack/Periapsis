@@ -96,7 +96,7 @@ public sealed class BundleTextureCorpusTests
             foreach (var o in b.Objects.Where(o => o.TypeName == "Texture2D"))
             {
                 // A texture with no size and no bytes (a font's placeholder the engine fills at run time) holds no pixels to decode: counted apart.
-                if (o.Fields.GetValueOrDefault("m_Width") is long w0 && w0 == 0 && (o.Fields.GetValueOrDefault("image data") as byte[])?.Length is null or 0)
+                if (o.Fields.GetValueOrDefault("m_Width") is long w0 && w0 == 0 && (o.Fields.GetValueOrDefault("image data") as ArraySegment<byte>?)?.Count is null or 0)
                 {
                     empty++;
                     continue;
@@ -107,7 +107,7 @@ public sealed class BundleTextureCorpusTests
                 if (ok)
                     decoded++;
                 else if (notDecoded.Count < 5)
-                    notDecoded.Add($"{Path.GetFileName(f)}:{o.Name} {o.Fields.GetValueOrDefault("m_Width")}x{o.Fields.GetValueOrDefault("m_Height")} fmt {fmt} data {(o.Fields.GetValueOrDefault("image data") as byte[])?.Length} stream {string.Join(",", ((o.Fields.GetValueOrDefault("m_StreamData") as Dictionary<string, object?>) ?? new()).Select(kv => kv.Key + "=" + kv.Value))} res [{string.Join(",", b.Resources.Keys)}]");
+                    notDecoded.Add($"{Path.GetFileName(f)}:{o.Name} {o.Fields.GetValueOrDefault("m_Width")}x{o.Fields.GetValueOrDefault("m_Height")} fmt {fmt} data {(o.Fields.GetValueOrDefault("image data") as ArraySegment<byte>?)?.Count} stream {string.Join(",", ((o.Fields.GetValueOrDefault("m_StreamData") as Dictionary<string, object?>) ?? new()).Select(kv => kv.Key + "=" + kv.Value))} res [{string.Join(",", b.Resources.Keys)}]");
                 var (all, okCount) = byFormat.GetValueOrDefault(fmt);
                 byFormat[fmt] = (all + 1, okCount + (ok ? 1 : 0));
             }

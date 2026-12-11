@@ -436,7 +436,7 @@ internal static class TypeTreeFile
                     break;
                 }
                 case "TypelessData":
-                    v = r.Bytes(r.I32());
+                    v = r.Segment(r.I32());
                     break;
                 default:
                     if (n.Children.Count == 1 && n.Children[0].IsArray)
@@ -461,7 +461,7 @@ internal static class TypeTreeFile
         var element = n.Children[1];
         if (element.Type is "UInt8" or "char" && element.Children.Count == 0)
         {
-            var bytes = r.Bytes(count);
+            var bytes = r.Segment(count);
             if ((element.MetaFlag & AlignFlag) != 0)
                 r.Align4();
             return bytes;
@@ -506,6 +506,19 @@ internal static class TypeTreeFile
             if (n < 0 || P + n > _b.Length)
                 throw new InvalidDataException($"length {n} at {P} runs past the end");
             var v = _b.AsSpan(P, n).ToArray();
+            P += n;
+            return v;
+        }
+
+        /// <summary>
+        /// Plan 2282: the next <paramref name="n"/> bytes as a view of the serialized file's own buffer (no copy). The view keeps that buffer alive, and
+        /// a reader that needs a byte[] copies the view itself (<see cref="BundleTextures.StoredBytes"/>), only for the objects it decodes.
+        /// </summary>
+        public ArraySegment<byte> Segment(int n)
+        {
+            if (n < 0 || P + n > _b.Length)
+                throw new InvalidDataException($"length {n} at {P} runs past the end");
+            var v = new ArraySegment<byte>(_b, P, n);
             P += n;
             return v;
         }
