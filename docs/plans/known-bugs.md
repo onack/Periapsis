@@ -93,15 +93,6 @@ Owner's reading (2026-11-28, gaming PC, every test3 mod): 39 s to the space cent
 Not measured on a player's path: how much of the menu's read-ahead (config database 6.2 s, part catalogue 7.2 s, drag cubes
 10.9 s, part models 11.2 s) a player who does not wait at the menu pays.
 
-### Walk along a narrow part after a turn drifts off it (plan 2304)
-
-- **Symptom:** the `-eva-script roof` harness (Crater Crawler truss) fails `roofWalk`: after the turn-around the person walks
-  1.6 m and steps off the truss (`framesOffGround` 14 to 16). The walk now goes along the camera, which the turn makes
-  match the facing only to a few degrees; over 1.6 m that is enough to leave a narrow truss. The baseline (facing-relative
-  W) walked straight. The ground script passes.
-- **Confidence:** [verified] in the harness run; the cause is the residual turn error, not confirmed in the sim.
-- **Next:** make the walk settle the facing before it moves (or walk the truss's own direction), then re-run `-eva-script roof`.
-
 ## P3 — cosmetic, rare, or waiting on the owner
 
 ### SCANsat's scaled-space texture path may need the scaled-space layer (plans 2237, 2241, 2275) - [reported]

@@ -1118,7 +1118,8 @@ public sealed partial class EvaCheck
         // A person is put beside the pod again by the same rule going outside used, so the board key has a seat within reach.
         // Plan 2183: after letting go of the ladder the person still moves relative to the pod, and the board key is refused ("moving too fast relative to the
         // vessel") until they settle, so the ladder script waits for them to stand still before the press.
-        Go(_site == "ladder" ? "boardSettle" : "board");
+        // Plan 2304: the ground script also lets go of a ladder before it boards, and walks a different path now (the turn is in place), so it waits too.
+        Go(_site == "hatch" ? "board" : "boardSettle");
     }
 
     private void AfterBoard()
@@ -1132,6 +1133,7 @@ public sealed partial class EvaCheck
             ["cameraMetres"] = Math.Round(_camera.Distance, 2),
             ["message"] = _session.LastCrewEvent?.Message,
             ["viaPanelButton"] = _site == "hatch" ? _boardButtonFound : null,
+            ["whyNot"] = _session.WhyCannotBoard(),
         }, _session.PrimaryKind == VesselKind.Craft && Persons() == 0 && CrewAboard(_session) == _aboardBefore && Math.Abs(_camera.Distance - CameraSwitchRules.CraftCameraMetres) < 1e-6);
         Go("end");
     }

@@ -21,6 +21,9 @@ public sealed partial class EvaCheck
     private Vec3 _roofRelative; // the person against the craft, body-fixed, at the start of the carry stage
     private int _roofOffGroundFrames;
     private double _roofTopHeight = double.NaN;
+    // Plan 2304: the walk's line and the person's place on the planet's body frame (the frame of the axis), for the sideways and fall measures.
+    private Godot.Vector3 _roofStartLocal, _roofStandLocal, _roofAxis;
+    private double _roofTurnMetres;
 
     private bool Roof => _site == "roof";
 
@@ -110,6 +113,7 @@ public sealed partial class EvaCheck
                     _saveShot(System.IO.Path.Combine(_outDir, "eva-roof-stand.png"));
                     _roofStart = PersonAgainstCraft();
                     _roofRelative = _roofStart;
+                    _roofStandLocal = PersonLocal();
                     _roofAfterTurn = "roofWalk";
                     if (RoofRoll)
                         Go("roofCarry");
@@ -141,7 +145,10 @@ public sealed partial class EvaCheck
                 if (BodyLocalDirection(DrawnFacing()).Dot(_facingAtStartLocal) < -0.996 || InStage > 5.0)
                 {
                     _roofStart = PersonAgainstCraft();
+                    _roofTurnMetres = (PersonLocal() - _roofStandLocal).Length();
                     PlaceCameraBehindPerson(); // plan 2304: the camera behind the new facing, so W walks along the truss
+                    _roofAxis = CwFlat(BodyLocalDirection(SimFacing()));
+                    _roofStartLocal = PersonLocal();
                     Go(_roofAfterTurn);
                 }
                 return true;
@@ -150,11 +157,25 @@ public sealed partial class EvaCheck
                     _roofOffGroundFrames++;
                 if (InStage >= 0.8) // the truss of the Crater Crawler is a few metres long: this stays on it
                 {
-                    var moved = (PersonAgainstCraft() - _roofStart).Magnitude;
+                    var walkedVec = PersonAgainstCraft() - _roofStart;
+                    var moved = walkedVec.Magnitude;
                     var height = HeightOverCraft();
+                    // The walk measured in the body-local frame (the axis's frame): how far it went sideways of the line set at the turn's end (the sim's facing then),
+                    // horizontally (a fall is not a sideways walk), and how far it dropped.
+                    var axis = _roofAxis;
+                    var walked = PersonLocal() - _roofStartLocal;
+                    var upNow = BodyLocalDirection(DrawnUp());
+                    var flatWalked = walked - upNow * walked.Dot(upNow);
+                    var lateral = (flatWalked - axis * flatWalked.Dot(axis)).Length();
+                    var facingOff = Math.Round(Math.Acos(Math.Clamp(CwFlat(BodyLocalDirection(DrawnFacing())).Dot(axis), -1.0, 1.0)) * 180.0 / Math.PI, 2);
                     Step("roofWalk", new Dictionary<string, object?>
                     {
                         ["metresAlongTheCraft"] = Math.Round(moved, 2),
+                        ["lateralMetres"] = Math.Round(lateral, 3),
+                        ["facingOffAxisDegrees"] = facingOff,
+                        ["turnMetresFromStand"] = Math.Round(_roofTurnMetres, 3),
+                        ["horizontalAlongMetres"] = Math.Round(flatWalked.Dot(axis), 3),
+                        ["dropMetres"] = Math.Round(-walked.Dot(upNow), 3),
                         ["framesOffGround"] = _roofOffGroundFrames,
                         ["heightOverCraftCentreMetres"] = Math.Round(height, 3),
                         ["heightWhenStanding"] = Math.Round(_roofTopHeight, 3),

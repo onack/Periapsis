@@ -82,7 +82,9 @@ public sealed partial class EvaCheck
             case "k_back":
                 // The person comes out facing the pod: walk backwards, away from it, so the camera sees them clear of the hull. Plan 2183: the jump is
                 // made from further off: beside the hull the held-piece collision (ResolveHeldPieceCollisions) pushes the person back onto the ground.
-                if (InStage >= 10.0)
+                // Plan 2304: the walk stops at a distance, not a time: a turn in place no longer walks them back while it is made, so the same seconds
+                // left them at a different place, and the pad's edge was under them (the jump fell and the jetpack check found them suspended).
+                if (InStage >= 12.0 || (InStage >= 2.0 && PersonAgainstCraft().Magnitude >= 7.0))
                     Go("k_settle");
                 break;
             case "k_settle":

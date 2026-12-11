@@ -167,6 +167,13 @@ public class EvaCameraWalkTests
         Assert.Equal(1.0, aligned.Forward, 1e-9);
         Assert.Equal(0.0, aligned.Turn, 1e-9);
 
+        // Plan 2304: 45 degrees off the walk line is still a turn in place (no walk), and a few hundredths of a radian off walks at full speed.
+        var mid = EvaMotion.WalkAlongCamera(new EvaInput(Forward: 1, AlongCamera: true), facing, n, new Vec3(0, 1, 1));
+        Assert.Equal(0.0, mid.Forward, 1e-9);
+        Assert.True(System.Math.Abs(mid.Turn) > 0.0);
+        var near = EvaMotion.WalkAlongCamera(new EvaInput(Forward: 1, AlongCamera: true), facing, n, new Vec3(0, System.Math.Sin(0.02), System.Math.Cos(0.02)));
+        Assert.True(near.Forward > 0.9);
+
         // S with the camera looking along the facing: the walk is back toward the camera, a half turn: no walk until it is, the turn is at full rate.
         var back = EvaMotion.WalkAlongCamera(new EvaInput(Forward: -1, AlongCamera: true), facing, n, new Vec3(0, 0, 1));
         Assert.Equal(0.0, back.Forward, 1e-9);

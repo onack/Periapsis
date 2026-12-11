@@ -178,12 +178,15 @@ public static class EvaMotion
     /// <summary>Plan 2304: the error off the walk direction at which a camera-relative walk turns at full rate, rad. Smaller errors turn proportionally slower. [H]</summary>
     public const double CameraWalkFullTurnRadians = 0.5;
 
+    /// <summary>Plan 2304: the angle off the walk line within which the person walks at full speed; further off, they turn in place. [H]</summary>
+    public const double CameraWalkAlignRadians = 0.1;
+
     /// <summary>
     /// Plan 2304: a camera-relative ground walk, as the person's own input for <see cref="StepGround"/>. The walk direction is the camera's forward and right on the ground
     /// (<paramref name="cameraForward"/> projected onto the ground plane at <paramref name="groundNormal"/>; right is forward x up, the person's own right too), combined by
     /// <see cref="EvaInput.Forward"/> (away from the camera) and <see cref="EvaInput.Across"/> (right on the screen); the diagonals are normalised. The person turns about the
-    /// normal toward it, at a rate proportional to the error (full at <see cref="CameraWalkFullTurnRadians"/>), and walks at the cosine of the error, so they turn in place
-    /// before walking back toward the camera. With no camera direction the facing stands in for it. <see cref="EvaInput.Right"/> (the Q/E strafe), the run and the jump are kept.
+    /// normal toward it, at a rate proportional to the error (full at <see cref="CameraWalkFullTurnRadians"/>), and walks only once within
+    /// <see cref="CameraWalkAlignRadians"/> of it, so they turn in place before walking back toward the camera. With no camera direction the facing stands in for it. <see cref="EvaInput.Right"/> (the Q/E strafe), the run and the jump are kept.
     /// An input that is not camera-relative, or no walk keys at all, comes back with the walk cleared and the flag off.
     /// </summary>
     public static EvaInput WalkAlongCamera(EvaInput input, Quat attitude, Vec3 groundNormal, Vec3? cameraForward)
@@ -208,7 +211,10 @@ public static class EvaMotion
         // The angle from the facing to the walk, positive about the normal (right-hand): StepGround turns by -Turn about the normal, so the turn is minus the error.
         var error = System.Math.Atan2(Vec3.Dot(Vec3.Cross(facing, target), n), Vec3.Dot(facing, target));
         var turn = System.Math.Clamp(-error / CameraWalkFullTurnRadians, -1, 1);
-        var speed = System.Math.Min(walk.Magnitude, 1.0) * System.Math.Max(0, System.Math.Cos(error));
+        // Plan 2304: no walk until the person is nearly on the line (within CameraWalkAlignRadians), so a turn-around is a turn in place. A cosine ramp
+        // walked them about a metre along the new heading while still 60 to 90 degrees off it (the roof harness's truss ran out under them).
+        var aligned = System.Math.Clamp((System.Math.Cos(error) - System.Math.Cos(CameraWalkAlignRadians)) / (1 - System.Math.Cos(CameraWalkAlignRadians)), 0, 1);
+        var speed = System.Math.Min(walk.Magnitude, 1.0) * aligned;
         return keysOnly with { Forward = speed, Turn = turn };
     }
 
