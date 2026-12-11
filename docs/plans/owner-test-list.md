@@ -15,6 +15,3 @@ listed here. Delete an item once it is confirmed (or move a failure to `known-bu
 
 An item that needs both games has two tags. Our own reading is given in the item when an agent already measured it.
 
-## Revert
-
-- `[Original, no mods]` **What the original does to the revert options when the player docks or undocks (plan 2300).** Our reading: docking and undocking do not grey out Revert to launch or Revert to VAB / Hangar (only a switch to another vessel and going on EVA do, owner observation of 2026-12-11). Please fly a craft to a second craft in orbit, dock them, then open the pause menu and the flight report, and undock again. Tell us whether the revert options are still enabled after the docking and after the undocking.
