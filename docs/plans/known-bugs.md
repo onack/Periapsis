@@ -54,8 +54,14 @@ through this frame (its Start pass runs inside the load the screen drives, and t
 the freeze: the window keeps the screen's last picture. The hub frame is 1.9 to 2.1 s, and the frozen gap under the screen after the last
 mod slice is 6.3 to 8.4 s. That gap is the hub frame plus about 5 s of the first load frame after it (the bodies' and the space centre's
 set-up, the autosave; not attributed). Also under the screen, one mod unit, the planetary system's start, is one frame of 23 to 30 s in every
-run: the longest frame of the load. Open: a yield and an attribution of that 5 s after the hub; the planetary system's start (one unit,
-so it cannot be sliced); the scene's Start pass (above).
+run: the longest frame of the load. Open: a yield and an attribution of that 5 s after the hub; the scene's Start pass (above).
+
+Plan 2292 (the planetary system's start, `-harness loading`, 58 mods; the plan doc has the runs): the frame is one mod call, the Awake of
+`Kopernicus.Injector` (`StartAddons` for the planetary-system startup), 26 to 33 s over seven runs. It allocates about 3.4 GB on the main
+thread, and GC pauses are 43 ms of it, so it is not the collector. Inside it: fifteen `Texture2D.GetPixels32` copies (2.5 to 3.0 s, 1.8 GB),
+the 3,651 components it adds (0.3 s apart from the Injector itself), no pixel reads, no object searches, no `Instantiate` time worth naming.
+About 22 to 25 s is inside the mod's own code, unattributed. It cannot be sliced or moved to a worker (one call, engine API on the main
+thread); a cheaper body set-up has to be found in that code.
 
 ### A modded cold start is about 31 to 35 s, with frames that stall (plans 1841, 2097, 2099, 2230, 2238, 2261) - [verified]
 
