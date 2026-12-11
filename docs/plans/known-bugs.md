@@ -28,11 +28,14 @@ None open.
 
 ## P2 — slow or wrong, met often
 
-### M2X ESTOC and M2X Zephyr rest tail-down on the runway (plans 2266, 2270, 2272) - [reported]
+### The pad sweep counts mod craft whose parts are missing (plans 2266, 2270, 2272) - [verified]
 
-Game path, stock install: M2X ESTOC (16.5 degrees) and M2X Zephyr (20.1) settle with the nose gear clear of the runway, on the tail hull.
-Their centre of mass lies 1.6 m behind the main gear, from the craft file's own positions and masses (`2272-runway-craft-settle.md`), so
-this may be the right physics for these craft. Open: whether the original keeps them level on all their wheels (owner check).
+The reference install's `Ships/SPH` holds eight `M2X *.craft` files (dated 2025-08-23) from the Mk2 Expansion mod, whose parts
+(`M2X.ESTOC`, `M2X.Precooler`, ...) are not in its `GameData` (only `Squad` and `SquadExpansion`). The original refuses to load them
+("parts missing", owner, 2026-12-11). Our sweep (`PadSettleSweepTests`, "59 stock craft") loaded them anyway, so the M2X ESTOC and
+Zephyr tail-down rests (16.5 and 20.1 degrees) were measured on craft with parts dropped: that is why their centre of mass read behind
+every wheel. Open: the sweep (and the game's craft load) must treat a craft with unknown parts as the original does, refuse or skip
+it and say so, and the sweep's denominator must count only craft whose parts all exist.
 
 ### Entering the space centre with mods: one frame of about 3 to 6 s (plans 2098, 2099, 2253, 2258, 2260, 2281) - [verified]
 

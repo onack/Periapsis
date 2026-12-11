@@ -15,12 +15,6 @@ listed here. Delete an item once it is confirmed (or move a failure to `known-bu
 
 An item that needs both games has two tags. Our own reading is given in the item when an agent already measured it.
 
-## Craft on the ground
-
-- `[Original, no mods]` **M2X ESTOC and M2X Zephyr on the runway (plans 2266, 2270, 2272).** Put each on the runway and wait 30 s
-  without touching anything. Ours end at about 17° and 20°, nose wheel in the air, resting on the tail (by the craft file's own numbers
-  the centre of mass is behind the main gear, so this may be right). Tell whether the original's rest level on all their wheels.
-
 ## Kerbal on EVA
 
 - `[Original + mods: Kerbal Inventory System]` **The kerbal's portrait in the inventory window (plans 2236, 2239).** Go EVA from a pod
