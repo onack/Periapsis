@@ -28,6 +28,18 @@ None open.
 
 ## P2 — slow or wrong, met often
 
+### Stage press with a 600-part craft: about 8 frames of 25 to 38 ms (plan 2306) - [verified]
+
+In `-harness launch` with `PERIAPSIS_LAUNCH_STAGE_EVERY=2` (601 parts, stock install), each stage press is followed by about eight frames
+where `session-step` is 30 to 38 ms, of which `pw.nearby` (`DemoFreePlaySession.MaintainNearbyPhysics`: the debris and neighbour vessels stepped
+at full precision, `nb.collisions`, `nb.step-debris`) is 18 to 32 ms. Plan 2306's Outcome has the runs. Open: keep the debris physics exact and
+cut its per-tick cost.
+
+### First explosion: one frame of 65 to 110 ms (plan 2306) - [verified]
+
+The first `DestructionEffects.Spawn` in a session spends 60 to 75 ms in the first `new CpuParticles3D` (`Particles()`); later spawns cost about
+1 ms. Not the picture (the smoke picture is now read at scene build), and a throw-away particle node at scene build did not move it. Open: the cause.
+
 ### Entering the space centre with mods: one frame of about 3 to 6 s (plans 2098, 2099, 2253, 2258, 2260, 2281, 2283, 2291) - [verified]
 
 After plan 2253 the hub frame of a modded resume is 2.9 to 5.1 s (was 6.2 to 10 s); what is left is the native host's space-centre

@@ -2816,11 +2816,14 @@ public partial class Boot : Node3D
             }
             var radar = _effectsCheck?.RadarOverride ?? (_session.TryGetPrimaryAltitudes(out var r, out _) ? r : double.PositiveInfinity);
             var ambient = _session.PrimaryAmbientPressureAtm;
+            var efLap = Periapsis.Sim.Diagnostics.FrameProfiler.Mark();
             _smoke.SetQuality(EffectBudget.Level);
             _smoke.Step(bodyRoot, _camera, _plumeScratch, realDelta, warp, paused, ambient, radar);
+            Periapsis.Sim.Diagnostics.FrameProfiler.Lap("fx.smoke", ref efLap);
             // Plan 361: a jet's continuous shimmer and vapour trail.
             _jetTrails?.Step(bodyRoot, _camera, _plumeScratch, realDelta, warp, paused, ambient,
                 _session.TryGetPrimaryAltitudes(out _, out var asl) ? asl : 0.0, _vessel.AirspeedMetresPerSecond);
+            Periapsis.Sim.Diagnostics.FrameProfiler.Lap("fx.jet-trails", ref efLap);
         }
         // Plans 610 and 646: the transonic collars and the re-entry plasma (PERIAPSIS_MACH_FX_FORCE="cond:plasma:orange[:warmth]" forces the levels, the harness's pictures).
         if (_machFx is not null && _plasmaFx is not null && _flowProfile is not null)
@@ -2844,10 +2847,12 @@ public partial class Boot : Node3D
                 GD.Print($"[aerofx] cond {fxLevels.Condensation:F3} plasma {fxLevels.Plasma:F3} orange {fxLevels.Orange:F2} warmth {fxLevels.Warmth:F2} drawn {_plasmaFx.Intensity:F3} visible {_plasmaFx.Visible} collars {_machFx.VisibleCount} sparks {_plasmaFx.SparkCount} rate {_plasmaFx.SparkRate:F2} profile {_flowProfile.Valid} L {_flowProfile.Length:F2} R {_flowProfile.MaxRadius:F2} ablator {string.Join(",", _session.ThermalReadouts.Where(r => r.HasAblator).Select(r => $"{r.AblatorUnits:F3}/{r.AblatorMaxUnits:F0} T{r.Kelvin:F0}"))}");
         }
         // Plan 358: a person outside puffs from their jetpack's nozzles (the sim's EvaPackThrusters, duty from the keys held), not from the craft's last RCS step.
+        var rcsLap = Periapsis.Sim.Diagnostics.FrameProfiler.Mark();
         if (_session.PrimaryKind == Periapsis.Sim.World.VesselKind.Eva)
             _rcsPuffs.Update(_vessel.Root, DemoFreePlaySession.EvaPackThrusters, _session.EvaPackDuty, null, paused ? 0.0 : realDelta);
         else
             _rcsPuffs.Update(_vessel.Root, _session.LastRcsThrusters, _session.LastRcsTranslationFiringThrusters, _session.LastRcsTorqueFiringThrusters, paused ? 0.0 : realDelta);
+        Periapsis.Sim.Diagnostics.FrameProfiler.Lap("fx.rcs-puffs", ref rcsLap);
         // Plan 480 harness: PERIAPSIS_FX_EXPLODE="mass:fuel:reach:lateral;..." queues those destructions (kg, kg, m, m to the side of the craft) two scenario seconds in.
         if (!_fxExploded && _harness is not null && _harness.SimSeconds >= 2.0 && System.Environment.GetEnvironmentVariable("PERIAPSIS_FX_EXPLODE") is { Length: > 0 } explode)
         {
@@ -2861,8 +2866,10 @@ public partial class Boot : Node3D
             }
         }
         // Plan 480: a fireball and a boom for what the ground destroyed this frame.
+        var destructionLap = Periapsis.Sim.Diagnostics.FrameProfiler.Mark();
         if (_bodies is not null && _camera is not null)
             _destruction?.Update(_session, _bodies.NodeFor, _camera, _sound, paused ? 0.0 : realDelta);
+        Periapsis.Sim.Diagnostics.FrameProfiler.Lap("fx.destruction", ref destructionLap);
         return (Time.GetTicksUsec() - start) / 1000.0;
     }
 

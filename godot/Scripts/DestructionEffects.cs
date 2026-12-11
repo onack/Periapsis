@@ -49,7 +49,16 @@ public sealed class DestructionEffects
     public int LiveCount => _live.Count;
 
     /// <summary>Adds the container to the scene (once).</summary>
-    public void AttachTo(Node parent) => parent.AddChild(_container);
+    /// <remarks>
+    /// Plan 2306: the two particle pictures are read and made here, at scene build, not on the first explosion (the smoke picture's file read and
+    /// edge softening cost 90 ms of one frame of a launch).
+    /// </remarks>
+    public void AttachTo(Node parent)
+    {
+        parent.AddChild(_container);
+        SoftTexture();
+        SmokeTexture();
+    }
 
     /// <summary>One frame: drains the session's destructions and draws them; ages and frees the live effects.</summary>
     public void Update(DemoFreePlaySession session, Func<int, Node3D?> bodyNodeFor, Camera3D camera, FlightSound? sound, double realDelta)
@@ -86,26 +95,33 @@ public sealed class DestructionEffects
     {
         var radius = (float)ExplosionRules.RadiusMetres(scale);
         var life = ExplosionRules.DurationSeconds(scale);
+        var lap = Periapsis.Sim.Diagnostics.FrameProfiler.Mark();
         var holder = new Node3D { Name = "Explosion" };
         parent.AddChild(holder); // on the body's spin root, so it turns with the ground it fell on
         holder.Position = localPosition;
         // The body's up at this place: smoke rises along it, and the fireball's flat side is not buried.
         var up = localPosition.Normalized();
-        holder.AddChild(MakeFire(radius, (float)life));
+        var fire = MakeFire(radius, (float)life);
+        Periapsis.Sim.Diagnostics.FrameProfiler.Lap("dx.make-fire", ref lap);
+        holder.AddChild(fire);
         holder.AddChild(MakeSmoke(radius, (float)life * 2.4f, up));
+        Periapsis.Sim.Diagnostics.FrameProfiler.Lap("dx.make-smoke", ref lap);
         holder.AddChild(new OmniLight3D
         {
             Name = "Flash", LightColor = new Color(1f, 0.72f, 0.38f), LightEnergy = (float)Math.Min(8.0, 2.0 + scale * 1.6), OmniRange = radius * 7f,
             LightCullMask = 1,
         });
+        Periapsis.Sim.Diagnostics.FrameProfiler.Lap("dx.light", ref lap);
         var tween = holder.CreateTween();
         var flash = (OmniLight3D)holder.GetNode("Flash");
         tween.TweenProperty(flash, "light_energy", 0f, 0.5f + 0.1f * (float)scale);
         _live.Add(new Live { Node = holder, Life = life * 2.4 + 0.5 });
         Spawned++;
         LargestScale = Math.Max(LargestScale, scale);
+        Periapsis.Sim.Diagnostics.FrameProfiler.Lap("dx.tween", ref lap);
         if (withBoom && sound is not null)
             sound.PlayExplosion(holder.GlobalPosition, scale, _variant++);
+        Periapsis.Sim.Diagnostics.FrameProfiler.Lap("dx.sound", ref lap);
     }
 
     private CpuParticles3D MakeFire(float radius, float life)
@@ -175,10 +191,15 @@ public sealed class DestructionEffects
     }
 
     /// <summary>Fades the picture's alpha to nothing toward its edge (from 0.30 to 0.48 of the half size), so a puff turned at any angle shows no square outline.</summary>
-    private static void SoftenEdges(Image image)
+    /// <remarks>
+    /// Plan 2306: the picture's bytes are worked in one array (a 512 by 512 picture was 262,144 GetPixel and SetPixel calls, about 90 ms on the first
+    /// explosion of a launch). Rgba8 only, the format <see cref="SmokeTexture"/> converts to before it calls this.
+    /// </remarks>
+    private static Image SoftenEdges(Image image)
     {
         var w = image.GetWidth();
         var h = image.GetHeight();
+        var data = image.GetData();
         for (var y = 0; y < h; y++)
         {
             for (var x = 0; x < w; x++)
@@ -187,10 +208,11 @@ public sealed class DestructionEffects
                 var dy = (y + 0.5f) / h - 0.5f;
                 var d = Mathf.Sqrt(dx * dx + dy * dy);
                 var k = 1f - Mathf.SmoothStep(0.30f, 0.48f, d);
-                var c = image.GetPixel(x, y);
-                image.SetPixel(x, y, new Color(c.R, c.G, c.B, c.A * k));
+                var i = (y * w + x) * 4 + 3;
+                data[i] = (byte)Math.Clamp(Math.Round(data[i] * k), 0, 255);
             }
         }
+        return Image.CreateFromData(w, h, false, Image.Format.Rgba8, data);
     }
 
     /// <summary>A soft round disc, white at the middle and clear at the edge (the fire).</summary>
@@ -227,8 +249,7 @@ public sealed class DestructionEffects
                             Directory.CreateDirectory(dump);
                             image.SavePng(Path.Combine(dump, "smokepuff1-as-read.png"));
                         }
-                        SoftenEdges(image);
-                        _smoke = ImageTexture.CreateFromImage(image);
+                        _smoke = ImageTexture.CreateFromImage(SoftenEdges(image));
                     }
                 }
             }
