@@ -1024,7 +1024,8 @@ public partial class Boot
             () => SaveBeforeLeaving(true, "save"), OpenDebugFromPause, _hubActive,
             _hubActive ? null : () => _session!.ActiveRecoverRefusal(), _hubActive ? null : AskRecoverFromPause, _session!.Difficulty, ModeLine(), OpenSaveAs, ReportBugFromPause,
             // Plan 850: Load lists the active game's save points; a game-less run (command line) has none.
-            ActiveGameSlug is null || EnterRequested is null ? null : LoadFromPause, ActiveGameSlug is null ? null : GameFolderOrOpen(), ActiveGameSlug, () => _quick?.HasUnsavedProgress ?? false));
+            ActiveGameSlug is null || EnterRequested is null ? null : LoadFromPause, ActiveGameSlug is null ? null : GameFolderOrOpen(), ActiveGameSlug, () => _quick?.HasUnsavedProgress ?? false,
+            _hubActive ? null : () => _session!.ActiveRevertRefusal()));
         _hub?.SetInputEnabled(false);
         _modalLayer.AddChild(_pauseMenu);
         GD.Print($"[Periapsis.Godot] paused at UT {_session!.UniversalTime.ToString("F1", CultureInfo.InvariantCulture)}");

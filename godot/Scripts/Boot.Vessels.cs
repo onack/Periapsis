@@ -86,7 +86,7 @@ public partial class Boot
             return;
         CloseFlightReport();
         var content = FlightReportModel.Build(ended, FromRunway());
-        _report = new FlightReportView(content, RevertToLaunch, RevertToBuilding, ReportToHub, CloseFlightReport, _session.Difficulty.AllowRevertToLaunch, _session.Difficulty.AllowRevertToEditor);
+        _report = new FlightReportView(content, RevertToLaunch, RevertToBuilding, ReportToHub, CloseFlightReport, _session.Difficulty.AllowRevertToLaunch, _session.Difficulty.AllowRevertToEditor, _session.ActiveRevertRefusal());
         _modalLayer.AddChild(_report);
         GD.Print($"[Periapsis.Godot] flight report: {content.Title}: {content.Cause}");
     }
@@ -206,7 +206,8 @@ public partial class Boot
     /// <summary>Asks before a revert (what is lost is named); <paramref name="act"/> runs on a yes, a no leaves everything as it was. <paramref name="building"/> is "VAB"/"SPH", null for a launch revert.</summary>
     private void AskRevert(string? building, Action act)
     {
-        if (_revertConfirm is not null || _modalLayer is null)
+        // Plan 2300: a locked flight has no revert to ask about (the options are greyed out; this is the same refusal for any other caller).
+        if (_revertConfirm is not null || _modalLayer is null || _session?.ActiveRevertRefusal() is not null)
             return;
         _revertConfirm = new ConfirmDialog(RevertRule.ConfirmTitle(building), RevertRule.ConfirmText(building), building is null ? RevertRule.RevertToLaunchLabel : Txt.Get("#PERI_boot_revert"));
         _revertConfirm.Confirmed += () =>
@@ -239,6 +240,8 @@ public partial class Boot
     private void RevertToLaunchNow()
     {
         CloseFlightReport();
+        if (_session?.ActiveRevertRefusal() is not null) // plan 2300: greyed out for a locked flight; a record-less flight is refused here too
+            return;
         // Plan 324: a flight that carries its launch record reverts from that (the craft as launched); one that does not (a run started from the command line) from its craft file.
         if (_session?.Revert is { } record)
         {
@@ -266,6 +269,8 @@ public partial class Boot
     internal void RevertToBuildingNow() // internal: the harness's revert-to-building (plan 1716)
     {
         CloseFlightReport();
+        if (_session?.ActiveRevertRefusal() is not null) // plan 2300: greyed out for a locked flight; a record-less flight is refused here too
+            return;
         if (_session?.Revert is { } record)
         {
             RevertToEditorOf(record);
@@ -307,7 +312,7 @@ public partial class Boot
     /// </summary>
     internal void RevertToLaunchOf(RevertRecord record) // internal: the harness's revert-to-launch (plan 1716)
     {
-        if (_session is null)
+        if (_session is null || _session.ActiveRevertRefusal() is not null) // plan 2300: a locked flight does not revert
             return;
         var path = WriteRevertCraft(record);
         if (RevertRefusedForMissingParts(path))
@@ -329,7 +334,7 @@ public partial class Boot
     /// </summary>
     private void RevertToEditorOf(RevertRecord record)
     {
-        if (_session is null)
+        if (_session is null || _session.ActiveRevertRefusal() is not null) // plan 2300: a locked flight does not revert
             return;
         var facility = record.Facility == RevertRecord.SphFacility ? CraftFacility.Sph : CraftFacility.Vab;
         var path = WriteRevertCraft(record);

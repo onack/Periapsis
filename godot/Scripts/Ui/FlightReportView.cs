@@ -37,8 +37,12 @@ public sealed partial class FlightReportView : Control
     /// <summary>The Continue button.</summary>
     public Button ContinueButton { get; private set; } = null!;
 
-    public FlightReportView(FlightReportContent content, Action revertLaunch, Action revertBuilding, Action spaceCentre, Action @continue, bool allowRevertLaunch = true, bool allowRevertBuilding = true)
+    /// <summary>Plan 2300: the reason both reverts are greyed out (the flight has switched vessel or gone on EVA), or null when they may go ahead.</summary>
+    private readonly string? _revertRefusal;
+
+    public FlightReportView(FlightReportContent content, Action revertLaunch, Action revertBuilding, Action spaceCentre, Action @continue, bool allowRevertLaunch = true, bool allowRevertBuilding = true, string? revertRefusal = null)
     {
+        _revertRefusal = revertRefusal;
         _allowRevertLaunch = allowRevertLaunch;
         _allowRevertBuilding = allowRevertBuilding;
         _content = content;
@@ -109,6 +113,15 @@ public sealed partial class FlightReportView : Control
         // Plan 402: a revert the game's difficulty does not allow is hidden.
         RevertLaunchButton.Visible = _allowRevertLaunch;
         RevertBuildingButton.Visible = _allowRevertBuilding;
+        // Plan 2300: a revert the flight has locked is shown greyed out, with the reason as its tooltip.
+        if (_revertRefusal is not null)
+        {
+            foreach (var revert in new[] { RevertLaunchButton, RevertBuildingButton })
+            {
+                revert.Disabled = true;
+                revert.TooltipText = _revertRefusal;
+            }
+        }
         SpaceCentreButton = Entry(column, "SpaceCentre", "Return to Space Center", "Save and go to the space centre (the flight is kept)", _spaceCentre);
         ContinueButton = Entry(column, "Continue", "Continue", "Close the report and go on", _continue);
         centre.AddChild(UiKit.Panel(column, active: true));

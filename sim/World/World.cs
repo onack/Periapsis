@@ -100,6 +100,15 @@ public sealed class World
     /// <summary>Sets or clears the revert record (plan 324).</summary>
     public void SetRevert(Save.RevertRecord? revert) => Revert = revert;
 
+    /// <summary>
+    /// Plan 2300: the flight has switched to another vessel or gone on EVA, so every revert option is greyed out for the rest of the flight (the original's rule, owner
+    /// observation 2026-12-11). Saved with the flight, so a quicksave made after the switch loads with the options still greyed; a new launch clears it.
+    /// </summary>
+    public bool RevertLocked { get; private set; }
+
+    /// <summary>Plan 2300: sets or clears <see cref="RevertLocked"/>.</summary>
+    public void SetRevertLocked(bool locked) => RevertLocked = locked;
+
     /// <summary>The last crew members lost in an impact (plan 071a).</summary>
     public IReadOnlyList<string> LastLostCrew { get; private set; } = Array.Empty<string>();
 
@@ -1089,6 +1098,7 @@ public sealed class World
         double? savedUt = null;
         var roster = CrewRoster.Default();
         Save.RevertRecord? revert = null;
+        var revertLocked = false;
         Periapsis.Data.Config.ConfigNode? scienceArchive = null;
         Periapsis.Data.Config.ConfigNode? techState = null;
         Periapsis.Data.Config.ConfigNode? resourceScenario = null;
@@ -1096,6 +1106,7 @@ public sealed class World
         if (parseResult.Success && parseResult.File is not null)
         {
             revert = Save.RevertRecord.FromSaveFile(parseResult.File);
+            revertLocked = ReadRevertLocked(parseResult.File);
             scienceArchive = parseResult.File.Nodes.FirstOrDefault(n => n.Name == Periapsis.Sim.Science.ScienceLedger.NodeName);
             techState = parseResult.File.Nodes.FirstOrDefault(n => n.Name == Periapsis.Sim.Career.TechState.NodeName);
             resourceScenario = parseResult.File.Nodes.FirstOrDefault(Periapsis.Sim.Resources.ResourceScenarioNode.Is)
@@ -1121,6 +1132,7 @@ public sealed class World
             ResourceScenario = resourceScenario,
             AgencyFlag = agencyFlag,
         };
+        world.SetRevertLocked(revertLocked);
         foreach (var v in loaded)
             world.AddStamped(v);
         // A piece saved resting on the ground (plan 064) is held where its saved state puts it.
@@ -1143,6 +1155,13 @@ public sealed class World
     }
 
     /// <summary>The agency flag of a save (plan 350): the <c>flag</c> pair at file scope, else the one in a <c>GAME</c> node (the original's header). Null when absent or empty.</summary>
+    /// <summary>The file-scope key that carries <see cref="RevertLocked"/> (plan 2300).</summary>
+    private const string RevertLockedKey = "revertLocked";
+
+    /// <summary>Plan 2300: whether the save carries the revert lock (a save written before it has none: not locked).</summary>
+    private static bool ReadRevertLocked(ConfigFile file) =>
+        file.Pairs.Any(p => string.Equals(p.Key, RevertLockedKey, StringComparison.Ordinal) && bool.TryParse(p.Value.Trim(), out var locked) && locked);
+
     private static string? ReadAgencyFlag(ConfigFile file)
     {
         foreach (var pair in file.Pairs)
@@ -1239,6 +1258,9 @@ public sealed class World
         // Plan 324: the revert record travels with the save.
         if (Revert is not null)
             elements.Add(Revert.ToNode());
+        // Plan 2300: the switch that greyed the revert options (file scope, beside the record).
+        if (RevertLocked)
+            elements.Add(new ConfigPair(RevertLockedKey, "True"));
         // Plan 406: so does the science ledger.
         if (ScienceArchive is not null)
             elements.Add(ScienceArchive);

@@ -34,3 +34,7 @@ An item that needs both games has two tags. Our own reading is given in the item
   Assembly Building, return to the space centre: is FAR's entry in the right-hand rail? Change a FAR setting, go to the main menu,
   Continue, and check the space centre again. Expected: the entry is there both times and the setting is kept. (Kerbal Alarm Clock's
   settings are kept: owner, 2026-12-11.)
+
+## Revert
+
+- `[Original, no mods]` **What the original does to the revert options when the player docks or undocks (plan 2300).** Our reading: docking and undocking do not grey out Revert to launch or Revert to VAB / Hangar (only a switch to another vessel and going on EVA do, owner observation of 2026-12-11). Please fly a craft to a second craft in orbit, dock them, then open the pause menu and the flight report, and undock again. Tell us whether the revert options are still enabled after the docking and after the undocking.

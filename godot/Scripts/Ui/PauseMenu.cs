@@ -30,10 +30,11 @@ namespace Periapsis.GodotHead.Ui;
 /// <param name="LoadFolder">Plan 850: the saves folder the Load page lists from.</param>
 /// <param name="LoadSlug">Plan 850: the game whose save points the Load page lists.</param>
 /// <param name="HasUnsavedProgress">Plan 850: whether a load would lose progress (the page asks first when it would); null never asks.</param>
+/// <param name="RevertRefusal">Plan 2300: why the reverts are unavailable (greyed out, the reason as the tooltip), or null when they may go ahead; null for no lock.</param>
 public sealed record PauseMenuActions(
     Action Resume, Action Settings, Action SpaceCentre, Action<bool> Quit, Action<bool>? MainMenu, RevertRecord? Revert, Action RevertToLaunch, Action RevertToEditor,
     Action? Save = null, Action? Debug = null, bool InHub = false, Func<string?>? RecoverRefusal = null, Action? Recover = null, Periapsis.Sim.Career.GameDifficulty? Difficulty = null, string? ModeLine = null, Action? SaveAs = null,
-    Action? ReportBug = null, Action<string>? Load = null, GameFolder? LoadFolder = null, string? LoadSlug = null, Func<bool>? HasUnsavedProgress = null);
+    Action? ReportBug = null, Action<string>? Load = null, GameFolder? LoadFolder = null, string? LoadSlug = null, Func<bool>? HasUnsavedProgress = null, Func<string?>? RevertRefusal = null);
 
 /// <summary>
 /// The pause menu (plan 279): what Escape opens in flight. Resume, Settings, the reverts (plan 324: "Revert to launch" and "Revert to VAB" or "Revert to SPH", only when the flight
@@ -157,10 +158,18 @@ public sealed partial class PauseMenu : Control
             Entry(_entries, "Debug", Txt.Get("#PERI_pause_debug"), Txt.Get("#PERI_pause_debug_tip"), debug);
         // Plan 402: each revert is also a difficulty option (allow revert to launch, allow revert to editor); a refused one is not offered.
         var difficulty = _actions.Difficulty ?? Periapsis.Sim.Career.DifficultyPresets.ForMode(null);
+        // Plan 2300: a revert the flight has locked (it switched vessel or went on EVA) stays listed and is greyed out, with the reason as its tooltip.
+        var revertRefusal = _actions.RevertRefusal?.Invoke();
         if (!_actions.InHub && RevertRule.CanRevertToLaunch(_actions.Revert, difficulty))
+        {
             RevertToLaunchButton = Entry(_entries, "RevertToLaunch", RevertRule.RevertToLaunchLabel, Txt.Get("#PERI_pause_revert_launch_tip"), _actions.RevertToLaunch);
+            GreyOutIfRefused(RevertToLaunchButton, revertRefusal);
+        }
         if (!_actions.InHub && RevertRule.CanRevertToEditor(_actions.Revert, difficulty))
+        {
             RevertToEditorButton = Entry(_entries, "RevertToEditor", RevertRule.RevertToEditorLabel(_actions.Revert!), Txt.Get("#PERI_pause_revert_editor_tip"), _actions.RevertToEditor);
+            GreyOutIfRefused(RevertToEditorButton, revertRefusal);
+        }
         if (_actions.ReportBug is { } reportBug)
             ReportBugButton = Entry(_entries, "ReportBug", Txt.Get("#PERI_pause_report_bug"), Txt.Get("#PERI_pause_report_bug_tip"), reportBug);
         if (!_actions.InHub)
@@ -288,6 +297,15 @@ public sealed partial class PauseMenu : Control
         var then = _promptAction;
         ShowEntries();
         then?.Invoke(save);
+    }
+
+    /// <summary>Plan 2300: a button the refusal applies to is disabled, and its tooltip says why.</summary>
+    private static void GreyOutIfRefused(Button button, string? refusal)
+    {
+        if (refusal is null)
+            return;
+        button.Disabled = true;
+        button.TooltipText = refusal;
     }
 
     private static Button Entry(Container column, string name, string text, string tooltip, Action pressed)

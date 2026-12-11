@@ -23,7 +23,7 @@ namespace Periapsis.GodotHead;
 /// the Aeris 4A is launched from the hangar and reverted to its runway launch ("Revert to SPH" is its other entry); a save with the revert record cut out (what a save written before
 /// plan 324 looks like) loads with both revert entries hidden; and the Main menu with "Save and go to the main menu" lands on the start menu. Quit is counted, not performed.
 /// Writes <c>harness-pause.json</c> and <c>pause-flight.png</c>, <c>pause-reverted-launch.png</c>, <c>pause-reverted-vab.png</c>, <c>pause-quit-prompt.png</c>, <c>pause-sph-flight.png</c>,
-/// <c>pause-pre324.png</c>, <c>pause-main-menu.png</c>. Arguments as <c>hub</c>: <c>-install</c>, <c>-saves</c> and <c>-content-settings</c> are required (never the player's own), <c>-out</c>.
+/// <c>pause-pre324.png</c>, <c>pause-main-menu.png</c>, <c>pause-revert-locked.png</c> (plan 2300: the reverts greyed out after going on EVA). Arguments as <c>hub</c>: <c>-install</c>, <c>-saves</c> and <c>-content-settings</c> are required (never the player's own), <c>-out</c>.
 /// </summary>
 public sealed partial class PauseCheck : Node, IBootFlowCheck
 {
@@ -288,6 +288,22 @@ public sealed partial class PauseCheck : Node, IBootFlowCheck
         DoThenWait(() => Flight.ActiveEditor!.Launch(), 2);
         WaitUntil(() => Flight is { HubActive: false, Session.VesselCount: 1 }, 60, "the second launch");
         WaitSeconds(3.0);
+        // I2 (plan 2300). A fresh launch offers both reverts enabled; going on EVA greys them out (the pause menu shows them disabled, with the reason as the tooltip);
+        // boarding the craft again keeps them greyed for the rest of the flight.
+        DoThenWait(PressEscape, 3);
+        Do(CheckRevertsOpenAfterLaunch);
+        DoThenWait(PressEscape, 3);
+        Do(() => _report["evaRefusal"] = Flight.Session!.GoEva(Flight.Session.PrimaryCrew.Values.SelectMany(n => n).First()));
+        WaitSeconds(3.0);
+        DoThenWait(PressEscape, 3);
+        Do(CheckRevertsGreyedAfterEva);
+        Do(() => Shot("pause-revert-locked.png"));
+        DoThenWait(PressEscape, 3);
+        Do(() => _report["boardRefusal"] = Flight.Session!.Board());
+        WaitSeconds(3.0);
+        DoThenWait(PressEscape, 3);
+        Do(CheckRevertsStillGreyedAfterBoarding);
+        DoThenWait(PressEscape, 3);
         DoThenWait(PressEscape, 3);
         Do(() => Flight.QuitAction = () => _quits++);
         DoThenWait(() => Press(Flight.OpenPauseMenuWindow?.QuitButton), 3);
@@ -694,6 +710,38 @@ public sealed partial class PauseCheck : Node, IBootFlowCheck
         File.WriteAllText(Path.Combine(EditorDirectory, "launch.craft"), "ship = Wrong\n");
         File.WriteAllText(Path.Combine(EditorDirectory, "autosave-VAB.craft"), "ship = Wrong\n");
         _report["launchFilesOverwritten"] = true;
+    }
+
+    /// <summary>Plan 2300: a fresh launch's pause menu offers both reverts, enabled.</summary>
+    private void CheckRevertsOpenAfterLaunch()
+    {
+        var menu = Flight.OpenPauseMenuWindow;
+        Check(menu?.RevertToLaunchButton is { Disabled: false }, "a fresh launch must offer Revert to launch enabled");
+        Check(menu?.RevertToEditorButton is { Disabled: false }, "a fresh launch must offer the building's revert enabled");
+        Check(!Flight.Session!.RevertLocked, "a fresh launch must not be locked");
+        _report["revertsOpenAfterLaunch"] = new[] { menu?.RevertToLaunchButton?.Disabled, menu?.RevertToEditorButton?.Disabled };
+    }
+
+    /// <summary>Plan 2300: after going on EVA the pause menu's two reverts are greyed out, the reason is the tooltip, and the entries are still listed.</summary>
+    private void CheckRevertsGreyedAfterEva()
+    {
+        var menu = Flight.OpenPauseMenuWindow;
+        var reason = Flight.Session!.ActiveRevertRefusal();
+        Check(Flight.Session.PrimaryKind == Periapsis.Sim.World.VesselKind.Eva, "going on EVA must make the person the controlled vessel");
+        Check(Flight.Session.RevertLocked, "going on EVA must lock the revert");
+        Check(menu?.RevertToLaunchButton is { Disabled: true, TooltipText: var tip } && tip == reason, "Revert to launch must be greyed out with the reason as its tooltip");
+        Check(menu?.RevertToEditorButton is { Disabled: true } editor && editor.TooltipText == reason, "the building's revert must be greyed out with the reason as its tooltip");
+        _report["revertsGreyedAfterEva"] = new { launch = menu?.RevertToLaunchButton?.Disabled, editor = menu?.RevertToEditorButton?.Disabled, tooltip = menu?.RevertToLaunchButton?.TooltipText };
+    }
+
+    /// <summary>Plan 2300: boarding the craft again does not release the lock: the reverts stay greyed out for the rest of the flight.</summary>
+    private void CheckRevertsStillGreyedAfterBoarding()
+    {
+        var menu = Flight.OpenPauseMenuWindow;
+        Check(Flight.Session!.RevertLocked, "boarding again must not release the revert lock");
+        Check(menu?.RevertToLaunchButton is { Disabled: true }, "Revert to launch must still be greyed out after boarding");
+        Check(menu?.RevertToEditorButton is { Disabled: true }, "the building's revert must still be greyed out after boarding");
+        _report["revertsGreyedAfterBoarding"] = new { launch = menu?.RevertToLaunchButton?.Disabled, editor = menu?.RevertToEditorButton?.Disabled };
     }
 
     private void CheckPauseWithReverts()

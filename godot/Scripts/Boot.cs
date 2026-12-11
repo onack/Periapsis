@@ -942,7 +942,10 @@ public partial class Boot : Node3D
                     foreach (var skipped in resumed.SkippedUnknownRef)
                         GD.PushWarning($"[Periapsis.Godot] resume: vessel skipped, unknown body reference: {skipped}");
                     GD.Print($"[Periapsis.Godot] resume: {resumed.VesselCount} vessel(s) at UT {resumed.UniversalTime.ToString("F1", CultureInfo.InvariantCulture)} from {Request!.GameSlug}/{resumePoint}");
-                    _session.ForgetRevert(); // plan 1160: a loaded save has no revert to launch or to the building, whatever it was written with
+                    // Plan 1160: a loaded save has no revert to launch or to the building, whatever it was written with. Plan 2300: a save whose flight is locked keeps its
+                    // record, so the options stay greyed out there as they were (every revert path refuses while the lock holds).
+                    if (!_session.RevertLocked)
+                        _session.ForgetRevert();
                     Restored = QuickSaveExpectation.Capture(_session);
                     // Plan 788: a game saved in the space centre resumes there, with whatever vessels it holds kept behind the hub.
                     // Plan 1511: and loading the running game (the persistent save, the autosaves) enters the space centre too; only a quicksave or a named save resumes its flight.

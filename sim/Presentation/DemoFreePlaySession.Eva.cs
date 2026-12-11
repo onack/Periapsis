@@ -205,16 +205,32 @@ public sealed partial class DemoFreePlaySession
     /// </summary>
     public string? SwitchControlTo(int index)
     {
-        // Plan 1160: leaving the launched craft for another craft loses the revert (as in the original). A person leaving or boarding a craft (EVA) keeps it.
-        var leavingCraftForCraft = index >= 0 && index < World.Vessels.Count && index != PrimaryVesselIndex
-            && PrimaryKind == VesselKind.Craft && World.Vessels[index].Kind == VesselKind.Craft;
+        // Plan 2300 (owner, 2026-12-11, the original): a switch to another vessel, going on EVA and boarding a different vessel all go through here, and each greys out
+        // the revert options for the rest of the flight. A switch the game refuses changes nothing. (Plan 1160 lost the revert on a craft-to-craft switch only, and
+        // a person going outside kept it; both are now the same lock.)
+        var switchingVessel = index >= 0 && index < World.Vessels.Count && index != PrimaryVesselIndex;
         var result = SwitchControlCore(index);
-        if (result is null && leavingCraftForCraft)
-            ForgetRevert();
+        if (result is null && switchingVessel)
+            LockRevert();
         return result;
     }
 
-    /// <summary>Plan 1160: the revert options are gone (the player left the launched flight); the pause menu then offers none.</summary>
+    /// <summary>
+    /// Plan 2300: the revert options (to launch and to the building) are greyed out for the rest of this flight. The record and what a revert puts back are kept, so the
+    /// labels still read as they did; every revert path refuses while the lock holds (<see cref="ActiveRevertRefusal"/>).
+    /// </summary>
+    public void LockRevert() => World.SetRevertLocked(true);
+
+    /// <summary>Plan 2300: whether the revert options are greyed out for the rest of this flight.</summary>
+    public bool RevertLocked => World.RevertLocked;
+
+    /// <summary>Plan 2300: why the revert options are unavailable (the pause menu and the flight report show it as the tooltip), or null when a revert may go ahead.</summary>
+    public string? ActiveRevertRefusal() => World.RevertLocked ? Txt.Get("#PERI_pause_revert_locked") : null;
+
+    /// <summary>
+    /// Plan 1160: the revert record and what a revert puts back are dropped (a flight loaded from a save that is not locked: its launched craft and the vessels it left are
+    /// not kept, so a revert could not put them back); the pause menu then offers none.
+    /// </summary>
     public void ForgetRevert()
     {
         World.SetRevert(null);

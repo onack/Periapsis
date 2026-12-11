@@ -37,6 +37,7 @@ public sealed partial class DemoFreePlaySession
         }
         var record = new RevertRecord(craftName, craftPath, facility, site.ToString(), UniversalTime, craftText, crewManifestByPartIndex, before, looseCraftTexts);
         World.SetRevert(record);
+        World.SetRevertLocked(false); // plan 2300: a new launch is a new flight, its revert options are open
         // Plan 406: what a revert puts back includes the science points and the subjects' progress as they stand at the launch.
         RealScienceLedger?.MarkLaunch();
         // Plan 421: so are the reputation and the contract progress.

@@ -85,6 +85,7 @@ public static class FlightResume
 
         // Plan 324: so does what a revert needs (null for a save written before it).
         session.World.SetRevert(loadedWorld.Revert);
+        session.World.SetRevertLocked(loadedWorld.RevertLocked); // plan 2300: and the lock that greys the revert options out
 
         // Plan 406: so does the science ledger (a save without one leaves the game's own).
         if (loadedWorld.ScienceArchive is { } archive && session.RealScienceLedger is { } ledger)
