@@ -34,7 +34,7 @@ Game path, stock install: M2X ESTOC (16.5 degrees) and M2X Zephyr (20.1) settle 
 Their centre of mass lies 1.6 m behind the main gear, from the craft file's own positions and masses (`2272-runway-craft-settle.md`), so
 this may be the right physics for these craft. Open: whether the original keeps them level on all their wheels (owner check).
 
-### Entering the space centre with mods: one frame of about 3 to 6 s (plans 2098, 2099, 2253, 2258) - [verified]
+### Entering the space centre with mods: one frame of about 3 to 6 s (plans 2098, 2099, 2253, 2258, 2260, 2281) - [verified]
 
 After plan 2253 the hub frame of a modded resume is 2.9 to 5.1 s (was 6.2 to 10 s); what is left is the native host's space-centre
 scene start (`NativeModuleProvider.EnterScene` -> `StartScene`: the addons' Awake, the first world tick, the level events) in that one
@@ -44,6 +44,15 @@ Start (FerramAerospaceResearch 0.8 to 1.0 s, KerbalEngineer 0.6 to 0.8 s; plan 2
 the mods' own allocation and work), and about 700 main-thread JIT compiles. The load before the hub allocates about 7.7 GB on the main thread
 and spends 7 to 9 s in GC pauses (plan 2260, the same boot): the source of most of it is not yet identified. A first scene that is not the hub
 (a flight or the editor started first) still starts the mods in one frame.
+
+Plan 2281 split that frame (measured on origin/main fa482e41, `-harness boot`, the 58-mod set, `PERIAPSIS_MODHOST_NATIVE=1`; the
+docs have the runs): 1.4 to 2.3 s on this machine (one run at 3.4 s under other agents' load, so the owner's 3 to 6 s is not
+reproduced here). Of it, about 0.9 s is the mods' Start in the tick (FerramAerospaceResearch 0.45 s, KerbalEngineer 0.36 s, Kopernicus
+0.06 s), about 0.35 to 0.5 s is SCANsat's `SCAN_UI_Loader` coroutine (about 0.25 s of it the main-thread decode of 4096 x 2048 RGB24 bundle
+textures), and about 0.4 s is one budget gen2 pause whose trigger is FAR's `Start` (169 MB of the frame's 294 MB main-thread allocation).
+Not kept (plan 2281): `LowLatency` around the frame (no gen2, but 1,709 gen0 collections and a 2.8 s frame), `TryStartNoGCRegion` (it
+runs a blocking collection itself), and a row-parallel RGB24 decode (main-thread decode 0.4 s to under 0.01 s, frame unchanged within noise).
+Open: what FAR's `Start` allocates per part (its input from our stand-ins), and how to run the scene's Starts before the frame.
 
 ### A modded cold start is about 31 to 35 s, with frames that stall (plans 1841, 2097, 2099, 2230, 2238, 2261) - [verified]
 
