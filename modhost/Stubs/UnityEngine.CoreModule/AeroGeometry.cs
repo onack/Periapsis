@@ -634,11 +634,13 @@ namespace Unity.Jobs
 
     public static partial class IJobParallelForExtensions
     {
-        /// <summary>Runs every index at once on the calling thread (no job system; plan 1634's rule).</summary>
+        /// <summary>
+        /// Runs every index on worker threads and returns when they are all done (plan 2297; plan 1634 ran them in turn on the calling thread).
+        /// The handle is complete, so Complete returns at once. <c>PERIAPSIS_JOBS_SERIAL=1</c> restores the serial run.
+        /// </summary>
         public static JobHandle Schedule<T>(this T jobData, int arrayLength, int innerloopBatchCount, JobHandle dependsOn = default) where T : struct, IJobParallelFor
         {
-            for (var i = 0; i < arrayLength; i++)
-                jobData.Execute(i);
+            JobParallelRun.Run(jobData, arrayLength, innerloopBatchCount);
             return default;
         }
     }

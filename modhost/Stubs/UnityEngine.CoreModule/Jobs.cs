@@ -3,11 +3,14 @@
 using System;
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
+using System.Runtime.ExceptionServices;
 using System.Runtime.InteropServices;
+using System.Threading.Tasks;
 
 // Plan 1634: the engine's job and native-collection names a mod DLL binds to (SystemHeat schedules transform jobs and batched ray casts: modsigs). The
-// names, kinds (value types) and signatures are the public script reference's. There is no job system here: a scheduled job runs at once, on the
-// calling thread, and its handle is already complete [P: the documented results are the same, only the timing differs].
+// names, kinds (value types) and signatures are the public script reference's. There is no job system here: a scheduled job runs at once and its handle
+// is already complete [P: the documented results are the same, only the timing differs]. Plan 2297: an indexed job (IJobParallelFor) runs its indices
+// on worker threads (JobParallelRun), as the engine's do, and the call returns when they are all done.
 namespace Unity.Collections
 {
     /// <summary>Which allocator backs a native collection (kept; a managed array backs every one). Values [P].</summary>
@@ -146,13 +149,75 @@ namespace Unity.Collections
 
         private static readonly ConditionalWeakTable<Array, Pin> Pins = new();
 
+        // Plan 2297: a parallel job asks for an address from several worker threads at once. The table's factory can run on two threads for one array,
+        // so the lock makes the first pin the only one made (a losing pin is freed by its finalizer; the lock keeps that from happening at all).
+        private static readonly object Gate = new();
+
         public static unsafe void* Address(Array array)
         {
-            var pin = Pins.GetValue(array, a => new Pin { Handle = GCHandle.Alloc(a, GCHandleType.Pinned) });
+            Pin pin;
+            lock (Gate)
+                pin = Pins.GetValue(array, a => new Pin { Handle = GCHandle.Alloc(a, GCHandleType.Pinned) });
             return (void*)pin.Handle.AddrOfPinnedObject();
         }
     }
 
+}
+
+namespace Unity.Jobs
+{
+    /// <summary>
+    /// Plan 2297: runs an <c>IJobParallelFor</c>'s indices on worker threads, as the engine does. The job struct is copied once when it is scheduled,
+    /// and every worker calls <c>Execute</c> on that one copy (the engine calls through one pointer to the job), so a field the job writes is shared,
+    /// as it is in the engine. The call returns when every index has run, so the handle the caller gets is complete, as before.
+    /// <c>PERIAPSIS_JOBS_SERIAL=1</c> runs the indices in turn on the calling thread (diagnosis; the stand-in's behaviour before plan 2297).
+    /// </summary>
+    public static class JobParallelRun
+    {
+        public const string SerialEnvironmentVariable = "PERIAPSIS_JOBS_SERIAL";
+
+        /// <summary>Whether the indices run in turn on the calling thread. Read at each schedule, so a test can set it.</summary>
+        public static bool Serial => string.Equals(Environment.GetEnvironmentVariable(SerialEnvironmentVariable), "1", StringComparison.Ordinal);
+
+        public static void Run<T>(T jobData, int arrayLength, int innerloopBatchCount) where T : struct, IJobParallelFor
+        {
+            if (arrayLength <= 0)
+                return;
+            if (Serial)
+            {
+                for (var i = 0; i < arrayLength; i++)
+                    jobData.Execute(i);
+                return;
+            }
+            try
+            {
+                if (innerloopBatchCount > 1)
+                {
+                    // Unity's innerloopBatchCount: a worker takes this many consecutive indices at a time.
+                    var batch = innerloopBatchCount;
+                    var batches = (arrayLength + batch - 1) / batch;
+                    Parallel.For(0, batches, b =>
+                    {
+                        var start = b * batch;
+                        var end = (int)Math.Min(arrayLength, (long)start + batch);
+                        for (var i = start; i < end; i++)
+                            jobData.Execute(i);
+                    });
+                }
+                else
+                    Parallel.For(0, arrayLength, i => jobData.Execute(i));
+            }
+            catch (AggregateException e)
+            {
+                // A serial run throws the job's own exception, and mods catch by type: rethrow the first one as it was thrown.
+                ExceptionDispatchInfo.Capture(e.InnerExceptions[0]).Throw();
+            }
+        }
+    }
+}
+
+namespace Unity.Collections
+{
     /// <summary>Plan 1884: the job system's marker on a native container's field (read by the mod's type scan; nothing deallocates here).</summary>
     [AttributeUsage(AttributeTargets.Field)]
     public sealed class DeallocateOnJobCompletionAttribute : Attribute
