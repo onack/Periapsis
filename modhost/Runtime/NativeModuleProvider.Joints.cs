@@ -34,6 +34,62 @@ public sealed partial class NativeModuleProvider
         return HasWinch(joint.GetComponentInParent<Part>()) || HasWinch(other.GetComponentInParent<Part>());
     }
 
+    /// <summary>
+    /// Plan 2305: a joint's angular limits as the sim takes them: the cone (rad, the swing each craft's link axis may take from the link's direction) and the
+    /// locked angular axes (unit vectors in the joint owner's vessel frame). A cone exists when both the Y and the Z angular limits are limited: the smaller
+    /// of the two (Unity's limits are in degrees; a limit of zero or less is none). A locked axis is one whose motion is Locked; a fixed joint locks all three.
+    /// Infinity and no axes: nothing turns. Limited-free combinations other than Y and Z are not a cone (not in any probed KAS joint).
+    /// </summary>
+    internal static (double Cone, (double X, double Y, double Z)[]? LockedAxes) AngularOf(Joint joint)
+    {
+        if (joint is FixedJoint)
+            return (double.PositiveInfinity, LockedAxesInVessel(joint, new[] { Vector3.right, Vector3.up, Vector3.forward }));
+        if (joint is not ConfigurableJoint configurable)
+            return (double.PositiveInfinity, null);
+        var cone = double.PositiveInfinity;
+        if (configurable.angularYMotion == ConfigurableJointMotion.Limited && configurable.angularZMotion == ConfigurableJointMotion.Limited)
+        {
+            var degrees = System.Math.Min(System.Math.Abs(configurable.angularYLimit.limit), System.Math.Abs(configurable.angularZLimit.limit));
+            if (degrees > 0f && float.IsFinite(degrees))
+                cone = degrees * System.Math.PI / 180.0;
+        }
+        // The joint frame (Unity's): X is the axis, Z is the axis crossed with the secondary axis, Y is Z crossed with X.
+        var x = configurable.axis.normalized;
+        var z = Vector3.Cross(configurable.axis, configurable.secondaryAxis).normalized;
+        var y = Vector3.Cross(z, x);
+        var locked = new List<Vector3>();
+        if (configurable.angularXMotion == ConfigurableJointMotion.Locked)
+            locked.Add(x);
+        if (configurable.angularYMotion == ConfigurableJointMotion.Locked)
+            locked.Add(y);
+        if (configurable.angularZMotion == ConfigurableJointMotion.Locked)
+            locked.Add(z);
+        return (cone, locked.Count == 0 ? null : LockedAxesInVessel(joint, locked.ToArray()));
+    }
+
+    /// <summary>
+    /// Plan 2305: the spec with the joint's angular limits added. Only a joint on a part (the caller checks); a joint with no limit gets none.
+    /// </summary>
+    private static LinkSpec WithAngular(LinkSpec spec, Joint joint)
+    {
+        var (cone, locked) = AngularOf(joint);
+        return spec with { ConeRad = cone, LockedAxes = locked };
+    }
+
+    /// <summary>Plan 2305: directions given in the joint's own space, turned into the vessel's frame (the parts are posed in it, as <see cref="AnchorOffset"/>).</summary>
+    private static (double X, double Y, double Z)[] LockedAxesInVessel(Component owner, Vector3[] localAxes)
+    {
+        var part = owner.GetComponentInParent<Part>();
+        var result = new (double X, double Y, double Z)[localAxes.Length];
+        for (var i = 0; i < localAxes.Length; i++)
+        {
+            var world = owner.transform.TransformDirection(localAxes[i]);
+            var local = part?.vessel != null ? Quaternion.Inverse(part.vessel.transform.rotation) * world : world;
+            result[i] = (local.x, local.y, local.z);
+        }
+        return result;
+    }
+
     /// <summary>What a joint's break force is, in newtons: infinity (or any non-finite or non-positive value) is a joint that never breaks.</summary>
     internal static double BreakForceNewtons(Joint joint)
     {

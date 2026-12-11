@@ -56,6 +56,15 @@ public sealed class VesselLink
 
     /// <summary>Plan 2126: the largest force (N) the link has held in one physics tick (what a test reads against the break force).</summary>
     public double PeakForceNewtons { get; internal set; }
+
+    /// <summary>Plan 2305: the link's angular limits (a joint's cone, its locked axes), or null: the link turns nothing.</summary>
+    public VesselAngularLink? Angular { get; internal set; }
+
+    /// <summary>Plan 2305: the scalar moment of inertia of vessel A's craft when the angular limits were set (kg m²); zero: it takes no angular impulse.</summary>
+    public double InertiaA { get; internal set; }
+
+    /// <summary>Plan 2305: the scalar moment of inertia of vessel B's craft when the angular limits were set (kg m²); zero: it takes no angular impulse.</summary>
+    public double InertiaB { get; internal set; }
 }
 
 public sealed partial class DemoFreePlaySession : IExternalVesselLinks
@@ -202,6 +211,102 @@ public sealed partial class DemoFreePlaySession : IExternalVesselLinks
     {
         if (_linkHandles.TryGetValue(handle, out var link))
             link.Tether.SetSpring(new TetherSpring(stiffnessNewtonsPerMetre, dampingNewtonSecondsPerMetre));
+    }
+
+    /// <summary>
+    /// Plan 2305: a mod's joint sets the angular limits of its link (a cone about each end's rest link direction, and the locked axes, given in vessel A's
+    /// frame). The rest geometry is the link as it is now: the link direction from each end's point, and each craft's orientation. Nothing is set for a link
+    /// with no cone and no locked axis. A link that ends on an anchor has no second craft to turn, so it gets none.
+    /// </summary>
+    void IExternalVesselLinks.SetLinkAngular(int handle, double coneRadians, IReadOnlyList<(double X, double Y, double Z)> lockedAxesInA)
+    {
+        if (!_linkHandles.TryGetValue(handle, out var link))
+            return;
+        if (link.PidB is null || (!double.IsFinite(coneRadians) && lockedAxesInA.Count == 0))
+        {
+            link.Angular = null;
+            return;
+        }
+        var indexA = IndexOfPid(link.PidA);
+        var indexB = IndexOfPid(link.PidB);
+        if (indexA < 0 || indexB < 0 || !TryLinkEnd(link.PidA, out _, out var bodyA, out _, out _) || !TryLinkEnd(link.PidB, out _, out var bodyB, out _, out _))
+            return;
+        var endA = bodyA.Position + LinkAnchorOffset(indexA, link.PartA, link.OffsetA);
+        var endB = bodyB.Position + LinkAnchorOffset(indexB, link.PartB, link.OffsetB);
+        var between = endB - endA;
+        if (between.Magnitude < VesselTether.MinimumLength)
+            return;
+        var direction = between.Normalized;
+        var restA = LinkEndOrientation(indexA);
+        var restB = LinkEndOrientation(indexB);
+        var locked = new Vec3[lockedAxesInA.Count];
+        for (var i = 0; i < locked.Length; i++)
+            locked[i] = new Vec3(lockedAxesInA[i].X, lockedAxesInA[i].Y, lockedAxesInA[i].Z).Normalized;
+        // Both ends' link axes are the link's direction at the moment it was made (the cone is the angle between them).
+        link.Angular = new VesselAngularLink(restA.Conjugate.Rotate(direction), restB.Conjugate.Rotate(direction), restA, restB, coneRadians, locked);
+        link.InertiaA = InertiaOfVessel(indexA);
+        link.InertiaB = InertiaOfVessel(indexB);
+    }
+
+    /// <summary>Plan 2305: the scalar moment of inertia of vessel <paramref name="index"/>'s craft (kg m²), as the flight's own dynamics take it; zero when it has no parts.</summary>
+    private double InertiaOfVessel(int index)
+    {
+        if (index < 0 || index >= World.Vessels.Count || World.Vessels[index].AssemblyParts is not { Count: > 0 } parts)
+            return 0;
+        var inertia = MomentOfInertia.Compute(parts, CraftAssembly.ComputeCom(parts), _partExtentsByPartName);
+        return inertia > 0 ? System.Math.Max(0.1, inertia) : 0;
+    }
+
+    /// <summary>
+    /// Plan 2305: the orientation of vessel <paramref name="index"/> as a link end sees it: the primary's effective attitude, a held craft's pose on the
+    /// ground, or a neighbour's attitude (identity when it has none).
+    /// </summary>
+    private Quat LinkEndOrientation(int index)
+    {
+        if (index == PrimaryVesselIndex)
+            return EffectiveAttitude;
+        var entry = World.Vessels[index];
+        return entry.LandedBodyFixed is not null
+            ? HeldPieceAt(index, FindBody(World, entry.Vessel.DominantBodyId), LinkTime()).Attitude
+            : entry.Attitude ?? Quat.Identity;
+    }
+
+    /// <summary>
+    /// Plan 2305: one end of an angular link as the solver sees it: its orientation, its world angular velocity and its inverse inertia. A held end (not in
+    /// physics, or the primary without attitude dynamics) has zero inverse inertia and no spin, so the other end takes the whole couple.
+    /// </summary>
+    private AngularBody LinkAngularEnd(int index, bool free, double inertia)
+    {
+        var orientation = LinkEndOrientation(index);
+        if (!free || index < 0 || index >= World.Vessels.Count)
+            return new AngularBody { Orientation = orientation, AngularVelocity = Vec3.Zero, InverseInertia = 0 };
+        var inverse = inertia > 0 ? 1.0 / inertia : 0; // the inertia was read when the limits were set (a per-part sum is not made every tick)
+        if (index == PrimaryVesselIndex)
+        {
+            if (!AttitudeDynamicsAvailable() || _attitude is not { } primary)
+                return new AngularBody { Orientation = orientation, AngularVelocity = Vec3.Zero, InverseInertia = 0 };
+            return new AngularBody { Orientation = primary.Orientation, AngularVelocity = primary.Orientation.Rotate(primary.AngularVelocity), InverseInertia = inverse };
+        }
+        var spin = World.Vessels[index].AngularVelocity ?? Vec3.Zero;
+        return new AngularBody { Orientation = orientation, AngularVelocity = orientation.Rotate(spin), InverseInertia = inverse };
+    }
+
+    /// <summary>
+    /// Plan 2305: writes a free end's turn back after the angular solve: the primary's attitude state (and the flight that holds it), a neighbour's
+    /// attitude and spin. A held end is not written.
+    /// </summary>
+    private void StoreLinkAngularEnd(int index, bool free, AngularBody body)
+    {
+        if (!free || body.InverseInertia <= 0 || index < 0 || index >= World.Vessels.Count)
+            return;
+        var spin = body.Orientation.Conjugate.Rotate(body.AngularVelocity);
+        if (index == PrimaryVesselIndex)
+        {
+            _attitude = new AttitudeState(body.Orientation, spin);
+            _flight = _flight?.WithAttitude(_attitude);
+            return;
+        }
+        World.SetAttitudeState(index, body.Orientation, spin.SqrMagnitude > 0 ? spin : null);
     }
 
     private bool IsLinkableVessel(int index) =>
@@ -506,6 +611,7 @@ public sealed partial class DemoFreePlaySession : IExternalVesselLinks
             var velocityA = bodyA.Velocity;
             var velocityB = bodyB.Velocity;
             var impulse = link.Tether.Solve(ref bodyA, ref bodyB, deltaTime); // plan 2302: a soft link (a spring) needs the tick
+            var between = (bodyB.Position + offsetB) - (bodyA.Position + offsetA); // plan 2305: the link's direction after the linear solve
             bodyA.Position -= offsetA;
             bodyB.Position -= offsetB;
             // Plan 2302: a soft link moves its ends through their velocities only, and a held end's velocity is not kept (it is the surface's each tick), so a
@@ -521,6 +627,16 @@ public sealed partial class DemoFreePlaySession : IExternalVesselLinks
             StoreLinkEnd(indexA, freeA, stateA, bodyA);
             if (link.PidB is not null)
                 StoreLinkEnd(indexB, freeB, stateB, bodyB);
+            // Plan 2305: the cone and the locked axes turn the two craft by equal and opposite couples (the pair's angular momentum is unchanged). A held end
+            // takes none; a link whose ends are at one point has no direction to turn about.
+            if (link.Angular is { } angular && link.PidB is not null && between.Magnitude >= VesselTether.MinimumLength)
+            {
+                var spinA = LinkAngularEnd(indexA, freeA, link.InertiaA);
+                var spinB = LinkAngularEnd(indexB, freeB, link.InertiaB);
+                angular.Solve(ref spinA, ref spinB, deltaTime);
+                StoreLinkAngularEnd(indexA, freeA, spinA);
+                StoreLinkAngularEnd(indexB, freeB, spinB);
+            }
             if (NoteLinkForce(link, impulse, deltaTime))
                 (broken ??= new List<VesselLink>()).Add(link); // plan 2126
         }

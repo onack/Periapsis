@@ -34,7 +34,7 @@ public sealed partial class NativeModuleProvider
     /// </summary>
     private readonly record struct LinkSpec(string A, string B, TetherKind Kind, double Rest, string? PartA = null, string? PartB = null,
         (double X, double Y, double Z) OffsetA = default, (double X, double Y, double Z) OffsetB = default, double BreakN = double.PositiveInfinity,
-        double SpringN = 0, double DampN = 0);
+        double SpringN = 0, double DampN = 0, double ConeRad = double.PositiveInfinity, (double X, double Y, double Z)[]? LockedAxes = null);
 
     /// <inheritdoc />
     public void SupplyVesselLinks(IExternalVesselLinks links)
@@ -122,6 +122,9 @@ public sealed partial class NativeModuleProvider
                 _heldLinks[joint] = (spec, handle);
                 if (spec.SpringN > 0) // plan 2302: a soft linear limit (its spring and damper) makes the link soft
                     links.SetLinkSpring(handle, spec.SpringN, spec.DampN);
+                // Plan 2305: the joint's angular limits (a cone, locked axes) turn the two craft; a link with none is left as it is.
+                if (!double.IsPositiveInfinity(spec.ConeRad) || spec.LockedAxes is { Length: > 0 })
+                    links.SetLinkAngular(handle, spec.ConeRad, spec.LockedAxes ?? System.Array.Empty<(double X, double Y, double Z)>());
             }
         }
     }
@@ -133,7 +136,20 @@ public sealed partial class NativeModuleProvider
     private static bool SameSpec(LinkSpec x, LinkSpec y) =>
         x.A == y.A && x.B == y.B && x.Kind == y.Kind && System.Math.Abs(x.Rest - y.Rest) < 1e-6
         && Near(x.OffsetA, y.OffsetA) && Near(x.OffsetB, y.OffsetB) && x.BreakN.Equals(y.BreakN)
-        && System.Math.Abs(x.SpringN - y.SpringN) < 1e-6 && System.Math.Abs(x.DampN - y.DampN) < 1e-6;
+        && System.Math.Abs(x.SpringN - y.SpringN) < 1e-6 && System.Math.Abs(x.DampN - y.DampN) < 1e-6
+        && x.ConeRad.Equals(y.ConeRad) && SameAxes(x.LockedAxes, y.LockedAxes);
+
+    /// <summary>Plan 2305: the same locked axes, in the same order (a null list is none).</summary>
+    private static bool SameAxes((double X, double Y, double Z)[]? x, (double X, double Y, double Z)[]? y)
+    {
+        var countX = x?.Length ?? 0;
+        if (countX != (y?.Length ?? 0))
+            return false;
+        for (var i = 0; i < countX; i++)
+            if (!Near(x![i], y![i]))
+                return false;
+        return true;
+    }
 
     private static bool Near((double X, double Y, double Z) p, (double X, double Y, double Z) q) =>
         System.Math.Abs(p.X - q.X) + System.Math.Abs(p.Y - q.Y) + System.Math.Abs(p.Z - q.Z) < 1e-3;
@@ -152,11 +168,34 @@ public sealed partial class NativeModuleProvider
         return (local.x, local.y, local.z);
     }
 
-    /// <summary>What a joint asks of the flight now, or null: no connected body, a part that is not known, one craft, or a kind of joint that joins nothing.</summary>
+    /// <summary>
+    /// What a joint asks of the flight now, or null: no connected body, a part that is not known, one craft, or a kind of joint that joins nothing. Plan 2305:
+    /// a joint on a part carries its angular limits (<see cref="AngularOf"/>) with the spec, and a connector body's bridge carries its cone (<see cref="WithBridgeCone"/>).
+    /// </summary>
     private LinkSpec? SpecOf(Joint joint)
     {
-        if (joint.GetComponentInParent<Part>() == null && BridgeSpec(joint) is { } bridge) // plan 2126: a connector body joined to two parts (a tow bar)
-            return bridge;
+        if (joint.GetComponentInParent<Part>() == null)
+            return BridgeSpec(joint) is { } bridge ? WithBridgeCone(bridge, joint) : SpecCore(joint);
+        return SpecCore(joint) is { } spec ? WithAngular(spec, joint) : null;
+    }
+
+    /// <summary>
+    /// Plan 2305: a bridge (a connector body joined to two parts, KAS's flexible telescopic joint) takes the cone of its two joints: the larger of the two
+    /// cones, so a cone exists only when both joints limit their Y and Z rotation. Its locked axes are not given (the bridge has no part's frame to read them in).
+    /// </summary>
+    private LinkSpec WithBridgeCone(LinkSpec spec, Joint joint)
+    {
+        var cones = joint.gameObject.GetComponents<ConfigurableJoint>()
+            .Where(j => j != null && j.connectedBody != null && TryFlightPartOf(j.connectedBody, out _))
+            .Take(2)
+            .Select(j => AngularOf(j).Cone)
+            .ToList();
+        return cones.Count == 2 ? spec with { ConeRad = System.Math.Max(cones[0], cones[1]) } : spec;
+    }
+
+    /// <summary>The spec of a joint on a part, before its angular limits (<see cref="SpecOf"/>).</summary>
+    private LinkSpec? SpecCore(Joint joint)
+    {
         if (joint.connectedBody is not { } other || !TryFlightPartOf(joint, out var a) || !TryFlightPartOf(other, out var b) || a.Vessel == b.Vessel)
             return null;
         switch (joint)

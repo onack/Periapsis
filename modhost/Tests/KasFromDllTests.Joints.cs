@@ -240,6 +240,46 @@ public sealed partial class KasFromDllTests
     }
 
     /// <summary>
+    /// Plan 2305: the flexible telescopic joint's angular limits reach its link. <c>KAS_TJ2</c> limits its Y and Z rotation at 100 degrees (a cone) with X free, so
+    /// its link carries a cone of 100 degrees and no locked axis. (The cone turns the two craft once they are in physics; both craft are held on the pad here,
+    /// so this checks what the joint hands the flight, not a swing.)
+    /// </summary>
+    [KasCorpusFact]
+    public void Kas_flexible_telescopic_joint_link_carries_its_100_degree_cone()
+    {
+        var (flight, linked) = LinkPartsByApi("KAS_TJ2", "KAS_JS1", 1.3);
+        using (flight)
+        {
+            Assert.True(linked, "KAS refused the flexible joint");
+            flight.Run(20);
+            var link = flight.Session.VesselLinks.Single(l => l.Tether.Kind == TetherKind.Rigid);
+            Assert.NotNull(link.Angular);
+            _out.WriteLine($"flexible joint cone {link.Angular!.ConeRadians * 180 / Math.PI:F2} deg, locked axes {link.Angular.LockedAxesInA.Count}");
+            Assert.InRange(link.Angular.ConeRadians * 180 / Math.PI, 99.0, 101.0);
+            Assert.Empty(link.Angular.LockedAxesInA);
+        }
+    }
+
+    /// <summary>
+    /// Plan 2305: the rigid strut (<c>KAS_TJ1</c>, all axes locked, a rigid bar) holds the relative orientation of its two craft: its link carries three locked
+    /// axes and no cone.
+    /// </summary>
+    [KasCorpusFact]
+    public void Kas_rigid_strut_link_locks_all_three_angular_axes()
+    {
+        var (flight, linked) = LinkPartsByApi("KAS_TJ1", "KAS_JS1", 1.3);
+        using (flight)
+        {
+            Assert.True(linked, "KAS refused the strut");
+            flight.Run(20);
+            var link = flight.Session.VesselLinks.Single(l => l.Tether.Kind == TetherKind.Rigid);
+            Assert.NotNull(link.Angular);
+            Assert.Equal(3, link.Angular!.LockedAxesInA.Count);
+            Assert.True(double.IsPositiveInfinity(link.Angular.ConeRadians), "a locked strut has no cone");
+        }
+    }
+
+    /// <summary>
     /// Plan 2302: KAS's cable brace (<c>KAS_PCB1</c>) has a linear limit of 1.48 m with a soft spring of 1000 N/m and a damper of 1 N s/m (Unity's soft limit:
     /// it acts beyond the limit). Its link is a rope of that length with that spring, not a hard rope; with the brace's partner pulled out to 4 m, the
     /// spring holds it inside 4 m (the hard rope it was before also held, so this checks the spring is there, not a new hold).

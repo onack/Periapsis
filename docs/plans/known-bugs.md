@@ -103,10 +103,11 @@ lines in four runs), no `Graphics.Blit` or `Texture2D.ReadPixels` call reached t
 five stub cameras all had no target. So `CacheScaledSpaceTexture` is still not reached. Open: which SCANsat action runs it, and whether
 its copy through `Blit` matters (the stub's `Blit` and `ReadPixels` are still no-ops).
 
-### Kerbal Attachment System: what the links do not simulate (plans 1751, 2126, 2302) - [verified]
+### Kerbal Attachment System: what the links do not simulate (plans 1751, 2126, 2302, 2305) - [verified]
 
-Links are point masses: a joint's angular limits are not simulated (a link between two craft has no torque, so a cone or twist limit of a
-joint does nothing: KAS's flexible telescopic joint `KAS_TJ2` has a 100 degree cone limit), and a joint between two parts of one craft
+Links are point masses. A joint's twist limit (its angular X axis, limited) is not simulated: a link between two craft turns them only
+for its cone (the Y and Z limits, the smaller of the two) and its locked axes, and the cone takes the twist free. Each craft's spin is
+one scalar inertia, read when the link is made (a craft that burns fuel or loses parts keeps the inertia it had), and a joint between two parts of one craft
 is no link (the craft is one rigid body, so a strut inside it is rigid already; a flexible joint inside one craft does not spring, plan 2302's
 decision, not measured in a flight). A linear limit's spring and damper act between two craft for braces and pipes (plan 2302); a winch
 cable stays hard on purpose (its length is the winch's, and a soft held hook does not reel in), so a winch's own spring is not read. A joint

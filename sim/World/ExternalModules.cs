@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 Onack and the Periapsis contributors
+using System.Collections.Generic;
 using Periapsis.Data.Parts;
 using Periapsis.Data.Science;
 using Periapsis.Sim.Physics;
@@ -377,6 +378,15 @@ public interface IExternalVesselLinks
     /// keeps it hard. Default: nothing (the link stays hard).
     /// </summary>
     void SetLinkSpring(int handle, double stiffnessNewtonsPerMetre, double dampingNewtonSecondsPerMetre)
+    {
+    }
+
+    /// <summary>
+    /// Plan 2305: sets the angular limits of the link of this handle: a cone of <paramref name="coneRadians"/> (rad, the swing of each craft's link axis from
+    /// the link's direction when it was made; infinity: none) and the locked angular axes, unit vectors in the first vessel's frame (empty: none locked). A
+    /// mod's joint gives them from its angular limits (Unity's ConfigurableJoint). Default: nothing (the link turns nothing).
+    /// </summary>
+    void SetLinkAngular(int handle, double coneRadians, IReadOnlyList<(double X, double Y, double Z)> lockedAxesInA)
     {
     }
 
