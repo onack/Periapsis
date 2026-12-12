@@ -128,14 +128,19 @@ not in a flight. Not measured on resume (plans 2254, 2257): a link in a save wri
 2257 (its rigid rest is the centre-to-centre distance), a rope between two parts with no rest given (it still measures between the
 centres), and a link to a part of a vessel beyond the 2.5 km load range.
 
-### TAC Life Support deletes a flight craft's crew record at the move to rails (plan 2312) - [verified]
+### TAC Life Support: charge stops at 0.375 in orbit, the crew never dies (plan 2314) - [reported]
 
-With the mod on, a lifted-off craft that the session moves to rails is reported by TAC as "Deleting vessel ... - vessel does not exist
-anymore" and its crew member is deleted, although `FlightGlobals.FindVessel` still finds the same object listed (loaded false, no parts).
-The three in-flight consumption tests in `modhost/Tests/TacLifeSupportFlightTests.cs` are skipped on this blocker (the pad test runs).
-The host now keeps the same object across the move (`NativeWorld.KeepAsUnloaded`), which did not change the result, so the branch that
-decides the deletion is still unidentified (checkDictionaries and RemoveVesselTracking both log that text). Also: the host does not step
-the mod for a craft on rails, so no consumption happens in flight until this is fixed.
+In a circular 100 km orbit with TAC on (`TacLifeSupportFlightTests`, power-out test, skipped as `PowerBlocker`), the pod's ElectricCharge falls
+from 300 at the mod's rate to 0.374994 (at about 8,500 s of game time, the predicted 8,470 s for empty) and then stays there: the host's part and the sim's tank agree on the
+value, TAC's electricity handler does not kill the crew within 66,000 s, and the death time (36,000 s after the power-out under this rule, see the
+test's comment) is never reached. Open: whether the mod's request is served without drawing at the last 0.375 (a partial-draw accounting in the
+host's `RequestResource` path) or the mod's own last-electricity bookkeeping keeps moving forward.
+
+### TAC Life Support: resumed craft does not consume (plan 2314) - [reported]
+
+A save taken in orbit restores the tank amounts and the mod's states exactly (`A_save_and_resume_...`, the values match to 9 digits), but after
+the resume the food does not fall over 300 s (0 used, the mod's rate predicts 0.0051). Skipped as `ResumeBlocker`. Open: whether the resumed
+craft is announced to the mod as loaded (the host's `Step` may not reach the stand-in), or its situation after `FlightResume.Apply` is not in orbit.
 
 ### The behavioural observation queue is unrun - [reported]
 
