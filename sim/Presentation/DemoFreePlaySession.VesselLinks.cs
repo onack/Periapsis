@@ -2,6 +2,7 @@
 // Copyright 2026 Onack and the Periapsis contributors
 using System;
 using System.Collections.Generic;
+using System.Runtime.CompilerServices;
 using Periapsis.Sim.Craft;
 using Periapsis.Sim.Frames;
 using Periapsis.Sim.Math;
@@ -60,11 +61,6 @@ public sealed class VesselLink
     /// <summary>Plan 2305: the link's angular limits (a joint's cone, its locked axes), or null: the link turns nothing.</summary>
     public VesselAngularLink? Angular { get; internal set; }
 
-    /// <summary>Plan 2305: the scalar moment of inertia of vessel A's craft when the angular limits were set (kg m²); zero: it takes no angular impulse.</summary>
-    public double InertiaA { get; internal set; }
-
-    /// <summary>Plan 2305: the scalar moment of inertia of vessel B's craft when the angular limits were set (kg m²); zero: it takes no angular impulse.</summary>
-    public double InertiaB { get; internal set; }
 }
 
 public sealed partial class DemoFreePlaySession : IExternalVesselLinks
@@ -216,13 +212,16 @@ public sealed partial class DemoFreePlaySession : IExternalVesselLinks
     /// <summary>
     /// Plan 2305: a mod's joint sets the angular limits of its link (a cone about each end's rest link direction, and the locked axes, given in vessel A's
     /// frame). The rest geometry is the link as it is now: the link direction from each end's point, and each craft's orientation. Nothing is set for a link
-    /// with no cone and no locked axis. A link that ends on an anchor has no second craft to turn, so it gets none.
+    /// with no cone, no twist limit and no locked axis. A link that ends on an anchor has no second craft to turn, so it gets none.
+    /// Plan 2310: and the twist limit (<see cref="VesselAngularLink.TwistLowRadians"/> and the rest), read the same way.
     /// </summary>
-    void IExternalVesselLinks.SetLinkAngular(int handle, double coneRadians, IReadOnlyList<(double X, double Y, double Z)> lockedAxesInA)
+    void IExternalVesselLinks.SetLinkAngular(int handle, double coneRadians, IReadOnlyList<(double X, double Y, double Z)> lockedAxesInA,
+        double twistLowRadians, double twistHighRadians, double twistSpring, double twistDamping)
     {
         if (!_linkHandles.TryGetValue(handle, out var link))
             return;
-        if (link.PidB is null || (!double.IsFinite(coneRadians) && lockedAxesInA.Count == 0))
+        var twisted = !double.IsNegativeInfinity(twistLowRadians) || !double.IsPositiveInfinity(twistHighRadians);
+        if (link.PidB is null || (!double.IsFinite(coneRadians) && lockedAxesInA.Count == 0 && !twisted))
         {
             link.Angular = null;
             return;
@@ -243,19 +242,28 @@ public sealed partial class DemoFreePlaySession : IExternalVesselLinks
         for (var i = 0; i < locked.Length; i++)
             locked[i] = new Vec3(lockedAxesInA[i].X, lockedAxesInA[i].Y, lockedAxesInA[i].Z).Normalized;
         // Both ends' link axes are the link's direction at the moment it was made (the cone is the angle between them).
-        link.Angular = new VesselAngularLink(restA.Conjugate.Rotate(direction), restB.Conjugate.Rotate(direction), restA, restB, coneRadians, locked);
-        link.InertiaA = InertiaOfVessel(indexA);
-        link.InertiaB = InertiaOfVessel(indexB);
+        link.Angular = new VesselAngularLink(restA.Conjugate.Rotate(direction), restB.Conjugate.Rotate(direction), restA, restB, coneRadians, locked,
+            twistLowRadians, twistHighRadians, twistSpring, twistDamping);
     }
 
-    /// <summary>Plan 2305: the scalar moment of inertia of vessel <paramref name="index"/>'s craft (kg m²), as the flight's own dynamics take it; zero when it has no parts.</summary>
-    private double InertiaOfVessel(int index)
+    /// <summary>
+    /// Plan 2305, live since plan 2310: the scalar moment of inertia of vessel <paramref name="index"/>'s craft (kg m²), as the flight's own dynamics take it,
+    /// read at the vessel's current parts. The primary vessel reads the held sums (<see cref="MassOf"/>, which follow its fuel and its lost parts). Another
+    /// vessel's sum is kept for its part list (a list is replaced, never edited, when its masses change), so it is summed again only when its list changed.
+    /// Zero when the vessel has no parts; otherwise at least 0.1 (the flight's own floor).
+    /// </summary>
+    public double LinkInertiaOf(int index)
     {
         if (index < 0 || index >= World.Vessels.Count || World.Vessels[index].AssemblyParts is not { Count: > 0 } parts)
             return 0;
-        var inertia = MomentOfInertia.Compute(parts, CraftAssembly.ComputeCom(parts), _partExtentsByPartName);
+        var inertia = index == PrimaryVesselIndex
+            ? MassOf(parts).Inertia
+            : _linkInertiaByParts.GetValue(parts, list => new StrongBox<double>(MomentOfInertia.Compute(list, CraftAssembly.ComputeCom(list), _partExtentsByPartName))).Value;
         return inertia > 0 ? System.Math.Max(0.1, inertia) : 0;
     }
+
+    /// <summary>Plan 2310: the inertia of a neighbour's part list, keyed by the list (see <see cref="LinkInertiaOf"/>); a list that is gone takes its entry with it.</summary>
+    private readonly ConditionalWeakTable<IReadOnlyList<CraftAssemblyPart>, StrongBox<double>> _linkInertiaByParts = new();
 
     /// <summary>
     /// Plan 2305: the orientation of vessel <paramref name="index"/> as a link end sees it: the primary's effective attitude, a held craft's pose on the
@@ -275,12 +283,14 @@ public sealed partial class DemoFreePlaySession : IExternalVesselLinks
     /// Plan 2305: one end of an angular link as the solver sees it: its orientation, its world angular velocity and its inverse inertia. A held end (not in
     /// physics, or the primary without attitude dynamics) has zero inverse inertia and no spin, so the other end takes the whole couple.
     /// </summary>
-    private AngularBody LinkAngularEnd(int index, bool free, double inertia)
+    private AngularBody LinkAngularEnd(int index, bool free)
     {
         var orientation = LinkEndOrientation(index);
         if (!free || index < 0 || index >= World.Vessels.Count)
             return new AngularBody { Orientation = orientation, AngularVelocity = Vec3.Zero, InverseInertia = 0 };
-        var inverse = inertia > 0 ? 1.0 / inertia : 0; // the inertia was read when the limits were set (a per-part sum is not made every tick)
+        // Plan 2310: the inertia is the craft's current one (LinkInertiaOf reads the held sums: no part is summed here unless the craft's parts changed).
+        var inertia = LinkInertiaOf(index);
+        var inverse = inertia > 0 ? 1.0 / inertia : 0;
         if (index == PrimaryVesselIndex)
         {
             if (!AttitudeDynamicsAvailable() || _attitude is not { } primary)
@@ -631,8 +641,8 @@ public sealed partial class DemoFreePlaySession : IExternalVesselLinks
             // takes none; a link whose ends are at one point has no direction to turn about.
             if (link.Angular is { } angular && link.PidB is not null && between.Magnitude >= VesselTether.MinimumLength)
             {
-                var spinA = LinkAngularEnd(indexA, freeA, link.InertiaA);
-                var spinB = LinkAngularEnd(indexB, freeB, link.InertiaB);
+                var spinA = LinkAngularEnd(indexA, freeA);
+                var spinB = LinkAngularEnd(indexB, freeB);
                 angular.Solve(ref spinA, ref spinB, deltaTime);
                 StoreLinkAngularEnd(indexA, freeA, spinA);
                 StoreLinkAngularEnd(indexB, freeB, spinB);

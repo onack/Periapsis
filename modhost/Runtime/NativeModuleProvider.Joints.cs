@@ -69,11 +69,34 @@ public sealed partial class NativeModuleProvider
 
     /// <summary>
     /// Plan 2305: the spec with the joint's angular limits added. Only a joint on a part (the caller checks); a joint with no limit gets none.
+    /// Plan 2310: and its twist limit (<see cref="TwistOf"/>).
     /// </summary>
     private static LinkSpec WithAngular(LinkSpec spec, Joint joint)
     {
         var (cone, locked) = AngularOf(joint);
-        return spec with { ConeRad = cone, LockedAxes = locked };
+        var twist = TwistOf(joint);
+        return spec with { ConeRad = cone, LockedAxes = locked, TwistLowRad = twist.Low, TwistHighRad = twist.High, TwistSpringNm = twist.Spring, TwistDampNms = twist.Damp };
+    }
+
+    /// <summary>
+    /// Plan 2310: a joint's twist limit, the angular X limit about the joint's axis (the link's direction): low and high bounds in radians (negative and
+    /// positive infinity: none), and the soft limit's spring (N m/rad) and damper (N m s/rad; zero: a hard limit). The bounds are read when the joint's X motion
+    /// is Limited and at least one bound is not zero (a zero pair is none, as a zero cone is). A Locked X is not a limit here: <see cref="AngularOf"/> holds it as a
+    /// locked axis. Unity's limits are in degrees; the spring's unit is taken as the torque per radian [H, unprobed: the KAS joints have none set].
+    /// </summary>
+    internal static (double Low, double High, double Spring, double Damp) TwistOf(Joint joint)
+    {
+        const double none = double.NegativeInfinity;
+        if (joint is not ConfigurableJoint configurable || configurable.angularXMotion != ConfigurableJointMotion.Limited)
+            return (none, double.PositiveInfinity, 0, 0);
+        var lowDegrees = configurable.lowAngularXLimit.limit;
+        var highDegrees = configurable.highAngularXLimit.limit;
+        if (!float.IsFinite(lowDegrees) || !float.IsFinite(highDegrees) || (lowDegrees == 0f && highDegrees == 0f))
+            return (none, double.PositiveInfinity, 0, 0);
+        var low = lowDegrees * System.Math.PI / 180.0;
+        var high = highDegrees * System.Math.PI / 180.0;
+        var spring = configurable.angularXLimitSpring;
+        return (low, high, SpringRate(spring.spring), SpringRate(spring.damper));
     }
 
     /// <summary>Plan 2305: directions given in the joint's own space, turned into the vessel's frame (the parts are posed in it, as <see cref="AnchorOffset"/>).</summary>

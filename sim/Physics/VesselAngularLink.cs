@@ -45,8 +45,13 @@ public sealed class VesselAngularLink
     /// <summary>Below this sine (or rotation) there is no direction to turn in, so no couple (rad).</summary>
     private const double MinimumSine = 1e-9;
 
-    /// <summary>Creates a link: each end's body-frame link axis and orientation when the link was made, the cone's half-angle (rad, infinity: none) and the locked axes.</summary>
-    public VesselAngularLink(Vec3 axisA, Vec3 axisB, Quat restA, Quat restB, double coneRadians, Vec3[] lockedAxesInA)
+    /// <summary>
+    /// Creates a link: each end's body-frame link axis and orientation when the link was made, the cone's half-angle (rad, infinity: none) and the locked axes.
+    /// Plan 2310: the twist limit (rad, the relative turn of the two craft about the link axis, from the orientation when the link was made; infinity: none on
+    /// that side) with its soft spring (N m/rad) and damper (N m s/rad); zero spring is a hard limit.
+    /// </summary>
+    public VesselAngularLink(Vec3 axisA, Vec3 axisB, Quat restA, Quat restB, double coneRadians, Vec3[] lockedAxesInA,
+        double twistLowRadians = double.NegativeInfinity, double twistHighRadians = double.PositiveInfinity, double twistSpring = 0, double twistDamping = 0)
     {
         AxisA = axisA.Normalized;
         AxisB = axisB.Normalized;
@@ -55,7 +60,26 @@ public sealed class VesselAngularLink
         ConeRadians = coneRadians is > 0 ? coneRadians : double.PositiveInfinity;
         LockedAxesInA = lockedAxesInA ?? System.Array.Empty<Vec3>();
         RestRelative = (restB * restA.Conjugate).Normalized;
+        TwistLowRadians = twistLowRadians;
+        TwistHighRadians = twistHighRadians;
+        TwistSpring = twistSpring > 0 && double.IsFinite(twistSpring) ? twistSpring : 0;
+        TwistDamping = twistDamping > 0 && double.IsFinite(twistDamping) ? twistDamping : 0;
     }
+
+    /// <summary>Plan 2310: the twist limit's low bound (rad, negative; negative infinity: none).</summary>
+    public double TwistLowRadians { get; }
+
+    /// <summary>Plan 2310: the twist limit's high bound (rad, positive; positive infinity: none).</summary>
+    public double TwistHighRadians { get; }
+
+    /// <summary>Plan 2310: the twist limit's spring (N m/rad); zero: a hard limit.</summary>
+    public double TwistSpring { get; }
+
+    /// <summary>Plan 2310: the twist limit's damper (N m s/rad).</summary>
+    public double TwistDamping { get; }
+
+    /// <summary>Plan 2310: whether the link limits the twist at all.</summary>
+    public bool HasTwistLimit => !double.IsNegativeInfinity(TwistLowRadians) || !double.IsPositiveInfinity(TwistHighRadians);
 
     /// <summary>End A's link axis, in its body frame (unit).</summary>
     public Vec3 AxisA { get; }
@@ -89,6 +113,8 @@ public sealed class VesselAngularLink
         var largest = 0.0;
         if (double.IsFinite(ConeRadians))
             largest = System.Math.Max(largest, Cone(ref a, ref b, deltaTime));
+        if (HasTwistLimit)
+            largest = System.Math.Max(largest, Twist(ref a, ref b, deltaTime));
         foreach (var axis in LockedAxesInA)
             largest = System.Math.Max(largest, Hold(ref a, ref b, a.Orientation.Rotate(axis), deltaTime));
         return largest;
@@ -112,6 +138,55 @@ public sealed class VesselAngularLink
         if (error <= 0)
             return 0;
         return Couple(ref a, ref b, cross / sine, error / dt, oneSided: true);
+    }
+
+    /// <summary>
+    /// Plan 2310: the twist limit. The relative rotation of the two craft since the link was made is split (swing and twist) about the link's direction, the
+    /// bisector of the two ends' link axes (the joint's X axis, which the link is along). Its twist angle past <see cref="TwistLowRadians"/> or
+    /// <see cref="TwistHighRadians"/> is held by a one-sided couple about that direction, the same couple a cone uses. A soft limit (a spring) acts only past
+    /// the bound, with Unity's soft limit's spring and damper: the implicit solve <c>v' = (v - w·dt·k·x) / (1 + w·dt·(c + dt·k))</c> of the outward rate,
+    /// where <c>w</c> is the sum of the inverse inertias, <c>x</c> the excursion past the bound and <c>k</c>, <c>c</c> the spring and damper.
+    /// </summary>
+    private double Twist(ref AngularBody a, ref AngularBody b, double dt)
+    {
+        var axisSum = a.Orientation.Rotate(AxisA) + b.Orientation.Rotate(AxisB);
+        if (axisSum.Magnitude < MinimumSine)
+            return 0; // the two ends' axes are opposite: no direction to measure a twist along
+        var direction = axisSum.Normalized;
+        var relative = (b.Orientation * a.Orientation.Conjugate) * RestRelative.Conjugate;
+        relative = relative.Normalized;
+        var w = relative.W;
+        var v = new Vec3(relative.X, relative.Y, relative.Z);
+        if (w < 0)
+        {
+            w = -w;
+            v = -v;
+        }
+        var twist = 2 * System.Math.Atan2(Vec3.Dot(v, direction), w); // the signed angle about the direction, in (-pi, pi]
+        if (twist > TwistHighRadians)
+            return LimitTwist(ref a, ref b, direction, twist - TwistHighRadians, dt);
+        if (twist < TwistLowRadians)
+            return LimitTwist(ref a, ref b, -direction, TwistLowRadians - twist, dt);
+        return 0;
+    }
+
+    /// <summary>
+    /// Plan 2310: holds a twist that is <paramref name="beyond"/> (rad, positive) past its bound, measured along <paramref name="along"/> (the direction the
+    /// angle grows in past that bound). A hard limit closes the excursion within the tick; a soft one (a spring) solves its outward rate implicitly.
+    /// </summary>
+    private double LimitTwist(ref AngularBody a, ref AngularBody b, Vec3 along, double beyond, double dt)
+    {
+        if (TwistSpring <= 0)
+            return Couple(ref a, ref b, along, beyond / dt, oneSided: true);
+        var inverseSum = a.InverseInertia + b.InverseInertia;
+        if (inverseSum <= 0)
+            return 0;
+        // The angle's rate along the direction is minus the relative spin along it (the convention of Cone and Hold).
+        var outward = -Vec3.Dot(a.AngularVelocity - b.AngularVelocity, along);
+        var k = TwistSpring;
+        var c = TwistDamping;
+        var afterTick = (outward - inverseSum * dt * k * beyond) / (1 + inverseSum * dt * (c + dt * k));
+        return Couple(ref a, ref b, along, -afterTick, oneSided: true);
     }
 
     /// <summary>

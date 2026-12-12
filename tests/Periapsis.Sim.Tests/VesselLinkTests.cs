@@ -203,4 +203,33 @@ public class VesselLinkTests
         Assert.Empty(session.VesselLinks);
         Assert.False(session.RemoveVesselLink(pidA, pidB));
     }
+
+    /// <summary>
+    /// Plan 2310: a linked craft's spin inertia follows its mass now, not the mass it had when the angular limits were set. The second craft's parts are
+    /// replaced with twice the mass (a new list, as the flight makes one when a mass changes); its inertia doubles, and the link reads the new one.
+    /// </summary>
+    [Fact]
+    public void LinkInertia_follows_the_linked_craft_mass_after_it_changes()
+    {
+        var (session, _, _, _) = PairSession();
+        var pidA = session.World.Vessels[0].Pid!;
+        var pidB = session.World.Vessels[1].Pid!;
+        IExternalVesselLinks service = session;
+        var handle = service.Link(pidA, pidB, TetherKind.Rigid, 0);
+        Assert.True(handle.HasValue);
+        service.SetLinkAngular(handle!.Value, double.PositiveInfinity, new[] { (1.0, 0.0, 0.0) });
+        Assert.NotNull(session.VesselLinks[0].Angular);
+
+        var before = session.LinkInertiaOf(1);
+        Assert.True(before > 0, "the linked craft has no inertia to follow");
+        var heavier = session.World.Vessels[1].AssemblyParts!
+            .Select(part => part with { MassKg = part.MassKg * 2 })
+            .ToList();
+        session.World.ReplaceAssemblyParts(1, heavier);
+        var after = session.LinkInertiaOf(1);
+        Assert.True(System.Math.Abs(after / before - 2.0) < 1e-6, $"inertia went from {before} to {after} kg m² when the mass doubled");
+
+        session.Step(0.05); // the link still acts on the new inertia (no exception, the link still held)
+        Assert.Single(session.VesselLinks);
+    }
 }

@@ -34,7 +34,8 @@ public sealed partial class NativeModuleProvider
     /// </summary>
     private readonly record struct LinkSpec(string A, string B, TetherKind Kind, double Rest, string? PartA = null, string? PartB = null,
         (double X, double Y, double Z) OffsetA = default, (double X, double Y, double Z) OffsetB = default, double BreakN = double.PositiveInfinity,
-        double SpringN = 0, double DampN = 0, double ConeRad = double.PositiveInfinity, (double X, double Y, double Z)[]? LockedAxes = null);
+        double SpringN = 0, double DampN = 0, double ConeRad = double.PositiveInfinity, (double X, double Y, double Z)[]? LockedAxes = null,
+        double TwistLowRad = double.NegativeInfinity, double TwistHighRad = double.PositiveInfinity, double TwistSpringNm = 0, double TwistDampNms = 0);
 
     /// <inheritdoc />
     public void SupplyVesselLinks(IExternalVesselLinks links)
@@ -123,8 +124,10 @@ public sealed partial class NativeModuleProvider
                 if (spec.SpringN > 0) // plan 2302: a soft linear limit (its spring and damper) makes the link soft
                     links.SetLinkSpring(handle, spec.SpringN, spec.DampN);
                 // Plan 2305: the joint's angular limits (a cone, locked axes) turn the two craft; a link with none is left as it is.
-                if (!double.IsPositiveInfinity(spec.ConeRad) || spec.LockedAxes is { Length: > 0 })
-                    links.SetLinkAngular(handle, spec.ConeRad, spec.LockedAxes ?? System.Array.Empty<(double X, double Y, double Z)>());
+                // Plan 2310: and the twist limit (the joint's angular X limit) when it has one.
+                if (!double.IsPositiveInfinity(spec.ConeRad) || spec.LockedAxes is { Length: > 0 } || HasTwistLimit(spec))
+                    links.SetLinkAngular(handle, spec.ConeRad, spec.LockedAxes ?? System.Array.Empty<(double X, double Y, double Z)>(),
+                        spec.TwistLowRad, spec.TwistHighRad, spec.TwistSpringNm, spec.TwistDampNms);
             }
         }
     }
@@ -137,7 +140,9 @@ public sealed partial class NativeModuleProvider
         x.A == y.A && x.B == y.B && x.Kind == y.Kind && System.Math.Abs(x.Rest - y.Rest) < 1e-6
         && Near(x.OffsetA, y.OffsetA) && Near(x.OffsetB, y.OffsetB) && x.BreakN.Equals(y.BreakN)
         && System.Math.Abs(x.SpringN - y.SpringN) < 1e-6 && System.Math.Abs(x.DampN - y.DampN) < 1e-6
-        && x.ConeRad.Equals(y.ConeRad) && SameAxes(x.LockedAxes, y.LockedAxes);
+        && x.ConeRad.Equals(y.ConeRad) && SameAxes(x.LockedAxes, y.LockedAxes)
+        && x.TwistLowRad.Equals(y.TwistLowRad) && x.TwistHighRad.Equals(y.TwistHighRad)
+        && System.Math.Abs(x.TwistSpringNm - y.TwistSpringNm) < 1e-6 && System.Math.Abs(x.TwistDampNms - y.TwistDampNms) < 1e-6;
 
     /// <summary>Plan 2305: the same locked axes, in the same order (a null list is none).</summary>
     private static bool SameAxes((double X, double Y, double Z)[]? x, (double X, double Y, double Z)[]? y)
@@ -185,13 +190,33 @@ public sealed partial class NativeModuleProvider
     /// </summary>
     private LinkSpec WithBridgeCone(LinkSpec spec, Joint joint)
     {
-        var cones = joint.gameObject.GetComponents<ConfigurableJoint>()
+        var joints = joint.gameObject.GetComponents<ConfigurableJoint>()
             .Where(j => j != null && j.connectedBody != null && TryFlightPartOf(j.connectedBody, out _))
             .Take(2)
-            .Select(j => AngularOf(j).Cone)
             .ToList();
-        return cones.Count == 2 ? spec with { ConeRad = System.Math.Max(cones[0], cones[1]) } : spec;
+        if (joints.Count != 2)
+            return spec;
+        var cones = joints.Select(j => AngularOf(j).Cone).ToList();
+        spec = spec with { ConeRad = System.Math.Max(cones[0], cones[1]) };
+        // Plan 2310: the twist of a bridge is limited only when both its joints limit their X rotation: the looser bounds, the softer spring.
+        var twists = joints.Select(TwistOf).ToList();
+        if (HasTwistLimit(twists[0]) && HasTwistLimit(twists[1]))
+            spec = spec with
+            {
+                TwistLowRad = System.Math.Min(twists[0].Low, twists[1].Low),
+                TwistHighRad = System.Math.Max(twists[0].High, twists[1].High),
+                TwistSpringNm = System.Math.Min(twists[0].Spring, twists[1].Spring),
+                TwistDampNms = System.Math.Min(twists[0].Damp, twists[1].Damp),
+            };
+        return spec;
     }
+
+    /// <summary>Plan 2310: whether a joint's twist limit bounds the twist (either side, in radians).</summary>
+    private static bool HasTwistLimit(LinkSpec spec) => !double.IsNegativeInfinity(spec.TwistLowRad) || !double.IsPositiveInfinity(spec.TwistHighRad);
+
+    /// <summary>Plan 2310: whether a joint's twist limit bounds the twist (see <see cref="TwistOf"/>).</summary>
+    private static bool HasTwistLimit((double Low, double High, double Spring, double Damp) twist) =>
+        !double.IsNegativeInfinity(twist.Low) || !double.IsPositiveInfinity(twist.High);
 
     /// <summary>The spec of a joint on a part, before its angular limits (<see cref="SpecOf"/>).</summary>
     private LinkSpec? SpecCore(Joint joint)

@@ -169,4 +169,127 @@ public class VesselAngularLinkTests
         Assert.Equal(3.0, a.AngularVelocity.Z, 12);
         Assert.Equal(-3.0, b.AngularVelocity.Z, 12);
     }
+
+    /// <summary>Plan 2310: the twist of the two craft's relative rotation about +X (rad), the link's direction in this fixture.</summary>
+    private static double Twist(AngularBody a, AngularBody b)
+    {
+        var relative = (b.Orientation * a.Orientation.Conjugate).Normalized;
+        var v = new Vec3(relative.X, relative.Y, relative.Z);
+        var w = relative.W;
+        if (w < 0)
+        {
+            w = -w;
+            v = -v;
+        }
+        return 2 * System.Math.Atan2(Vec3.Dot(v, Vec3.UnitX), w);
+    }
+
+    // The twist of a craft spinning about +X (its own spin) is negative: the relative rotation b·a⁻¹ turns the other way. The tests below choose the spin
+    // that drives the twist into the bound they check. The overshoot is measured before the tick's solve, so it is at most one tick's turn (2 rad/s at 1/30 s).
+    private const double OneTickOfTurn = 2.0 * Dt;
+
+    [Fact]
+    public void A_twist_limit_holds_the_turn_of_the_craft_about_the_link_axis()
+    {
+        // A spins about the link axis at -2 rad/s, so the twist grows positive; the high bound is +0.3 rad.
+        var link = new VesselAngularLink(Vec3.UnitX, Vec3.UnitX, Quat.Identity, Quat.Identity, double.PositiveInfinity, System.Array.Empty<Vec3>(),
+            -0.3, 0.3);
+        var a = Body(10, new Vec3(-2, 0, 0));
+        var b = Body(10, Vec3.Zero);
+        var worst = double.NegativeInfinity;
+        var reached = double.NegativeInfinity;
+        for (var tick = 0; tick < 200; tick++)
+        {
+            Turn(ref a, Dt);
+            Turn(ref b, Dt);
+            worst = System.Math.Max(worst, Twist(a, b) - 0.3);
+            reached = System.Math.Max(reached, Twist(a, b));
+            link.Solve(ref a, ref b, Dt);
+        }
+        Assert.True(worst < OneTickOfTurn, $"twist past the high bound by {worst} rad");
+        Assert.True(reached > 0.3 - 0.02, $"the high bound was never reached (largest twist {reached} rad)");
+    }
+
+    [Fact]
+    public void A_twist_limit_is_two_sided()
+    {
+        // The other way: A spins at +2 rad/s, so the twist grows negative and the low bound (-0.3 rad) holds it.
+        var link = new VesselAngularLink(Vec3.UnitX, Vec3.UnitX, Quat.Identity, Quat.Identity, double.PositiveInfinity, System.Array.Empty<Vec3>(),
+            -0.3, 0.3);
+        var a = Body(10, new Vec3(2, 0, 0));
+        var b = Body(10, Vec3.Zero);
+        var worst = double.NegativeInfinity;
+        var reached = double.NegativeInfinity;
+        for (var tick = 0; tick < 200; tick++)
+        {
+            Turn(ref a, Dt);
+            Turn(ref b, Dt);
+            worst = System.Math.Max(worst, -Twist(a, b) - 0.3);
+            reached = System.Math.Max(reached, -Twist(a, b));
+            link.Solve(ref a, ref b, Dt);
+        }
+        Assert.True(worst < OneTickOfTurn, $"twist past the low bound by {worst} rad");
+        Assert.True(reached > 0.3 - 0.02, $"the low bound was never reached (largest excursion {reached} rad)");
+    }
+
+    [Fact]
+    public void A_locked_twist_axis_holds_the_twist_at_rest()
+    {
+        // A locked X axis is the twist lock: A spins about the link axis, and the relative twist stays at the rest orientation.
+        var link = new VesselAngularLink(Vec3.UnitX, Vec3.UnitX, Quat.Identity, Quat.Identity, double.PositiveInfinity, new[] { Vec3.UnitX });
+        var a = Body(10, new Vec3(2, 0, 0));
+        var b = Body(10, Vec3.Zero);
+        var worst = 0.0;
+        for (var tick = 0; tick < 60; tick++)
+        {
+            Turn(ref a, Dt);
+            Turn(ref b, Dt);
+            link.Solve(ref a, ref b, Dt);
+            worst = System.Math.Max(worst, System.Math.Abs(Twist(a, b)));
+        }
+        // Without the lock the twist would grow by 2 rad/s over 60 ticks (4 rad): the lock keeps it to one tick's turn at most.
+        Assert.True(worst < OneTickOfTurn * 2, $"locked twist drifted to {worst} rad");
+    }
+
+    [Fact]
+    public void A_stiff_soft_twist_limit_holds_like_a_hard_one()
+    {
+        // A soft limit with a very stiff spring closes the excursion as the hard limit does: the same bound, the same worst overshoot.
+        var hard = new VesselAngularLink(Vec3.UnitX, Vec3.UnitX, Quat.Identity, Quat.Identity, double.PositiveInfinity, System.Array.Empty<Vec3>(), -0.3, 0.3);
+        var soft = new VesselAngularLink(Vec3.UnitX, Vec3.UnitX, Quat.Identity, Quat.Identity, double.PositiveInfinity, System.Array.Empty<Vec3>(), -0.3, 0.3,
+            twistSpring: 1e9, twistDamping: 0);
+        var hardWorst = WorstLowExcursion(hard);
+        var softWorst = WorstLowExcursion(soft);
+        Assert.True(System.Math.Abs(softWorst - hardWorst) < 0.01, $"stiff soft limit {softWorst} rad past, hard {hardWorst} rad");
+    }
+
+    /// <summary>Plan 2310: the largest excursion past the low bound (-0.3 rad) of a craft spinning at +2 rad/s about the link axis, over 200 ticks.</summary>
+    private static double WorstLowExcursion(VesselAngularLink link)
+    {
+        var a = Body(10, new Vec3(2, 0, 0));
+        var b = Body(10, Vec3.Zero);
+        var worst = double.NegativeInfinity;
+        for (var tick = 0; tick < 200; tick++)
+        {
+            Turn(ref a, Dt);
+            Turn(ref b, Dt);
+            worst = System.Math.Max(worst, -Twist(a, b) - 0.3);
+            link.Solve(ref a, ref b, Dt);
+        }
+        return worst;
+    }
+
+    [Fact]
+    public void A_soft_twist_limit_lets_the_twist_go_further_past_its_bound_than_a_hard_one()
+    {
+        // A soft limit with a modest spring is not a wall: the twist goes further past the bound than a hard limit lets it, because the spring only pushes back
+        // in proportion to the excursion. The excursion is still bounded by the spin the spring takes away.
+        var hard = new VesselAngularLink(Vec3.UnitX, Vec3.UnitX, Quat.Identity, Quat.Identity, double.PositiveInfinity, System.Array.Empty<Vec3>(), -0.3, 0.3);
+        var soft = new VesselAngularLink(Vec3.UnitX, Vec3.UnitX, Quat.Identity, Quat.Identity, double.PositiveInfinity, System.Array.Empty<Vec3>(), -0.3, 0.3,
+            twistSpring: 2.0, twistDamping: 0.5);
+        var hardWorst = WorstLowExcursion(hard);
+        var softWorst = WorstLowExcursion(soft);
+        Assert.True(hardWorst < OneTickOfTurn, $"the hard limit holds within one tick's turn: {hardWorst} rad");
+        Assert.True(softWorst > hardWorst + 0.05, $"the soft limit gave {softWorst} rad past, the hard one {hardWorst} rad: not soft");
+    }
 }

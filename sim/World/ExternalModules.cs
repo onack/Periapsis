@@ -385,8 +385,14 @@ public interface IExternalVesselLinks
     /// Plan 2305: sets the angular limits of the link of this handle: a cone of <paramref name="coneRadians"/> (rad, the swing of each craft's link axis from
     /// the link's direction when it was made; infinity: none) and the locked angular axes, unit vectors in the first vessel's frame (empty: none locked). A
     /// mod's joint gives them from its angular limits (Unity's ConfigurableJoint). Default: nothing (the link turns nothing).
+    /// <para>
+    /// Plan 2310: and the twist limit (the joint's angular X limit about the link's direction): <paramref name="twistLowRadians"/> and
+    /// <paramref name="twistHighRadians"/> (rad; negative and positive infinity: none), with the soft limit's spring (N m/rad) and damper (N m s/rad); a zero
+    /// spring is a hard limit.
+    /// </para>
     /// </summary>
-    void SetLinkAngular(int handle, double coneRadians, IReadOnlyList<(double X, double Y, double Z)> lockedAxesInA)
+    void SetLinkAngular(int handle, double coneRadians, IReadOnlyList<(double X, double Y, double Z)> lockedAxesInA,
+        double twistLowRadians = double.NegativeInfinity, double twistHighRadians = double.PositiveInfinity, double twistSpring = 0, double twistDamping = 0)
     {
     }
 

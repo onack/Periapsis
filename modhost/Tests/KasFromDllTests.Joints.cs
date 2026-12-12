@@ -257,6 +257,8 @@ public sealed partial class KasFromDllTests
             _out.WriteLine($"flexible joint cone {link.Angular!.ConeRadians * 180 / Math.PI:F2} deg, locked axes {link.Angular.LockedAxesInA.Count}");
             Assert.InRange(link.Angular.ConeRadians * 180 / Math.PI, 99.0, 101.0);
             Assert.Empty(link.Angular.LockedAxesInA);
+            // Plan 2310: its X is free (the probe table), so the link carries no twist limit: the twist is free, as the cone's comment says.
+            Assert.False(link.Angular.HasTwistLimit, "KAS_TJ2 has an X that is free: no twist limit");
         }
     }
 
@@ -276,6 +278,8 @@ public sealed partial class KasFromDllTests
             Assert.NotNull(link.Angular);
             Assert.Equal(3, link.Angular!.LockedAxesInA.Count);
             Assert.True(double.IsPositiveInfinity(link.Angular.ConeRadians), "a locked strut has no cone");
+            // Plan 2310: its X is locked (the twist is one of the three locked axes), so it has no twist limit of its own to read.
+            Assert.False(link.Angular.HasTwistLimit, "a locked strut's twist is held as a locked axis, not as a limit");
         }
     }
 
