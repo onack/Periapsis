@@ -126,7 +126,7 @@ public sealed class FlightComputerModsTests : IDisposable
         var (provider, exceptions) = Provider();
         ExternalModules.Provider = provider;
         provider.EnterScene(ExternalScene.Editor);
-        var catalogue = (_data ??= BootstrapData.Fresh(DMagicFromDllTests.ModRoot()!, parallel: false)).Parts.OrThrow().Value!;
+        var catalogue = (_data = InstallDataCache.For(DMagicFromDllTests.ModRoot()!, r => BootstrapData.Fresh(r, parallel: false))).Parts.OrThrow().Value!;
         Assert.True(catalogue.TryGet("mk1pod_v2", out var pod));
         ((IExternalModuleProvider)provider).SupplyEditorCraft(new ExternalEditorCraft("Test Ship", false, new[] { new ExternalEditorCraftPart("e0", pod!, -1, null) }));
         for (var i = 0; i < 15; i++)
@@ -169,7 +169,7 @@ public sealed class FlightComputerModsTests : IDisposable
         });
         provider.EnterScene(ExternalScene.Editor);
         var root = DMagicFromDllTests.ModRoot()!;
-        var catalogue = (_data ??= BootstrapData.Fresh(root, parallel: false)).Parts.OrThrow().Value!;
+        var catalogue = (_data = InstallDataCache.For(root, r => BootstrapData.Fresh(r, parallel: false))).Parts.OrThrow().Value!;
         var doc = Periapsis.Data.Craft.CraftDocument.Parse(Periapsis.Data.Config.ConfigParser.ParseFile(Path.Combine(root, "Ships", "VAB", "Kerbal X.craft")).File!);
         var load = Assert.IsType<Periapsis.Sim.Craft.EditorAssemblyDraftCraftLoader.LoadResult.Success>(Periapsis.Sim.Craft.EditorAssemblyDraftCraftLoader.Load(doc, catalogue));
         var gameData = Path.Combine(root, "GameData");
@@ -314,7 +314,7 @@ public sealed class FlightComputerModsTests : IDisposable
             new ExternalBody("Homeworld", "Star", 600000, 3.5316e12, 21549.425, true, 70000, 13599840256, 0, 0, 0, 0, 3.14, 0, (13599840256, 0, 0)) { Home = true },
         });
         provider.EnterScene(ExternalScene.Editor);
-        var catalogue = (_data ??= BootstrapData.Fresh(DMagicFromDllTests.ModRoot()!, parallel: false)).Parts.OrThrow().Value!;
+        var catalogue = (_data = InstallDataCache.For(DMagicFromDllTests.ModRoot()!, r => BootstrapData.Fresh(r, parallel: false))).Parts.OrThrow().Value!;
         var parts = new List<ExternalEditorCraftPart>();
         foreach (var name in new[] { "mk1pod_v2", "fuelTankSmallFlat", "liquidEngine" })
             if (catalogue.TryGet(name, out var d))

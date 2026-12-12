@@ -55,7 +55,7 @@ public sealed class ScansatFlightTests : IDisposable
         File.WriteAllText(craft, "ship = Scan Test\nversion = periapsis-test\ntype = VAB\n\n"
             + "PART\n{\n\tpart = mk1pod.v2_100\n\tpos = 0,0,0\n\trot = 0,0,0,1\n\tlink = " + Scanner + "_200\n\tattN = top," + Scanner + "_200_0|0|0\n}\n\n"
             + "PART\n{\n\tpart = " + Scanner + "_200\n\tpos = 0,0.84,0\n\trot = 0,0,0,1\n\tlink = mk1pod.v2_100\n\tattN = bottom,mk1pod.v2_100_0|0|0\n}\n");
-        data ??= InstallData.Read(root);
+        data = InstallDataCache.For(root);
         var s = FlightSessionBootstrap.Create(new FlightSessionRequest { InstallRoot = root, CraftPath = craft, Data = data, AltitudeMetres = 100_000 }).Session!;
         return (s, provider, exceptions);
     }

@@ -22,7 +22,7 @@ public sealed class EditorShipTests : IDisposable
     public void Dispose() => ExternalModules.Provider = null;
 
     private static Periapsis.Data.Parts.PartCatalogue Catalogue() =>
-        (_data ??= BootstrapData.Fresh(DMagicFromDllTests.ModRoot()!, parallel: false)).Parts.OrThrow().Value!;
+        (_data = InstallDataCache.For(DMagicFromDllTests.ModRoot()!, r => BootstrapData.Fresh(r, parallel: false))).Parts.OrThrow().Value!;
 
     /// <summary>
     /// Plan 1961: the editor's ship parts do not outlive the editor. A craft built by <c>SupplyEditorCraft</c> with no scene start leaves the scene tracking

@@ -19,7 +19,6 @@ public sealed class DMagicSeismicTests : IDisposable
 {
     private readonly ITestOutputHelper _out;
     private int _exceptions;
-    private static BootstrapData? _data;
 
     public DMagicSeismicTests(ITestOutputHelper o) => _out = o;
 
@@ -56,7 +55,7 @@ public sealed class DMagicSeismicTests : IDisposable
         // craft), not a fixture fault. Plan 1616: the part was the root with the pod on top of it; that craft tips over on the pad within seconds.
         File.WriteAllText(craft, "ship = Seismic Test\nversion = periapsis-test\ntype = VAB\n\nPART\n{\n\tpart = mk1pod.v2_200\n\tpos = 0,0,0\n\trot = 0,0,0,1\n\tlink = " + part + "_100\n}\n\n"
             + "PART\n{\n\tpart = " + part + "_100\n\tpos = 0,0,-0.7\n\trot = 0,0,0,1\n\tsrfN = srfAttach,mk1pod.v2_200\n}\n");
-        var data = _data ??= InstallData.Read(root);
+        var data = InstallDataCache.For(root);
         var s = FlightSessionBootstrap.Create(new FlightSessionRequest { InstallRoot = root, CraftPath = craft, Data = data, SpawnOnPad = true }).Session!;
         Run(s, settleSeconds);
         return (s, s.World.Vessels[0].AssemblyParts!.First(a => a.PartName == part).PartInstanceId);

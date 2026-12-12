@@ -24,7 +24,7 @@ public sealed class KisEditorContainerTests : IDisposable
     public void Dispose() => ExternalModules.Provider = null;
 
     private static Periapsis.Data.Parts.PartCatalogue Catalogue() =>
-        (_data ??= BootstrapData.Fresh(DMagicFromDllTests.ModRoot()!, parallel: false)).Parts.OrThrow().Value!;
+        (_data = InstallDataCache.For(DMagicFromDllTests.ModRoot()!, r => BootstrapData.Fresh(r, parallel: false))).Parts.OrThrow().Value!;
 
     private static ExternalEditorCraft Craft(Periapsis.Data.Parts.PartDefinition def, IReadOnlyList<Periapsis.Data.Config.ConfigNode>? kept) =>
         new("T", false, new[] { new ExternalEditorCraftPart("e0", def, -1, kept) })

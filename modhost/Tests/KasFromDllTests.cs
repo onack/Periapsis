@@ -181,7 +181,7 @@ public sealed partial class KasFromDllTests
                 x++;
             }
             File.WriteAllText(craft, text.ToString());
-            _data ??= InstallData.Read(root);
+            _data = InstallDataCache.For(root);
             var session = FlightSessionBootstrap.Create(new FlightSessionRequest { InstallRoot = root, CraftPath = craft, Data = _data, SpawnOnPad = true }).Session!;
             for (var i = 0; i < 50; i++)
                 session.Step(0.02);
@@ -219,7 +219,7 @@ public sealed partial class KasFromDllTests
         ExternalModules.Provider = provider;
         try
         {
-            _data ??= InstallData.Read(root);
+            _data = InstallDataCache.For(root);
             var dir = Path.Combine(CorpusCopy.RunRoot, "periapsis-1762-kas-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(dir);
             var winchCraft = Path.Combine(dir, "winch.craft");
@@ -333,7 +333,7 @@ public sealed partial class KasFromDllTests
             },
         };
         ExternalModules.Provider = flight.Provider;
-        _data ??= InstallData.Read(root);
+        _data = InstallDataCache.For(root);
         var dir = Path.Combine(CorpusCopy.RunRoot, "periapsis-2109-kas-"+ Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(dir);
         var craft = Path.Combine(dir, name + ".craft");
