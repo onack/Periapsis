@@ -128,6 +128,20 @@ not in a flight. Not measured on resume (plans 2254, 2257): a link in a save wri
 2257 (its rigid rest is the centre-to-centre distance), a rope between two parts with no rest given (it still measures between the
 centres), and a link to a part of a vessel beyond the 2.5 km load range.
 
+### TAC Life Support deletes a flight craft's crew record at the move to rails (plan 2312) - [verified]
+
+With the mod on, a lifted-off craft that the session moves to rails is reported by TAC as "Deleting vessel ... - vessel does not exist
+anymore" and its crew member is deleted, although `FlightGlobals.FindVessel` still finds the same object listed (loaded false, no parts).
+The three in-flight consumption tests in `modhost/Tests/TacLifeSupportFlightTests.cs` are skipped on this blocker (the pad test runs).
+The host now keeps the same object across the move (`NativeWorld.KeepAsUnloaded`), which did not change the result, so the branch that
+decides the deletion is still unidentified (checkDictionaries and RemoveVesselTracking both log that text). Also: the host does not step
+the mod for a craft on rails, so no consumption happens in flight until this is fixed.
+
+### Other `_data ??=` caches in the modhost tests are keyed by root only - [reported]
+
+Plan 2312 fixed `NearFutureReactorTests` (keyed by the mod selection too). About ten other test classes cache data per root with `_data ??=`
+and can read a previous selection's mods in a full run; each needs the same key (`ModSelection.Loaded`).
+
 ### The behavioural observation queue is unrun - [reported]
 
 `docs/observations/QUEUE.md` is entirely unrun (`docs/00-project-plan.md` §6 and §8), and it has grown (`Q-01-craft-root`,

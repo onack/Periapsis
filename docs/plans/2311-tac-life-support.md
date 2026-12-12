@@ -120,3 +120,34 @@ the seams show (expected: the death path — A's `Die` sets the status that B re
 - The editor's build-aid window (crew manifest from the editor's crew assignment) and the rescue-contract fill (`FillRescuePart`) bind after A but
   get no data until the editor's crew assignment reaches `KSP.UI.BaseCrewAssignmentDialog` and contracts reach the stand-in; listed in the task doc.
 - IVA helmet and animation calls bind as no-ops (no interior is drawn by the stand-ins).
+
+## Outcome (plan 2312, branch `2312-tac-integration`, not pushed)
+
+Done and verified:
+- Test-leak fix: `NearFutureReactorTests` caches its data per root and mod selection; 12 of 12 pass.
+- Mod settings are written at game creation (`BootFlow.NewGameRequested`, `ModHostLogs.cs` with its `.cs.uid` tracked). The Godot head builds with
+  0 warnings and 0 errors (`--no-incremental`). `ModSettingsTests` pass in the Native host run.
+- Host seams for TAC: the crewed-parts count is refreshed per step (`RefreshCrewedParts`); the vessel's `resourcePartSet` is built for each
+  stand-in (TAC's food use read it and threw a NullReferenceException, `RSTUtils.Utilities.requireResourceID`); flight vessels are announced
+  after one tick (TAC's first pass deletes a vessel with no frozen crew, and a delete at once raised the ArgumentOutOfRange in
+  `checkDictionaries`); the same stand-in object is kept as the unloaded one at the move to rails (`NativeWorld.KeepAsUnloaded` and the
+  `BeginHoldEmpty` hold). The last one did not stop TAC's deletion (see known-bugs).
+- `DifficultyParams.MissingCrewsRespawn` now follows the session's difficulty: `ExternalModules.MissingCrewsRespawn` (set in
+  `DemoFreePlaySession.Difficulty`), copied into the stand-in's difficulty each step.
+- `TacLifeSupportFlightTests`: `no use on the pad` passes (food, water and oxygen unchanged over 600 s with the craft PRELAUNCH; the original
+  deliberately does not consume there). The craft is a pod on a stock small fuel tank and a liquid engine, which lifts off under full throttle
+  (SituationFLYING, verified by a probe). The three in-flight tests (rates within 10 %, power-out and death, save and resume) are skipped with
+  the blocker in the file's `Blocker` constant, because TAC deletes the craft's record at the move to rails.
+
+Derivation of the expected values (from the mod's `LifeSupport.cfg` `TACLSGlobalSettings`, not yet measured in flight):
+- Per crew member over 600 s: food 1.6927083e-5 x 600 = 0.0101563; water 1.1188079e-5 x 600 = 0.0067129; oxygen 1.7135376e-3 x 600 = 1.028123.
+- Electricity: ElectricityConsumptionRate 0.0141667 + BaseElectricityConsumptionRate 0.02125 = 0.0354167 charge a second. A lone pod with
+  300 charge runs out after 300 / 0.0354167 = 8470.6 s.
+- Death: MaxTimeWithoutElectricity 7200 s after the power-out, so 8470.6 + 7200 = 15670.6 s. This is the reading of the setting's name, not
+  yet confirmed in the mod's logic or at runtime. If the runtime death time differs, read the mod's electricity-death check and correct this.
+
+Not done in this plan:
+- Step 5 (Godot harness flight with TAC, toolbar button and the Life Support Monitoring window, screenshot) was not run; the in-flight blocker
+  would make its crew figures unreliable.
+- The rails-stepping gap: the host does not step the mod for a craft on rails, so no consumption in flight.
+- The owner item `[Periapsis + mods: TAC Life Support]` is in `owner-test-list.md`; the blocker is in `known-bugs.md`.
