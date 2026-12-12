@@ -255,6 +255,12 @@ public sealed partial class EditorCheck
             AddModButtonLifecycleScript(); // plan 2024 (EditorCheck.ModScenes.cs): starts in the hub; the editor and the flight are its own steps
             return;
         }
+        if (FlowCheckInput.Arg(OS.GetCmdlineUserArgs(), "-mods-tac") is not null)
+        {
+            OpenAndWait(CraftFacility.Vab);
+            AddLifeSupportScript(); // plan 2313 (EditorCheck.LifeSupport.cs)
+            return;
+        }
         if (FlowCheckInput.Arg(OS.GetCmdlineUserArgs(), "-mods-category-filters") is not null)
         {
             OpenAndWait(CraftFacility.Vab);

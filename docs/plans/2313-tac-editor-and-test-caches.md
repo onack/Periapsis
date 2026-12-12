@@ -36,13 +36,20 @@
 - Quick tier (`dotnet test Periapsis.sln --filter "Tier!=Install&Tier!=Slow"`): Data **1067 of 1067**, Sim **5529 of 5529**, ModHost.Native
   **753 of 763 (10 skipped)**. Three `Passed!` lines.
 
-**TAC in the editor (not done).** Found so far: the native host already has custom part-list filters (`PartCategorizer.AddCustomSubcategoryFilter`,
-`NativeModuleProvider.PartFilters()`, plan 2158). The "Editor Filter" is a TAC settings toggle in the mod's settings pages. No harness run yet, no
-screenshot, no native-host fix. Open next step: a `-mods-tac` check in `godot/Scripts/Harness/Editor/EditorCheck.PartMods.cs`, in the
-`-mods-category-filters` style, reading the TAC parts and their Food/Water/Oxygen/Waste resources.
+**Proof run, rebased (branch on origin/main 24fec88c).** `NearFutureReactorTests` now uses `InstallDataCache.For` too. One invocation,
+all converted classes + `NearFutureReactorTests` + `FlightComputerModsTests` + `TacLifeSupportFromDllTests` + `CrewMirrorTests`:
+**105 passed, 0 failed of 105** (12 min 3 s). The earlier 2 failures went away with the NearFutureReactor keying.
+
+**TAC in the editor: harness check run, editor filter not registered.** New `-mods-tac` check (`godot/Scripts/Harness/Editor/EditorCheck.LifeSupport.cs`,
+dispatched in `EditorCheck.PartMods.cs`), run with `-mods ModuleManager.4.2.3.dll,CommunityResourcePack,ThunderAerospace,REPOSoftTech` on the
+fresh copy: the VAB lists 507 parts, **46 TAC parts**, and each of Food, Water, Oxygen, Waste is carried by listed TAC parts (14, 7, 14, 7
+respectively). Screenshot `C:/tmp/2313-out/tac1/editor-tac-parts.png` shows the VAB with only the stock categories in the icon bar.
+Failed checks: the mod's editor filter is absent (`providerFilters` empty), so no TAC button and the category press did nothing. The log shows
+`Tac.TacLifeSupport.OnLoad` throwing a `NullReferenceException` at the space-centre start, with the scenario loaded from an empty node (a new game
+has no saved one). Logged as a known-bugs entry; no host fix made in this plan.
 
 ## Not verified
 
-- The 2312 keying applied to `NearFutureReactorTests` and the resulting clean proof run (blocked by the instruction not to edit that file).
-- Whole modhost suite: only the 20 classes and the two TAC/crew classes were run, not all of `modhost/Tests`.
-- The TAC editor check: nothing run.
+- Whole modhost suite: only the converted classes and the TAC/crew classes were run, not all of `modhost/Tests`.
+- The TAC editor filter category itself: it never appeared, so its Editor Filter behaviour (on and off) and its picture were not checked.
+- The `Tac.TacLifeSupport.OnLoad` cause: not identified; the host seeds an empty node, and the mod's member that is null is unknown.

@@ -137,10 +137,14 @@ The host now keeps the same object across the move (`NativeWorld.KeepAsUnloaded`
 decides the deletion is still unidentified (checkDictionaries and RemoveVesselTracking both log that text). Also: the host does not step
 the mod for a craft on rails, so no consumption happens in flight until this is fixed.
 
-### Other `_data ??=` caches in the modhost tests are keyed by root only - [reported]
+### TAC's editor filter category is not registered in the editor - [verified]
 
-Plan 2312 fixed `NearFutureReactorTests` (keyed by the mod selection too). About ten other test classes cache data per root with `_data ??=`
-and can read a previous selection's mods in a full run; each needs the same key (`ModSelection.Loaded`).
+With ThunderAerospace on (`editor-part-mods -mods-tac`, plan 2313), the VAB lists 46 TAC parts and each of Food, Water, Oxygen and Waste is
+carried by listed TAC parts. The mod's own filter category (its `Editor Filter` setting) is missing: `ExternalModules.Provider.PartFilters()` is
+empty and the icon bar shows only the stock categories. The log has `Tac.TacLifeSupport.OnLoad` throwing a `NullReferenceException` when the
+space centre starts (its scenario is loaded from a new `StubNode("SCENARIO")`, since a new game has no saved node). The filter's addon may
+depend on that scenario, which is not confirmed. Next: find which member `OnLoad` reads as null on the empty node (the mod's IL, through the
+native host's stubs), or seed the node with what the mod expects.
 
 ### The behavioural observation queue is unrun - [reported]
 

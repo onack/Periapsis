@@ -19,22 +19,10 @@ public sealed class NearFutureReactorTests : IDisposable
 {
     private readonly ITestOutputHelper _out;
     private int _exceptions;
-    // Plan 2312: kept per mod set. A test that loads a different set (ModSelectionScope) must not leave its catalogue for the next one to read.
-    private static BootstrapData? _data;
-    private static string? _dataKey;
-
     public NearFutureReactorTests(ITestOutputHelper o) => _out = o;
 
-    private static BootstrapData DataFor(string root)
-    {
-        var key = root + "|" + (ModSelection.Loaded?.ToText() ?? "*");
-        if (_data is null || _dataKey != key)
-        {
-            _data = InstallData.Read(root);
-            _dataKey = key;
-        }
-        return _data;
-    }
+    /// <summary>Plan 2313: the shared cache, keyed by root and mod set (<see cref="InstallDataCache"/>).</summary>
+    private static BootstrapData DataFor(string root) => InstallDataCache.For(root);
 
     public void Dispose() => ExternalModules.Provider = null;
 
