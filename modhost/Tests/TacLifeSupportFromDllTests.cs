@@ -102,6 +102,33 @@ public sealed class TacLifeSupportFromDllTests : IDisposable
         Assert.NotEmpty(opened[^1].Elements);
         Assert.Empty(exceptions);
     }
+
+    /// <summary>
+    /// Plan 2315: a new game has no saved scenario node, so the mod's scenario is loaded from an empty one. Its OnLoad calls the editor filter its
+    /// SpaceCentre addon makes (Awake sets the instance), and it logs no exception; the editor then lists the mod's filter.
+    /// </summary>
+    [TacCorpusFact]
+    public void The_scenario_loads_from_an_empty_node_without_an_exception_and_the_editor_filter_registers()
+    {
+        using var mods = ModSelectionScope.Set(ModSet.ParseArgument(string.Join(",", Mods)));
+        var provider = CorpusCopy.Provider(Mods);
+        var exceptions = new List<string>();
+        provider.Log = (k, t) =>
+        {
+            if (k == "Exception")
+                exceptions.Add(t.Split('\n')[0]);
+        };
+        provider.EnterScene(ExternalScene.SpaceCentre);
+        Assert.Single(provider.Scenarios, s => s.GetType().Name == "TacLifeSupport");
+        provider.EnterScene(ExternalScene.Editor);
+        var filters = provider.PartFilters();
+        foreach (var f in filters)
+            _out.WriteLine($"filter {f.Group}/{f.Title}: {f.Parts.Count} parts");
+        foreach (var e in exceptions)
+            _out.WriteLine("  [exception] " + e);
+        Assert.Empty(exceptions);
+        Assert.Contains(filters, f => f.Title.Contains("TAC", StringComparison.Ordinal) || f.Title.Contains("Life", StringComparison.Ordinal));
+    }
 }
 
 /// <summary>Skips when no corpus holds the life-support mod (<c>PERIAPSIS_MOD_CORPUS</c> names an install root with <c>TacLifeSupport.dll</c> beneath it).</summary>

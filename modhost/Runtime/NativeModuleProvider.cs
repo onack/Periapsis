@@ -5104,6 +5104,9 @@ public sealed partial class NativeModuleProvider : IExternalModuleProvider, IExt
         // Plan 1622: the editor scene has its EditorLogic (its craft) before the scene's addons start.
         if (scene == ExternalScene.Editor && EditorLogic.fetch == null)
             world.Runtime.Guard(() => EditorLogic.fetch = new GameObject("EditorLogic").AddComponent<EditorLogic>());
+        // Plan 2315: a scenario's OnLoad runs after the scene's addons have started (below), not before: TacLifeSupport's OnLoad calls the
+        // TACEditorFilter instance its SpaceCentre addon creates in Awake, and read null here (a new game's empty node reached that call).
+        var pendingScenarios = new List<(ScenarioModule Module, StubNode Saved)>();
         foreach (var t in loader.Scenarios)
         {
             var attr = NativeModLoader.Scenario(t);
@@ -5115,9 +5118,7 @@ public sealed partial class NativeModuleProvider : IExternalModuleProvider, IExt
                 continue;
             world.Runtime.Guard(module.OnAwake);
             var saved = _scenarioNodes.TryGetValue(t.Name, out var n) ? n : new StubNode("SCENARIO");
-            world.Runtime.Guard(() => module.Load(saved)); // plan 1631: its persistent fields, then OnLoad
-            _liveScenarios.Add(module);
-            ScenarioRunner.PeriapsisLoaded.Add(module);
+            pendingScenarios.Add((module, saved));
         }
         // Plan 1636: a game scene has the career's funds and reputation keepers (Contract Configurator's offer limit reads the reputation; with no
         // keeper it threw). The host's values come through SupplyCareer; until then both are 0 [H: the host's mode is not passed; a sandbox has none].
@@ -5150,6 +5151,13 @@ public sealed partial class NativeModuleProvider : IExternalModuleProvider, IExt
         {
             FlightAddons.AddRange(made);
             _flightAddonsStarted = true;
+        }
+        // Plan 2315: the scenario modules' persistent fields, then OnLoad, now that the scene's addons exist (see above).
+        foreach (var (module, saved) in pendingScenarios)
+        {
+            world.Runtime.Guard(() => module.Load(saved)); // plan 1631: its persistent fields, then OnLoad
+            _liveScenarios.Add(module);
+            ScenarioRunner.PeriapsisLoaded.Add(module);
         }
         // Plan 1898: the level event follows the addons' Start when the scene ticks (a mod's addon subscribes to it in Start, so an event before the tick
         // never reached the space centre's building-levels mod: its prices stayed the stock ones).
