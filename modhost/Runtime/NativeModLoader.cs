@@ -572,7 +572,21 @@ public sealed class NativeModLoader
 
     private static readonly HashSet<string> ControlChainMembers = new(StringComparer.Ordinal) { "OnFlyByWire", "OnAutopilotUpdate", "OnPreAutopilotUpdate", "OnPostAutopilotUpdate" };
 
-    private static bool ReferencesControlChain(Assembly assembly)
+    private static bool ReferencesControlChain(Assembly assembly) => ReferencesMember(assembly, ControlChainMembers, "Vessel");
+
+    private bool? _listensToCrewEva;
+
+    /// <summary>
+    /// Plan 2317: a loaded DLL listens to the crew's EVA events (its metadata references <c>GameEvents.onCrewOnEva</c> or <c>onCrewBoardVessel</c>). Such a
+    /// mod gives a person on EVA its own supplies in the person's stand-in part, so that part is made even with no kerbal module loaded (TAC Life Support
+    /// without KIS). From the DLLs' member references only, nothing run.
+    /// </summary>
+    public bool ListensToCrewEva => _listensToCrewEva ??= Assemblies.Any(a => ReferencesMember(a, CrewEvaEvents, "GameEvents"));
+
+    private static readonly HashSet<string> CrewEvaEvents = new(StringComparer.Ordinal) { "onCrewOnEva", "onCrewBoardVessel" };
+
+    /// <summary>True when the DLL's metadata references a member of <paramref name="names"/> on a type named <paramref name="parentType"/>.</summary>
+    private static bool ReferencesMember(Assembly assembly, IReadOnlySet<string> names, string parentType)
     {
         try
         {
@@ -586,9 +600,9 @@ public sealed class NativeModLoader
             foreach (var handle in md.MemberReferences)
             {
                 var member = md.GetMemberReference(handle);
-                if (!ControlChainMembers.Contains(md.GetString(member.Name)) || member.Parent.Kind != System.Reflection.Metadata.HandleKind.TypeReference)
+                if (!names.Contains(md.GetString(member.Name)) || member.Parent.Kind != System.Reflection.Metadata.HandleKind.TypeReference)
                     continue;
-                if (md.GetString(md.GetTypeReference((System.Reflection.Metadata.TypeReferenceHandle)member.Parent).Name) == "Vessel")
+                if (md.GetString(md.GetTypeReference((System.Reflection.Metadata.TypeReferenceHandle)member.Parent).Name) == parentType)
                     return true;
             }
         }

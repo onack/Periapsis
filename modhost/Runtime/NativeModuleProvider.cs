@@ -447,7 +447,8 @@ public sealed partial class NativeModuleProvider : IExternalModuleProvider, IExt
         LoadedLoader();
         var names = request.Definition.SourceNode.Nodes.Where(n => n.Name == "MODULE").Select(n => n.GetValues("name") is { Count: > 0 } v ? v[0] : "").ToList();
         // Plan 1686: a mod set that flies vessels gets every part of a loaded vessel (stock modules as companions, a tank with none), not only its own.
-        var whole = LoadedLoader().FliesVessels;
+        // Plan 2317: a person outside is made for a mod that listens to the crew's EVA events (TAC gives the person its supplies in this part), as a flying mod's part.
+        var whole = LoadedLoader().FliesVessels || (request.Definition.Name == KerbalPartName && LoadedLoader().ListensToCrewEva);
         // Plan 1959: a kerbal gets the module KIS adds to it at load, even though its config names none.
         var extraModules = KerbalExtraModules(request.Definition, ResolveWithCompanions, node => KisSettingsNode(_pluginGameData, node));
         // Plan 1962: KIS's inventory window reads the kerbal's KerbalEVA module (GuiMain takes the helmet from it, and throws without one). The stock module
@@ -2467,6 +2468,7 @@ public sealed partial class NativeModuleProvider : IExternalModuleProvider, IExt
         var personKitNow = new HashSet<string>(StringComparer.Ordinal);
         _personKitLive = personKitNow; // filled below; read by the flight between steps
         ForgetCrewOfCraftsNotIn(vessels); // plan 2311 (slice B)
+        var evaOrigins = CrewOriginsBeforeStep(); // plan 2317: where each person sat before this step (read before the craft's crew is mirrored)
         foreach (var v in vessels)
         {
             var vessel = _world.VesselForLoaded(v.VesselKey, v.VesselName); // plan 2318: a craft in range takes over its unloaded stand-in
@@ -2694,6 +2696,7 @@ public sealed partial class NativeModuleProvider : IExternalModuleProvider, IExt
             vessel.totalMass = vessel.GetTotalMass();
             Periapsis.Sim.Diagnostics.FrameProfiler.Lap("np.v.mass", ref lap);
         }
+        FireCrewEvaEvents(vessels, evaOrigins); // plan 2317: a person going out or boarding, after the crew of both sides is mirrored
         RunPendingStarts(); // the resumed parts' last start, with every part made and posed
         StepFreeBodies(seconds); // plan 2122
         PumpTriggers(); // plan 2125: a person's reach inside a trigger (a winch connector)

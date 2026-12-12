@@ -12,9 +12,10 @@ public sealed partial class NativeModuleProvider
     /// of a branch), for working out how a mod decides something. Reads the mod's assembly only; nothing is run. Unknown opcodes stop the listing. No scenario
     /// calls it by default; a harness scenario that wants a listing calls it directly.
     /// </summary>
-    public string KisFlightIl(string typeName, string methodName)
+    public string KisFlightIl(string typeName, string methodName, string assemblyName = "KIS")
     {
-        var asm = NativeModLoadContext.LiveAssembly("KIS");
+        // Plan 2317: any loaded assembly by its simple name (the TAC probe reads TacLifeSupport's methods the same way).
+        var asm = NativeModLoadContext.LiveAssembly(assemblyName);
         var type = asm?.GetType(typeName, throwOnError: false);
         if (type is null)
             return "no type " + typeName;
