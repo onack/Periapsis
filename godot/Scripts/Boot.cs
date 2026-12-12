@@ -834,14 +834,9 @@ public partial class Boot : Node3D
         if (harnessScenario is not null)
             Periapsis.ModHost.Native.NativeModuleProvider.ProtectHarnessInstall(roots.InstallRoot);
         var loadStepClock = System.Diagnostics.Stopwatch.StartNew(); // plan 2097: where the first step's time goes (this install call, the preload call, the session task)
+        // Plan 2312: the start menu makes the provider first (BootFlow.InstallMenuModProvider); the flight takes it, or makes it here when there is none.
         if (Periapsis.Sim.World.ExternalModules.Provider is null && Periapsis.ModHost.Native.NativeModuleProvider.InstallIfEnabled(roots.InstallRoot, ModSelection.Loaded?.Folders) is { } nativeMods)
-            nativeMods.Log = (kind, text) =>
-            {
-                if (kind is "Exception" or "Error") GD.PushWarning("[modhost-native] " + (nativeMods.LogLineIsFirstOfGroup ? text : text.Split('\n')[0])); // plan 1638: the whole trace of each type and site's first
-                else if (kind is "Info" && Periapsis.ModHost.Native.NativeModuleProvider.ModInfoLines) GD.Print("[modhost-native] " + text); // plan 1815
-                // Plan 2237: the camera diagnostic (PERIAPSIS_CAMERA_DIAG=1) is an Info line that the option above drops; it is printed on its own.
-                else if (kind is "Info" && text.StartsWith("[camera-diag]", StringComparison.Ordinal)) GD.Print("[modhost-native] " + text);
-            };
+            ModHostLogs.Attach(nativeMods);
         // Plan 2238: the mods' DLLs load on a worker from here, while the session's bootstrap reads the planet pack's maps (which it waits for first).
         if (Periapsis.Sim.World.ExternalModules.Provider is Periapsis.ModHost.Native.NativeModuleProvider warmed)
             warmed.StartLoaderWarmUp();

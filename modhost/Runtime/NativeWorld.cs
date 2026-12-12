@@ -1083,6 +1083,7 @@ public sealed class NativePartHost
         part.partName = definition.Name;
         part.mass = (float)NativeModuleProvider.PartMassTonnes(definition); // plan 1615: the core's heat capacity reads it; plan 2227: a person outside has its mass
         part.prefabMass = part.mass; // plan 1686: the dry mass a stage simulation counts (it was 0: the upper stage weighed only its resources)
+        part.CrewCapacity = Periapsis.Data.Parts.PartCrewCapacity.Read(definition); // plan 2312: the seats a mod counts (TAC's crewable parts were none: its checks threw)
         // Plan 1659: the config's crossfeed (decouplers and some adapters say False); the flight engineer's fuel search stops at such a part.
         if (definition.SourceNode.GetValues("fuelCrossFeed") is { Count: > 0 } cf && bool.TryParse(cf[0].Trim(), out var crossFeed))
             part.fuelCrossFeed = crossFeed;
@@ -1593,6 +1594,7 @@ public sealed class NativePartHost
         (PartLoader.getPartInfoByName(definition.Name) ?? PartLoader.getPartInfoByName(definition.Name.Replace('.', '_')) ?? part.partInfo).iconPrefab ??= IconPrefabOf(modelRoots, definition.Name);
         part.partName = definition.Name;
         part.mass = (float)NativeModuleProvider.PartMassTonnes(definition);
+        part.CrewCapacity = Periapsis.Data.Parts.PartCrewCapacity.Read(definition); // plan 2312: the seats of the prefab, as the instance's
         AddConfigResources(part, definition); // Plan 1771: the prefab's capacities are the originals a mod's rescale scales from (ScaleExponents zips them)
         NativeModuleProvider.EnsureConfigAttachNodes(part, definition); // Plan 1771: a mod's rescale finds each node of the instance in the original (the prefab)
         world._prefabs[definition.Name] = part;

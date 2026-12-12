@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 Onack and the Periapsis contributors
+using Periapsis.Data.Content;
 using Periapsis.Sim.Presentation;
 using Periapsis.Sim.World;
 using Xunit.Abstractions;
@@ -18,9 +19,22 @@ public sealed class NearFutureReactorTests : IDisposable
 {
     private readonly ITestOutputHelper _out;
     private int _exceptions;
+    // Plan 2312: kept per mod set. A test that loads a different set (ModSelectionScope) must not leave its catalogue for the next one to read.
     private static BootstrapData? _data;
+    private static string? _dataKey;
 
     public NearFutureReactorTests(ITestOutputHelper o) => _out = o;
+
+    private static BootstrapData DataFor(string root)
+    {
+        var key = root + "|" + (ModSelection.Loaded?.ToText() ?? "*");
+        if (_data is null || _dataKey != key)
+        {
+            _data = InstallData.Read(root);
+            _dataKey = key;
+        }
+        return _data;
+    }
 
     public void Dispose() => ExternalModules.Provider = null;
 
@@ -58,7 +72,7 @@ public sealed class NearFutureReactorTests : IDisposable
             above = me;
         }
         File.WriteAllText(craft, text);
-        var data = _data ??= InstallData.Read(root);
+        var data = DataFor(root);
         var s = FlightSessionBootstrap.Create(new FlightSessionRequest { InstallRoot = root, CraftPath = craft, Data = data, SpawnOnPad = true }).Session!;
         Step(s, 0.1);
         var ids = parts.Select(p => s.World.Vessels[0].AssemblyParts!.First(a => a.PartName == p).PartInstanceId).ToArray();

@@ -2338,6 +2338,23 @@ public sealed partial class NativeModuleProvider : IExternalModuleProvider, IExt
     private static readonly bool ModLapsOn = System.Environment.GetEnvironmentVariable("PERIAPSIS_MOD_LAPS") == "1";
 
     /// <inheritdoc />
+    /// <summary>Plan 2312: the flight's vessels that were announced to the mods (<see cref="GameEvents.onVesselCreate"/>).</summary>
+    private readonly HashSet<Vessel> _announcedVessels = new();
+
+    /// <summary>
+    /// Plan 2312: the original announces a vessel when it is made (<c>GameEvents.onVesselCreate</c>), and a mod registers the vessel and its crew then (TAC's
+    /// life-support controller keeps its per-vessel and per-person records that way: with no announcement it never consumed anything). The flight's vessels
+    /// are announced once each, after the world's first tick, when the mods' own <c>Start</c> has run and they are listening.
+    /// </summary>
+    private void AnnounceFlightVessels()
+    {
+        var flight = FlightGlobals.Vessels;
+        _announcedVessels.RemoveWhere(v => !flight.Contains(v));
+        foreach (var v in flight.ToList())
+            if (v is not null && _announcedVessels.Add(v))
+                GameEvents.onVesselCreate.Fire(v);
+    }
+
     public void Step(double seconds, IReadOnlyList<ExternalVesselState> vessels)
     {
         using var installScope = new InstallFolderScope(_installRoot);
@@ -2637,6 +2654,7 @@ public sealed partial class NativeModuleProvider : IExternalModuleProvider, IExt
         DiagnosticPhase = "step: world tick";
         Periapsis.Sim.Diagnostics.FrameProfiler.Lap("np.scene-events", ref lap);
         _world.Tick(seconds);
+        AnnounceFlightVessels(); // plan 2312
         Periapsis.Sim.Diagnostics.FrameProfiler.Lap("np.world-tick", ref lap);
         CollectAeroForces(vessels); // plan 1673
         CollectPartLoads(vessels); // plan 1794

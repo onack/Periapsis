@@ -18,6 +18,21 @@ public partial class BootFlow
     /// <summary>The menu's mod layer (the harness reads it), or null when the layer is off or no game ran yet.</summary>
     internal ExternalSceneHost? ModMenuHost => _modMenuHost;
 
+    /// <summary>
+    /// Plan 2312 (step 2): the native provider is made when the start menu is shown, not when the first game loads, so the New Game page lists the mods'
+    /// settings pages the first time (the page is built from the provider). Nothing else starts here: the menu's scenes start on a return from a game.
+    /// A scripted run keeps its own install protection (the harness's mods write into their overlay, never the install).
+    /// </summary>
+    private void InstallMenuModProvider()
+    {
+        if (ExternalModules.Provider is not null || string.IsNullOrEmpty(_installRoot) || !System.IO.Directory.Exists(System.IO.Path.Combine(_installRoot, "GameData")))
+            return;
+        if (ReadArg("-harness") is not null)
+            Periapsis.ModHost.Native.NativeModuleProvider.ProtectHarnessInstall(_installRoot);
+        if (Periapsis.ModHost.Native.NativeModuleProvider.InstallIfEnabled(_installRoot, ModSelection.Loaded?.Folders) is { } provider)
+            ModHostLogs.Attach(provider);
+    }
+
     private void EnterModMainMenu()
     {
         if (ExternalModules.Provider is null)

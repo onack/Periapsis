@@ -35,14 +35,14 @@ public partial class Boot
 
     /// <summary>
     /// Plan 2311 slice C: the game's saved mod settings (<c>modsettings.cfg</c>) go into the mods' settings nodes before any scene starts, so the mods read
-    /// the player's values. A game without the file (a new game, whose values the New Game page set) keeps the values the provider holds.
+    /// the player's values. Plan 2312: a game without the file gets the mods' defaults (LoadSettings with no text resets), never the values the last game
+    /// held in this session; a new game's file is written when it is created (BootFlow).
     /// </summary>
     private void LoadModSettings(IExternalModuleProvider provider)
     {
         if (provider is not IExternalModSettings settings || ActiveGameSlug is null)
             return;
-        if (GameFolderOrOpen().ReadExternalSettings(ActiveGameSlug) is { } text)
-            settings.LoadSettings(text);
+        settings.LoadSettings(GameFolderOrOpen().ReadExternalSettings(ActiveGameSlug));
     }
 
     /// <summary>

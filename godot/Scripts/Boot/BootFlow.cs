@@ -868,6 +868,7 @@ public partial class BootFlow : Node
             SharedBodyTextures.Preload(Periapsis.Data.Content.InstallLayout.DataDirectory(_installRoot));
         }
         ClearScreen();
+        InstallMenuModProvider(); // plan 2312: the mods' settings pages exist before the menu is built
         var folder = new GameFolder(_savesRoot);
         // Plan 412: the home planet seen from space behind the menu. A scripted run has none (its timings and pictures are the menu's own) unless PERIAPSIS_MENU_SCENE=on asks for it.
         var sceneEnv = System.Environment.GetEnvironmentVariable("PERIAPSIS_MENU_SCENE");
@@ -908,6 +909,9 @@ public partial class BootFlow : Node
                 folder.WriteGameInfo(slug, created.Info);
             }
             folder.WriteMods(slug, menu.NewGameMods); // plan 1449: the game's own mod list
+            // Plan 2312: the mods' settings as the New Game page left them are the new game's own (an older game's file is never read for it).
+            if (ExternalModules.Provider is Periapsis.Sim.World.IExternalModSettings newGameSettings && newGameSettings.SaveSettings() is { } newGameText)
+                folder.WriteExternalSettings(slug, newGameText);
             folder.TouchLastPlayed(slug);
             GD.Print($"[Periapsis.Godot] new game '{name}' created, slug {slug}");
             // Plan 273: a new game starts at the space-centre hub, where a craft is picked and launched.

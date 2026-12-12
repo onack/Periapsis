@@ -168,6 +168,10 @@ public sealed partial class NativeModuleProvider
             if (list is not null)
                 current.AddRange(list);
         }
+        // Plan 2312: a mod reads a loaded craft's people from the part's proto snapshot too (TAC's controller counts the occupied parts there and indexes the
+        // snapshot's crew: a snapshot without them threw every frame and the life support never ran). The snapshot follows the stand-in part's list.
+        for (var i = 0; i < stands.Count; i++)
+            FollowSnapshotCrew(stands[i]);
         _crewWritten[key] = written;
     }
 
@@ -198,6 +202,26 @@ public sealed partial class NativeModuleProvider
             if (i == 0 && orphans.Count > 0)
                 crew = crew.Concat(orphans);
             WriteSnapshotCrew(snaps[i], crew.ToList());
+        }
+    }
+
+    /// <summary>Plan 2312: a loaded part's proto snapshot holds the same people as the part (the same records, the same names); nothing is written when they agree.</summary>
+    private static void FollowSnapshotCrew(Part part)
+    {
+        if (part.protoPartSnapshot is not { } snap)
+            return;
+        var live = part.protoModuleCrew;
+        var same = snap.protoModuleCrew.Count == live.Count && snap.protoCrewNames.Count == live.Count;
+        for (var k = 0; same && k < live.Count; k++)
+            same = ReferenceEquals(snap.protoModuleCrew[k], live[k]);
+        if (same)
+            return;
+        snap.protoCrewNames.Clear();
+        snap.protoModuleCrew.Clear();
+        foreach (var record in live)
+        {
+            snap.protoCrewNames.Add(record.name);
+            snap.protoModuleCrew.Add(record);
         }
     }
 
