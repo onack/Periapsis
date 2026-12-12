@@ -2341,13 +2341,38 @@ public sealed partial class NativeModuleProvider : IExternalModuleProvider, IExt
     /// <summary>Plan 2312: the flight's vessels that were announced to the mods (<see cref="GameEvents.onVesselCreate"/>).</summary>
     private readonly HashSet<Vessel> _announcedVessels = new();
 
+    /// <summary>Plan 2312: the world ticks of this flight so far (the announcement starts on the second).</summary>
+    private int _flightTicks;
+
     /// <summary>
     /// Plan 2312: the original announces a vessel when it is made (<c>GameEvents.onVesselCreate</c>), and a mod registers the vessel and its crew then (TAC's
     /// life-support controller keeps its per-vessel and per-person records that way: with no announcement it never consumed anything). The flight's vessels
     /// are announced once each, after the world's first tick, when the mods' own <c>Start</c> has run and they are listening.
     /// </summary>
+    /// <summary>
+    /// Plan 2312: keeps <see cref="Vessel.crewedParts"/> (the original's count of parts with crew) for each flight vessel, from the parts' own crew
+    /// lists. TAC's life support reads it: a vessel with none is treated as empty and nothing is consumed for it.
+    /// </summary>
+    private static void RefreshCrewedParts()
+    {
+        foreach (var v in FlightGlobals.Vessels)
+        {
+            if (v is null || v.parts is null)
+                continue;
+            var n = 0;
+            foreach (var p in v.parts)
+                if (p is not null && p.protoModuleCrew is { Count: > 0 })
+                    n++;
+            v.crewedParts = n;
+        }
+    }
+
     private void AnnounceFlightVessels()
     {
+        // The mods' first pass runs in the world's first tick with no vessel yet known (TAC's check drops every vessel it finds with no frozen
+        // crew, so a vessel known at its first pass is deleted); the announcement waits one more tick.
+        if (++_flightTicks < 2)
+            return;
         var flight = FlightGlobals.Vessels;
         _announcedVessels.RemoveWhere(v => !flight.Contains(v));
         foreach (var v in flight.ToList())
@@ -2653,6 +2678,7 @@ public sealed partial class NativeModuleProvider : IExternalModuleProvider, IExt
         _modifiedVessels.Clear();
         DiagnosticPhase = "step: world tick";
         Periapsis.Sim.Diagnostics.FrameProfiler.Lap("np.scene-events", ref lap);
+        RefreshCrewedParts(); // plan 2312
         _world.Tick(seconds);
         AnnounceFlightVessels(); // plan 2312
         Periapsis.Sim.Diagnostics.FrameProfiler.Lap("np.world-tick", ref lap);

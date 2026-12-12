@@ -177,7 +177,10 @@ public partial class GameParameters
 
 public partial class Vessel
 {
-    /// <summary>Plan 2311: the number of parts with crew. Kept by no code yet [H].</summary>
+    /// <summary>
+    /// Plan 2311/2312: the number of parts with crew. The host keeps it (<c>NativeModuleProvider.RefreshCrewedParts</c>, once a step): TAC's life
+    /// support reads it as a field and consumes nothing for a vessel with no crewed part.
+    /// </summary>
     public int crewedParts;
 
     /// <summary>Plan 2311: the resource sets are rebuilt by the host when they are read; nothing to do here.</summary>
