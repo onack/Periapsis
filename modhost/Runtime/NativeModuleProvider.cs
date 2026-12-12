@@ -1447,6 +1447,8 @@ public sealed partial class NativeModuleProvider : IExternalModuleProvider, IExt
             v.situation = SituationOf(uv.Situation, false);
             v.Landed = uv.Situation == VesselSituation.Landed;
             v.Splashed = uv.Situation == VesselSituation.Splashed;
+            // Plan 2311 (slice B): a mod's change to the snapshots since the last write is read before they are overwritten below.
+            CollectUnloadedChanges(uv.VesselKey, v.protoVessel, parts);
             if (!changed)
             {
                 // Plan 1626: the amounts follow the vessel's tanks each mirror (the snapshots are in the parts' order).
@@ -1457,7 +1459,9 @@ public sealed partial class NativeModuleProvider : IExternalModuleProvider, IExt
                         {
                             s.amount = r.Amount;
                             s.maxAmount = r.Max;
+                            RecordUnloadedWrite(uv.VesselKey, parts[i].PartId, r.Name, r.Amount); // plan 2311 (slice B)
                         }
+                MirrorUnloadedCrew(v.protoVessel, parts, uv.Parts); // plan 2311 (slice B)
                 continue;
             }
             // Plan 1625: an unloaded vessel's modules load what the vessel saved when it was last loaded.
@@ -1479,12 +1483,17 @@ public sealed partial class NativeModuleProvider : IExternalModuleProvider, IExt
                     snapshot.modules.Add(new ProtoPartModuleSnapshot { moduleName = n.GetValue("name") ?? "", moduleValues = n });
                 // Plan 1626: the part's resources as the vessel holds them.
                 foreach (var r in p.Resources)
+                {
                     snapshot.resources.Add(new ProtoPartResourceSnapshot { resourceName = r.Name, amount = r.Amount, maxAmount = r.Max });
+                    RecordUnloadedWrite(uv.VesselKey, p.PartId, r.Name, r.Amount); // plan 2311 (slice B)
+                }
                 v.protoVessel.protoPartSnapshots.Add(snapshot);
             }
+            MirrorUnloadedCrew(v.protoVessel, parts, uv.Parts); // plan 2311 (slice B)
         }
         foreach (var gone in _world.UnloadedKeys.Where(k => !keep.Contains(k)).ToList())
             _world.DropUnloaded(gone);
+        ForgetUnloadedBaselinesNotIn(keep); // plan 2311 (slice B)
     }
 
     private bool HasDllModule(PartDefinition definition)
@@ -2368,10 +2377,12 @@ public sealed partial class NativeModuleProvider : IExternalModuleProvider, IExt
         RefreshKisPartMass();
         var personKitNow = new HashSet<string>(StringComparer.Ordinal);
         _personKitLive = personKitNow; // filled below; read by the flight between steps
+        ForgetCrewOfCraftsNotIn(vessels); // plan 2311 (slice B)
         foreach (var v in vessels)
         {
             var vessel = _world.VesselFor(v.VesselKey, v.VesselName);
             _world.Mirror(vessel, ToView(v), v.Active);
+            MirrorLoadedCrew(v); // plan 2311 (slice B): the craft's people into its stand-in parts
             // Plan 2119: a person's stand-in vessel is an EVA vessel and its kerbal part carries the crew record and the walking state (KIS tests both).
             vessel.isEVA = v.Eva is not null;
             if (v.Eva is { } evaState)

@@ -180,4 +180,56 @@ namespace Periapsis.ModHost.TestMod
             node.AddValue("note", note);
         }
     }
+
+    /// <summary>
+    /// Plan 2311 (slice B): a part module that reads its craft's crew, asks for a resource at a rate per second of the sim's time (the mod's own request, as a
+    /// life-support mod asks), and on <see cref="KillFirst"/> kills its part's first crew member the way a mod does (the seat is removed, the record is Dead).
+    /// Statics are read by the tests; a test resets them.
+    /// </summary>
+    public class CrewModule : PartModule
+    {
+        /// <summary>The number of people the craft has at the module's last step (<c>vessel.GetVesselCrew()</c>).</summary>
+        public static int SeenCraftCrew;
+
+        /// <summary>The names of the people in this part's crew list at the module's last step, comma separated.</summary>
+        public static string SeenPartCrew = "";
+
+        /// <summary>The resource to request, and how much per second of sim time (0: none).</summary>
+        public static string ResourceName = "ElectricCharge";
+
+        public static double RequestPerSecond;
+
+        /// <summary>What the last request was granted.</summary>
+        public static double LastGranted;
+
+        /// <summary>On true, the next step kills the part's first crew member (removed from the seat, status Dead), then clears the flag.</summary>
+        public static bool KillFirst;
+
+        /// <summary>The name of the person the last kill took.</summary>
+        public static string KilledName = "";
+
+        private double _lastTime = double.NaN;
+
+        private void FixedUpdate()
+        {
+            var now = Planetarium.fetch.time;
+            if (vessel != null)
+                SeenCraftCrew = vessel.GetVesselCrew().Count;
+            var names = "";
+            for (var i = 0; i < part.protoModuleCrew.Count; i++)
+                names += (i > 0 ? "," : "") + part.protoModuleCrew[i].name;
+            SeenPartCrew = names;
+            if (KillFirst && part.protoModuleCrew.Count > 0)
+            {
+                var victim = part.protoModuleCrew[0];
+                KilledName = victim.name;
+                part.RemoveCrewmember(victim);
+                victim.rosterStatus = ProtoCrewMember.RosterStatus.Dead;
+                KillFirst = false;
+            }
+            if (RequestPerSecond > 0 && !double.IsNaN(_lastTime) && now > _lastTime)
+                LastGranted = part.RequestResource(ResourceName, RequestPerSecond * (now - _lastTime));
+            _lastTime = now;
+        }
+    }
 }

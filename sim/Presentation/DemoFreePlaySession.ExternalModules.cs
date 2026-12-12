@@ -659,6 +659,7 @@ public sealed partial class DemoFreePlaySession
             UpInVessel = up,
             Attitude = (attitude.X, attitude.Y, attitude.Z, attitude.W),
             Eva = ExternalEvaOf(index), // plan 2119
+            Crew = ExternalCrewOf(index), // plan 2311 (slice B)
         };
     }
 
@@ -923,6 +924,7 @@ public sealed partial class DemoFreePlaySession
             ExternalModules.AeroPartBuffer = null;
         }
         Periapsis.Sim.Diagnostics.FrameProfiler.Lap("ext.provider-step", ref lap);
+        ApplyExternalCrewLosses(provider); // plan 2311 (slice B)
         // Plan 1673: a hosted aerodynamics mod's load on the controlled vessel, for the next physics step (opt-in).
         _externalAero = null;
         if (ExternalModules.ReplaceAerodynamics)
@@ -1209,6 +1211,7 @@ public sealed partial class DemoFreePlaySession
                 unloadedParts.Add(new ExternalUnloadedPart(p.PartInstanceId, def, saved)
                 {
                     Resources = tanksByPart.TryGetValue(p.PartInstanceId, out var res) ? res : Array.Empty<ExternalResource>(),
+                    Crew = ExternalCrewOf(i, p.PartInstanceId), // plan 2311 (slice B)
                 });
             }
             var (lat, lon, radius) = BodyFixedFrame.ToSpherical(bodyFixed);
@@ -1221,6 +1224,50 @@ public sealed partial class DemoFreePlaySession
         Periapsis.Sim.Diagnostics.FrameProfiler.Lap("ext.unloaded.build", ref lapU);
         provider.MirrorUnloaded(list);
         Periapsis.Sim.Diagnostics.FrameProfiler.Lap("ext.unloaded.provider", ref lapU);
+        // Plan 2311 (slice B): what the mods changed in an unloaded craft's part resources (the difference, applied to the part's own tank).
+        foreach (var change in provider.TakeUnloadedResourceChanges())
+            for (var i = 0; i < World.Vessels.Count; i++)
+                if (ExternalVesselKey(i) == change.VesselKey)
+                {
+                    ApplyExternalResources(i, change.PartId, new[] { new ExternalResourceChange(change.Name, change.Delta, true) });
+                    break;
+                }
+    }
+
+    /// <summary>
+    /// Plan 2311 (slice B): the people aboard vessel <paramref name="index"/> (or aboard one of its parts, when <paramref name="partId"/> is given), with
+    /// their trait (the roster's role). A person on EVA is not listed: their record is the vessel's <see cref="ExternalVesselState.Eva"/>.
+    /// </summary>
+    private IReadOnlyList<ExternalCrewMember> ExternalCrewOf(int index, string? partId = null)
+    {
+        var entry = World.Vessels[index];
+        if (entry.Crew is not { Count: > 0 } crew || entry.Kind == VesselKind.Eva)
+            return Array.Empty<ExternalCrewMember>();
+        var list = new List<ExternalCrewMember>();
+        foreach (var (seatPartId, names) in crew)
+        {
+            if (partId is not null && !string.Equals(seatPartId, partId, StringComparison.Ordinal))
+                continue;
+            foreach (var name in names)
+                list.Add(new ExternalCrewMember(name, World.Roster.Find(name)?.Role.ToString() ?? "Pilot", seatPartId));
+        }
+        return list;
+    }
+
+    /// <summary>
+    /// Plan 2311 (slice B): takes the people a mod removed from a loaded craft (killed, missing, or gone from every seat) off the craft and records the loss by the
+    /// world's rule (<see cref="World.LoseCrewAboard"/>), as a crew loss of any other kind.
+    /// </summary>
+    private void ApplyExternalCrewLosses(IExternalModuleProvider provider)
+    {
+        foreach (var loss in provider.TakeCrewLosses())
+            foreach (var i in LoadedExternalVessels())
+                if (ExternalVesselKey(i) == loss.VesselKey)
+                {
+                    if (World.LoseCrewAboard(i, loss.Name))
+                        RecordCrewLoss(World.LastLostCrew, VesselNameOf(i));
+                    break;
+                }
     }
 
     /// <summary>Plan 1614: our thermal model's temperature of each external part of the vessel (what the stand-in part's <c>temperature</c> reads).</summary>

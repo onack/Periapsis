@@ -687,6 +687,33 @@ public sealed class World
         return lost;
     }
 
+    /// <summary>
+    /// Plan 2311 (slice B): one person a mod removed from a loaded craft (killed, missing, or gone from every seat): they leave the craft's crew and the loss
+    /// is recorded by the same rule as <see cref="LoseAllCrew"/> (<see cref="MissingCrewsRespawn"/>, the respawn delay). False when the person is not aboard.
+    /// </summary>
+    public bool LoseCrewAboard(int vesselIndex, string name)
+    {
+        if (vesselIndex < 0 || vesselIndex >= _vessels.Count)
+            throw new ArgumentOutOfRangeException(nameof(vesselIndex));
+        var vessel = _vessels[vesselIndex];
+        if (vessel.Crew is not { Count: > 0 } crew || !crew.Values.Any(list => list.Contains(name)))
+        {
+            LastLostCrew = Array.Empty<string>();
+            return false;
+        }
+        var kept = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal);
+        foreach (var (partId, names) in crew)
+        {
+            var rest = names.Where(n => !string.Equals(n, name, StringComparison.Ordinal)).ToList();
+            if (rest.Count > 0)
+                kept[partId] = rest;
+        }
+        _vessels[vesselIndex] = vessel with { Crew = kept.Count > 0 ? kept : null };
+        LoseCrewMember(name);
+        LastLostCrew = new[] { name };
+        return true;
+    }
+
     /// <summary>Set the manoeuvre plan on a vessel (plan 051 Block 3).</summary>
     public void SetManoeuvreNodes(int index, IReadOnlyList<Vessel.ManoeuvreNode>? nodes, int selectedIndex)
     {

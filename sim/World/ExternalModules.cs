@@ -462,6 +462,18 @@ public interface IExternalModuleProvider
     void Step(double seconds, IReadOnlyList<ExternalVesselState> vessels);
 
     /// <summary>
+    /// Plan 2311 (slice B): the people a mod removed from a loaded craft since the last call (killed or missing, or gone from every seat without an EVA or a
+    /// transfer), then forgotten. The session takes each off the craft's crew. Default: none.
+    /// </summary>
+    IReadOnlyList<ExternalCrewLoss> TakeCrewLosses() => Array.Empty<ExternalCrewLoss>();
+
+    /// <summary>
+    /// Plan 2311 (slice B): what the mods changed in the resources of unloaded craft (the difference from the last write, found by the last
+    /// <see cref="MirrorUnloaded"/>), then forgotten. The session applies each delta to the part's tank. Default: none.
+    /// </summary>
+    IReadOnlyList<ExternalUnloadedResourceChange> TakeUnloadedResourceChanges() => Array.Empty<ExternalUnloadedResourceChange>();
+
+    /// <summary>
     /// Plan 1760: the flight's vessel links, given to the provider once (before its first step), so a mod's joint that joins two craft can hold them
     /// in the flight. Default: ignored.
     /// </summary>
@@ -1096,7 +1108,37 @@ public sealed record ExternalUnloadedPart(string PartId, PartDefinition Definiti
 {
     /// <summary>Plan 1626: the part's own resources as the vessel holds them now (empty: none or unknown).</summary>
     public IReadOnlyList<ExternalResource> Resources { get; init; } = Array.Empty<ExternalResource>();
+
+    /// <summary>Plan 2311: the people seated in the part (empty: none).</summary>
+    public IReadOnlyList<ExternalCrewMember> Crew { get; init; } = Array.Empty<ExternalCrewMember>();
 }
+
+/// <summary>
+/// Plan 2311 (slice B): a person aboard a craft, the part they sit in and their trait (the roster's role). A loaded craft's list is its crew as the sim has it;
+/// a mod's stand-in part carries the same people (<see cref="ExternalVesselState.Crew"/>).
+/// </summary>
+/// <param name="Name">The person's name.</param>
+/// <param name="Trait">The trait (Pilot, Engineer, Scientist, Tourist).</param>
+/// <param name="PartId">The part they sit in (its <c>PartInstanceId</c>).</param>
+public sealed record ExternalCrewMember(string Name, string Trait, string PartId);
+
+/// <summary>
+/// Plan 2311 (slice B): a person a mod removed from a loaded craft (killed, missing, or gone from every seat without an EVA or a transfer). The session
+/// takes them off the craft's crew and records the loss through the world's respawn rule (<see cref="World.LoseCrewAboard"/>).
+/// </summary>
+/// <param name="VesselKey">The craft's key (<see cref="ExternalVesselState.VesselKey"/>).</param>
+/// <param name="Name">The person's name.</param>
+public sealed record ExternalCrewLoss(string VesselKey, string Name);
+
+/// <summary>
+/// Plan 2311 (slice B): what a mod changed in one resource of an unloaded craft's part since the provider last wrote it there (the difference, never an absolute
+/// amount): the session adds <paramref name="Delta"/> to the part's own tank, clamped to what it holds and its room.
+/// </summary>
+/// <param name="VesselKey">The unloaded craft's key.</param>
+/// <param name="PartId">The part (its <c>PartInstanceId</c>).</param>
+/// <param name="Name">The resource's name.</param>
+/// <param name="Delta">The change, in the resource's units (negative: taken out).</param>
+public sealed record ExternalUnloadedResourceChange(string VesselKey, string PartId, string Name, double Delta);
 
 /// <summary>Plan 1626: one part of the craft in the editor (<see cref="IExternalModuleProvider.SupplyEditorCraft"/>).</summary>
 /// <param name="PartId">The part's entry id in the editor.</param>
@@ -1438,6 +1480,12 @@ public sealed record ExternalVesselState(string BodyName, bool BodyHasAtmosphere
 
     /// <summary>Plan 1617: the vessel's attitude (body frame to the inertial frame of <see cref="BodyRelativePosition"/>), x, y, z, w.</summary>
     public (double X, double Y, double Z, double W) Attitude { get; init; } = (0, 0, 0, 1);
+
+    /// <summary>
+    /// Plan 2311 (slice B): the people aboard the craft and the part each sits in, as the sim has them now (empty: none, or a person on EVA, whose record
+    /// is the vessel's <see cref="Eva"/>). A provider gives each of its stand-in parts the people of its own part, so a mod counts the craft's crew as the original does.
+    /// </summary>
+    public IReadOnlyList<ExternalCrewMember> Crew { get; init; } = Array.Empty<ExternalCrewMember>();
 
     /// <summary>Plan 2119: the person this vessel is (a kerbal on EVA), or null for a craft. A provider makes the person's stand-in vessel an EVA vessel from it.</summary>
     public ExternalEvaState? Eva { get; init; }
