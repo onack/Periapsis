@@ -1433,8 +1433,14 @@ public sealed partial class NativeModuleProvider : IExternalModuleProvider, IExt
             // loaded) were never taken off, so the loaded stand-in kept its pod and stayed loaded beside the unloaded one. Emptied and dropped here.
             if (_world.TryLoadedVessel(uv.VesselKey, out var standIn))
             {
+                // Plan 2312: the same object goes on as the unloaded stand-in (TAC drops a vessel it sees removed, with its crew), so its last
+                // part leaving must not drop it.
+                _world.BeginHoldEmpty(standIn);
                 RemoveBareParts(standIn, uv.VesselKey, new HashSet<string>(StringComparer.Ordinal));
-                _world.DropIfEmpty(standIn);
+                _world.EndHoldEmpty();
+                _world.KeepAsUnloaded(uv.VesselKey, standIn);
+                if (standIn.parts.Count > 0)
+                    _world.DropIfEmpty(standIn);
             }
             var signature =string.Join("\u0001", parts.Select(p => p.PartId + "\u0002" + p.SavedState)) + "\u0003" + uv.SavedVesselState;
             var v = _world.UnloadedVessel(uv.VesselKey, uv.VesselName, signature, out var changed);
@@ -2360,10 +2366,22 @@ public sealed partial class NativeModuleProvider : IExternalModuleProvider, IExt
             if (v is null || v.parts is null)
                 continue;
             var n = 0;
+            var set = new HashSet<Part>();
             foreach (var p in v.parts)
-                if (p is not null && p.protoModuleCrew is { Count: > 0 })
-                    n++;
+                if (p is not null)
+                {
+                    set.Add(p);
+                    if (p.protoModuleCrew is { Count: > 0 })
+                        n++;
+                }
             v.crewedParts = n;
+            // Plan 2312: the game's respawn option (the session's ExternalModules.MissingCrewsRespawn) is the stand-in's difficulty.
+            if (HighLogic.CurrentGame?.Parameters?.Difficulty is { } difficulty)
+                difficulty.MissingCrewsRespawn = Periapsis.Sim.World.ExternalModules.MissingCrewsRespawn;
+            // Plan 2312: the vessel's connected-resource set (the original's Vessel.resourcePartSet): the mods' resource helpers read it. Every part
+            // of a stand-in vessel is one set here [H: the original's set follows the couplings; a decoupled piece gets its own vessel].
+            if (v.resourcePartSet is null || v.resourcePartSet.GetParts().Count != set.Count)
+                v.resourcePartSet = new PartSet(set);
         }
     }
 

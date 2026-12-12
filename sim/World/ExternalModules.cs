@@ -67,6 +67,12 @@ public static class ExternalModules
     public static bool ReplaceAerodynamics { get; set; }
 
     /// <summary>
+    /// Plan 2312: the game's "missing crews respawn" difficulty option, which a hosted mod reads as the game's own difficulty (TAC's
+    /// <c>DifficultyParams.MissingCrewsRespawn</c>). The session sets it from its difficulty; the normal preset's value is true [P].
+    /// </summary>
+    public static bool MissingCrewsRespawn { get; set; } = true;
+
+    /// <summary>
     /// Plan 2066: the part instance ids whose drag cube the sim overrides this step (a chute, a deployable), set by the session before a step. A hosted
     /// aerodynamics provider reports its load on each of these parts in <see cref="ExternalAeroForces.PartLoads"/>, so the sampler can take the mod's share
     /// out of a part that is open. Null or empty: none is reported.

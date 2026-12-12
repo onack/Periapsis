@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 Onack and the Periapsis contributors
 using Godot;
+using Periapsis.Data.Content;
 using Periapsis.GodotHead.Ui;
 using Periapsis.Sim.World;
 

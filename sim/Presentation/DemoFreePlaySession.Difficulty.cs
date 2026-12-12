@@ -22,6 +22,7 @@ public sealed partial class DemoFreePlaySession
             _difficulty = value ?? DifficultyPresets.ForMode(null);
             World.CrewRespawnDelaySeconds = _difficulty.RespawnTimerSeconds;
             World.MissingCrewsRespawn = _difficulty.MissingCrewsRespawn;
+            Periapsis.Sim.World.ExternalModules.MissingCrewsRespawn = _difficulty.MissingCrewsRespawn; // plan 2312: the hosted mods read the same option
             // Plan 429: the network follows the option again (a hand-set CommNetEnabled is dropped) and starts from a fresh solve.
             _commNetEnabledOverride = null;
             ResetCommNetState();

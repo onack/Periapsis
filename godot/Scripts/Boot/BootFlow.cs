@@ -910,7 +910,7 @@ public partial class BootFlow : Node
             }
             folder.WriteMods(slug, menu.NewGameMods); // plan 1449: the game's own mod list
             // Plan 2312: the mods' settings as the New Game page left them are the new game's own (an older game's file is never read for it).
-            if (ExternalModules.Provider is Periapsis.Sim.World.IExternalModSettings newGameSettings && newGameSettings.SaveSettings() is { } newGameText)
+            if (Periapsis.Sim.World.ExternalModules.Provider is Periapsis.Sim.World.IExternalModSettings newGameSettings && newGameSettings.SaveSettings() is { } newGameText)
                 folder.WriteExternalSettings(slug, newGameText);
             folder.TouchLastPlayed(slug);
             GD.Print($"[Periapsis.Godot] new game '{name}' created, slug {slug}");

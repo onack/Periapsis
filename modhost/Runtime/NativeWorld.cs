@@ -532,10 +532,31 @@ public sealed class NativeWorld
         Runtime.Guard(() => UnityEngine.Object.DestroyImmediate(kept.Vessel.gameObject));
     }
 
+    /// <summary>
+    /// Plan 2312: a loaded stand-in that left the load range becomes the unloaded stand-in of the same key, the same object (the original keeps a
+    /// vessel listed through its move to rails, and a mod that tracks the object by identity sees one vessel, not a removal and a new one).
+    /// </summary>
+    private Vessel? _holdEmpty;
+
+    /// <summary>Plan 2312: while the stand-in is held, its last part leaving does not drop it (<see cref="EndHoldEmpty"/> decides).</summary>
+    public void BeginHoldEmpty(Vessel v) => _holdEmpty = v;
+
+    /// <summary>Plan 2312: ends the hold of <see cref="BeginHoldEmpty"/>.</summary>
+    public void EndHoldEmpty() => _holdEmpty = null;
+
+    public void KeepAsUnloaded(string key, Vessel v)
+    {
+        if (v == null || v.parts.Count > 0 || v == Vessel)
+            return;
+        _byKey.Remove(key);
+        _unloaded[key] = (v, "");
+        v.loaded = false;
+    }
+
     /// <summary>Plan 1612: takes a stand-in vessel with no parts left out of the world (its sim vessel left the load range or lost the parts).</summary>
     public void DropIfEmpty(Vessel v)
     {
-        if (v == null || v.parts.Count > 0 || v == Vessel)
+        if (v == null || v.parts.Count > 0 || v == Vessel || v == _holdEmpty)
             return;
         foreach (var k in _byKey.Where(kv => kv.Value == v).Select(kv => kv.Key).ToList())
             _byKey.Remove(k);
