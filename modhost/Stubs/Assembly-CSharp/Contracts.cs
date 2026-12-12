@@ -10,7 +10,7 @@ using UnityEngine;
 // loaded, never driven. Enum numbers are [H] (a compiled mod carries only the number; no source we may read gives the table).
 
 /// <summary>A list kept in insertion order and looked up by key (the DLL builds two: anomaly objects by name, part lists by number).</summary>
-public class DictionaryValueList<TKey, TValue>
+public partial class DictionaryValueList<TKey, TValue>
 {
     private readonly Dictionary<TKey, TValue> _map = new Dictionary<TKey, TValue>();
     private readonly List<TValue> _values = new List<TValue>();
@@ -661,7 +661,7 @@ namespace FinePrint
         }
 
         /// <summary>Plan 1627: names for generated sites (SCANsat, Contract Configurator). A plain "Site N" [H]: the original's name tables are not data here.</summary>
-        public static class StringUtilities
+        public static partial class StringUtilities
         {
             public static string GenerateSiteName(int seed, CelestialBody body, bool isOceanic, bool isLandlocked) =>
                 "Site " + ((seed & 0x7fffffff) % 1000).ToString(System.Globalization.CultureInfo.InvariantCulture);

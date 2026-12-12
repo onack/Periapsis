@@ -1072,7 +1072,7 @@ namespace KSP.UI.Screens
 
 namespace KSP.UI
 {
-    public class BaseCrewAssignmentDialog : MonoBehaviour
+    public partial class BaseCrewAssignmentDialog : MonoBehaviour
     {
         public VesselCrewManifest CurrentManifestUnsafe => null;
     }
@@ -1109,7 +1109,7 @@ namespace KSP.IO
 }
 
 /// <summary>A craft's crew by part.</summary>
-public class VesselCrewManifest
+public partial class VesselCrewManifest
 {
     public PartCrewManifest GetPartCrewManifest(uint id) => new PartCrewManifest();
 
@@ -1119,7 +1119,7 @@ public class VesselCrewManifest
     }
 }
 
-public class PartCrewManifest
+public partial class PartCrewManifest
 {
     /// <summary>Plan 1768: the names of the crew in each seat, read by Scale.dll's signature (empty: no crew in the stand-in).</summary>
     public string[] partCrew = Array.Empty<string>();

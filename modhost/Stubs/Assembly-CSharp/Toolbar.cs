@@ -33,7 +33,7 @@ namespace KSP.UI
 namespace KSP.UI.Screens
 {
     /// <summary>A toolbar button: its callbacks, texture and on/off state.</summary>
-    public class ApplicationLauncherButton : MonoBehaviour
+    public partial class ApplicationLauncherButton : MonoBehaviour
     {
         public KSP.UI.UIRadioButton toggleButton = new KSP.UI.UIRadioButton();
 
@@ -160,7 +160,7 @@ namespace KSP.UI.Screens
     }
 
     /// <summary>The toolbar.</summary>
-    public class ApplicationLauncher : MonoBehaviour
+    public partial class ApplicationLauncher : MonoBehaviour
     {
         /// <summary>The scenes a button shows in (flags [H]: only "never" and "all" are defined; a mod's compiled constant passes through as its number and is not read).</summary>
         [System.Flags]

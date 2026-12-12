@@ -48,7 +48,7 @@ public partial class ProtoCrewMember
 }
 
 /// <summary>The crew roster (the stand-in holds the crew the host mirrors; none by default).</summary>
-public class KerbalRoster
+public partial class KerbalRoster
 {
     private readonly List<ProtoCrewMember> _crew = new List<ProtoCrewMember>();
 

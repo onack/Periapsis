@@ -231,7 +231,7 @@ public struct ConverterResults
 /// </list>
 /// Resources are read through the part's vessel totals and moved through <c>Part.RequestResource</c> (the host applies them to our tanks after the tick).
 /// </summary>
-public class BaseConverter : PartModule
+public partial class BaseConverter : PartModule
 {
     [KSPField]
     public string ConverterName = "";
@@ -468,7 +468,7 @@ public class BaseConverter : PartModule
 /// Plan 1615: the stock converter module: its recipe (<see cref="_recipe"/>) is made from the config's lists when the module starts and kept, so a
 /// subclass may rescale it between ticks (Near Future Electrical's reactor does) [P, inferred from the mod's own use of the field].
 /// </summary>
-public class ModuleResourceConverter : BaseConverter
+public partial class ModuleResourceConverter : BaseConverter
 {
     protected ConversionRecipe _recipe;
 

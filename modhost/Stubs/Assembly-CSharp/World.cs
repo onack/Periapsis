@@ -651,7 +651,7 @@ public partial class ProtoPartSnapshot
 }
 
 /// <summary>Plan 1625: one resource of a part's saved form (Dynamic Battery Storage: name, amount, capacity).</summary>
-public class ProtoPartResourceSnapshot
+public partial class ProtoPartResourceSnapshot
 {
     public string resourceName = "";
     public double amount;
@@ -2600,7 +2600,7 @@ public partial class GameParameters
     public FlightParams Flight = new FlightParams();
 
     /// <summary>Plan 1622: difficulty settings (SystemHeat reads the re-entry heating scale). The normal preset's value 1 [P].</summary>
-    public class DifficultyParams
+    public partial class DifficultyParams
     {
         public float ReentryHeatScale = 1f;
 

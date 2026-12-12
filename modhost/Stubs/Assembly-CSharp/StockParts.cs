@@ -119,7 +119,7 @@ public partial class ModuleResourceIntake : PartModule
 }
 
 /// <summary>A crew member on a walk, as a module of its own part (3 corpus DLLs name the type; no walk is run through it [H]).</summary>
-public class KerbalEVA : PartModule
+public partial class KerbalEVA : PartModule
 {
     /// <summary>The surface gravity below which walking turns to bounding, in g [P: the field's role; the value [H]].</summary>
     public float minWalkingGee = 0.17f;

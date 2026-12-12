@@ -29,7 +29,7 @@ namespace UniLinq
         IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
     }
 
-    public static class Enumerable
+    public static partial class Enumerable
     {
         public static TSource FirstOrDefault<TSource>(this IEnumerable<TSource> source, Func<TSource, bool> predicate) => System.Linq.Enumerable.FirstOrDefault(source, predicate);
 

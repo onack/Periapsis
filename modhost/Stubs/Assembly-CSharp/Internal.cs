@@ -8,7 +8,7 @@ using UnityEngine;
 // nothing calls it [H: an interior is built only when the player enters the cockpit view, which no head has].
 
 /// <summary>A part's interior: its props.</summary>
-public class InternalModel : MonoBehaviour
+public partial class InternalModel : MonoBehaviour
 {
     public List<InternalProp> props = new List<InternalProp>();
 
@@ -35,7 +35,7 @@ public class InternalModel : MonoBehaviour
 }
 
 /// <summary>Plan 1629: a seat of an interior: who sits in it.</summary>
-public class InternalSeat
+public partial class InternalSeat
 {
     public ProtoCrewMember crew;
     public Kerbal kerbalRef;
