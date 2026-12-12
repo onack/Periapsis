@@ -116,14 +116,6 @@ lines in four runs), no `Graphics.Blit` or `Texture2D.ReadPixels` call reached t
 five stub cameras all had no target. So `CacheScaledSpaceTexture` is still not reached. Open: which SCANsat action runs it, and whether
 its copy through `Blit` matters (the stub's `Blit` and `ReadPixels` are still no-ops).
 
-### TAC's Life Support Monitoring window: food, water and oxygen times do not match the tanks (plan 2316) - [verified]
-
-In `life-support-flight` (plan 2316, a crewed pod in a 100 km orbit, one crew member) the window shows food `2d 05h 59m` to `3d 00h 00m`,
-water and oxygen `2d 05h 59m`. The tank amounts over the mod's per-second rates give about 18 h each (food 1.1 at about 1.69e-5 a second;
-oxygen 111 at about 1.71e-3 a second). The electricity time is right (300 at 0.0354167 a second = 2h 21m). The cause is not found: the
-mod's own time formula (or a display rule of the window) needs checking against the original game. Owner item: `[Original + mods: TAC Life
-Support]` in `owner-test-list.md`.
-
 ### TAC's Life Support Monitoring window: the footer label is drawn outside the window (plan 2316) - [verified]
 
 The mod's "TAC Life Support v0.18.0" label is at y 347 in a 300 px window, so it is drawn over the navball below the window's frame
