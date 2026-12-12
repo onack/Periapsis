@@ -183,6 +183,7 @@ public partial class Boot : Node3D
     private KasCableCheck? _kasCableCheck; // plan 1762
     private Basis? _kasHookBasis; // plan 2120: the hook view's fixed frame
     private ScansatFlightCheck? _scansatFlightCheck; // plan 1795
+    private LifeSupportFlightCheck? _lifeSupportFlightCheck; // plan 2316
     private EffectsCheck? _effectsCheck;
     private MirrorParityCheck? _mirrorCheck;
     private TurnCheck? _turnCheck;
@@ -659,7 +660,7 @@ public partial class Boot : Node3D
             && harnessScenario != Harness.SiteScenario && harnessScenario != Harness.ContactsScenario
             && harnessScenario != Harness.ShadowsScenario && harnessScenario != Harness.GrassScenario && harnessScenario != Harness.GrassColourScenario && harnessScenario != Harness.DecalFightScenario && harnessScenario != Harness.FacilityAnimationScenario && harnessScenario != Harness.GearLightsScenario && harnessScenario != Harness.AtmosphereScenario
             && harnessScenario != Harness.GimbalScenario && harnessScenario != Harness.WheelsScenario
-            && harnessScenario != Harness.DeployScenario && harnessScenario != Harness.ChuteScenario && harnessScenario != Harness.LinkedScenario && !KasCableCheck.IsScenario(harnessScenario) && !ScansatFlightCheck.IsScenario(harnessScenario)
+            && harnessScenario != Harness.DeployScenario && harnessScenario != Harness.ChuteScenario && harnessScenario != Harness.LinkedScenario && !KasCableCheck.IsScenario(harnessScenario) && !ScansatFlightCheck.IsScenario(harnessScenario) && !LifeSupportFlightCheck.IsScenario(harnessScenario)
             && harnessScenario != Harness.VariantsScenario && harnessScenario != Harness.HeatScenario && harnessScenario != Harness.NavballScenario
             && harnessScenario != Harness.StagingScenario && harnessScenario != Harness.WarpScenario && harnessScenario != Harness.ResourcesScenario
             && harnessScenario != Harness.PartWindowScenario && harnessScenario != Harness.MessagesScenario && harnessScenario != Harness.HudLayoutScenario && harnessScenario != Harness.RailFitScenario && harnessScenario != Harness.KerFlightDragScenario && harnessScenario != Harness.AscentScenario
@@ -766,6 +767,9 @@ public partial class Boot : Node3D
         // Plan 281: the asymmetric-physics scenario flies a craft of its own (parts of the install on one side of a structural tank).
         if (AsymmetricPhysicsCheck.IsScenario(harnessScenario) && ReadArg(args, "-craft") is null)
             craft = AsymmetricPhysicsCheck.WriteCraft(outDir);
+        // Plan 2316: the life-support scenario flies a crewed pod on a tank and an engine (TAC's crew and tanks need it).
+        if (LifeSupportFlightCheck.IsScenario(harnessScenario) && ReadArg(args, "-craft") is null)
+            craft = LifeSupportFlightCheck.WriteCraft(outDir);
         // Plan 2219: the tow bar case flies a pad craft whose bar faces the port (the -craft's bar hangs away from it, and KAS refuses it).
         if (KasCableCheck.IsScenario(harnessScenario) && KasCableCheck.TowBarMode)
             craft = KasCableCheck.WriteTowBarPad(outDir);
@@ -1380,6 +1384,12 @@ public partial class Boot : Node3D
         if (ScansatFlightCheck.IsScenario(harnessScenario))
             _scansatFlightCheck = new ScansatFlightCheck(Periapsis.Sim.World.ExternalModules.Provider as Periapsis.ModHost.Native.NativeModuleProvider,
                 owner => _hud?.Rail?.ExternalButtons.FirstOrDefault(b => b.Model.Owner.Contains(owner, StringComparison.Ordinal)).Button,
+                outDir, SaveShot, Log, () => _harness!.FinishNow());
+        if (LifeSupportFlightCheck.IsScenario(harnessScenario))
+            _lifeSupportFlightCheck = new LifeSupportFlightCheck(Periapsis.Sim.World.ExternalModules.Provider as Periapsis.ModHost.Native.NativeModuleProvider, _session,
+                owner => _hud?.Rail?.ExternalButtons.FirstOrDefault(b => b.Model.Owner.Contains(owner, StringComparison.Ordinal)).Button,
+                () => _hud?.Rail is null ? "no rail" : $"rail has {_hud.Rail.ExternalButtons.Count} external button(s): "
+                    + string.Join(", ", _hud.Rail.ExternalButtons.Select(b => b.Model.Owner + (b.Button is null ? " (no button)" : ""))),
                 outDir, SaveShot, Log, () => _harness!.FinishNow());
         if (KasCableCheck.IsScenario(harnessScenario))
             _kasCableCheck = new KasCableCheck(_session, _boot.PartCatalogue, _session.ResourceDensitiesKgPerUnit, outDir, SaveShot, Log,
@@ -2567,6 +2577,7 @@ public partial class Boot : Node3D
             _ascentCheck?.DriveBeforeStep(_harness.SimSeconds);
             _kasCableCheck?.DriveBeforeStep(_harness.SimSeconds);
             _scansatFlightCheck?.DriveBeforeStep(_harness.SimSeconds);
+            _lifeSupportFlightCheck?.DriveBeforeStep(_harness.SimSeconds);
             _effectsCheck?.DriveBeforeStep(_harness.SimSeconds);
             _mirrorCheck?.DriveBeforeStep(_harness.SimSeconds);
             _turnCheck?.DriveBeforeStep(_harness.SimSeconds);

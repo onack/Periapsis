@@ -23,6 +23,10 @@ An item that needs both games has two tags. Our own reading is given in the item
   open the Life Support Monitoring window from the toolbar and compare it with `[Original + mods: TAC Life Support]` on the same craft. Note
   that in our build the in-flight crew record is currently deleted at the move to rails (known-bugs, plan 2312), so the crew may be missing
   in our window while the original keeps them.
+- `[Original + mods: TAC Life Support]` Plan 2316: a lone pod with one crew member in a 100 km orbit, the Life Support Monitoring window open
+  from the toolbar at once. Read the window's food, water and oxygen "remaining" times. Ours show 2d 05h 59m to 3d 00h 00m, while the tank
+  amounts (food 1.1, oxygen 111) over the mod's rates give about 18 h. Say which figures the original shows, and whether the footer label
+  "TAC Life Support v0.18.0" sits inside the window there (ours is drawn below its frame, over the navball).
 - `[Original + mods: TAC Life Support]` Plan 2314: a lone pod in a stable orbit (100 km) with one crew member and the power cut, from full
   charge. Does a loaded crew ever die from no power in the original, and if so how long after the charge runs out? Expected from the mod's code
   (TAC's no-power branch clamps `lastElectricity` to the current time on each call, so the death gap is one physics tick and the crew should not
