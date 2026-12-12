@@ -33,24 +33,6 @@ public sealed class TacLifeSupportFlightTests : IDisposable
         + "PART\n{\n\tpart = fuelTankSmallFlat_200\n\tpos = 0,-1.4,0\n\trot = 0,0,0,1\n\tattN = top,mk1pod.v2_100_0|0|0\n\tlink = liquidEngine_v2_300\n}\n"
         + "PART\n{\n\tpart = liquidEngine_v2_300\n\tpos = 0,-3.3,0\n\trot = 0,0,0,1\n\tattN = top,fuelTankSmallFlat_200_0|0|0\n}\n";
 
-    /// <summary>
-    /// KSP's rails rate table (1, 5, 10, 50, 100, 1000, 10000, 100000): 1,000x is index 5. TAC multiplies <c>MaxTimeWithoutElectricity</c> by the larger of
-    /// <c>ElectricityMaxDeltaTime</c> and that index (TAC's <c>LifeSupportController</c> electricity handler, <c>TimeWarp.CurrentRateIndex</c>), so the
-    /// crew's limit under 1,000x is counted in units of 5 times the setting, not once: 36,000 s, not the 7,200 s the setting's name suggests (read from the
-    /// mod's IL in plan 2314; the death itself is not yet observed, see <see cref="PowerBlocker"/>).
-    /// </summary>
-    private const int ThousandXRateIndex = 5;
-
-    /// <summary>
-    /// Why the power-out test is skipped (plan 2314, known-bugs): the craft's charge falls to 0.374994 and stays there (the host's part and the sim's tank
-    /// agree), TAC never sees the power out, and the crew does not die within 66,000 s. The rate and the time of the fall to 0.375 are as the mod's
-    /// figures give (the outage line of the measured run).
-    /// </summary>
-    private const string PowerBlocker = "Plan 2314: charge stops at 0.374994 in orbit and the crew never dies (known-bugs, TAC power floor).";
-
-    /// <summary>Why the save and resume test is skipped (plan 2314, known-bugs): the resumed craft's food does not fall after the resume.</summary>
-    private const string ResumeBlocker = "Plan 2314: the resumed craft's food does not fall after the resume (known-bugs, TAC resume).";
-
     private readonly ITestOutputHelper _out;
 
     public TacLifeSupportFlightTests(ITestOutputHelper o) => _out = o;
@@ -158,8 +140,21 @@ public sealed class TacLifeSupportFlightTests : IDisposable
         Assert.Empty(exceptions);
     }
 
-    [TacCorpusFact(Skip = PowerBlocker)]
-    public void A_lone_pod_runs_out_of_charge_near_the_predicted_time_under_warp_and_the_crew_dies_after_the_mods_limit()
+    /// <summary>
+    /// What the mod does with a craft in orbit that runs out of charge (plan 2314, read from TAC's IL; this is not a host-side expectation):
+    /// <list type="bullet">
+    /// <item><c>ConsumeElectricity</c> draws <c>rate x min(ut - lastElectricity, MaxDeltaTime)</c> and checks that whole need against the remaining
+    /// charge (<c>HaveEnoughResource</c>). It never draws a partial amount, so the charge stops at a residual below one call's need, not at zero.
+    /// At 1 s steps that need is about 0.034 and the residual is 0.0208.</item>
+    /// <item>The death test runs only in the no-power branch: <c>ut - lastElectricity &gt; MaxTimeWithoutElectricity x max(ElectricityMaxDeltaTime,
+    /// rateIndex)</c>, checked before the update. Every no-power call then sets <c>lastElectricity = min(lastElectricity + Random(500..2000), ut)</c>,
+    /// so under steady stepping the gap the check sees is one step, and a loaded crew does not die from no power. The 36,000 s limit at 1,000x
+    /// (index 5) would only be reached by a gap between calls longer than that.</item>
+    /// </list>
+    /// The owner's original-game check of the death timing is on owner-test-list.md (TAC Life Support).
+    /// </summary>
+    [TacCorpusFact]
+    public void A_lone_pod_runs_out_of_charge_to_one_calls_residual_and_a_loaded_crew_does_not_die_under_steady_stepping()
     {
         using var mods = ModSelectionScope.Set(ModSet.ParseArgument(string.Join(",", Mods)));
         var (_, s, exceptions) = FlyInOrbit("power");
@@ -167,33 +162,34 @@ public sealed class TacLifeSupportFlightTests : IDisposable
         // The vessel draws the per-person rate for each crew member and the base rate for the vessel (the mod's global settings).
         var rate = Setting("ElectricityConsumptionRate") + Setting("BaseElectricityConsumptionRate");
         var expectedOutage = charge0 / rate;
-        var limitFactor = Math.Max(Setting("ElectricityMaxDeltaTime"), ThousandXRateIndex);
-        var expectedDeath = expectedOutage + Setting("MaxTimeWithoutElectricity") * limitFactor;
-        _out.WriteLine($"charge {charge0:G6} at {rate:G6}/s: out of charge at {expectedOutage:F1} s, death at {expectedDeath:F1} s "
-            + $"(MaxTimeWithoutElectricity {Setting("MaxTimeWithoutElectricity")} x {limitFactor})");
+        _out.WriteLine($"charge {charge0:G6} at {rate:G6}/s: out of charge at {expectedOutage:F1} s if drawn to zero");
 
+        // Steady 1 s steps at 1,000x: one call's need is rate x 1 s.
         double elapsed = 0;
         double? outage = null;
-        while (s.LastCrewLoss is null && elapsed < expectedDeath * 1.5)
+        while (elapsed < 12000)
         {
-            s.Step(20.0, 1000.0); // rails warp: 20 game seconds a step
-            elapsed += 20.0;
-            if (outage is null && Sum(s, "ElectricCharge") <= 1e-9)
+            s.Step(1.0, 1000.0);
+            elapsed += 1.0;
+            if (outage is null && Sum(s, "ElectricCharge") < rate * 1.0)
                 outage = elapsed;
-            if (elapsed % 2000 < 20)
-                _out.WriteLine($"  at {elapsed:F0} s: charge {Sum(s, "ElectricCharge"):G6}, crew {CrewAboard(s)}, lost {s.LastCrewLoss is not null}, loaded {FlightGlobals.Vessels[0].loaded}, host EC {string.Join("+", FlightGlobals.Vessels[0].parts.Select(p => p.Resources.Contains("ElectricCharge") ? p.Resources["ElectricCharge"].amount.ToString("G6") : "-"))}, tanks {string.Join(",", s.World.Vessels[0].Inventory!.Tanks.Where(t => t.Definition.Name == "ElectricCharge").Select(t => t.Amount.ToString("G6") + "/" + t.OwnerPartInstanceId))}");
         }
+        var residual = Sum(s, "ElectricCharge");
+        _out.WriteLine($"residual {residual:G6} at {elapsed:F0} s (one call's need {rate:G6}); first below one need at {outage:F0} s");
         Assert.NotNull(outage);
-        Assert.NotNull(s.LastCrewLoss);
-        var death = elapsed;
-        _out.WriteLine($"out of charge at {outage:F0} s (expected {expectedOutage:F0}), crew lost at {death:F0} s (expected {expectedDeath:F0}), names {string.Join(", ", s.LastCrewLoss!.Value.Names)}");
         Within(0.10 * expectedOutage, outage!.Value, expectedOutage);
-        Within(0.10 * expectedDeath, death, expectedDeath);
-        Assert.Equal(0, CrewAboard(s));
+        Assert.True(residual > 0 && residual < rate * 1.0, "the residual is below one call's need and above zero");
+
+        // Still no death after 3,000 more game seconds of steady stepping: the mod's no-power gap is one step.
+        for (var i = 0; i < 3000; i++)
+            s.Step(1.0, 1000.0);
+        _out.WriteLine($"after 3000 s more: crew {CrewAboard(s)}, lost {s.LastCrewLoss is not null}, charge {Sum(s, "ElectricCharge"):G6}");
+        Assert.Equal(1, CrewAboard(s));
+        Assert.Null(s.LastCrewLoss);
         Assert.Empty(exceptions);
     }
 
-    [TacCorpusFact(Skip = ResumeBlocker)]
+    [TacCorpusFact]
     public void A_save_and_resume_keeps_the_mods_state_and_the_tank_amounts()
     {
         using var mods = ModSelectionScope.Set(ModSet.ParseArgument(string.Join(",", Mods)));
@@ -222,6 +218,8 @@ public sealed class TacLifeSupportFlightTests : IDisposable
                 again.Add(t.Split('\n')[0]);
         };
         q.LoadScenarios(scenarios);
+        // Plan 2314: the resumed session must be given this provider, or it runs no mod at all (the bootstrap reads ExternalModules.Provider, as Provide() sets it).
+        ExternalModules.Provider = q;
         var data = InstallData.Read(root);
         var craft = WriteCraft("resume");
         var t = FlightSessionBootstrap.Create(new FlightSessionRequest { InstallRoot = root, CraftPath = craft, Data = data, SpawnOnPad = true }).Session!;

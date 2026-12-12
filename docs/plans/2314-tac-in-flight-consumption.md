@@ -98,3 +98,19 @@ Run: `dotnet test modhost/Tests/Periapsis.ModHost.Native.Tests.csproj --filter T
 - Decision: the power test stays skipped with the blocker "no crew death by electricity while loaded (TAC clamp), not a host draw
   floor". The expected value is not set from the IL because no death was observed and the rule gives none under the tick cadence.
 - Resume test: not yet investigated in this pass (open).
+
+## Outcome, second pass (all four TAC flight tests pass, none skipped)
+
+- Power (`A_lone_pod_runs_out_of_charge_to_one_calls_residual_and_a_loaded_crew_does_not_die_under_steady_stepping`): steady 1 s steps at
+  1,000x. Charge first below one call's need (0.0354167) at 8,472 s (expected 8,470.6 s to empty, within 10 %). Residual 0.0208275 at 12,000 s.
+  After 3,000 more game seconds the crew is alive and `LastCrewLoss` is null. The test asserts the mod's behaviour, not a death time.
+- Save and resume (`A_save_and_resume_...`): the cause of the skip was the test, not the host. The resumed session was created while
+  `ExternalModules.Provider` was null, so no mod stepped there. Fixed by assigning the resume's provider before `FlightSessionBootstrap.Create`.
+  Food used in 300 s after the resume: 0.0050612 (expected 0.00507812, -0.33 %). Before-save values restored to 9 digits.
+- Rates and pad tests: unchanged, passing.
+- Quick tier (`dotnet test Periapsis.sln --filter "Tier!=Install&Tier!=Slow"`): Data 1067 passed; ModHost.Native 753 passed, 10 skipped,
+  0 failed; Sim 5529 passed. Three `Passed!` lines, 0 failed.
+- Godot build (`dotnet build godot/Periapsis.Godot.csproj --no-incremental`): 0 warnings, 0 errors.
+- Harness step 5 (Life Support Monitoring screenshot): not run. The Godot head has no TAC toolbar wiring; a flight check modelled on
+  `ScansatFlightCheck` would be needed. Not done in this plan.
+- Owner check: whether a loaded crew dies from no power in the original is on `docs/plans/owner-test-list.md` (TAC Life Support).
