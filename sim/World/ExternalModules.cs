@@ -474,6 +474,13 @@ public interface IExternalModuleProvider
     IReadOnlyList<ExternalCrewLoss> TakeCrewLosses() => Array.Empty<ExternalCrewLoss>();
 
     /// <summary>
+    /// Plan 2318: the player switches control from one craft to another, before anything is mirrored (the original's <c>onVesselSwitching</c>, which a
+    /// life-support mod reads to record the people of the craft it leaves while that craft's parts still hold them). <paramref name="fromKey"/> is the
+    /// craft leaving control, <paramref name="toKey"/> the one taking it (the keys of <see cref="ExternalVesselKey"/>). Default: nothing.
+    /// </summary>
+    void VesselSwitching(string fromKey, string toKey) { }
+
+    /// <summary>
     /// Plan 2311 (slice B): what the mods changed in the resources of unloaded craft (the difference from the last write, found by the last
     /// <see cref="MirrorUnloaded"/>), then forgotten. The session applies each delta to the part's tank. Default: none.
     /// </summary>

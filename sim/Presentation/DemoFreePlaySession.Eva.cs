@@ -209,6 +209,8 @@ public sealed partial class DemoFreePlaySession
         // the revert options for the rest of the flight. A switch the game refuses changes nothing. (Plan 1160 lost the revert on a craft-to-craft switch only, and
         // a person going outside kept it; both are now the same lock.)
         var switchingVessel = index >= 0 && index < World.Vessels.Count && index != PrimaryVesselIndex;
+        if (switchingVessel && SwitchRefusal(index) is null)
+            NotifyExternalVesselSwitch(index); // plan 2318: the mods see the switch before anything moves
         var result = SwitchControlCore(index);
         if (result is null && switchingVessel)
             LockRevert();

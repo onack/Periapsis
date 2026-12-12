@@ -198,6 +198,11 @@ public partial class Vessel
         var n = 0;
         foreach (var p in parts)
             n += p.protoModuleCrew.Count;
+        // Plan 2318: an unloaded craft has no parts; its people are the crew of its saved parts (the original's proto vessel), which a mod's
+        // unloaded processing counts (TAC's UpdateUnloadedVesselInfo reads numCrew from here).
+        if (!loaded && parts.Count == 0 && protoVessel is { } proto)
+            foreach (var snap in proto.protoPartSnapshots)
+                n += snap.protoModuleCrew.Count;
         return n;
     }
 

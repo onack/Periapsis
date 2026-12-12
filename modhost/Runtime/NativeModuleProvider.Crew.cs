@@ -205,6 +205,12 @@ public sealed partial class NativeModuleProvider
         }
     }
 
+    /// <summary>
+    /// Plan 2318: the parts of an unloaded craft that hold people (its stand-in's <c>crewedParts</c>). A craft beyond the load range has no loaded parts, so
+    /// its count is what its saved parts hold; a life-support mod's record of the craft (TAC's <c>checkDictionaries</c>) is kept while the count is not zero.
+    /// </summary>
+    private static int CrewedPartCount(IReadOnlyList<ExternalUnloadedPart> parts) => parts.Count(p => p.Crew.Count > 0);
+
     /// <summary>Plan 2312: a loaded part's proto snapshot holds the same people as the part (the same records, the same names); nothing is written when they agree.</summary>
     private static void FollowSnapshotCrew(Part part)
     {

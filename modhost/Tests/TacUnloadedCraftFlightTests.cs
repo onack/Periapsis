@@ -1,0 +1,201 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Onack and the Periapsis contributors
+using System.Globalization;
+using System.Text.RegularExpressions;
+using Periapsis.Data.Content;
+using Periapsis.Sim.Presentation;
+using Periapsis.Sim.World;
+using Xunit.Abstractions;
+
+namespace Periapsis.ModHost.Native.Tests;
+
+/// <summary>
+/// Plan 2318: TAC Life Support on a crewed craft out of the load range. Two craft in one 100 km orbit: the crewed one (A) and an uncrewed one
+/// (B) 90 degrees round it. The player flies B (A goes beyond the 2.5 km load range, to rails and then the unloaded stand-in), time passes, and
+/// the player switches back to A. The mod's rates are read from its own <c>LifeSupport.cfg</c>. Install tier: needs the mod corpus
+/// (<c>PERIAPSIS_MOD_CORPUS</c>).
+/// </summary>
+[Collection("NativeWorld")]
+[Trait("Tier", "Install")]
+public sealed class TacUnloadedCraftFlightTests : IDisposable
+{
+    private static readonly string[] Mods = { "ModuleManager.4.2.3.dll", "CommunityResourcePack", "ThunderAerospace", "REPOSoftTech" };
+
+    /// <summary>The craft of <c>TacLifeSupportFlightTests</c>: a pod on a small fuel tank and a liquid engine.</summary>
+    private const string Craft = "ship = TAC Pod\nversion = periapsis-test\ntype = VAB\n\n"
+        + "PART\n{\n\tpart = mk1pod.v2_100\n\tpos = 0,0,0\n\trot = 0,0,0,1\n\tlink = fuelTankSmallFlat_200\n}\n"
+        + "PART\n{\n\tpart = fuelTankSmallFlat_200\n\tpos = 0,-1.4,0\n\trot = 0,0,0,1\n\tattN = top,mk1pod.v2_100_0|0|0\n\tlink = liquidEngine_v2_300\n}\n"
+        + "PART\n{\n\tpart = liquidEngine_v2_300\n\tpos = 0,-3.3,0\n\trot = 0,0,0,1\n\tattN = top,fuelTankSmallFlat_200_0|0|0\n}\n";
+
+    /// <summary>The mod's switch that governs processing of unloaded vessels (its "Unloaded Vessel Processing" setting, by label).</summary>
+    private const string UnloadedProcessingLabel = "Unloaded Vessel Processing";
+
+    private readonly ITestOutputHelper _out;
+    private NativeModuleProvider? _provider;
+
+    public TacUnloadedCraftFlightTests(ITestOutputHelper o) => _out = o;
+
+    public void Dispose()
+    {
+        // The settings nodes are the game's own instances (process-wide): put every default back.
+        _provider?.ResetSettings();
+        ExternalModules.Provider = null;
+    }
+
+    private static double Setting(string key)
+    {
+        var path = Path.Combine(DMagicFromDllTests.ModRoot()!, "GameData", "ThunderAerospace", "TacLifeSupport", "LifeSupport.cfg");
+        var m = Regex.Match(File.ReadAllText(path), @"^\s*" + key + @"\s*=\s*([0-9.E+\-]+)", RegexOptions.Multiline);
+        Assert.True(m.Success, "setting " + key + " is in the mod's LifeSupport.cfg");
+        return double.Parse(m.Groups[1].Value, NumberStyles.Float, CultureInfo.InvariantCulture);
+    }
+
+    private static double Amount(DemoFreePlaySession s, string pid, string resource) =>
+        s.World.Vessels.First(v => v.Pid == pid).Inventory!.Tanks.Where(t => t.Definition.Name == resource).Sum(t => t.Amount);
+
+    private static int CrewOf(DemoFreePlaySession s, string pid) =>
+        s.World.Vessels.First(v => v.Pid == pid).Crew is { } crew ? crew.Values.Sum(n => n.Count) : 0;
+
+    private static string WriteCraft(string tag)
+    {
+        var dir = Path.Combine(CorpusCopy.RunRoot, "periapsis-2318-" + tag + "-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        var craft = Path.Combine(dir, "pod.craft");
+        File.WriteAllText(craft, Craft);
+        return craft;
+    }
+
+    /// <summary>The mod's provider with the flight's exceptions collected, set as the flight's modules. Its settings are set by the caller.</summary>
+    private NativeModuleProvider Provide(List<string> exceptions)
+    {
+        var provider = CorpusCopy.Provider(Mods);
+        provider.Log = (k, t) =>
+        {
+            if (k == "Exception")
+                exceptions.Add(t.Split('\n')[0]);
+        };
+        _provider = provider;
+        ExternalModules.Provider = provider;
+        return provider;
+    }
+
+    /// <summary>Sets the mod's "Unloaded Vessel Processing" switch (by its label on the mod's settings pages).</summary>
+    private static void SetUnloadedProcessing(NativeModuleProvider provider, bool on)
+    {
+        var found = 0;
+        foreach (var page in provider.SettingsPages())
+            foreach (var f in page.Fields.Where(f => f.Label == UnloadedProcessingLabel))
+            {
+                found++;
+                Assert.True(provider.SetSettingValue(page.Id, f.Id, on ? "True" : "False"));
+            }
+        Assert.True(found > 0, "the mod has an " + UnloadedProcessingLabel + " setting");
+    }
+
+    /// <summary>
+    /// The crewed craft A (the primary, in a circular 100 km orbit, one crew member seated) and the uncrewed craft B 90 degrees round the orbit.
+    /// Both get a Pid. B is the one the player flies after the switch.
+    /// </summary>
+    private (DemoFreePlaySession S, string A, string B) TwoInOrbit(string tag, List<string> exceptions)
+    {
+        var provider = Provide(exceptions);
+        SetUnloadedProcessing(provider, on: true);
+        var root = DMagicFromDllTests.ModRoot()!;
+        var craft = WriteCraft(tag);
+        var data = InstallData.Read(root);
+        var parts = data.Parts.OrThrow().Value;
+        var densities = data.Densities.OrThrow().Value;
+        var s = FlightSessionBootstrap.Create(new FlightSessionRequest { InstallRoot = root, CraftPath = craft, Data = data, SpawnOnPad = true }).Session!;
+        Assert.True(s.TrySpawnSingleCraftOrbital(craft, parts, densities), "craft A is put in orbit");
+        s.CrewPrimaryFromRoster();
+        var a = s.World.Vessels[0].Pid;
+        Assert.False(string.IsNullOrEmpty(a));
+        Assert.Equal(1, CrewOf(s, a!));
+        var bodyId = s.World.Vessels[0].Vessel.DominantBodyId;
+        var b = s.TryAddOrbitalVessel(craft, parts, densities, bodyId, 100_000.0, 90.0);
+        Assert.True(b > 0, "craft B is put in orbit");
+        var bPid = s.World.Vessels[b].Pid;
+        Assert.False(string.IsNullOrEmpty(bPid));
+        return (s, a!, bPid!);
+    }
+
+    /// <summary>
+    /// Steps the session <paramref name="seconds"/> of game time at <paramref name="warp"/>, in steps of <paramref name="step"/> seconds.
+    /// </summary>
+    private static void Pass(DemoFreePlaySession s, double seconds, double warp, double step = 1.0)
+    {
+        var n = (int)Math.Round(seconds / step);
+        for (var i = 0; i < n; i++)
+            s.Step(step, warp);
+    }
+
+    [TacCorpusFact]
+    public void Crew_supplies_drop_at_the_mods_rates_while_the_craft_is_unloaded_and_the_sim_gets_the_reduced_amounts_back()
+    {
+        using var mods = ModSelectionScope.Set(ModSet.ParseArgument(string.Join(",", Mods)));
+        var exceptions = new List<string>();
+        var (s, a, b) = TwoInOrbit("unloaded-on", exceptions);
+        // Fly A for a while, then switch to B: A goes beyond the load range (to rails, then the unloaded stand-in).
+        Pass(s, 5, 1.0, 0.5);
+        Assert.Null(s.SwitchControlTo(s.World.Vessels.Select((v, i) => (v, i)).First(x => x.v.Pid == b).i));
+        Pass(s, 2, 1.0, 0.5);
+        var food0 = Amount(s, a, "Food");
+        var water0 = Amount(s, a, "Water");
+        var oxygen0 = Amount(s, a, "Oxygen");
+        const double seconds = 600;
+        Pass(s, seconds, 1000.0);
+        // Switch back to A and read its tanks in the sim.
+        // Read at the switch, before any loaded step (a loaded step of 0.5 s would add one half-second of use).
+        Assert.Null(s.SwitchControlTo(s.World.Vessels.Select((v, i) => (v, i)).First(x => x.v.Pid == a).i));
+        var food = food0 - Amount(s, a, "Food");
+        var water = water0 - Amount(s, a, "Water");
+        var oxygen = oxygen0 - Amount(s, a, "Oxygen");
+        var expectedFood = seconds * Setting("FoodConsumptionRate");
+        var expectedWater = seconds * Setting("WaterConsumptionRate");
+        var expectedOxygen = seconds * Setting("OxygenConsumptionRate");
+        _out.WriteLine($"unloaded {seconds:F0} s at 1000x: food {food:G6} (expected {expectedFood:G6}), water {water:G6} ({expectedWater:G6}), oxygen {oxygen:G6} ({expectedOxygen:G6})");
+        Assert.Equal(1, CrewOf(s, a));
+        Assert.True(Math.Abs(food - expectedFood) <= 0.10 * expectedFood, "food within 10 %");
+        Assert.True(Math.Abs(water - expectedWater) <= 0.10 * expectedWater, "water within 10 %");
+        Assert.True(Math.Abs(oxygen - expectedOxygen) <= 0.10 * expectedOxygen, "oxygen within 10 %");
+        Assert.Empty(exceptions);
+    }
+
+    [TacCorpusFact]
+    public void With_the_unloaded_processing_setting_off_an_unloaded_craft_keeps_its_supplies()
+    {
+        using var mods = ModSelectionScope.Set(ModSet.ParseArgument(string.Join(",", Mods)));
+        var exceptions = new List<string>();
+        var provider = Provide(exceptions);
+        SetUnloadedProcessing(provider, on: false);
+        var root = DMagicFromDllTests.ModRoot()!;
+        var craft = WriteCraft("unloaded-off");
+        var data = InstallData.Read(root);
+        var parts = data.Parts.OrThrow().Value;
+        var densities = data.Densities.OrThrow().Value;
+        var s = FlightSessionBootstrap.Create(new FlightSessionRequest { InstallRoot = root, CraftPath = craft, Data = data, SpawnOnPad = true }).Session!;
+        Assert.True(s.TrySpawnSingleCraftOrbital(craft, parts, densities));
+        s.CrewPrimaryFromRoster();
+        var a = s.World.Vessels[0].Pid!;
+        var bodyId = s.World.Vessels[0].Vessel.DominantBodyId;
+        var b = s.TryAddOrbitalVessel(craft, parts, densities, bodyId, 100_000.0, 90.0);
+        var bPid = s.World.Vessels[b].Pid!;
+        Pass(s, 5, 1.0, 0.5);
+        Assert.Null(s.SwitchControlTo(s.World.Vessels.Select((v, i) => (v, i)).First(x => x.v.Pid == bPid).i));
+        Pass(s, 2, 1.0, 0.5);
+        var food0 = Amount(s, a, "Food");
+        var water0 = Amount(s, a, "Water");
+        var oxygen0 = Amount(s, a, "Oxygen");
+        Pass(s, 600, 1000.0);
+        Assert.Null(s.SwitchControlTo(s.World.Vessels.Select((v, i) => (v, i)).First(x => x.v.Pid == a).i));
+        var food = food0 - Amount(s, a, "Food");
+        var water = water0 - Amount(s, a, "Water");
+        var oxygen = oxygen0 - Amount(s, a, "Oxygen");
+        _out.WriteLine($"processing off, 600 s at 1000x: food {food:G6}, water {water:G6}, oxygen {oxygen:G6}");
+        Assert.True(Math.Abs(food) <= 1e-6, "no food used while the craft is unloaded");
+        Assert.True(Math.Abs(water) <= 1e-6, "no water used while the craft is unloaded");
+        Assert.True(Math.Abs(oxygen) <= 1e-6, "no oxygen used while the craft is unloaded");
+        Assert.Equal(1, CrewOf(s, a));
+        Assert.Empty(exceptions);
+    }
+}

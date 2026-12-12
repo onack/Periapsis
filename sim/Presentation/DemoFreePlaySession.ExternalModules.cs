@@ -1163,6 +1163,16 @@ public sealed partial class DemoFreePlaySession
                 actions.Add(new PartAction(ActionExternalFieldPrefix + f.Id, f.Label + ": " + f.Text, true, null));
     }
 
+    /// <summary>
+    /// Plan 2318: the player's switch of control from the primary craft to vessel <paramref name="toIndex"/>, handed to the provider before the switch moves
+    /// anything (the mods' <c>onVesselSwitching</c>; a life-support mod reads the craft it leaves while its people are still aboard).
+    /// </summary>
+    private void NotifyExternalVesselSwitch(int toIndex)
+    {
+        if (ExternalModules.Provider is { } provider)
+            provider.VesselSwitching(ExternalVesselKey(PrimaryVesselIndex), ExternalVesselKey(toIndex));
+    }
+
     private double _externalUnloadedClock = double.PositiveInfinity;
     private string _externalUnloadedSignature = "";
 

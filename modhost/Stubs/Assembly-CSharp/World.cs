@@ -1430,6 +1430,10 @@ public partial class Vessel : MonoBehaviour, ITargetable
         var list = new List<ProtoCrewMember>();
         foreach (var p in parts)
             list.AddRange(p.protoModuleCrew);
+        // Plan 2318: an unloaded craft's people are in its saved parts (see GetCrewCount).
+        if (!loaded && parts.Count == 0 && protoVessel is { } proto)
+            foreach (var snap in proto.protoPartSnapshots)
+                list.AddRange(snap.protoModuleCrew);
         return list;
     }
 

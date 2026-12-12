@@ -1468,6 +1468,7 @@ public sealed partial class NativeModuleProvider : IExternalModuleProvider, IExt
                             RecordUnloadedWrite(uv.VesselKey, parts[i].PartId, r.Name, r.Amount); // plan 2311 (slice B)
                         }
                 MirrorUnloadedCrew(v.protoVessel, parts, uv.Parts); // plan 2311 (slice B)
+                v.crewedParts = CrewedPartCount(parts); // plan 2318
                 continue;
             }
             // Plan 1625: an unloaded vessel's modules load what the vessel saved when it was last loaded.
@@ -1496,6 +1497,7 @@ public sealed partial class NativeModuleProvider : IExternalModuleProvider, IExt
                 v.protoVessel.protoPartSnapshots.Add(snapshot);
             }
             MirrorUnloadedCrew(v.protoVessel, parts, uv.Parts); // plan 2311 (slice B)
+            v.crewedParts = CrewedPartCount(parts); // plan 2318
         }
         foreach (var gone in _world.UnloadedKeys.Where(k => !keep.Contains(k)).ToList())
             _world.DropUnloaded(gone);
@@ -2440,7 +2442,7 @@ public sealed partial class NativeModuleProvider : IExternalModuleProvider, IExt
         ForgetCrewOfCraftsNotIn(vessels); // plan 2311 (slice B)
         foreach (var v in vessels)
         {
-            var vessel = _world.VesselFor(v.VesselKey, v.VesselName);
+            var vessel = _world.VesselForLoaded(v.VesselKey, v.VesselName); // plan 2318: a craft in range takes over its unloaded stand-in
             _world.Mirror(vessel, ToView(v), v.Active);
             MirrorLoadedCrew(v); // plan 2311 (slice B): the craft's people into its stand-in parts
             // Plan 2119: a person's stand-in vessel is an EVA vessel and its kerbal part carries the crew record and the walking state (KIS tests both).

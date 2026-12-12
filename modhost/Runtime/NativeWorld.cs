@@ -419,13 +419,47 @@ public sealed class NativeWorld
             vessel.mainBody = body ?? FlightGlobals.currentMainBody ?? Planetarium.fetch?.Home;
     }
 
+    /// <summary>
+    /// Plan 2318: a stand-in takes its sim vessel's id when the key is one (the sim's Pid is a GUID in "N" form). The original's <c>Vessel.id</c> is the
+    /// craft's own, kept when the craft goes unloaded and back; a mod keys its records by it (TAC's known vessels), so a stand-in made again for the same
+    /// craft (a loaded one that left the load range is an unloaded one, with a new object) must keep the id, or the record is dropped as a vessel that no
+    /// longer exists.
+    /// </summary>
+    private static void GiveSimIdentity(Vessel v, string key)
+    {
+        if (Guid.TryParseExact(key, "N", out var id))
+            v.id = id;
+    }
+
+    /// <summary>
+    /// Plan 1614 / 2318: the stand-in of a craft the loaded path mirrors (in the load range). An unloaded stand-in of the key stops being one here (the
+    /// craft came into range), then the loaded stand-in is taken as <see cref="VesselFor"/> does.
+    /// </summary>
+    public Vessel VesselForLoaded(string key, string name)
+    {
+        DropUnloaded(key);
+        return VesselFor(key, name);
+    }
+
+    /// <summary>Plan 2318: the stand-in of sim vessel <paramref name="key"/> (loaded or unloaded) if one is made, else null. Makes nothing.</summary>
+    public Vessel? ExistingVessel(string key)
+    {
+        if (_byKey.TryGetValue(key, out var v) && v != null)
+            return v;
+        return _unloaded.TryGetValue(key, out var u) ? u.Vessel : null;
+    }
+
     public Vessel VesselFor(string key, string name)
     {
         if (string.IsNullOrEmpty(key))
             return Vessel;
-        DropUnloaded(key); // plan 1614: a vessel coming into range stops being an unloaded one
         if (_byKey.TryGetValue(key, out var v) && v != null)
             return v;
+        // Plan 2318: a request or a lookup for a craft beyond the load range gets its unloaded stand-in, not a new one; a vessel coming into range is
+        // dropped by VesselForLoaded (the loaded path). Dropping here removed the stand-in from FlightGlobals on a resource request, and TAC then
+        // deleted the craft's record as a vessel that no longer exists.
+        if (_unloaded.TryGetValue(key, out var kept) && kept.Vessel != null)
+            return kept.Vessel;
         // Plan 1976: the editor's throwaway vessel neither takes the primary stand-in (a flight world whose editor described a part before the craft
         // claimed the primary made the editor's vessel the primary: lat 0, the craft's own vessel second) nor joins FlightGlobals.Vessels (the editor ship
         // is not a flight vessel in the original; the DMagic and TweakScale tests counted it as an unloaded craft and a third stand-in).
@@ -443,6 +477,8 @@ public sealed class NativeWorld
             if (!editor)
                 FlightGlobals.fetch.vessels.Add(v);
         }
+        if (!editor)
+            GiveSimIdentity(v, key);
         v.vesselName = name ?? "";
         v.protoVessel.vesselName = v.vesselName;
         // Plan 1857: loaded only once the root part exists (the original sets loaded after its parts); a vessel still without parts waits for
@@ -512,6 +548,7 @@ public sealed class NativeWorld
             return kept.Vessel;
         }
         var v = new GameObject("vessel").AddComponent<Vessel>();
+        GiveSimIdentity(v, key);
         v.vesselName = name ?? "";
         v.protoVessel.vesselName = v.vesselName;
         v.loaded = false;
