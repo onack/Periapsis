@@ -11,6 +11,7 @@ using Periapsis.Data.Settings;
 using Periapsis.GodotHead.Ui;
 using Periapsis.Sim.Career;
 using Periapsis.Sim.Save;
+using Periapsis.Sim.World;
 
 namespace Periapsis.GodotHead;
 
@@ -775,6 +776,8 @@ public sealed partial class StartMenu : Control
     {
         _newName.Text = "";
         _difficulty = DifficultyPresets.Create(DifficultyPresets.NormalName);
+        // Plan 2311 slice C: a new game starts from the mods' own defaults (the values the last game held are not carried over).
+        (ExternalModules.Provider as IExternalModSettings)?.ResetSettings();
         SetNewGameMode(GameModeRules.Sandbox);
         SetNewGameFlag(Periapsis.Data.Scene.FlagCatalogue.DefaultUrl);
         _newGameMods = null;
@@ -1028,6 +1031,9 @@ public sealed partial class StartMenu : Control
             _rows[option.Id] = new DifficultyRow(option, control, value);
             _rowIds.Add(option.Id);
         }
+        // Plan 2311 slice C: the loaded mods' settings pages follow the game's own options, in the same list.
+        if (ExternalModules.Provider is IExternalModSettings modSettings)
+            ModSettingsPage.Build(_optionList, modSettings);
         SyncRows();
     }
 

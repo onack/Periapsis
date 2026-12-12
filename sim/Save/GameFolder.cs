@@ -750,6 +750,35 @@ public sealed class GameFolder
     /// <summary>Plan 1620: the file a game keeps external scenario modules in.</summary>
     public const string ExternalScenariosFileName = "modscenarios.cfg";
 
+    /// <summary>Plan 2311 slice C: the file a game keeps its mods' settings pages in (beside <see cref="ExternalScenariosFileName"/>).</summary>
+    public const string ExternalSettingsFileName = "modsettings.cfg";
+
+    /// <summary>Plan 2311 slice C: the game's saved mod settings text, or null when the game or the file is missing.</summary>
+    public string? ReadExternalSettings(string? slug)
+    {
+        if (string.IsNullOrEmpty(slug))
+            return null;
+        var path = Path.Combine(GameDirectoryPath(slug!), ExternalSettingsFileName);
+        try
+        {
+            return File.Exists(path) ? File.ReadAllText(path) : null;
+        }
+        catch (IOException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>Plan 2311 slice C: writes the mod settings text into the game's folder. False when the game's folder does not exist.</summary>
+    public bool WriteExternalSettings(string slug, string text)
+    {
+        var dir = GameDirectoryPath(slug);
+        if (!Directory.Exists(dir))
+            return false;
+        WriteAtomic(Path.Combine(dir, ExternalSettingsFileName), text);
+        return true;
+    }
+
     /// <summary>Delete a single save point (the .sfs, sidecar, and camera files).</summary>
     public void DeleteSavePoint(string slug, string name)
     {

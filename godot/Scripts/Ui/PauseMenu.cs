@@ -6,6 +6,7 @@ using Godot;
 using Txt =Periapsis.Data.Localization.OwnText;
 using Periapsis.Sim.Presentation;
 using Periapsis.Sim.Save;
+using Periapsis.Sim.World;
 
 namespace Periapsis.GodotHead.Ui;
 
@@ -155,6 +156,9 @@ public sealed partial class PauseMenu : Control
         // Plan 850: Load lists the game's save points (the start menu's list) and enters the chosen one.
         if (_actions is { Load: not null, LoadFolder: not null, LoadSlug: { Length: > 0 } })
             LoadButton = Entry(_entries, "Load", Txt.Get("#PERI_pause_load"), Txt.Get("#PERI_pause_load_tip"), ShowLoadPage);
+        // Plan 2311 slice C: the mods' settings pages, when a loaded mod declares one (an edit applies at once).
+        if (ExternalModules.Provider is IExternalModSettings modSettings && modSettings.SettingsPages().Count > 0)
+            ModSettingsButton = Entry(_entries, "ModSettings", Txt.Get("#PERI_menu_mods"), "", ShowModSettings);
         if (_actions.Debug is { } debug)
             Entry(_entries, "Debug", Txt.Get("#PERI_pause_debug"), Txt.Get("#PERI_pause_debug_tip"), debug);
         // Plan 402: each revert is also a difficulty option (allow revert to launch, allow revert to editor); a refused one is not offered.
@@ -204,7 +208,45 @@ public sealed partial class PauseMenu : Control
         _loadPage.AddChild(scroll);
         Entry(_loadPage, "LoadBack", Txt.Get("#PERI_menu_back"), Txt.Get("#PERI_pause_cancel_tip"), ShowEntries);
         column.AddChild(_loadPage);
+
+        // Plan 2311 slice C: the mod settings page takes the entries' place: the loaded mods' pages (ModSettingsPage), then Back.
+        _modPage = new VBoxContainer { Visible = false };
+        _modPage.AddThemeConstantOverride("separation", UiTheme.PxI(UiTheme.Gap));
+        _modPage.AddChild(UiKit.Text(Txt.Get("#PERI_menu_mods"), UiTheme.FontBody));
+        var modScroll = new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, CustomMinimumSize = new Vector2(UiTheme.Px(UiTheme.PauseMenuWidth), UiTheme.Px(UiTheme.MenuButtonHeight * 8f)) };
+        _modList = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        _modList.AddThemeConstantOverride("separation", UiTheme.PxI(UiTheme.Gap * 0.5f));
+        modScroll.AddChild(_modList);
+        _modPage.AddChild(modScroll);
+        Entry(_modPage, "ModSettingsBack", Txt.Get("#PERI_menu_back"), Txt.Get("#PERI_pause_cancel_tip"), ShowEntries);
+        column.AddChild(_modPage);
         centre.AddChild(UiKit.Panel(column, active: true));
+    }
+
+    private VBoxContainer _modPage = null!;
+    private VBoxContainer _modList = null!;
+
+    /// <summary>Plan 2311 slice C: the Mods entry that opens the settings pages, or null when no loaded mod has one.</summary>
+    public Button? ModSettingsButton { get; private set; }
+
+    /// <summary>Plan 2311 slice C: true while the mod settings page is shown.</summary>
+    public bool ModSettingsPageShown => _modPage.Visible;
+
+    /// <summary>Plan 2311 slice C: opens the mod settings page: lists every loaded mod's page afresh (the values the mods hold now).</summary>
+    public void ShowModSettings()
+    {
+        if (ExternalModules.Provider is not IExternalModSettings settings)
+            return;
+        foreach (var child in _modList.GetChildren())
+        {
+            _modList.RemoveChild(child);
+            child.QueueFree();
+        }
+        ModSettingsPage.Build(_modList, settings);
+        _entries.Visible = false;
+        _prompt.Visible = false;
+        _loadPage.Visible = false;
+        _modPage.Visible = true;
     }
 
     private VBoxContainer _loadPage = null!;
@@ -288,6 +330,7 @@ public sealed partial class PauseMenu : Control
         _prompt.Visible = false;
         _promptSave.Visible = true;
         _loadPage.Visible = false;
+        _modPage.Visible = false;
         _entries.Visible = true;
         _promptAction = null;
     }

@@ -116,6 +116,17 @@ public partial class GameParameters
         public string displayFormat = "N0";
     }
 
+    /// <summary>Plan 2311 slice C: a text setting's title, tooltip, line count and persistence (the mods' attribute blobs set <c>lines</c> as an integer).</summary>
+    [AttributeUsage(AttributeTargets.Field | AttributeTargets.Property)]
+    public class CustomStringParameterUI : CustomParameterUI
+    {
+        public CustomStringParameterUI(string title) : base(title)
+        {
+        }
+
+        public int lines = 1;
+    }
+
     private readonly Dictionary<Type, CustomParameterNode> _custom = new Dictionary<Type, CustomParameterNode>();
 
     /// <summary>The settings node types the game knows (the mods' loaded ones: filled on first ask [H]). Plan 1635: a field, as Contract Configurator binds it.</summary>

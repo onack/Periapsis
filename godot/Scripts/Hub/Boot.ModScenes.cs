@@ -30,6 +30,19 @@ public partial class Boot
         if (ExternalModules.Provider is not { } provider || ActiveGameSlug is null)
             return;
         provider.LoadScenarios(GameFolderOrOpen().ReadExternalScenarios(ActiveGameSlug));
+        LoadModSettings(provider);
+    }
+
+    /// <summary>
+    /// Plan 2311 slice C: the game's saved mod settings (<c>modsettings.cfg</c>) go into the mods' settings nodes before any scene starts, so the mods read
+    /// the player's values. A game without the file (a new game, whose values the New Game page set) keeps the values the provider holds.
+    /// </summary>
+    private void LoadModSettings(IExternalModuleProvider provider)
+    {
+        if (provider is not IExternalModSettings settings || ActiveGameSlug is null)
+            return;
+        if (GameFolderOrOpen().ReadExternalSettings(ActiveGameSlug) is { } text)
+            settings.LoadSettings(text);
     }
 
     /// <summary>
@@ -44,6 +57,9 @@ public partial class Boot
             return;
         if (provider.SaveScenarios() is { } text)
             GameFolderOrOpen().WriteExternalScenarios(slug, text);
+        // Plan 2311 slice C: the mods' settings pages are saved with the scenarios (a new game's first save writes the page's values).
+        if (provider is IExternalModSettings settings && settings.SaveSettings() is { } settingsText)
+            GameFolderOrOpen().WriteExternalSettings(slug, settingsText);
     }
 
     /// <summary>Starts <paramref name="scene"/> (the space centre or the editor) in the provider and shows its layer; the other layer is hidden.</summary>

@@ -10,6 +10,7 @@ using Periapsis.Data.Content;
 using Periapsis.Data.Craft;
 using Periapsis.Sim.Career;
 using Periapsis.Sim.Save;
+using Periapsis.Sim.World;
 
 namespace Periapsis.GodotHead;
 
@@ -303,6 +304,7 @@ public sealed partial class ModesCheck : Node, IBootFlowCheck
         WaitSeconds(0.3);
         Do(() => Shot("modes-career.png"));
 
+
         // D. Create from the page: the game files.
         DoThenWait(() => _menu!.CreateGame(CareerName), 2);
         Do(() =>
@@ -373,6 +375,19 @@ public sealed partial class ModesCheck : Node, IBootFlowCheck
             Check((_report["pauseModeLine"] as string) == "Career, Custom difficulty", "the pause menu must show the mode line");
             Shot("modes-pause.png");
         });
+        // Plan 2311 slice C: the pause menu's Mods entry opens the loaded mods' settings pages (a mod with a page is in this set); a page's first
+        // row is in the page, and Back returns to the entries.
+        DoThenWait(() => Press(Flight.OpenPauseMenuWindow?.ModSettingsButton), 4);
+        Do(() =>
+        {
+            var menu = Flight.OpenPauseMenuWindow;
+            _report["pauseModSettingsShown"] = menu?.ModSettingsPageShown == true;
+            Check(menu?.ModSettingsPageShown == true, "the pause menu's Mods entry must open the mod settings page");
+            Check(menu?.FindChild("ModRow_*", true, false) is not null, "the mod settings page must list the mods' fields");
+            Shot("modes-pause-mods.png");
+        });
+        DoThenWait(() => Press(Flight.OpenPauseMenuWindow?.FindChild("ModSettingsBack", true, false) as Button), 3);
+        Do(() => Check(Flight.OpenPauseMenuWindow?.ModSettingsPageShown == false, "Back must return to the pause entries"));
         DoThenWait(PressEscape, 3);
         _steps.Add(() => Flight.OpenPauseMenuWindow is null);
         DoThenWait(() => FlowCheckInput.Key(Key.F5, true), 2);
@@ -417,7 +432,22 @@ public sealed partial class ModesCheck : Node, IBootFlowCheck
             _report["loadRowText"] = text;
             Check(text is not null && text.Contains("[Career]", StringComparison.Ordinal), "the Load list must show the game's mode");
             Shot("modes-load.png");
+            // Plan 2311 slice C: the provider is up again after a flight, so the difficulty page lists the mods' settings pages under the game's options.
             _menu.OpenNewGame();
+            _menu.OpenDifficulty();
+            var modPages = (ExternalModules.Provider as IExternalModSettings)?.SettingsPages() ?? Array.Empty<ExternalSettingsPage>();
+            _report["menuModSettingsPages"] = modPages.Select(p => p.Id).ToArray();
+            Check(modPages.Count > 0 && _menu.DifficultyScroll.FindChild("ModRow_*", true, false) is not null, "the difficulty page must list the mods' settings pages after a flight");
+        });
+        DoThenWait(() =>
+        {
+            if (_menu!.DifficultyScroll.FindChild("ModRow_*", true, false) is Control row)
+                _menu.DifficultyScroll.EnsureControlVisible(row);
+        }, 6);
+        Do(() => Shot("modes-mod-settings.png"));
+        Do(() =>
+        {
+            _menu!.OpenNewGame();
             Check(_menu.NewGameMode == "Sandbox" && _menu.CreateButtonText == "Create and launch", "the New Game page must start on Sandbox again");
             _menu.CreateGame(SandboxName);
         });
