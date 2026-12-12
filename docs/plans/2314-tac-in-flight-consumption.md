@@ -80,3 +80,21 @@ Run: `dotnet test modhost/Tests/Periapsis.ModHost.Native.Tests.csproj --filter T
   or not counted. Not resolved.
 - The resumed craft does not consume after `FlightResume.Apply`. Not resolved.
 - Harness step 5 (Godot flight with TAC and the Life Support Monitoring window, screenshot): not run in this plan.
+
+## Findings on the charge floor and the death rule (IL, second pass)
+
+- Floor (open item resolved as not a host bug). `LifeSupportController.ConsumeElectricity` (TAC IL) computes the need as
+  `estimatedRate x min(ut - lastElectricity, GlobalSettings.MaxDeltaTime)` and checks it whole against `VesselInfo.remainingElectricity`
+  (`HaveEnoughResource`). TAC never draws a partial amount, so any residual below one call's need is kept. The host matches that flow.
+  Measured: 20 s steps at 1,000x stop at 0.374994 (need about 0.68 per step); 1 s steps stop at 0.0208275 (need about 0.034). The residual
+  is one call's need, so it depends on the step size the host gives the mod. The mod's own calls come from `FixedUpdate` (every physics tick).
+- Death (the expected value is not confirmed). In the no-power branch the death test is `ut - lastElectricity > MaxTimeWithoutElectricity x
+  max(ElectricityMaxDeltaTime, rateIndex)` (checked before the update). After that check, every no-power call sets
+  `lastElectricity = min(lastElectricity + Random(500..2000), ut)`, so `lastElectricity` is clamped to `ut` on each call. The gap seen by the
+  check is therefore the time since the previous call, not the time since depletion. With calls at the tick rate the crew cannot die by
+  electricity in a loaded craft. Measured: after depletion, 20,000 s of 20 s steps and one 40,000 s step left the crew alive
+  (ut 100,673). The 44,470.6 s expectation assumes the clock keeps running from depletion; the mod's code does not do that while the craft
+  is in the FixedUpdate loop. Whether the original game differs depends on when `FixedUpdate` skips a loaded vessel; not checked.
+- Decision: the power test stays skipped with the blocker "no crew death by electricity while loaded (TAC clamp), not a host draw
+  floor". The expected value is not set from the IL because no death was observed and the rule gives none under the tick cadence.
+- Resume test: not yet investigated in this pass (open).
