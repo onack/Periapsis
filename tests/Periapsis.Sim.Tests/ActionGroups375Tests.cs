@@ -206,8 +206,9 @@ PART
         _out.WriteLine($"crafts {crafts}; action nodes {actionNodes}; assigned {assigned}; crafts with any assignment {withAny}; distinct values {distinct.Count} (all parse and print back identically)");
         // 220 crafts and 1,407 assignments when first measured; the install's saves/ folder holds the owner's own crafts and
         // grows (plan 512: 230 by 2026-10-22), so the census is a floor.
-        Assert.True(crafts >= 220, $"{crafts} crafts");
-        Assert.True(assigned >= 1407, $"{assigned} assigned");
+        // Plan 2339: the floor fell on 2026-12-11, when the owner took the Mk2 Expansion mod's M2X craft out of the install's Ships/SPH: 211 crafts, 1,302 assigned.
+        Assert.True(crafts >= 211, $"{crafts} crafts");
+        Assert.True(assigned >= 1302, $"{assigned} assigned");
     }
 
     [Trait("Tier", "Install")]

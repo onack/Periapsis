@@ -40,7 +40,86 @@ public class LeftPlane632Tests
     internal static string StockCraft(string name) => Path.Combine(Periapsis.Data.Tests.KspCorpus.InstallRoot ?? "", "Ships", "SPH", name + ".craft");
 
     /// <summary>The owner's small plane (a cockpit, tanks, two LY-01 fixed gear and a free-castering nose wheel), saved in the reference install's save folder; skipped where it is not there.</summary>
-    internal static string SmallPlane() => Path.Combine(Periapsis.Data.Tests.KspCorpus.InstallRoot ?? "", "saves", "Hard-", "Ships", "SPH", "Untitled Space Craft.craft");
+    /// <remarks>
+    /// Plan 2339: the file also carries mod parts the stock install does not hold (one <c>EngineerChip</c>, ten <c>restock-materialbay-radial-1</c>, all leaves). Plan 2293 made a
+    /// direct flight start refuse such a craft, as the original does, where plan 663 used to fly it without them; the test flies the copy <see cref="StockOnlyCopy"/> writes,
+    /// which is the craft plan 632 measured.
+    /// </remarks>
+    internal static string SmallPlane() => StockOnlyCopy(Path.Combine(Periapsis.Data.Tests.KspCorpus.InstallRoot ?? "", "saves", "Hard-", "Ships", "SPH", "Untitled Space Craft.craft"));
+
+    private static readonly object CopyGate = new();
+
+    /// <summary>
+    /// Plan 2339: a copy of <paramref name="craftPath"/> under the test temp folder without its top-level <c>PART</c> blocks whose part the install does not hold, and without the
+    /// <c>link</c>/<c>sym</c> lines naming them. Throws if a kept part is attached to a dropped one (the copy would not be the same craft). Returns the path unchanged when it does not exist.
+    /// </summary>
+    internal static string StockOnlyCopy(string craftPath)
+    {
+        var root = Periapsis.Data.Tests.KspCorpus.InstallRoot;
+        if (root == null || !File.Exists(craftPath))
+            return craftPath;
+        var (catalogue, _) = InstallCache.PartCatalogueFrom(Path.Combine(root, "GameData"));
+        var lines = File.ReadAllLines(craftPath);
+        var blocks = new List<(int Start, int End, string Id)>();
+        for (int i = 0, depth = 0; i < lines.Length; i++)
+        {
+            var t = lines[i].Trim();
+            if (depth == 0 && t == "PART")
+            {
+                var start = i;
+                var id = "";
+                var d = 0;
+                for (i++; i < lines.Length; i++)
+                {
+                    var u = lines[i].Trim();
+                    if (u == "{") d++;
+                    else if (u == "}" && --d == 0) break;
+                    else if (d == 1 && id.Length == 0 && u.StartsWith("part = ", System.StringComparison.Ordinal)) id = u.Substring("part = ".Length);
+                }
+                blocks.Add((start, i, id));
+                continue;
+            }
+            if (t == "{") depth++;
+            else if (t == "}") depth--;
+        }
+        static string NameOf(string id) { var cut = id.LastIndexOf('_'); return cut < 0 ? id : id.Substring(0, cut); }
+        var dropped = blocks.Where(b => !catalogue.TryGet(NameOf(b.Id), out var def) || def is null).ToList();
+        if (dropped.Count == 0)
+            return craftPath;
+        var droppedIds = new HashSet<string>(dropped.Select(b => b.Id), System.StringComparer.Ordinal);
+        var skip = new bool[lines.Length];
+        foreach (var b in dropped)
+            for (var i = b.Start; i <= b.End; i++)
+                skip[i] = true;
+        var kept = new List<string>(lines.Length);
+        for (var i = 0; i < lines.Length; i++)
+        {
+            if (skip[i])
+                continue;
+            var t = lines[i].Trim();
+            var eq = t.IndexOf(" = ", System.StringComparison.Ordinal);
+            if (eq > 0)
+            {
+                var key = t.Substring(0, eq);
+                var value = t.Substring(eq + 3);
+                if ((key == "link" || key == "sym") && droppedIds.Contains(value))
+                    continue;
+                if ((key.StartsWith("attN", System.StringComparison.Ordinal) || key.StartsWith("srfN", System.StringComparison.Ordinal)) && droppedIds.Any(id => value.EndsWith(id, System.StringComparison.Ordinal)))
+                    throw new System.InvalidOperationException($"{craftPath}: a kept part is attached to a dropped one ({t})");
+            }
+            kept.Add(lines[i]);
+        }
+        var target = Path.Combine(TestTemp.Root, "left-plane-632", Path.GetFileName(craftPath));
+        lock (CopyGate)
+        {
+            if (!File.Exists(target))
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+                File.WriteAllLines(target, kept);
+            }
+        }
+        return target;
+    }
 
     private static int CraftIndex(DemoFreePlaySession s) => Enumerable.Range(0, s.World.Vessels.Count).First(i => s.World.Vessels[i].Kind == VesselKind.Craft);
 

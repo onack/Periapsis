@@ -56,6 +56,27 @@ public sealed class ConfigDatabase625Tests
         }
     }
 
+    /// <summary>Plan 2339: the original's config file order (a folder's files before its subfolders; names ordinal, ignoring case), as <c>ConfigDatabase.Build</c> sorts.</summary>
+    private sealed class FolderFilesFirst : IComparer<string[]>
+    {
+        public static readonly FolderFilesFirst Instance = new();
+
+        public int Compare(string[]? x, string[]? y)
+        {
+            for (var i = 0; i < x!.Length && i < y!.Length; i++)
+            {
+                var xFile = i == x.Length - 1;
+                var yFile = i == y.Length - 1;
+                if (xFile != yFile)
+                    return xFile ? -1 : 1;
+                var c = string.Compare(x[i], y[i], StringComparison.OrdinalIgnoreCase);
+                if (c != 0)
+                    return c;
+            }
+            return x.Length.CompareTo(y!.Length);
+        }
+    }
+
     /// <summary>The part reader as it was before the database: parse every file on its own, current trees then deprecated ones.</summary>
     private static (List<PartDefinition> Parts, List<PartDefinition> Deprecated, int Errors, List<string?> Directories) LegacyParts(string gameData)
     {
@@ -64,7 +85,10 @@ public sealed class ConfigDatabase625Tests
         var deprecated = new List<PartDefinition>();
         var errors = 0;
         bool Dep(string p) => Normalised(Path.GetRelativePath(gameData, p)).Split('/').Any(s => string.Equals(s, "zDeprecated", StringComparison.OrdinalIgnoreCase));
-        var ordered = Directory.EnumerateFiles(gameData, "*.cfg", SearchOption.AllDirectories).OrderBy(Normalised, StringComparer.OrdinalIgnoreCase).ToList();
+        // Plan 2339: in the database's file order (plan 2332 slice A: a folder's own files before its subfolders' files), not whole-path text order.
+        var ordered = Directory.EnumerateFiles(gameData, "*.cfg", SearchOption.AllDirectories)
+            .Select(p => (Path: p, Segments: Normalised(Path.GetRelativePath(gameData, p)).Split('/')))
+            .OrderBy(p => p.Segments, FolderFilesFirst.Instance).Select(p => p.Path).ToList();
         foreach (var path in ordered.Where(p => !Dep(p)).Concat(ordered.Where(Dep)))
         {
             var result = ConfigParser.ParseFile(path);

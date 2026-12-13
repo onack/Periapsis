@@ -267,8 +267,9 @@ public class FuelLineCrossFeed084Tests
             + $"{linesBefore} resolved by Build, {linesAfter} after editor load -> write -> parse -> Build; "
             + $"{excludedLines} lines in {excludedFiles} files excluded (editor cannot open them: parts defined nowhere in the install)");
         Assert.Empty(failures);
-        Assert.Equal(30, lines);
-        Assert.Equal(13, filesWithLines);
+        // Plan 2339: 30 lines in 13 files until 2026-12-11, when the owner took the Mk2 Expansion mod's M2X craft out of the install's Ships/SPH (59 craft -> 50).
+        Assert.Equal(29, lines);
+        Assert.Equal(12, filesWithLines);
         Assert.Equal(lines, linesBefore);
         Assert.Equal(lines - excludedLines, linesAfter);
     }

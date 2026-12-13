@@ -603,7 +603,8 @@ public class FuelLinesStruts336Tests
         foreach (var f in failures)
             _out.WriteLine(f);
         Assert.Empty(failures);
-        Assert.Equal(107, struts);
+        // Plan 2339: 107 struts in 19 files until 2026-12-11, when the owner took the Mk2 Expansion mod's M2X craft out of the install's Ships/SPH (59 craft -> 50).
+        Assert.Equal(103, struts);
         Assert.Equal(2, unlinked);
         Assert.Equal(struts - unlinked, resolved);
         Assert.Equal(resolved - excluded, afterRoundTrip);
