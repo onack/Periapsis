@@ -106,14 +106,6 @@ Owner's reading (2026-11-28, gaming PC, every test3 mod): 39 s to the space cent
 Not measured on a player's path: how much of the menu's read-ahead (config database 6.2 s, part catalogue 7.2 s, drag cubes
 10.9 s, part models 11.2 s) a player who does not wait at the menu pays.
 
-### Unloaded craft: its crew never dies when its supplies run out (plan 2318) - [verified]
-- Measured: a crewed pod beyond the load range, TAC's processing on, 70,000 s at 1,000x in 10 s steps. Food fell to 5.7e-5 of 1.10, water to 8.0e-5 of 1.00,
-  charge to 0.09 of 272. The crew member stayed aboard (one person), and the record in the proto part stayed `Assigned`, not `Dead` or `Missing`.
-- The sim is not told of a loss for an unloaded craft: `ApplyExternalCrewLosses` now visits every craft with the key, but the host reports losses only
-  from loaded stand-in parts (`CollectCrew`). Nothing in the host reads a death off a proto part.
-- TAC's death path for an unloaded craft is not identified: its `ConsumeResources` runs for the unloaded record (gated by the processing setting), and
-  the crew did not die in 70,000 s. Whether the original kills the crew of a craft out of range is unknown (owner list, plan 2318).
-
 ### Unloaded craft: which station-step path the mod's drop comes from (plan 2322) - [verified]
 - Measured: a crewed craft beyond the load range, the station entered from flight, 600 s at 1,000x in 1 s steps (plan 2322's test): food
   0.0101816 of 0.0101562 expected, water 0.00672963 of 0.00671285. With the station step switched off entirely, the amounts do not drop on the return

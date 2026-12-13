@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 Onack and the Periapsis contributors
 using System.Globalization;
+using System.Reflection;
 using System.Text.RegularExpressions;
 using Periapsis.Data.Content;
 using Periapsis.Sim.Presentation;
@@ -288,4 +289,50 @@ public sealed class TacUnloadedCraftFlightTests : IDisposable
         Assert.True(Math.Abs(oxygen - expectedOxygen) <= 0.10 * expectedOxygen, "oxygen within 10 %");
         Assert.Empty(exceptions);
     }
+
+    /// <summary>
+    /// Plan 2324: a crewed craft A beyond the load range with its oxygen emptied, and the mod's setting for running out set to "Die" for the test (restored in
+    /// <c>finally</c>). The mod kills the person once the time without oxygen passes its limit (<c>MaxTimeWithoutOxygen</c>, scaled by the warp rate index);
+    /// the kill reaches the sim: the person is taken off craft A, and the craft stays.
+    /// </summary>
+    [TacCorpusFact]
+    public void A_crewed_craft_beyond_the_load_range_that_runs_out_of_oxygen_loses_its_crew_when_the_mod_says_die()
+    {
+        using var mods = ModSelectionScope.Set(ModSet.ParseArgument(string.Join(",", Mods)));
+        var exceptions = new List<string>();
+        var (s, a, b) = TwoInOrbit("unloaded-die", exceptions);
+        var inv = s.World.Vessels[0].Inventory!;
+        s.World.ReplaceInventory(0, inv.WithTanks(inv.Tanks.Select(t => t.Definition.Name == "Oxygen" ? t.WithAmount(0) : t).ToArray()));
+        Pass(s, 5, 1.0, 0.5);
+        Assert.Null(s.SwitchControlTo(s.World.Vessels.Select((v, i) => (v, i)).First(x => x.v.Pid == b).i));
+        Pass(s, 2, 1.0, 0.5);
+
+        var settings = LifeSupportController().GetType().GetField("settings_sec1", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)!.GetValue(LifeSupportController())!;
+        var hibernate = settings.GetType().GetField("hibernate")!;
+        var before = (string)hibernate.GetValue(settings)!;
+        hibernate.SetValue(settings, "Die");
+        try
+        {
+            // 30 s steps at 1,000x until the person is gone (the cap is far past the mod's limit at any warp rate index).
+            var steps = 0;
+            while (CrewOf(s, a) > 0 && steps < 6000)
+            {
+                s.Step(30.0, 1000.0);
+                steps++;
+            }
+            _out.WriteLine($"crew of the unloaded craft at the end: {CrewOf(s, a)} after {steps} steps of 30 s");
+            Assert.True(CrewOf(s, a) == 0, $"the person dies of oxygen deprivation and the sim takes them off the craft (after {steps} steps of 30 s)");
+        }
+        finally
+        {
+            hibernate.SetValue(settings, before);
+        }
+        Assert.True(s.World.Vessels.Any(v => v.Pid == a), "craft A stays in the sim");
+        Assert.Empty(exceptions);
+    }
+
+    /// <summary>The mod's life support controller (its singleton, in the mod's assembly), read by reflection: the mod's types are not compiled against.</summary>
+    private static object LifeSupportController() =>
+        NativeModLoadContext.LiveAssembly("TacLifeSupport")!.GetType("Tac.LifeSupportController")!
+            .GetField("Instance", BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic)!.GetValue(null)!;
 }

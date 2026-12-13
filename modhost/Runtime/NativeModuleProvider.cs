@@ -1458,6 +1458,7 @@ public sealed partial class NativeModuleProvider : IExternalModuleProvider, IExt
             v.Splashed = uv.Situation == VesselSituation.Splashed;
             // Plan 2311 (slice B): a mod's change to the snapshots since the last write is read before they are overwritten below.
             CollectUnloadedChanges(uv.VesselKey, v.protoVessel, parts);
+            CollectUnloadedCrewLosses(uv.VesselKey, v.protoVessel, uv.Parts); // plan 2324: a kill TAC made on the snapshots, read before they are written
             if (!changed)
             {
                 // Plan 1626: the amounts follow the vessel's tanks each mirror (the snapshots are in the parts' order).
@@ -1470,7 +1471,7 @@ public sealed partial class NativeModuleProvider : IExternalModuleProvider, IExt
                             s.maxAmount = r.Max;
                             RecordUnloadedWrite(uv.VesselKey, parts[i].PartId, r.Name, r.Amount); // plan 2311 (slice B)
                         }
-                MirrorUnloadedCrew(v.protoVessel, parts, uv.Parts); // plan 2311 (slice B)
+                MirrorUnloadedCrew(v.protoVessel, uv.VesselKey, parts, uv.Parts); // plan 2311 (slice B)
                 v.crewedParts = CrewedPartCount(parts); // plan 2318
                 continue;
             }
@@ -1499,7 +1500,7 @@ public sealed partial class NativeModuleProvider : IExternalModuleProvider, IExt
                 }
                 v.protoVessel.protoPartSnapshots.Add(snapshot);
             }
-            MirrorUnloadedCrew(v.protoVessel, parts, uv.Parts); // plan 2311 (slice B)
+            MirrorUnloadedCrew(v.protoVessel, uv.VesselKey, parts, uv.Parts); // plan 2311 (slice B)
             v.crewedParts = CrewedPartCount(parts); // plan 2318
         }
         foreach (var gone in _world.UnloadedKeys.Where(k => !keep.Contains(k)).ToList())

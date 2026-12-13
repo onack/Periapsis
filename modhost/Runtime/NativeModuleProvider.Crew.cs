@@ -28,6 +28,9 @@ public sealed partial class NativeModuleProvider
 
     private readonly List<ExternalUnloadedResourceChange> _unloadedChanges = new();
 
+    /// <summary>Plan 2324: the people the provider last wrote into each unloaded craft's snapshots (by craft key): what a mod took off them is read against it.</summary>
+    private readonly Dictionary<string, List<string>> _unloadedCrewWritten = new(StringComparer.Ordinal);
+
     /// <summary>Plan 2311: the people a mod removed from a loaded craft since the last call, then forgotten.</summary>
     public IReadOnlyList<ExternalCrewLoss> TakeCrewLosses()
     {
@@ -193,25 +196,58 @@ public sealed partial class NativeModuleProvider
         var keep = new HashSet<string>(vessels.Select(v => v.VesselKey), StringComparer.Ordinal);
         foreach (var gone in _crewWritten.Keys.Where(k => !keep.Contains(k)).ToList())
             _crewWritten.Remove(gone);
-        _crewLossReported.RemoveWhere(r => !keep.Contains(r.VesselKey));
+        // Plan 2324: a loss of an unloaded craft (still known as one) is kept until the sim no longer lists the person aboard.
+        _crewLossReported.RemoveWhere(r => !keep.Contains(r.VesselKey) && !_unloadedCrewWritten.ContainsKey(r.VesselKey));
     }
 
     /// <summary>
     /// Plan 2311: an unloaded craft's people, into its proto parts' crew (the same records as a loaded craft's stand-in parts). <paramref name="mirrored"/>
     /// are the parts the snapshots follow in order; a person in a part that is not mirrored goes to the first snapshot.
     /// </summary>
-    private void MirrorUnloadedCrew(ProtoVessel vessel, IReadOnlyList<ExternalUnloadedPart> mirrored, IReadOnlyList<ExternalUnloadedPart> all)
+    private void MirrorUnloadedCrew(ProtoVessel vessel, string vesselKey, IReadOnlyList<ExternalUnloadedPart> mirrored, IReadOnlyList<ExternalUnloadedPart> all)
     {
         var snaps = vessel.protoPartSnapshots;
         if (snaps.Count == 0)
             return;
         var orphans = all.Where(p => !mirrored.Any(m => string.Equals(m.PartId, p.PartId, StringComparison.Ordinal))).SelectMany(p => p.Crew).ToList();
+        var written = new List<string>();
         for (var i = 0; i < mirrored.Count && i < snaps.Count; i++)
         {
             IEnumerable<ExternalCrewMember> crew = mirrored[i].Crew;
             if (i == 0 && orphans.Count > 0)
                 crew = crew.Concat(orphans);
-            WriteSnapshotCrew(snaps[i], crew.ToList());
+            // Plan 2324: a person reported lost is not put back into the snapshot while the sim still lists them (the kill is not undone).
+            var towrite = crew.Where(c => !_crewLossReported.Contains((vesselKey, c.Name))).ToList();
+            WriteSnapshotCrew(snaps[i], towrite);
+            written.AddRange(towrite.Select(c => c.Name));
+        }
+        _unloadedCrewWritten[vesselKey] = written;
+    }
+
+    /// <summary>
+    /// Plan 2324: the people a mod took off an unloaded craft since the last mirror. The mirror wrote them into the craft's snapshots, and now a snapshot no
+    /// longer holds one (TAC's <c>KillCrewMember</c> removes a person from the snapshot that holds them), or the mod made their record Dead or Missing: that
+    /// is a loss, reported as a loaded craft's is, and the sim takes the person off the craft (<see cref="ApplyExternalCrewLosses"/>). The check runs before the
+    /// snapshots are written, so the kill is read rather than undone. A loss is forgotten once the sim no longer lists the person aboard.
+    /// </summary>
+    private void CollectUnloadedCrewLosses(string vesselKey, ProtoVessel vessel, IReadOnlyList<ExternalUnloadedPart> all)
+    {
+        var listed = new HashSet<string>(all.SelectMany(p => p.Crew).Select(c => c.Name), StringComparer.Ordinal);
+        _crewLossReported.RemoveWhere(r => string.Equals(r.VesselKey, vesselKey, StringComparison.Ordinal) && !listed.Contains(r.Name));
+        if (!_unloadedCrewWritten.TryGetValue(vesselKey, out var written) || written.Count == 0)
+            return;
+        var snaps = vessel.protoPartSnapshots;
+        foreach (var name in written)
+        {
+            if (!listed.Contains(name) || _crewLossReported.Contains((vesselKey, name)))
+                continue;
+            var inSnapshot = snaps.Any(s => s.protoCrewNames.Contains(name));
+            var dead = snaps.SelectMany(s => s.protoModuleCrew).Any(r => string.Equals(r.name, name, StringComparison.Ordinal)
+                && r.rosterStatus is ProtoCrewMember.RosterStatus.Dead or ProtoCrewMember.RosterStatus.Missing);
+            if (_crewRecords.TryGetValue(name, out var record) && record.rosterStatus is ProtoCrewMember.RosterStatus.Dead or ProtoCrewMember.RosterStatus.Missing)
+                dead = true;
+            if (!inSnapshot || dead)
+                ReportCrewLoss(vesselKey, name);
         }
     }
 
@@ -288,5 +324,7 @@ public sealed partial class NativeModuleProvider
     {
         foreach (var gone in _unloadedWritten.Keys.Where(k => !keep.Contains(k.VesselKey)).ToList())
             _unloadedWritten.Remove(gone);
+        foreach (var gone in _unloadedCrewWritten.Keys.Where(k => !keep.Contains(k)).ToList())
+            _unloadedCrewWritten.Remove(gone); // plan 2324
     }
 }
