@@ -155,6 +155,14 @@ verified: the sim refuses the boarding at the ladder ("moving too fast relative 
 EVA death rule (what the suit does when its supplies run out) is not run. Not checked: whether a kerbal on EVA is a `knownCrew` record that the
 mod consumes against.
 
+### A flight from the main menu passes the space centre only when TAC is loaded (plan 2317) - [verified]
+
+In the original a game always enters the space centre before a flight, so the space centre's addons have run. Plan 2317 makes the native
+host tick the space centre first, but only when `TacLifeSupport` is loaded (`HasTacLifeSupport`): with the tick for every mod set, seven
+other mod tests failed (SystemHeat reactor, SCANsat coverage round trip, Near Future curved panel, the sixteen-mod career round trip, the KAS
+tow bar resume, the flight computers' pod modules, the DeployableEngines lift fan). So entering the space centre then the flight breaks
+state those mods keep, which the original does not. Open: what the space-centre tick leaves behind for those mods; then drop the TAC gate.
+
 ### The behavioural observation queue is unrun - [reported]
 
 `docs/observations/QUEUE.md` is entirely unrun (`docs/00-project-plan.md` §6 and §8), and it has grown (`Q-01-craft-root`,
