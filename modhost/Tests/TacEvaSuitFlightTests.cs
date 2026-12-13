@@ -30,6 +30,14 @@ public sealed class TacEvaSuitFlightTests : IDisposable
     private static Part? KerbalPart() =>
         FlightGlobals.Vessels.Where(v => v.isEVA).SelectMany(v => v.parts).FirstOrDefault(p => p.name == "kerbalEVA");
 
+    /// <summary>The distance between the person on EVA and the craft (the first of each), in metres; -1 when either is not there.</summary>
+    private static double Separation(DemoFreePlaySession s)
+    {
+        var kerbal = Enumerable.Range(0, s.World.Vessels.Count).FirstOrDefault(i => s.World.Vessels[i].Kind == VesselKind.Eva, -1);
+        var craft = Enumerable.Range(0, s.World.Vessels.Count).FirstOrDefault(i => s.World.Vessels[i].Kind == VesselKind.Craft, -1);
+        return kerbal >= 0 && craft >= 0 && s.TryVesselInertialPosition(kerbal, out var p) && s.TryVesselInertialPosition(craft, out var q) ? (p - q).Magnitude : -1;
+    }
+
     /// <summary>Flies a crewed craft in orbit, steps once, and sends its first person outside; returns the person's name.</summary>
     private static string GoOutside(DemoFreePlaySession s, out Dictionary<string, double> craftBefore)
     {
@@ -146,10 +154,7 @@ public sealed class TacEvaSuitFlightTests : IDisposable
         for (var i = 0; i < 21; i++)
         {
             s.StepFrame(1.0, 1000.0);
-            var kerbal = Enumerable.Range(0, s.World.Vessels.Count).FirstOrDefault(i => s.World.Vessels[i].Kind == VesselKind.Eva, -1);
-            var craft = Enumerable.Range(0, s.World.Vessels.Count).FirstOrDefault(i => s.World.Vessels[i].Kind == VesselKind.Craft, -1);
-            if (kerbal >= 0 && craft >= 0 && s.TryVesselInertialPosition(kerbal, out var p) && s.TryVesselInertialPosition(craft, out var q))
-                maxDistance = Math.Max(maxDistance, (p - q).Magnitude);
+            maxDistance = Math.Max(maxDistance, Separation(s));
         }
         _out.WriteLine($"EVA {seconds:F0} s at 1000x: farthest from the craft {maxDistance:F0} m (load range {ExternalModules.LoadRangeMetres:F0} m)");
         foreach (var r in new[] { "Food", "Water", "Oxygen" })
@@ -236,6 +241,120 @@ public sealed class TacEvaSuitFlightTests : IDisposable
         {
             hibernate.SetValue(setting, before);
         }
+        Assert.Empty(exceptions);
+    }
+
+    /// <summary>
+    /// Plan 2328: a kerbal on EVA while the player is in the tracking station (the clock steps of the station) drains the suit at the mod's rates, as the
+    /// flight does. The suit is the kerbal part's amounts; the craft's sums stay put. (The stand-in is still loaded there: the scene's tick runs it.)
+    /// </summary>
+    [TacCorpusFact]
+    public void Living_outside_while_the_player_is_in_the_tracking_station_drains_the_suit_at_the_mods_rates()
+    {
+        using var mods = ModSelectionScope.Set(ModSet.ParseArgument(string.Join(",", Mods)));
+        var (provider, s, exceptions) = TacLifeSupportFlightTests.FlyInOrbit("eva-station");
+        GoOutside(s, out _);
+        var before = SuitResources.ToDictionary(r => r, r => KerbalPart()!.Resources[r]!.amount);
+        var craftAtOut = SuitResources.ToDictionary(r => r, r => CraftSum(s, r));
+        provider.EnterScene(ExternalScene.TrackingStation);
+        const double seconds = 600;
+        s.ClockStepOutsideFlight = true;
+        try
+        {
+            for (var i = 0; i < 20; i++)
+                s.Step(30.0, 1000.0);
+        }
+        finally
+        {
+            s.ClockStepOutsideFlight = false;
+        }
+        s.Step(0.5, 1.0);
+        foreach (var r in new[] { "Food", "Water", "Oxygen" })
+        {
+            var used = before[r] - KerbalPart()!.Resources[r]!.amount;
+            var expected = seconds * TacRate(r switch { "Food" => "FoodConsumptionRate", "Water" => "WaterConsumptionRate", _ => "OxygenConsumptionRate" });
+            _out.WriteLine($"EVA in the station, {seconds:F0} s at 1000x: {r} used {used:G6} (expected {expected:G6})");
+            Assert.True(Math.Abs(used - expected) <= 0.10 * expected, $"{r} in the station within 10 % of the mod's rate: used {used:G9}, expected {expected:G9}");
+        }
+        foreach (var r in SuitResources)
+            Assert.True(Math.Abs(CraftSum(s, r) - craftAtOut[r]) < 1e-9, $"the craft's {r} is not touched while the suit drains in the station");
+        Assert.Empty(exceptions);
+    }
+
+    /// <summary>
+    /// Plan 2328: a kerbal pushed beyond the 2.5 km load range (by the jetpack) and then through 150 game seconds of rails warp drains the suit at the mod's
+    /// rates. Before the fix the stand-in of a person beyond the load range was dropped and the suit stopped draining. The stretch stays under 100 km (the
+    /// stand-in is dropped somewhere beyond that: known-bugs).
+    /// </summary>
+    [TacCorpusFact]
+    public void Living_outside_beyond_the_load_range_under_rails_warp_drains_the_suit_at_the_mods_rates()
+    {
+        using var mods = ModSelectionScope.Set(ModSet.ParseArgument(string.Join(",", Mods)));
+        var (_, s, exceptions) = TacLifeSupportFlightTests.FlyInOrbit("eva-far");
+        GoOutside(s, out _);
+        var pushes = 0;
+        while (Separation(s) <= ExternalModules.LoadRangeMetres && pushes < 1500)
+        {
+            s.SetEvaInputOverride(new Periapsis.Sim.Physics.EvaInput(Up: 1.0), 5);
+            s.Step(1.0, 1.0);
+            pushes++;
+        }
+        Assert.True(Separation(s) > ExternalModules.LoadRangeMetres, $"the person is beyond the load range after {pushes} jetpack seconds: {Separation(s):F0} m");
+        var before = SuitResources.ToDictionary(r => r, r => KerbalPart()!.Resources[r]!.amount);
+        const double seconds = 150;
+        for (var i = 0; i < 5; i++)
+            s.Step(30.0, 1000.0);
+        _out.WriteLine($"EVA beyond the load range, {seconds:F0} s at 1000x: {Separation(s):F0} m from the craft");
+        foreach (var r in new[] { "Food", "Water", "Oxygen" })
+        {
+            var used = before[r] - KerbalPart()!.Resources[r]!.amount;
+            var expected = seconds * TacRate(r switch { "Food" => "FoodConsumptionRate", "Water" => "WaterConsumptionRate", _ => "OxygenConsumptionRate" });
+            _out.WriteLine($"EVA beyond the load range, {seconds:F0} s at 1000x: {r} used {used:G6} (expected {expected:G6})");
+            Assert.True(Math.Abs(used - expected) <= 0.10 * expected, $"{r} beyond the load range within 10 % of the mod's rate: used {used:G9}, expected {expected:G9}");
+        }
+        Assert.Empty(exceptions);
+    }
+
+    /// <summary>
+    /// Plan 2328: the only person on an EVA vessel dies (the mod's running-out setting "Die", the suit's oxygen emptied): the sim takes them off and removes
+    /// the EVA vessel, as the original does, and the player is on the craft they left.
+    /// </summary>
+    [TacCorpusFact]
+    public void The_only_person_on_an_eva_vessel_dies_and_the_vessel_is_removed()
+    {
+        using var mods = ModSelectionScope.Set(ModSet.ParseArgument(string.Join(",", Mods)));
+        var (_, s, exceptions) = TacLifeSupportFlightTests.FlyInOrbit("eva-removed");
+        var name = GoOutside(s, out _);
+        bool Aboard() => s.World.Vessels.Any(v => v.Crew?.Values.Any(list => list.Contains(name)) == true);
+        Assert.True(Aboard(), "the person is outside, in the sim");
+        Assert.Equal(VesselKind.Eva, s.PrimaryKind);
+
+        var suit = KerbalPart();
+        Assert.NotNull(suit);
+        suit!.Resources["Oxygen"]!.amount = 0;
+        var controller = LifeSupportController();
+        var setting = controller.GetType().GetField("settings_sec1", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)!.GetValue(controller)!;
+        var hibernate = setting.GetType().GetField("hibernate")!;
+        var before = (string)hibernate.GetValue(setting)!;
+        hibernate.SetValue(setting, "Die");
+        try
+        {
+            var steps = 0;
+            while (Aboard() && steps < 6000)
+            {
+                s.Step(600.0, 1000.0);
+                steps++;
+            }
+            Assert.False(Aboard(), $"the person dies outside (after {steps} steps of 600 s)");
+            // The vessel is removed at the next external step (the step that found the death has its vessels in hand).
+            s.Step(0.5, 1.0);
+        }
+        finally
+        {
+            hibernate.SetValue(setting, before);
+        }
+        Assert.True(s.World.Vessels.All(v => v.Kind != VesselKind.Eva), "the EVA vessel with no one aboard is removed");
+        Assert.Equal(VesselKind.Craft, s.PrimaryKind);
         Assert.Empty(exceptions);
     }
 

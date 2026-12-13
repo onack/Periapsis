@@ -109,6 +109,18 @@ Not measured on a player's path: how much of the menu's read-ahead (config datab
 - With the scene tick left out (the unloaded mirror each step only), and separately with the mirror left out (the tick each step only), each still
   drops the same amount to 0.2 %. So the mod's drop follows the steps the host gives it; which of the mod's own calls takes it is not identified.
 
+### TAC: an EVA kerbal beyond about 100 km loses its suit stand-in under rails warp (plan 2328)
+- Measured: a kerbal jetpacks out to 2.5 km and then rails warp at 1,000x takes the separation to 100 km. The stand-in is kept loaded to about 100,064 m
+  (step 14), then the FlightGlobals EVA vessel is gone while the sim still lists the EVA vessel (sim 1, FlightGlobals EVA 0), so the suit stops
+  draining. No range check beyond `ExternalModules.LoadRangeMetres` was found in the sim (grep of `LoadRangeMetres`, `VesselLinks`, `CometRules`).
+
+### TAC: three cases from plan 2328 are not yet tested
+- Hibernate (the setting "Hibernate" on an unloaded craft: a Tourist, back when supplies return): the mod's records of the same roster name from an
+  earlier test made the count wrong in the class run, and a loaded craft's emptied tank does not reach its stand-in part. A fixture is needed that
+  clears the mod's records and empties the stand-in parts.
+- Food and water deaths on an unloaded craft: the craft dies of air toxicity first (CO2 at 80,000 s), so food and water cannot be reached without a
+  CO2 control in the fixture.
+
 ## P3 — cosmetic, rare, or waiting on the owner
 
 ### SCANsat's scaled-space texture path may need the scaled-space layer (plans 2237, 2241, 2275) - [reported]

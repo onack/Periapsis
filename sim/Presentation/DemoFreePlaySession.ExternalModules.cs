@@ -321,7 +321,9 @@ public sealed partial class DemoFreePlaySession
         {
             if (i == PrimaryVesselIndex || World.Vessels[i].Kind is not (VesselKind.Craft or VesselKind.Eva) || World.Vessels[i].AssemblyParts is null)
                 continue;
-            if (TryVesselInertialPosition(i, out var there) && (there - here).Magnitude <= ExternalModules.LoadRangeMetres)
+            // Plan 2328: a person outside stays loaded at any distance. Beyond the load range a craft is an unloaded vessel the mirror hands to the provider,
+            // but the mirror has no route for a kerbal, so its suit stopped draining (TAC reads the vessel from the loaded stand-in); one kerbal part is cheap.
+            if (TryVesselInertialPosition(i, out var there) && ((there - here).Magnitude <= ExternalModules.LoadRangeMetres || World.Vessels[i].Kind == VesselKind.Eva))
                 list.Add(i);
         }
         return list;
@@ -840,6 +842,7 @@ public sealed partial class DemoFreePlaySession
         _externalAutopilot = null; // plan 1680: a command lasts one step
         if (ExternalModules.Provider is not { } provider)
             return;
+        RemovePendingEvaVessels(); // plan 2328
         // Plan 2080: a clock step of the space centre or the station is not a flight. The provider's flight step would enter the flight scene (its addons and
         // windows came back in the hub's warp), and the vessel's mod code does not run outside a flight, as in the original.
         if (ClockStepOutsideFlight)
@@ -865,6 +868,8 @@ public sealed partial class DemoFreePlaySession
         MirrorUnloadedExternal(provider, seconds);
         provider.StepClock(seconds, UniversalTime, warpRate);
         MirrorUnloadedExternal(provider, 0.0, force: true);
+        // Plan 2328: a person the clock step's mods killed leaves the craft now, not at the next flight step (the space centre and the station have no flight step).
+        ApplyExternalCrewLosses(provider);
     }
 
     private void TickExternalModulesHeld(IExternalModuleProvider provider, double seconds, double warpRate)
@@ -1290,9 +1295,43 @@ public sealed partial class DemoFreePlaySession
                 if (ExternalVesselKey(i) == loss.VesselKey)
                 {
                     if (World.LoseCrewAboard(i, loss.Name))
+                    {
                         RecordCrewLoss(World.LastLostCrew, VesselNameOf(i));
+                        // Plan 2328: an EVA vessel whose only person died is removed, as the original removes it (at the next external step, see
+                        // RemovePendingEvaVessels: the views of this step still hold its index).
+                        if (World.Vessels[i].Kind == VesselKind.Eva && World.Vessels[i].Crew is null)
+                            _evaToRemove.Add(loss.VesselKey);
+                    }
                     break;
                 }
+    }
+
+    /// <summary>Plan 2328: the EVA vessels whose only person died, by vessel key, removed at the start of the next external step.</summary>
+    private readonly List<string> _evaToRemove = new();
+
+    /// <summary>
+    /// Plan 2328: removes the EVA vessels queued by <see cref="ApplyExternalCrewLosses"/> that still have nobody aboard (the controlled one through the
+    /// flight's controlled-vessel removal, the others as <see cref="RemoveVesselAt"/>). Runs before the step's vessel indices are read.
+    /// </summary>
+    private void RemovePendingEvaVessels()
+    {
+        if (_evaToRemove.Count == 0)
+            return;
+        var keys = _evaToRemove.ToList();
+        _evaToRemove.Clear();
+        foreach (var key in keys)
+            for (var i = 0; i < World.Vessels.Count; i++)
+            {
+                if (ExternalVesselKey(i) != key)
+                    continue;
+                if (World.Vessels[i].Kind != VesselKind.Eva || World.Vessels[i].Crew is not null)
+                    break;
+                if (i == PrimaryVesselIndex)
+                    RemoveControlledVessel();
+                else
+                    RemoveVesselAt(i);
+                break;
+            }
     }
 
     /// <summary>Plan 1614: our thermal model's temperature of each external part of the vessel (what the stand-in part's <c>temperature</c> reads).</summary>

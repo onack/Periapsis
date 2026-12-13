@@ -34,6 +34,12 @@ public sealed class TacUnloadedCraftFlightTests : IDisposable
     /// <summary>The field of that switch on the mod's settings pages (TAC's and BackgroundResources' both have it).</summary>
     private const string UnloadedProcessingField = "backgroundresources";
 
+    /// <summary>
+    /// Plan 2328: the game seconds of one step of the death test. The mod's death check is in game seconds since the supply last ran (the limit scaled by the
+    /// rate index of 1,000x, 5), and a step of 30 s would need 1,200 calls to reach the oxygen limit.
+    /// </summary>
+    private const double DeathStepSeconds = 20_000;
+
     private readonly ITestOutputHelper _out;
     private NativeModuleProvider? _provider;
 
@@ -59,6 +65,8 @@ public sealed class TacUnloadedCraftFlightTests : IDisposable
 
     private static int CrewOf(DemoFreePlaySession s, string pid) =>
         s.World.Vessels.First(v => v.Pid == pid).Crew is { } crew ? crew.Values.Sum(n => n.Count) : 0;
+
+    private static int IndexOf(DemoFreePlaySession s, string pid) => s.World.Vessels.Select((v, i) => (v, i)).First(x => x.v.Pid == pid).i;
 
     private static string WriteCraft(string tag)
     {
@@ -131,6 +139,27 @@ public sealed class TacUnloadedCraftFlightTests : IDisposable
         var n = (int)Math.Round(seconds / step);
         for (var i = 0; i < n; i++)
             s.Step(step, warp);
+    }
+
+    /// <summary>The mod's life support controller (its singleton, in the mod's assembly), read by reflection: the mod's types are not compiled against.</summary>
+    private static object LifeSupportController() =>
+        NativeModLoadContext.LiveAssembly("TacLifeSupport")!.GetType("Tac.LifeSupportController")!
+            .GetField("Instance", BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic)!.GetValue(null)!;
+
+    /// <summary>The mod's "hibernate" setting (what it does when a supply runs out: <c>Die</c> or <c>Hibernate</c>), read so the test can put it back.</summary>
+    private static (object Settings, FieldInfo Field, object? Before) HibernateSetting()
+    {
+        var controller = LifeSupportController();
+        var settings = controller.GetType().GetField("settings_sec1", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)!.GetValue(controller)!;
+        var field = settings.GetType().GetField("hibernate")!;
+        return (settings, field, field.GetValue(settings));
+    }
+
+    /// <summary>Sets one of a vessel's tanks to empty (the sim's tank of that resource on the vessel at <paramref name="index"/>).</summary>
+    private static void EmptyTank(DemoFreePlaySession s, int index, string resource)
+    {
+        var inv = s.World.Vessels[index].Inventory!;
+        s.World.ReplaceInventory(index, inv.WithTanks(inv.Tanks.Select(t => t.Definition.Name == resource ? t.WithAmount(0) : t).ToArray()));
     }
 
     [TacCorpusFact]
@@ -331,8 +360,43 @@ public sealed class TacUnloadedCraftFlightTests : IDisposable
         Assert.Empty(exceptions);
     }
 
-    /// <summary>The mod's life support controller (its singleton, in the mod's assembly), read by reflection: the mod's types are not compiled against.</summary>
-    private static object LifeSupportController() =>
-        NativeModLoadContext.LiveAssembly("TacLifeSupport")!.GetType("Tac.LifeSupportController")!
-            .GetField("Instance", BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic)!.GetValue(null)!;
+    /// <summary>
+    /// Plan 2328: a death the mods make while the player sits in the tracking station reaches the sim at once, not at the next flight step (the station has
+    /// no flight step). Craft A unloaded with its oxygen emptied, the setting at "Die", the station's clock steps only: the person is off craft A in the step
+    /// that kills them.
+    /// </summary>
+    [TacCorpusFact]
+    public void A_death_in_the_tracking_station_reaches_the_sim_at_once()
+    {
+        using var mods = ModSelectionScope.Set(ModSet.ParseArgument(string.Join(",", Mods)));
+        var exceptions = new List<string>();
+        var (s, a, b) = TwoInOrbit("station-die", exceptions);
+        EmptyTank(s, 0, "Oxygen");
+        Pass(s, 5, 1.0, 0.5);
+        Assert.Null(s.SwitchControlTo(IndexOf(s, b)));
+        Pass(s, 2, 1.0, 0.5);
+        _provider!.EnterScene(ExternalScene.TrackingStation);
+
+        var (settings, hibernate, before) = HibernateSetting();
+        hibernate.SetValue(settings, "Die");
+        s.ClockStepOutsideFlight = true;
+        try
+        {
+            var steps = 0;
+            while (CrewOf(s, a) > 0 && steps < 400)
+            {
+                s.Step(DeathStepSeconds, 1000.0);
+                steps++;
+            }
+            _out.WriteLine($"station: the crew of craft A is {CrewOf(s, a)} after {steps} clock steps of {DeathStepSeconds:F0} s, with no flight step");
+            Assert.True(CrewOf(s, a) == 0, $"the death reaches the sim in the station's step that kills (after {steps} clock steps)");
+        }
+        finally
+        {
+            s.ClockStepOutsideFlight = false;
+            hibernate.SetValue(settings, before);
+        }
+        Assert.True(s.World.Vessels.Any(v => v.Pid == a), "craft A stays in the sim");
+        Assert.Empty(exceptions);
+    }
 }
