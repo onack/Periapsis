@@ -2,6 +2,7 @@
 // Copyright 2026 Onack and the Periapsis contributors
 using System.Reflection;
 using System.Runtime.CompilerServices;
+using Periapsis.Testing;
 using Xunit.Sdk;
 
 [assembly: Periapsis.ModHost.Native.Tests.CorpusGuard]
@@ -36,17 +37,10 @@ internal static class CorpusGuard
     private static readonly object Gate = new();
 
     /// <summary>
-    /// The corpus roots the guard watches: the modtest copy (<c>PERIAPSIS_MOD_CORPUS</c>) and the realism copy (<c>PERIAPSIS_RSS_CORPUS</c>, plan 2332), each when set.
+    /// The corpus roots the guard watches: the root of every mod set that is present (<see cref="ModCorpora.Present"/>, plan 2335), the modtest copy
+    /// and the realism copy (plan 2332) among them.
     /// </summary>
-    internal static List<string> Roots()
-    {
-        var roots = new List<string>();
-        if (DMagicFromDllTests.ModRoot() is { } mod)
-            roots.Add(mod);
-        if (RssCorpus.Root() is { } rss)
-            roots.Add(rss);
-        return roots;
-    }
+    internal static List<string> Roots() => ModCorpora.Present().Select(p => p.Root).ToList();
 
     [ModuleInitializer]
     internal static void Snapshot()
@@ -138,10 +132,10 @@ internal static class CorpusGuard
 [Trait("Tier", "Install")]
 public class CorpusUnchangedTests
 {
-    [ModCorpusFact]
+    [ModFact]
     public void The_mod_corpus_is_not_changed_by_the_test_run() => Assert.Empty(CorpusGuard.Changes());
 
-    [ModCorpusFact]
+    [ModFact]
     public void The_guard_sees_a_file_written_into_a_watched_folder()
     {
         // Negative control on a scratch tree shaped like a corpus, never the corpus itself.

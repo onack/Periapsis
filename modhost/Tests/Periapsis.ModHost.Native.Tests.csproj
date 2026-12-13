@@ -22,6 +22,13 @@
     <None Remove="TestMod\**" />
   </ItemGroup>
 
+  <!-- Plan 2335: the mod sets and the mod attributes (shared with the Data and Sim test projects); the install fallback needs KspCorpus and TestTemp, linked as Sim links them. -->
+  <ItemGroup>
+    <Compile Include="..\..\tests\Shared\ModCorpora.cs" Link="Shared\ModCorpora.cs" />
+    <Compile Include="..\..\tests\Periapsis.Data.Tests\KspCorpus.cs" Link="Corpus\KspCorpus.cs" />
+    <Compile Include="..\..\tests\Periapsis.Data.Tests\TestTemp.cs" Link="Corpus\TestTemp.cs" />
+  </ItemGroup>
+
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.11.0" />
     <PackageReference Include="xunit" Version="2.9.3" />

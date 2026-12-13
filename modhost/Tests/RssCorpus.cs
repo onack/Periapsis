@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 Onack and the Periapsis contributors
+using Periapsis.Testing;
+
 namespace Periapsis.ModHost.Native.Tests;
 
 /// <summary>
 /// Plan 2332 (slice 0): the realism corpus, a copy of an install with the realism mod set (<c>GameData/RealSolarSystem</c> and
-/// <c>GameData/RealismOverhaul</c>), named by <c>PERIAPSIS_RSS_CORPUS</c>. It is a variable of its own, so one test run never reads the modtest
-/// copy's mods as the realism set (<see cref="DMagicFromDllTests.ModRoot"/> is the modtest's). Read-only like the modtest corpus: <see cref="CorpusGuard"/>
-/// snapshots it too.
+/// <c>GameData/RealismOverhaul</c>), named by <c>PERIAPSIS_RSS_CORPUS</c>. It is the <c>rss</c> set of <see cref="ModCorpora"/> (plan 2335), so one
+/// test run never reads the modtest copy's mods as the realism set. Read-only like the modtest corpus: <see cref="CorpusGuard"/> snapshots it too.
+/// Tests that need it say so with <c>[ModFact("RealSolarSystem", "RealismOverhaul", Set = "rss")]</c>.
 /// </summary>
 public static class RssCorpus
 {
@@ -14,15 +16,7 @@ public static class RssCorpus
     public const string Variable = "PERIAPSIS_RSS_CORPUS";
 
     /// <summary>The corpus root, or null when the variable is unset or does not hold <c>GameData/RealSolarSystem</c> and <c>GameData/RealismOverhaul</c>.</summary>
-    internal static string? Root()
-    {
-        var root = Environment.GetEnvironmentVariable(Variable);
-        return !string.IsNullOrEmpty(root)
-            && Directory.Exists(Path.Combine(root, "GameData", "RealSolarSystem"))
-            && Directory.Exists(Path.Combine(root, "GameData", "RealismOverhaul"))
-            ? root
-            : null;
-    }
+    internal static string? Root() => ModTier.RootIn("rss", "RealSolarSystem", "RealismOverhaul");
 
     /// <summary>The mod folders of the realism corpus's <c>GameData</c>: every folder except the stock <c>Squad</c> and <c>SquadExpansion</c>, by name.</summary>
     public static IReadOnlyList<string> ModFolders()
@@ -34,25 +28,5 @@ public static class RssCorpus
             .Select(n => n!)
             .OrderBy(n => n, StringComparer.OrdinalIgnoreCase)
             .ToList();
-    }
-}
-
-/// <summary>A test that needs the realism corpus (<c>PERIAPSIS_RSS_CORPUS</c>); skipped without it.</summary>
-public sealed class RssCorpusFactAttribute : FactAttribute
-{
-    public RssCorpusFactAttribute()
-    {
-        if (RssCorpus.Root() is null)
-            Skip = "no realism corpus (PERIAPSIS_RSS_CORPUS)";
-    }
-}
-
-/// <summary>A theory that needs the realism corpus (<c>PERIAPSIS_RSS_CORPUS</c>); skipped without it.</summary>
-public sealed class RssCorpusTheoryAttribute : TheoryAttribute
-{
-    public RssCorpusTheoryAttribute()
-    {
-        if (RssCorpus.Root() is null)
-            Skip = "no realism corpus (PERIAPSIS_RSS_CORPUS)";
     }
 }

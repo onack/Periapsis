@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 Onack and the Periapsis contributors
+using Periapsis.Testing;
 using Xunit.Abstractions;
 
 namespace Periapsis.ModHost.Native.Tests;
@@ -16,7 +17,7 @@ public sealed class RssCorpusLoadTests
 
     public RssCorpusLoadTests(ITestOutputHelper output) => _out = output;
 
-    [RssCorpusFact]
+    [ModFact("RealSolarSystem", "RealismOverhaul", Set = "rss")]
     public void Realism_census_counts_the_realism_dlls()
     {
         var gameData = Path.Combine(RssCorpus.Root()!, "GameData");

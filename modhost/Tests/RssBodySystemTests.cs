@@ -6,6 +6,7 @@ using Periapsis.Data.Patch.Dialect;
 using Periapsis.Data.Scene;
 using Periapsis.ModHost.Native.Bodies;
 using Periapsis.Sim.Config;
+using Periapsis.Testing;
 using Xunit;
 
 namespace Periapsis.ModHost.Native.Tests;
@@ -37,7 +38,7 @@ public sealed class RssBodySystemTests
     /// The system node holds 33 direct <c>Body</c> children: the original's cache holds 33 at that depth (the other two <c>Body</c> nodes of the cache are
     /// asteroid spawn <c>Locations</c>, not planets). Kerbin is the home body, named Kerbin in the file and renamed to Earth for the player (<c>cbNameLater</c>).
     /// </summary>
-    [RssCorpusFact]
+    [ModFact("RealSolarSystem", "RealismOverhaul", Set = "rss")]
     public void The_patched_system_node_holds_the_33_system_bodies_with_kerbin_renamed_to_earth()
     {
         var db = Patched();
@@ -72,7 +73,7 @@ public sealed class RssBodySystemTests
     /// Plan 2332 slice C: the catalogue holds exactly the system node's bodies. The stock bodies the set deletes are dropped, not kept beside the real ones
     /// (the old "kept" branch left 15 stock bodies here); the home body keeps its internal name <c>Kerbin</c> (the stock data refers to it) and shows as Earth.
     /// </summary>
-    [RssCorpusFact]
+    [ModFact("RealSolarSystem", "RealismOverhaul", Set = "rss")]
     public void The_catalogue_holds_the_33_system_bodies_and_no_stock_body_the_set_deletes()
     {
         var catalogue = Catalogue();
@@ -84,7 +85,7 @@ public sealed class RssBodySystemTests
     }
 
     /// <summary>Slice C: the home body is the real Earth: radius 6,371,000 m within 1 km, gravitational parameter 3.986e14 within 0.1 %, shown as Earth.</summary>
-    [RssCorpusFact]
+    [ModFact("RealSolarSystem", "RealismOverhaul", Set = "rss")]
     public void The_home_body_is_the_real_earth_in_size_and_gravity()
     {
         var catalogue = Catalogue();
@@ -95,7 +96,7 @@ public sealed class RssBodySystemTests
     }
 
     /// <summary>Slice C: the Moon orbits Earth at 3.84e8 m (1 %), and Earth orbits the Sun at 1.496e11 m (1 %); Neptune is present at about 4.5e12 m.</summary>
-    [RssCorpusFact]
+    [ModFact("RealSolarSystem", "RealismOverhaul", Set = "rss")]
     public void The_moon_and_earth_orbits_and_neptune_are_the_real_ones()
     {
         var catalogue = Catalogue();

@@ -46,6 +46,8 @@
     <Compile Include="..\Periapsis.Data.Tests\InstallCache.cs" LinkBase="Corpus" />
     <Compile Include="..\Periapsis.Data.Tests\InstallTier.cs" LinkBase="Corpus" />
     <Compile Include="..\Periapsis.Data.Tests\TestTemp.cs" LinkBase="Corpus" />
+    <!-- Plan 2335: the mod sets and the mod attributes (shared with the Data and ModHost test projects). -->
+    <Compile Include="..\Shared\ModCorpora.cs" Link="Shared\ModCorpora.cs" />
   </ItemGroup>
 
   <!-- Plan 1522 (ADR-019): the mod support projects, found by ModPlugins. -->

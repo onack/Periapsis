@@ -29,6 +29,11 @@
     <ProjectReference Include="..\..\data\Periapsis.Data.csproj" />
   </ItemGroup>
 
+  <!-- Plan 2335: the mod sets and the mod attributes, shared with the Sim and ModHost test projects. -->
+  <ItemGroup>
+    <Compile Include="..\Shared\ModCorpora.cs" Link="Shared\ModCorpora.cs" />
+  </ItemGroup>
+
   <!-- Plan 1522 (ADR-019): the mod support projects, found by ModPlugins. -->
   <Import Project="..\..\mods\Mods.props" />
 
