@@ -612,6 +612,10 @@ public partial class DragCubeSystem : MonoBehaviour
     {
     }
 
+    /// <summary>Plan 2332 (E1): the procedural cube of a part, which the original renders from the part's shape; the layer's cubes are our aero's, so
+    /// this is an unweighted cube with no faces [H].</summary>
+    public DragCube RenderProceduralDragCube(Part part) => new DragCube("Procedural");
+
     public System.Collections.IEnumerator SetupDragCubeCoroutine(Part part, ConfigNode dragConfig)
     {
         yield break;

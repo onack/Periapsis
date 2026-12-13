@@ -488,7 +488,7 @@ public partial class FlightGlobals
         : (float)ActiveVessel.mainBody.GetAltitude((Vector3d)position);
 }
 
-public static partial class FlightLogger
+public partial class FlightLogger
 {
     /// <summary>Plan 1648: mission elapsed time, s (the active vessel's).</summary>
     public static double met => FlightGlobals.ActiveVessel == null ? 0.0 : FlightGlobals.ActiveVessel.missionTime;

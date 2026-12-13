@@ -37,6 +37,15 @@ public class VesselValues
 
     /// <summary>The best repair skill aboard: 0 [H: the stand-in crew carry no skill levels].</summary>
     public PartValuesComparison<int> RepairSkill = new PartValuesComparison<int>(0);
+
+    /// <summary>Plan 2332 (E1): the engines' summary the solver reads and writes (0 [H]: the sim's engines are summed by the sim, not here).</summary>
+    public PartValuesComparison<float> EnginePower = new PartValuesComparison<float>(0f);
+
+    /// <summary>Plan 2332 (E1): the engines' fuel use summary (0 [H], as <see cref="EnginePower"/>).</summary>
+    public PartValuesComparison<float> FuelUsage = new PartValuesComparison<float>(0f);
+
+    /// <summary>Plan 2332 (E1): the engines' heat production summary (0 [H], as <see cref="EnginePower"/>).</summary>
+    public PartValuesComparison<float> HeatProduction = new PartValuesComparison<float>(0f);
 }
 
 public partial class Part

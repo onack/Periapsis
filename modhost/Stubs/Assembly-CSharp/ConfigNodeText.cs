@@ -5,6 +5,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using System.Text;
 using UnityEngine;
 
@@ -27,6 +28,9 @@ public partial class ConfigNode
 
         public ConfigNode this[int index] => nodes[index];
 
+        /// <summary>Plan 2332 (E1): the distinct child names, in first-seen order.</summary>
+        public string[] DistinctNames() => nodes.Select(n => n.name).Distinct(StringComparer.Ordinal).ToArray();
+
         public void Add(ConfigNode node) => nodes.Add(node);
 
         public void Remove(ConfigNode node) => nodes.Remove(node);
@@ -44,6 +48,9 @@ public partial class ConfigNode
         public int Count => values.Count;
 
         public Value this[int index] => values[index];
+
+        /// <summary>Plan 2332 (E1): the distinct value names, in first-seen order.</summary>
+        public string[] DistinctNames() => values.Select(v => v.name).Distinct(StringComparer.Ordinal).ToArray();
 
         public void Add(Value value) => values.Add(value);
 

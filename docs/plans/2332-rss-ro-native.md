@@ -150,7 +150,47 @@ Tests: `tests/Periapsis.Data.Tests/ConfigFileOrderTests.cs` (5 facts, all pass);
 - **Quick tier** (`dotnet test Periapsis.sln --filter "Tier!=Install&Tier!=Slow"`): Data 1073 of 1073 passed, Sim 5530 of 5530, ModHost.Native 754 passed, 10 skipped, 0 failed (three `Passed!` lines).
 - **Warnings:** `dotnet build Periapsis.sln --no-incremental`: 0 warnings, 0 errors. `dotnet build godot/Periapsis.Godot.csproj --no-incremental`: 0 warnings, 0 errors.
 - **Full modhost Install tier on the modtest copy** (`Tier=Install`, `PERIAPSIS_MOD_CORPUS` = `PERIAPSIS_KSP_INSTALL` = private copy, `PERIAPSIS_MODHOST_NATIVE=1`): **329 passed, 0 failed, 10 skipped of 339**, 43 min.
-- **Open:** the first full run failed 286 of 339 because the private modtest copy was emptied during the run (only `GameData/ModuleManager.4.2.3.dll`, the one file the process held, survived). Every failure was the corpus guard's "mod corpus was changed" message. The rerun on a fresh copy did not reproduce it. The deleting code was not identified; it is not in the changed files (the changes only read the corpus).
+- **Open:** the first full run failed 286 of 339 because the private modtest copy was emptied during the run (only `GameData/ModuleManager.4.2.3.dll`, the one file the process held, survived). Every failure was the corpus guard's "mod corpus was changed" message. The rerun on a fresh copy did not reproduce it. The deleting code was not identified; it is not in the changed files (the changes only read the corpus). Most likely the owner's clean-up of `C:\tmp` that day, which ran while the copy was in use.
+
+## Outcome: slice E1 (stand-ins for the fuel and engine mods)
+
+Branch `2332e1-engine-standins`, not pushed. Census numbers are the modhost census (`NativeLoadCensus.Run`) over the realism copy, all 52
+DLLs, `PERIAPSIS_E1_OUT` written by `RealFuelsFromDllTests`.
+
+| DLL | Stage | types ok | methods compiled | stand-in refs present | MISSING rows naming it | uncompiled method lines |
+|---|---|---|---|---|---|---|
+| RealFuels.dll | before (plan baseline) | n/a | 934/1059 | 1013/1102 | 129 (RF or SE) | 192 (three DLLs) |
+| RealFuels.dll | after E1 | 116/116 | 1144/1188 | 1055/1103 | 48 | 44 |
+| SolverEngines.dll | before | n/a | 304/318 | 444/491 | (in the 129) | (in the 192) |
+| SolverEngines.dll | after E1 | 61/61 | 314/318 | 488/492 | 4 | 4 |
+| RealismOverhaul.dll | before | n/a | 294/344 | 812/968 | (not split out) | (in the 192) |
+| RealismOverhaul.dll | after E1 | 78/79 | 296/344 | 817/968 | 151 (mostly UI, not E1) | 49 |
+
+The "before" row is the plan's baseline; its method denominators (1059 for RealFuels) are not the ones the census gives now (1188), so the
+comparison is approximate. Rows naming RealFuels or SolverEngines: 129 before, 52 after (the census's own `MISSING` lines, a row per member).
+A member this slice adds is no longer missing for those two DLLs (test 1 asserts it for every listed prefix).
+
+Tests:
+- `RealFuelsFromDllTests` (on `C:\tmp\2332e-rsscopy`, a private copy): 2 of 2 pass. Test 1 is the census check. Test 2 is the overhaul booster
+  (`solidBooster.v2`) on the full realism set, 30 steps of 0.02 s from the pad: `ModuleEnginesRF` is loaded and absent from the muted list.
+- Quick tier `dotnet test Periapsis.sln --filter "Tier!=Install&Tier!=Slow"`: Data 1067/1067, Sim 5530/5530, ModHost.Native 754 passed, 10 skipped,
+  0 failed. Three `Passed!` lines.
+- modhost Install tier (`--filter "Tier=Install"`, `PERIAPSIS_MOD_CORPUS` and `PERIAPSIS_KSP_INSTALL` on the private copy `C:\tmp\2332e-modcopy`): 329
+  passed, 10 skipped, 0 failed, 339 total, 49 min.
+- `modhost/Tests` build `--no-incremental`: 0 warnings, 0 errors. `godot/Periapsis.Godot.csproj` `--no-incremental`: 0 warnings, 0 errors.
+
+What was needed beyond the first stand-ins (found by the pad test, not by the census):
+- `FloatCurve.fCurve` (the stock field; the curve's keys in a stock AnimationCurve). Kept equal to `Curve` on every key change (`Converters.cs`).
+- `PartResourceList.GetAll(List<PartResource>, int)` and `Remove(int)` (fuel tank code path, `RealismEngineMembers.cs`).
+- The `VesselValues` fields and the `ModuleAnimateHeat`, `IAnalyticTemperatureModifier`, `IAnalyticPreview` stand-ins. Slice E3 lists the last three
+  too: the merge must keep one definition of each.
+
+Not done in E1 (left for other slices, the census still lists them): RealFuels GUI members (`Texture2D.get_whiteTexture`,
+`PartListTooltipMasterController`, `UIPartActionResource*`), `Part.RequestResource` and `TransferResource` used by the ullage code, `PhysicsGlobals`
+analytic values, `FlightIntegrator.isAnalytical` and `Vessel.perturbation` (E3), `ModuleAblator.ablativeAmount`, `FlightGlobals.getMainBody()`.
+The RealFuels ullage module and the fuel-tank module still mute on those, so the fuel tanks of a DLL craft are not yet live.
+
+Test skip: `RealFuelsFromDllTests` uses slice 0's `[RssCorpusFact]` (switched over at the merge).
 
 ## Fixes
 

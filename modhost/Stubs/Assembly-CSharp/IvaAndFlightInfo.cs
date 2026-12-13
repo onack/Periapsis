@@ -146,7 +146,7 @@ public partial class FlightInputHandler
 }
 
 /// <summary>The flight log's lines.</summary>
-public static partial class FlightLogger
+public partial class FlightLogger
 {
     public static List<string> eventLog = new List<string>();
 }

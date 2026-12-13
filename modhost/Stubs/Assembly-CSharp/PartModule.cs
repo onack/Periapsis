@@ -833,6 +833,23 @@ public class ModuleResource
 
     /// <summary>Plan 1631 (Dynamic Battery Storage): the amount the resource is used by (a lab's processing input) [H: kept, not set by the layer].</summary>
     public double amount;
+
+    /// <summary>
+    /// Plan 2332 (E1): reads a resource's config node (<c>name</c>, <c>title</c>, <c>id</c> from the name, <c>rate</c>, <c>amount</c>) [H: the keys the
+    /// fuel mod writes; the stock reader's full key set is not measured here].
+    /// </summary>
+    public void Load(ConfigNode node)
+    {
+        if (node == null)
+            return;
+        name = node.GetValue("name") ?? name;
+        title = node.GetValue("title") ?? name;
+        id = name.GetHashCode();
+        if (double.TryParse(node.GetValue("rate"), NumberStyles.Float, CultureInfo.InvariantCulture, out var r))
+            rate = r;
+        if (double.TryParse(node.GetValue("amount"), NumberStyles.Float, CultureInfo.InvariantCulture, out var a))
+            amount = a;
+    }
 }
 
 /// <summary>The saved state of a module (not filled in slice 1).</summary>

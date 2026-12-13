@@ -64,6 +64,10 @@ public partial class FloatCurve : IConfigNode
 {
     private readonly List<(float Time, float Value, float In, float Out, bool Explicit)> _keys = new List<(float, float, float, float, bool)>();
 
+    /// <summary>The keys as the stock field (RealFuels reads <c>fCurve</c> directly, e.g. the solver's atmosphere curves): kept equal to <see cref="Curve"/>
+    /// whenever the keys change (<see cref="Insert"/>, <see cref="Load"/>, the <c>Curve</c> setter).</summary>
+    public AnimationCurve fCurve = new AnimationCurve();
+
     public FloatCurve()
     {
     }
@@ -86,6 +90,7 @@ public partial class FloatCurve : IConfigNode
             _keys.Clear();
             foreach (var k in value?.keys ?? System.Array.Empty<Keyframe>())
                 _keys.Add((k.time, k.value, k.inTangent, k.outTangent, true));
+            fCurve = Curve;
         }
     }
 
@@ -104,11 +109,13 @@ public partial class FloatCurve : IConfigNode
             _keys.Add(key);
         else
             _keys.Insert(i, key);
+        fCurve = Curve;
     }
 
     public void Load(ConfigNode node)
     {
         _keys.Clear();
+        fCurve = Curve;
         if (node == null)
             return;
         foreach (var text in node.GetValues("key"))

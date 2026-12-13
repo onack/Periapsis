@@ -150,6 +150,9 @@ namespace UnityEngine
             }
         }
 
+        /// <summary>Plan 2332 (E1): the no-argument form with an options flag (the fuel mod's configuration change sends it): the same call as <see cref="SendMessage(string)"/>.</summary>
+        public void SendMessage(string methodName, SendMessageOptions options) => SendMessage(methodName);
+
         /// <summary>
         /// Plan 1937: calls the method of that name with one argument on every behaviour of this object whose method takes that argument's type (KIS's
         /// <c>OnKISAction</c>, sent by <c>KIS_Shared.SendKISMessage</c>). A behaviour with no such method is skipped. <paramref name="options"/>
