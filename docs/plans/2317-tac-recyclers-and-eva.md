@@ -23,8 +23,10 @@ the life-support supplies from the craft, uses them, and returns them on boardin
   with the kerbal stand-in part created at the flight's start (the stand-in lists `kerbalEVA` among its listeners).
 - `modhost/Runtime/NativeWorld.cs`: `PrefabOf` keeps the light prefab's resources when it replaces the loader's prefab
   (`CarryPrefabResources`, including a null stand-in).
-- `modhost/Runtime/NativeModuleProvider.cs`: the space centre is ticked before a flight from the main menu (so `SpaceCenterManager.Start`
-  runs TAC's `AddLifeSupport.run`).
+- `modhost/Runtime/NativeModuleProvider.cs`: with TAC Life Support loaded (`HasTacLifeSupport`), a flight entered from the main menu first
+  ticks the space centre (so `SpaceCenterManager.Start` runs TAC's `AddLifeSupport.run`). It is gated on TAC: gated on "listens to the crew's
+  EVA events" instead, it also caught SystemHeat (which references `onCrewBoardVessel`) and failed 5 of 7 tests of other mods (reactor, shroud,
+  solar panel, tow bar, pod modules) that passed on origin/main.
 - `CopyEvaSupplyResources` copies the prefab's resources onto the suit before `onCrewOnEva` fires.
 - `modhost/Tests/TacRecyclersFlightTests.cs` (new, three tests): the purifier and the carbon extractor, crewless craft in orbit, 300 s
   windows after a 10 s settle, measured against the config rates within 10 %; and the power-out test (60 s, no change).
@@ -34,6 +36,8 @@ the life-support supplies from the craft, uses them, and returns them on boardin
 - Recyclers (crewless, 300 s, 1x): purifier water out 1.11881e-5/s (config 1.1188078704e-5), waste water in 1.42477e-5/s (config
   1.4247685e-5), power 7.12384e-3/s (config 7.123842592593e-3); extractor oxygen out 1.71354e-3/s (config 1.713537562e-3), CO2 in
   1.70321e-3/s (config 1.703210064733e-3), power 3.97831e-2/s (config 3.9783051e-2). Power out: no change in 60 s.
+- Install tier, whole modhost suite (`--filter "Tier=Install"`, after the rebase onto origin/main 03cb3bfb): 316 passed, 0 failed, 8 skipped,
+  23 m 39 s. Quick tier: Data 1067/1067, Sim 5529/5529, ModHost.Native 763/763. godot build: 0 warnings.
 - Targeted run (TacLifeSupportFlightTests, TacLifeSupportFromDllTests, CrewMirrorTests, KisInventoryFromDllTests, ModScenarioTests and
   TacRecyclersFlightTests): 37 passed, 0 failed, 4 m 29 s (the 31 existing plus the 3 recycler tests and the ModScenarioTests cases).
 

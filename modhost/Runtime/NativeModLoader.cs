@@ -583,6 +583,9 @@ public sealed class NativeModLoader
     /// </summary>
     public bool ListensToCrewEva => _listensToCrewEva ??= Assemblies.Any(a => ReferencesMember(a, CrewEvaEvents, "GameEvents"));
 
+    /// <summary>Plan 2317: TAC Life Support is among the loaded assemblies (the mod that fills the kerbal part's supplies at the space centre).</summary>
+    public bool HasTacLifeSupport => Assemblies.Any(a => string.Equals(a.GetName().Name, "TacLifeSupport", StringComparison.Ordinal));
+
     private static readonly HashSet<string> CrewEvaEvents = new(StringComparer.Ordinal) { "onCrewOnEva", "onCrewBoardVessel" };
 
     /// <summary>True when the DLL's metadata references a member of <paramref name="names"/> on a type named <paramref name="parentType"/>.</summary>
