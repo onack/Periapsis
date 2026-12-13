@@ -111,7 +111,7 @@ public sealed partial class DemoFreePlaySession
             {
                 var part = parts[idx];
                 if (part.PartName is null || !_partCatalogueByName.TryGetValue(part.PartName, out var def)
-                    || !DemoEngineModule.TryParseStockEngine(def, ActiveEngines.IsSecondary(entry.EngineModes, part.PartInstanceId), out var spec)
+                    || !DemoEngineModule.TryParseEngine(def, part.PartInstanceId, ActiveEngines.IsSecondary(entry.EngineModes, part.PartInstanceId), out var spec)
                     || spec is null || !spec.ThrottleLocked)
                 {
                     locked = false;

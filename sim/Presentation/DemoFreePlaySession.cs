@@ -7160,7 +7160,8 @@ Periapsis.Sim.Diagnostics.FrameProfiler.Lap("hud.manoeuvre", ref lapH);
     {
         if (part.PartName is null || !partCatalogue.TryGetValue(part.PartName, out var def))
             return false;
-        if (DemoEngineModule.TryParseStockEngine(def, out var stockSpec) && stockSpec is not null
+        // Plan 2332 (G): a DLL engine the provider supplies to this flight part is an engine too (EngineModuleNames.IsEngine, through the flight's state).
+        if (DemoEngineModule.TryParseEngine(def, part.PartInstanceId, false, out var stockSpec) && stockSpec is not null
             && stockSpec.VacuumIspSeconds > 0)
             return true;
         if (DemoEngineModule.TryFindOnPart(def, out var demoSpec) && demoSpec.IspSeconds > 0)

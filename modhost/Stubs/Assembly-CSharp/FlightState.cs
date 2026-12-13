@@ -410,6 +410,20 @@ public static class ListExtension
         return item;
     }
 
+    /// <summary>Plan 2332 (G): adds each item not in the list already (RealFuels' tank types, the census's ListExtension.AddUniqueRange).</summary>
+    public static void AddUniqueRange<T>(this IList<T> list, IEnumerable<T> items)
+    {
+        foreach (var item in items)
+            list.AddUnique(item);
+    }
+
+    /// <summary>Plan 2332 (G): the same for a list argument (the census's <c>AddUniqueRange(IList&lt;T&gt;, IList&lt;T&gt;)</c>, the signature the tank module binds).</summary>
+    public static void AddUniqueRange<T>(this IList<T> list, IList<T> items)
+    {
+        foreach (var item in items)
+            list.AddUnique(item);
+    }
+
     /// <summary>Shuffles the list in place.</summary>
     public static void Shuffle<T>(this IList<T> list)
     {

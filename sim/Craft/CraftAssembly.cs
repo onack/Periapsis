@@ -262,7 +262,7 @@ public sealed class CraftAssembly
             double? mass = dryMassKg;
             if (resourceDensities is not null)
             {
-                var resourceMass = ResourceMassForPart(cp, def, resourceDensities);
+                var resourceMass = ResourceMassForPart(cp, def, resourceDensities, catalogue);
                 var total = (dryMassKg ?? 0) + resourceMass;
                 mass = total > 0 ? total : null;
             }
@@ -358,10 +358,11 @@ public sealed class CraftAssembly
     private static double ResourceMassForPart(
         CraftPart craftPart,
         PartDefinition? definition,
-        IReadOnlyDictionary<string, double> resourceDensities)
+        IReadOnlyDictionary<string, double> resourceDensities,
+        IReadOnlyDictionary<string, PartDefinition>? catalogue)
     {
         double resourceMass = 0;
-        foreach (var spec in CraftResourceBuilder.ResourcesForInstance(craftPart, definition))
+        foreach (var spec in CraftResourceBuilder.ResourcesForSpawn(craftPart, definition, catalogue)) // plan 2332 (G): the spawn's tanks, as BuildInventory has them
         {
             if (resourceDensities.TryGetValue(spec.Name, out var density) && density > 0 && spec.Amount > 0)
                 resourceMass += density * spec.Amount;

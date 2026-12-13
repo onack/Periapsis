@@ -137,6 +137,12 @@ public class PartResource
     public double maxAmount;
     public Part part;
 
+    /// <summary>Plan 2332 (G): the resource's flow state flag (RealFuels' tank code sets it on a tank it adds; the census's PartResource._flowState). [H] off.</summary>
+    public bool _flowState;
+
+    /// <summary>Plan 2332 (G): the resource's flow mode field (RealFuels' tank code reads it on a tank it adds; the census's PartResource._flowMode). [H] both ways.</summary>
+    public FlowMode _flowMode = FlowMode.Both;
+
     /// <summary>Plan 1626: the flow modes a part's resource is set to (values in the modder reference's order [P]).</summary>
     public enum FlowMode
     {

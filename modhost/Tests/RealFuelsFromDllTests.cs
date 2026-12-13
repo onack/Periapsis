@@ -91,10 +91,14 @@ public sealed class RealFuelsFromDllTests
             var dir = Path.Combine(CorpusCopy.RunRoot, "rss-craft-" + Guid.NewGuid().ToString("N")[..8]);
             Directory.CreateDirectory(dir);
             var craft = Path.Combine(dir, "booster.craft");
-            File.WriteAllText(craft, "ship = E1 Booster\nversion = periapsis-test\ntype = VAB\n\nPART\n{\n\tpart = solidBooster.v2\n\tpos = 0,0,0\n\trot = 0,0,0,1\n}\n");
+            // The overhaul's booster by its stock name (the overhaul rewrites solidBooster_v2; there is no part named solidBooster.v2).
+            File.WriteAllText(craft, "ship = E1 Booster\nversion = periapsis-test\ntype = VAB\n\nPART\n{\n\tpart = solidBooster_v2\n\tpos = 0,0,0\n\trot = 0,0,0,1\n}\n");
             var s = FlightSessionBootstrap.Create(new FlightSessionRequest { InstallRoot = root, CraftPath = craft, Data = InstallDataCache.For(root), SpawnOnPad = true }).Session!;
             for (var i = 0; i < 30; i++)
                 s.Step(0.02);
+
+            // The part is in the flight: the native host made one part for the craft's one part (the host is made on the session's first step).
+            Assert.Equal(1, s.ExternalPartCount);
 
             // The engine module is loaded and, after its first 30 frames, not muted: the host's muted list is by method, so a RealFuels engine
             // whose update threw in each of the last frames would name ModuleEnginesRF there.

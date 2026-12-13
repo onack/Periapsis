@@ -55,7 +55,7 @@ public sealed partial class DemoFreePlaySession
         {
             if (part.PartName is null || !activated.Contains(part.PartInstanceId)
                 || !_partCatalogueByName.TryGetValue(part.PartName, out var def)
-                || !DemoEngineModule.TryParseStockEngine(def, ActiveEngines.IsSecondary(entry.EngineModes, part.PartInstanceId), out var spec) || spec is null)
+                || !DemoEngineModule.TryParseEngine(def, part.PartInstanceId, ActiveEngines.IsSecondary(entry.EngineModes, part.PartInstanceId), out var spec) || spec is null)
                 continue;
             var limit = entry.ThrustLimits is { } limits && limits.TryGetValue(part.PartInstanceId, out var l) ? System.Math.Clamp(l, 0.0, 1.0) : 1.0;
             var weight = spec.Rescaled(part.EngineThrustFactor).MaxThrustNewtons * limit; // plan 2059: the rescaled thrust weighs the engines

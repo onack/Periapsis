@@ -5,6 +5,7 @@ using Periapsis.Data.Config;
 using Periapsis.Data.Craft;
 using Periapsis.Data.Parts;
 using Periapsis.Sim.Resources;
+using Periapsis.Sim.World;
 
 namespace Periapsis.Sim.Craft;
 
@@ -82,6 +83,21 @@ public static class CraftResourceBuilder
     }
 
     /// <summary>
+    /// Plan 2332 (G): the resources a craft part holds when a flight spawns it from its saved craft. The instance's <c>RESOURCE</c> nodes when the craft
+    /// saved them (the editor always does). Otherwise, with a provider, the list the editor shows for the part (<see cref="EditorPartResources.Of"/>: a DLL
+    /// module's tanks, filled as the module leaves them, with the kept module nodes); else the config's. A craft written by hand has no RESOURCE nodes, so a
+    /// DLL tank (the fuel mod's <c>ModuleFuelTanks</c>) would otherwise spawn empty.
+    /// </summary>
+    public static IReadOnlyList<PartResourceSpec> ResourcesForSpawn(CraftPart craftPart, PartDefinition? definition, IReadOnlyDictionary<string, PartDefinition>? catalogue)
+    {
+        Guard.ThrowIfNull(craftPart);
+        if (definition is null || catalogue is null || ExternalModules.Provider is null
+            || craftPart.ChildNodes.Any(child => string.Equals(child.Name, ResourceNodeName, StringComparison.Ordinal)))
+            return ResourcesForInstance(craftPart, definition);
+        return EditorPartResources.Of(definition, CraftModuleMass.NodesOf(craftPart, ModuleSupport.For(catalogue)));
+    }
+
+    /// <summary>
     /// Build inventory: dry mass from PART <c>mass</c>; tanks in craft PART order, then RESOURCE order.
     /// </summary>
     /// <param name="densities">Resource name → density (kg/unit). Missing → <see cref="DefaultUnknownDensity"/>.</param>
@@ -109,7 +125,7 @@ public static class CraftResourceBuilder
         {
             partCatalogue.TryGetValue(craftPart.GetPartName(), out var def);
             def = def?.WithB9Choices(B9PartSwitch.SavedChoices(craftPart.ChildNodes)); // plan 1390: the saved part switch subtypes' resources
-            var specs = ResourcesForInstance(craftPart, def);
+            var specs = ResourcesForSpawn(craftPart, def, partCatalogue);
 
             // A tank with no explicit stage key inherits the owning part's istg.
             var partIstg = CraftAssembly.ReadStage(craftPart);

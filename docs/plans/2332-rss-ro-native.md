@@ -373,6 +373,65 @@ Numbers: `RssLaunchSiteTests` (now asserts the pad under 50 m above sea level an
   sea body, and the pad deck is about 3 m above it. Recorded in known-bugs (P2).
 - The picture's sky is a low sun although `-sun-elevation 70` was passed: the flag did not take on this run (not investigated).
 
+## Outcome: slice G (DLL tanks at the spawn; branch `2332g-dll-tanks` on `473c19ba` rebased onto `origin/main` fb3724e3, not pushed)
+
+**Goal check: NOT met.** On the realism copy the overhaul booster does not burn from its tank: at spawn it has **0 units** of propellant,
+its thrust is 0 N, and the test that would check the burn (`The_overhaul_booster_burns_its_own_tank_at_533_kN_until_the_fuel_is_gone`) is
+not in the branch. Cause and what is left are below.
+
+**Spawn path (done, tested).** `CraftResourceBuilder.ResourcesForSpawn`: a craft part with no saved `RESOURCE` nodes, under a provider, takes
+`EditorPartResources.Of(definition, CraftModuleMass.NodesOf(...))` (the list the editor shows; reused, not copied). `BuildInventory` and
+`CraftAssembly`'s resource mass both use it, so the spawned tanks and the wet mass agree. A craft that saved resources keeps them; no provider
+keeps the config's. `tests/Periapsis.Sim.Tests/ExternalTankSpawnTests.cs` (5 quick facts with a fake `ModuleFuelTanks` provider: 400 units
+spawn; no provider gives none; saved amounts win; wet mass 2,500 kg = 500 kg dry + 2,000 kg fuel at 5 kg/unit; a pad session holds the tank).
+
+**Why the booster still has no tank (the blocker, [P] from the census and the dumps).** The overhaul's `ModuleFuelTanks` holds its tank in
+memory after its start: `tankList` has one `FuelTank` (HTPB, volume 12,824.8, `started = True`), but `Part.Resources` stays empty, and
+`FuelTank.AddTank(1.0)` called by hand does add a resource. So the resource is created by some call of the module that the editor-part start
+and the first physics step do not make. The step itself now runs (`FixedUpdate` ran clean once these members existed) until
+`CalculateInsulation` reads the thermal integrator, and the flight's own step raises a null reference there. The thermal members of that path
+(`FlightIntegrator`, the analytic temperature, `Part.heatConductivity`, `Part.RequestResource(int, double, ResourceFlowMode, bool)`) are
+slice E3's area and need the flight integrator's real state; the flight tick calls `AddTank` through a path not yet identified.
+A deliberate test (adding `FixedUpdate` to the editor part's start) did not create the tank and was reverted.
+
+**Stand-ins added (`modhost/Stubs/Assembly-CSharp/RealismTankMembers.cs` and the files of their classes):** `BaseFieldList<,>` indexer setter;
+`BaseEventList.GetByIndex`; `PartResource._flowState`, `_flowMode`; `ListExtension.AddUniqueRange` (both `IEnumerable` and `IList` overloads);
+`UniLinq.Enumerable.First(source, predicate)`; `Part.ResetSimulationResources()`, `thermalMassReciprocal`, `heatConductivity`,
+`analyticInternalInsulationFactor`, `RequestResource(int, double, ResourceFlowMode, bool)`; `FlightIntegrator.isAnalytical`,
+`timeSinceLastUpdate`; `PhysicsGlobals` `ConductionFactor`, `SkinInternalConductionFactor`, `AnalyticLerpRateInternal`, `AnalyticLerpRateSkin`,
+`ThermalConvergenceFactor` (all `[H]`, neutral values). These remove the tank module's throws at its start (`OnAwakeRF`, `set_Item`, `AddTank`'s fields)
+and at its physics step up to the insulation's null reference; they are not all the members the module lists.
+
+**Flight-side engine rule (F2 leftover, done).** `PartStagingEligibility.FlagsOf`: `Engine` and `StageAction` use `EngineModuleNames.IsEngine(name)`,
+so a DLL engine is auto-staged in the editor. `DemoFreePlaySession`: `IsEnginePart`, `PartInfo` (both engine reads), `Landing` and `DebrisBurn`
+read the engine with `DemoEngineModule.TryParseEngine(def, part.PartInstanceId, ...)` (the flight's engine state, through `EngineModuleNames`),
+so a DLL engine is listed in part info and counted. `PlaneType` and `Contracts` have no flight part instance and still read stock engines only.
+
+**Item 1 (F1/F2 note).** `RealFuelsFromDllTests` names `solidBooster_v2` (the stock name), and asserts `ExternalPartCount == 1` after the steps
+(the native host makes a part on the session's first step, so the assert is after the 30 steps, not before).
+
+**Numbers.**
+- `RealFuelsFromDllTests` on the private realism copy (`C:\tmp\2332g-rsscopy`, `PERIAPSIS_RSS_CORPUS` = `PERIAPSIS_KSP_INSTALL` = that copy,
+  `PERIAPSIS_MODHOST_NATIVE=1`): **2 of 2 pass**. The booster's engine loads and is not muted in 30 frames.
+- Census (`PERIAPSIS_E1_OUT`): `ModuleFuelTanks` `OnAwakeRF`, `FuelTank.AddTank`, `FixedUpdate` no longer throw at the start; still listed as
+  uncompiled: `Vessel.perturbation` (`UllageModule`), `UIPartActionResourceEditor` fields, `Upgrade.entryCost`, `Part.RequestResource` callers, the
+  thermal members above (the `FixedUpdate`'s null reference at `CalculateInsulation` in flight).
+- Booster on the pad after spawn: `fuel at spawn: 0` units, `tanks 0`, `Craft diag` thrust 0 N (the flight's tank never reaches the inventory,
+  so the sim has nothing to burn). Burn numbers: not measured (no tank).
+- Quick tier (`dotnet test Periapsis.sln --filter "Tier!=Install&Tier!=Slow"`): Data 1073 of 1073, Sim 5543 of 5543, ModHost.Native 756 passed, 10
+  skipped, 0 failed (three `Passed!` lines).
+- Warnings: `dotnet build Periapsis.sln --no-incremental` 0 warnings, 0 errors; `godot/Periapsis.Godot.csproj --no-incremental` 0 warnings, 0 errors.
+
+**Not done / open.**
+- The burn at 533 kN until empty (the goal check above): blocked on the tank module's resource creation (the thermal and ullage members, slice E3 and
+  the ullage module). Next step: identify the call that runs `FuelTank.AddTank` for a part at its start (the census lists its callers' members),
+  and give the thermal path a flight integrator that answers, then re-run this slice's burn test.
+- The data-layer `CraftMassEstimate.EstimateWetMass` (the launch readout) still reads instance `RESOURCE` nodes only, so a hand-written craft's
+  DLL tanks show 0 in that estimate while the spawn holds them.
+- `DemoFreePlaySession.PlaneType` and `Contracts` read stock engines only (no flight instance there).
+- Each `ModuleEngines` query in `ListModesFor` for a DLL engine is uncached (it reads the flight state every call); not measured.
+- The stand-in list is partial (see above); the modtest Install tier was not run (the stand-ins and `IsEngine` touch shared modhost code).
+
 ## Fixes
 
 Slice 0 and slice A: see Outcome above.

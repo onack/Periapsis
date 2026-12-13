@@ -173,7 +173,8 @@ public sealed partial class DemoFreePlaySession
         var isJet = false;
 
         // Stock engine.
-        if (DemoEngineModule.TryParseStockEngine(def, ActiveEngines.IsSecondary(engineModes, part.PartInstanceId), out var stockSpec) && stockSpec is not null)
+        // Plan 2332 (G): a DLL engine the provider supplies is listed too (the flight part's engine state, EngineModuleNames.IsEngine).
+        if (DemoEngineModule.TryParseEngine(def, part.PartInstanceId, ActiveEngines.IsSecondary(engineModes, part.PartInstanceId), out var stockSpec) && stockSpec is not null)
         {
             maxThrustN = stockSpec.Rescaled(part.EngineThrustFactor).MaxThrustNewtons; // plan 2059: a DLL module's rescale of the engine's thrust
             isJet = (stockSpec.UseVelCurve && stockSpec.VelCurve is not null) || (stockSpec.UseAtmCurve && stockSpec.AtmCurve is not null);
@@ -213,7 +214,7 @@ public sealed partial class DemoFreePlaySession
                     {
                         // Shares follow the limited thrust (plan 072b), as the thruster sums them.
                         var pLimit = GetThrustLimit(PrimaryVesselIndex, p.PartInstanceId);
-                        if (DemoEngineModule.TryParseStockEngine(pDef, ActiveEngines.IsSecondary(engineModes, p.PartInstanceId), out var ss) && ss is not null)
+                        if (DemoEngineModule.TryParseEngine(pDef, p.PartInstanceId, ActiveEngines.IsSecondary(engineModes, p.PartInstanceId), out var ss) && ss is not null)
                             totalMaxThrust += ss.Rescaled(p.EngineThrustFactor).MaxThrustNewtons * pLimit; // plan 2059: the rescaled thrust
                         else if (DemoEngineModule.TryFindOnPart(pDef, out var ds) && ds.IspSeconds > 0)
                             totalMaxThrust += ds.MassFlowKgPerSec * ds.IspSeconds * SimpleThruster.StandardGravity * pLimit;

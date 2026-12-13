@@ -266,6 +266,9 @@ public class BaseEventList : List<BaseEvent>
 {
     private List<BaseEvent> _list => this;
 
+    /// <summary>Plan 2332 (G): the event at that index (RealFuels' tank window, the census's BaseEventList.GetByIndex).</summary>
+    public BaseEvent GetByIndex(int index) => this[index];
+
     /// <summary>
     /// Every method with <c>[KSPEvent]</c> on the module's class or a base class, bound to the most derived public instance method of that
     /// name with no parameters. <c>[H]</c>: a mod hides a base event method with <c>new</c> and no attribute (DMagic's DeployExperiment) and
@@ -600,7 +603,11 @@ public class BaseFieldList<TField, TAttr> : IEnumerable<TField> where TField : B
 
     public TField this[string name] => _list.Find(f => f.name == name) ?? PeriapsisMiss.Report<TField>("field", _host, name);
 
-    public TField this[int index] => _list[index];
+    public TField this[int index]
+    {
+        get => _list[index];
+        set => _list[index] = value; // Plan 2332 (G): RealFuels' tank module sets its fields by index (BaseFieldList`2.set_Item, the census).
+    }
 
     public int Count => _list.Count;
 

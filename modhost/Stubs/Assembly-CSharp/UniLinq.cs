@@ -70,6 +70,9 @@ namespace UniLinq
         // Plan 1642 (the autopilot and flight-engineer mods).
         public static TSource First<TSource>(this IEnumerable<TSource> source) => System.Linq.Enumerable.First(source);
 
+        /// <summary>Plan 2332 (G): the first item that matches (RealFuels' tank code, the census's UniLinq.Enumerable.First with a predicate).</summary>
+        public static TSource First<TSource>(this IEnumerable<TSource> source, Func<TSource, bool> predicate) => System.Linq.Enumerable.First(source, predicate);
+
         public static TSource Last<TSource>(this IEnumerable<TSource> source) => System.Linq.Enumerable.Last(source);
 
         public static double Sum<TSource>(this IEnumerable<TSource> source, Func<TSource, double> selector) => System.Linq.Enumerable.Sum(source, selector);
