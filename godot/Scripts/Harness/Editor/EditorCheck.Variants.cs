@@ -133,6 +133,11 @@ public sealed partial class EditorCheck
             return;
         }
         OpenAndWait(CraftFacility.Vab);
+        if (FlowCheckInput.Arg(OS.GetCmdlineUserArgs(), "-variants-part") is { Length: > 0 } sweepPart)
+        {
+            AddPartVariantSweepScript(sweepPart);
+            return;
+        }
         Do(() => _report["variants"] = _variantsReport);
 
         // 1. The twin-bell engine under a tank, a small tank under the engine.
@@ -430,5 +435,183 @@ public sealed partial class EditorCheck
             // (The flight head has its own texture cache, so the image is compared by its pixels.)
             Check(white is not null && AlbedoTextures(vessel.PartNodes[tankIndex]).Any(t => SameImage(t, white)), "in flight the tank draws the white texture");
         });
+    }
+
+    /// <summary>
+    /// <c>editor-variants -variants-part &lt;part&gt; [-variants-below &lt;part&gt;] [-variants-above &lt;part&gt;]</c> with <c>-install</c> naming an install that holds the part (a mod's own part, config only):
+    /// the part is placed as the root, its catalogue row recorded (title, mass, modules, attach nodes), a stock part is attached on its first and on its last attach node (the
+    /// defaults <c>fuelTank</c> below and <c>mk1pod_v2</c> above are tried on both ends), then every variant is chosen through the part window: the draft keeps the choice, the
+    /// drawn albedo set holds the variant's <c>mainTextureURL</c> picture (any extension the resolver finds) and none of the base's, and a picture is taken. A variant whose
+    /// texture file cannot be loaded fails the check (the negative case: the picture would silently stay the base's). Report: <c>partVariantSweep</c>; pictures <c>editor-variants-part-*.png</c>.
+    /// </summary>
+    private void AddPartVariantSweepScript(string part)
+    {
+        var rows = new Dictionary<string, object?>();
+        _report["partVariantSweep"] = rows;
+        PartDefinition? def = null;
+        Do(() =>
+        {
+            if (!Editor.PartCatalogue.ByName.TryGetValue(part, out def))
+            {
+                var db = Periapsis.Data.Content.ConfigDatabase.ForInstall(_installPath);
+                var files = db.Files.Where(f => f.RelativePath.Contains(part, StringComparison.OrdinalIgnoreCase)).Select(f => f.RelativePath + " parsed=" + f.Parsed + " error=" + f.Error).ToArray();
+                rows["diagFiles"] = files;
+                rows["diagNear"] = Editor.PartCatalogue.ByName.Keys.Where(k => k.Contains("gus", StringComparison.OrdinalIgnoreCase)).ToArray();
+                rows["diagCount"] = Editor.PartCatalogue.Parts.Count;
+            }
+            Check(def is not null, $"the part {part} must be in the catalogue");
+            if (def is null)
+                return;
+            rows["title"] = def.Title;
+            rows["massTonnes"] = def.MassTonnes;
+            rows["category"] = def.Category;
+            rows["modules"] = def.SourceNode.Nodes.Where(n => n.Name == "MODULE").Select(n => n.GetValues("name") is { Count: > 0 } v ? v[0] : "").ToArray();
+            rows["unsupportedModules"] = def.UnsupportedModules.ToArray();
+            rows["attachNodes"] = def.GetAttachmentNodes().Select(n => $"{n.Key} ({n.PosX:0.###},{n.PosY:0.###},{n.PosZ:0.###}) dir ({n.DirX:0.###},{n.DirY:0.###},{n.DirZ:0.###}) size {n.SizeClass}").ToArray();
+            rows["variantNames"] = def.Variants?.Options.Select(o => o.Name).ToArray();
+            rows["listedInCatalogue"] = !def.HiddenFromCatalogue && ListedUnderItsCategory(def);
+            Check(def.Variants is not null, "the part carries variants");
+            Stack(part, null, null);
+            VAim(_vTank, 3);
+        });
+        Add(() => _stepSeconds > 0.6);
+        Do(() =>
+        {
+            // Both ends: a stock tank under the part's last node, a stock pod over its first.
+            var nodes = def!.GetAttachmentNodes();
+            Check(nodes.Count >= 2, "the part has two attach nodes: " + nodes.Count);
+            var below = FlowCheckInput.Arg(OS.GetCmdlineUserArgs(), "-variants-below") is { Length: > 0 } b ? b : "fuelTank";
+            var above = FlowCheckInput.Arg(OS.GetCmdlineUserArgs(), "-variants-above") is { Length: > 0 } a ? a : "mk1pod_v2";
+            foreach (var (label, node, stock, stockNode) in new[]
+            {
+                ("bottom", nodes.First(n => n.Key == "node_stack_bottom"), below, "node_stack_top"),
+                ("top", nodes.First(n => n.Key == "node_stack_top"), above, "node_stack_bottom"),
+            })
+            {
+                var stockDef = Def(stock);
+                var stockAt = stockDef.GetAttachmentNodes().First(n => n.Key == stockNode);
+                var before = Editor.Draft.Entries.Count;
+                var id = Editor.Draft.Attach(_vTank, node, stock, stockAt, stockDef.MassTonnes);
+                Check(Editor.Draft.Entries.Count == before + 1, $"{stock} attaches on the part's {label} node");
+                var parentEntry = Editor.Draft.Entries.First(e => e.EntryId == _vTank);
+                var childEntry = Editor.Draft.Entries.First(e => e.EntryId == id);
+                var gap = (parentEntry.AssemblyPose.TransformPoint(EditorPlacement.Position(node)) - childEntry.AssemblyPose.TransformPoint(EditorPlacement.Position(stockAt))).Magnitude;
+                rows["gap_" + label] = gap;
+                rows["attached_" + label] = stock + " at " + string.Join(",", childEntry.AssemblyPose.Position.ToString());
+                Check(gap < 1e-6, $"{stock} sits on the {label} node, gap {gap}");
+            }
+            Editor.Scene.Rebuild(Editor.Draft);
+            VAim(_vTank, 6);
+        });
+        Add(() => _stepSeconds > 0.6);
+        Do(() =>
+        {
+            Check(Editor.PartWindows.Open(_vTank, new Vector2(40, 140)) == "opened", "the part's window must open");
+            rows["windowVariants"] = Editor.PartWindows.Find(_vTank)!.VariantNames.ToArray();
+        });
+        Add(() => _stepSeconds > 0.3);
+        Do(() => Shot("editor-variants-part-attached.png"));
+        var baseSet = new HashSet<Texture2D>();
+        var seen = new List<(string Name, Texture2D Texture)>();
+        foreach (var variant in new[] { "Base", "Black", "Blue", "Green", "Light Blue", "Pink", "White", "Yellow" })
+        {
+            Do(() => PressVariant(_vTank, variant));
+            Add(() => _stepSeconds > 0.7);
+            Do(() =>
+            {
+                var active = def!.Variants!.Active(variant == "Base" ? null : variant);
+                var holder = Editor.Scene.HolderAt(IndexOfEntry(_vTank));
+                var drawn = holder is null ? new HashSet<Texture2D>() : AlbedoTextures(holder);
+                if (variant == "Base")
+                {
+                    foreach (var t in drawn)
+                        baseSet.Add(t);
+                    rows["baseDrawnTextures"] = drawn.Count;
+                    Check(drawn.Count > 0, "the base draws a texture");
+                    return;
+                }
+                Check(SelectedOf(_vTank) == variant, $"the draft keeps {variant}");
+                foreach (var node in active.TextureNodes)
+                {
+                    var file = FileTexture(node.MainTextureUrl!);
+                    rows["variant_" + variant + "_fileLoaded"] = file is not null;
+                    Check(file is not null, $"{variant}: the texture file {node.MainTextureUrl} must load");
+                    var has = file is not null && drawn.Contains(file);
+                    rows["variant_" + variant + "_draws"] = has;
+                    Check(has, $"{variant} must draw {node.MainTextureUrl}");
+                    Check(!baseSet.Overlaps(drawn), $"{variant} no longer draws the base texture");
+                    if (file is not null)
+                    {
+                        foreach (var (other, tex) in seen)
+                            Check(!SameImage(tex, file), $"{variant} and {other} are different pictures");
+                        seen.Add((variant, file));
+                    }
+                }
+            });
+            Add(() => _stepSeconds > 0.3);
+            Do(() => Shot("editor-variants-part-" + variant.ToLowerInvariant().Replace(' ', '-') + ".png"));
+        }
+        if (FlowCheckInput.Arg(OS.GetCmdlineUserArgs(), "-variants-flight") is null)
+        {
+            Do(Finish);
+            return;
+        }
+
+        // The craft as built (part, tank below, pod above) is launched on the pad: the part must be the one command source (the stock pod above it is a pod, so the test
+        // craft below drops it), hold its 100 EC, and its reaction wheel must act on a pitch command and draw charge.
+        var flight = new Dictionary<string, object?>();
+        rows["flight"] = flight;
+        Do(() =>
+        {
+            Editor.PartWindows.CloseAll();
+            Stack(part, "fuelTank", null);
+            Editor.Scene.Camera.ClearFreeView();
+        });
+        Wait(1.0);
+        Do(() =>
+        {
+            _partSweepWatch = true;
+            Editor.TopBar.LaunchButton!.EmitSignal(BaseButton.SignalName.Pressed);
+        });
+        Add(() => Flight is { HubActive: false } && Flight.Session!.VesselCount >= 1 && _stepSeconds > 4.0);
+        double ecStart = 0, maxTorque = 0, maxRate = 0;
+        Do(() =>
+        {
+            var session = Flight!.Session!;
+            CloseFirstRunNotices();
+            var inv = session.World.Vessels[Periapsis.Sim.Presentation.DemoFreePlaySession.PrimaryVesselIndex].Inventory;
+            ecStart = inv?.PoolElectricCharge ?? -1;
+            flight["parts"] = (session.CaptureFrame().Vessels[0].Parts ?? Array.Empty<RenderPartSnapshot>()).Select(p => p.PartName).ToArray();
+            flight["hasControlAuthority"] = session.HasControlAuthority;
+            flight["attitudeDynamicsActive"] = session.AttitudeDynamicsActive;
+            flight["ecAtStart"] = ecStart;
+            flight["ecCapacity"] = inv?.PoolElectricChargeCapacity;
+            flight["clampHeld"] = session.IsClampHeld;
+            Check(session.HasControlAuthority, "the craft with the part as its only command part is controllable");
+            Check(Math.Abs(ecStart - 100) < 1.0, $"the part's 100 EC are in the craft's pool: {ecStart}");
+            Flight.ScriptedControls = s => s.CurrentControls with { PitchRate = 0.5, Throttle = 0.0 };
+        });
+        for (var i = 0; i < 6; i++)
+        {
+            Wait(0.5);
+            Do(() =>
+            {
+                var session = Flight!.Session!;
+                maxTorque = Math.Max(maxTorque, session.LastWheelTorqueBody.Magnitude);
+                maxRate = Math.Max(maxRate, session.AngularVelocity.Magnitude);
+            });
+        }
+        Do(() =>
+        {
+            var session = Flight!.Session!;
+            var inv = session.World.Vessels[Periapsis.Sim.Presentation.DemoFreePlaySession.PrimaryVesselIndex].Inventory;
+            flight["maxWheelTorque"] = maxTorque;
+            flight["maxAngularRate"] = maxRate;
+            flight["ecAfter"] = inv?.PoolElectricCharge;
+            Check(maxTorque > 1e-6, $"the reaction wheel produced torque on a pitch command: {maxTorque}");
+            Shot("editor-variants-part-flight.png");
+            Flight.ScriptedControls = null;
+        });
+        Do(Finish);
     }
 }
