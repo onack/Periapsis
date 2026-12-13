@@ -72,6 +72,11 @@ namespace Periapsis.ModHost.Native.Gui
         public bool Wrapped;
         /// <summary>Plan 2049: a control laid out in a horizontal group (a row of controls beside each other).</summary>
         public bool InRow;
+        /// <summary>
+        /// Plan 2325: the control's rectangle came from the layout (<c>GUILayout</c>, <c>GUILayoutUtility.GetRect</c>), not from the mod's own
+        /// <c>GUI.*(Rect)</c> call. A stretched scroll view moves the layout items after it and leaves the others where the mod drew them.
+        /// </summary>
+        public bool FromLayout;
         /// <summary>Plan 2050: what the style the element was drawn with paints (its backgrounds per state, text colours, border), or null.</summary>
         public GuiStyleLook Look;
 
@@ -102,6 +107,7 @@ namespace Periapsis.ModHost.Native.Gui
             PadLeft = PadRight = PadTop = PadBottom = 0;
             Wrapped = false;
             InRow = false;
+            FromLayout = false;
             Look = null;
         }
     }
@@ -862,7 +868,7 @@ namespace Periapsis.ModHost.Native.Gui
         }
 
         /// <summary>Plan 2022: whether a window's rectangle is the same one (to a hundredth of a unit).</summary>
-        private static bool SameRect(Rect a, Rect b) =>
+        internal static bool SameRect(Rect a, Rect b) =>
             Math.Abs(a.x - b.x) < 0.01f && Math.Abs(a.y - b.y) < 0.01f && Math.Abs(a.width - b.width) < 0.01f && Math.Abs(a.height - b.height) < 0.01f;
 
         /// <summary>Plan 2022: whether a window's top-left corner is at the drawing area's corner (within <see cref="TopLeftMargin"/>).</summary>
@@ -1062,8 +1068,11 @@ namespace Periapsis.ModHost.Native.Gui
             if (Math.Abs(delta) > 1e-3f)
             {
                 e.Height = height;
+                // Plan 2325: only the items the layout placed after the view move; a control the mod drew at its own rectangle (a footer GUI.Label
+                // at the window's bottom) stays where the mod put it.
                 for (var i = s.EndIndex; i < w.Elements.Count; i++)
-                    w.Elements[i].Y += delta;
+                    if (w.Elements[i].FromLayout)
+                        w.Elements[i].Y += delta;
             }
             e.ScrollY = Math.Min(e.ScrollY, Math.Max(0f, e.ContentHeight - e.Height));
         }
@@ -1269,6 +1278,10 @@ namespace Periapsis.ModHost.Native.Gui
         public int Clip = -1;
         public int ControlCount;
         public Rect LastRect;
+
+        /// <summary>Plan 2325: the rectangle the layout last took, until the next draw. A draw of that rectangle is a layout item.</summary>
+        public Rect TakenRect;
+        public bool TakenPending;
 
         /// <summary>Plan 2010: the window's stretchable scroll view, fitted when the window is done (one a window).</summary>
         public GuiRecorder.StretchRecord? Stretch;

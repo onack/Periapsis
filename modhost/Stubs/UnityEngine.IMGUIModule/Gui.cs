@@ -576,7 +576,11 @@ namespace UnityEngine
         {
             var c = C;
             c.LastRect = r;
+            // Plan 2325: a draw of the rectangle the layout took just before is a layout item; the mod's own rectangle is not (FitStretch).
+            var fromLayout = c.TakenPending && GuiRecorder.SameRect(c.TakenRect, r);
+            c.TakenPending = false;
             var e = c.Add(kind, r, text, style);
+            e.FromLayout = fromLayout;
             if (interactive)
                 e.Key = c.NextKey();
             // Plan 2050: a control that stretches vertically takes the height of the horizontal row it is in (set when the row ends).
@@ -960,6 +964,8 @@ namespace UnityEngine
             var c = GuiRecorder.Ctx;
             var r = c.EnsureLayout().Take(w, h);
             c.LastRect = r;
+            c.TakenRect = r; // Plan 2325
+            c.TakenPending = true;
             return r;
         }
 

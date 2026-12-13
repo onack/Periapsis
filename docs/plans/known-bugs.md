@@ -131,12 +131,6 @@ lines in four runs), no `Graphics.Blit` or `Texture2D.ReadPixels` call reached t
 five stub cameras all had no target. So `CacheScaledSpaceTexture` is still not reached. Open: which SCANsat action runs it, and whether
 its copy through `Blit` matters (the stub's `Blit` and `ReadPixels` are still no-ops).
 
-### TAC's Life Support Monitoring window: the footer label is drawn outside the window (plan 2316) - [verified]
-
-The mod's "TAC Life Support v0.18.0" label is at y 347 in a 300 px window, so it is drawn over the navball below the window's frame
-(`life-support-window.png` in plan 2316's run). Whether the head clips or sizes the window to the mod's content, or the mod's own layout
-is larger than its window, is not checked.
-
 ### Kerbal Attachment System: what the links do not simulate (plans 1751, 2126, 2302, 2305, 2310) - [verified]
 
 Links are point masses. Each craft's spin is one scalar inertia (not a tensor), and a joint between two parts of one craft

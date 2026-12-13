@@ -92,6 +92,26 @@ public sealed class GuiLayoutSizingTests
     }
 
     [Fact]
+    public void A_GUI_label_the_mod_drew_at_the_window_bottom_after_a_stretched_scroll_view_stays_where_it_was_drawn()
+    {
+        // Plan 2325: TAC's footer label and corner grip are drawn with GUI.Label at the window's bottom (y = height - 13 and height - 16) after a
+        // layout scroll view. The view stretches to fill the window (200 -> 272 here); the footer moved down by the stretch (to y 347, below the frame).
+        var frame = Pass(EventType.Repaint, () => GUILayout.Window(6, new Rect(0, 0, 300, 300), _ =>
+        {
+            GUILayout.BeginScrollView(Vector2.zero, new GUIStyle());
+            GUILayout.Label("row");
+            GUILayout.EndScrollView();
+            GUI.Label(new Rect(4, 287, 280, 12), "footer");
+        }, "footer"));
+        var w = frame.Single(x => x.Id == 6);
+        var scroll = w.Elements.Single(e => e.Kind == GuiElementKind.ScrollView);
+        var footer = w.Elements.Single(e => e.Kind == GuiElementKind.Label && e.Text == "footer");
+        Assert.True(scroll.Height > 200, $"scroll view is {scroll.Height} high");
+        Assert.Equal(287, footer.Y, 1);
+        Assert.True(footer.Y + footer.Height <= w.Height + 0.5, $"footer ends at {footer.Y + footer.Height}, the window is {w.Height} high");
+    }
+
+    [Fact]
     public void A_wheel_answer_scrolls_the_view_and_the_window_stays_put()
     {
         var wrap = new GUIStyle { wordWrap = true };
