@@ -17,6 +17,11 @@ An item that needs both games has two tags. Our own reading is given in the item
 
 ## Mods
 
+- `[Original + mods: RSS/RO set]` Plan 2332: in the original with the realism set (`ksp-rss-copy`'s folders), open the assembly building and
+  write down (a) whether the stock Kerbal X is refused as missing parts (we refuse it: the overhaul deletes `liquidEngine2`), (b) the space
+  centre's latitude shown on the pad (we expect about 28.6 N), (c) the title and description of the Tiny Tim booster as the part list shows
+  them (our patch output keeps a localisation tag with "Plume configured by RealPlume." appended). Our numbers are in plan 2332's Findings.
+
 - `[Periapsis + mods: TAC Life Support]` Plan 2311/2312: put a pod with food, water and oxygen on the pad, lift off, then cut the power (or
   let it run out) and time the death of the crew from the moment the charge reaches zero. Expect the mod's own limit of 7200 s without power
   (`MaxTimeWithoutElectricity`), counted from the power-out; the agent's derivation says the charge lasts about 8470 s for a lone pod. Then
