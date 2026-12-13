@@ -35,7 +35,7 @@ wall (plan 2326, 12 runs; the spread between identical builds is as large as the
 2 to 48 ms. `pw.nearby` (`DemoFreePlaySession.MaintainNearbyPhysics`, the debris and neighbour vessels at
 full precision) is now 6 to 17 ms in those frames (plan 2307's Outcome has the runs). Still open, in `pw.nearby`: each debris piece's aero
 sampling every tick (`nb.step-debris`, `db.integrate`, about 2 ms a frame) and the box-pair search of each piece against the primary
-(`VesselPartCollision.DeepestContact`, about 0.2 ms a pair). Keep the debris physics exact. The rest of the press frame is `pose-nodes`: the visibility apply of a part whose shroud changes at a decoupler press (4 to 5 ms, `PartVisibility.ApplyObjects`' name walks of the model), the debris pieces' posing in `others-update` (5 to 17 ms a press), and the per-part posing of every frame. The debris pieces' nodes are not built in the press frame: they take their parts from the handover stash (plan 2309). Plans 2308 and 2309 have the numbers and the next steps.
+(`VesselPartCollision.DeepestContact`, about 0.2 ms a pair). Keep the debris physics exact. The rest of the press frame is `pose-nodes`: the debris pieces' posing in `others-update` (5 to 17 ms a press), and the per-part posing of every frame. The debris pieces' nodes are not built in the press frame: they take their parts from the handover stash (plan 2309). Plans 2308, 2309 and 2329 have the numbers and the next steps.
 
 ### Entering the space centre with mods: one frame of about 3 to 6 s (plans 2098, 2099, 2253, 2258, 2260, 2281, 2283, 2291) - [verified]
 

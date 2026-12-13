@@ -107,6 +107,7 @@ public sealed class ModelBuilder
                 extra.Name = "clone_" + System.IO.Path.GetFileNameWithoutExtension(block.Path);
                 extra.Transform = built.Transform.AffineInverse() * extra.Transform; // world = built * local: the block lands where its own transform puts it
                 built.AddChild(extra);
+                GodotClipTree.Forget(built); // Plan 2329: the extra block's objects are model objects under a built model (a name index built before them would miss them)
                 added++;
             }
             catch (Exception ex)

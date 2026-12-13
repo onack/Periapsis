@@ -2,6 +2,8 @@
 
 **Branch:** `2329-press-pose-nodes`. **Status:** slice A implemented and measured on branch `2329a-settle-once` (Outcome below); slice B not started. **Fixes:** known-bugs "Stage press with a 600-part craft": the handover `Settle` text (slice A). **Follows:** plans 391, 401, 468, 474, 476, 618, 1487, 1538, 2306, 2307, 2308, 2309, 2326. Task doc: `docs/plans/2329-press-pose-nodes-task.md`.
 
+**Fixes (slice B):** known-bugs "Stage press with a 600-part craft" - the visibility apply of a part whose shroud changes at a decoupler press (`PartVisibility.ApplyObjects`' name walks of the model).
+
 ## Goal
 
 On the 601-part launch, `pose-nodes` is the largest scope of the stage-press frames after the physics. Plans 2308 and 2309 named its parts (handover `Settle`, the shroud visibility apply, the debris posing) but cut nothing. This plan measures what in it grows with the press, finds a cause the earlier plans missed, and designs two changes that make a press pay only for the parts that left or changed, with the picture and the sim bit-identical.
@@ -134,3 +136,27 @@ The sum falls by 99 % or more in all three pairs, and every press falls. The pre
 End state: all six runs identical: `altitudeEndMetres` 10.1477, `utEndPhysics` 11689.9401, `partCount` 0, `frames` 900. The picture is the "Craft destroyed" report (0 of 601 parts, impact at 27.1 m/s) in every run, base and branch alike; `harness-launch.png` is not byte-identical even between two baseline runs (SHA-256 differs in all six), so the comparison was visual (base1 and br1 read side by side: the same). Note: this end state is not the one the plan recorded (7.67 m, 25 parts, UT 11703.3068 s); the baseline here already gives the crash, so this is an environment or build difference that slice A does not cause and this run did not investigate.
 
 Not verified: `-harness staging` and `-harness vessels` were not run; the temporary settled-holder count (34 / 34 / 0 / 0 expected) was not taken. Not run: the flying variant of the press.
+
+### Slice B: one name index per part model (branch `2329b-part-name-index`, from a7d8e523)
+
+**Change.** `GodotClipTree.FindBelowIndexed` answers `FindBelow` from a per-model name index (the same pre-order walk, the first node of a name kept), built once per model in a `ConditionalWeakTable`. A hit that was freed or is no longer below the model rebuilds the index once. `GodotClipTree.Forget` drops it. `PartVisibility` uses the indexed lookup in every call. `ModelBuilder.AddExtraBlocks` calls `Forget` after it adds an extra `MODEL` block, the one place found that adds model objects under a built clone (`PartLookNodes` and `PartSpinNodes` add nodes without the model-object meta, which `FindBelow` ignores too). `PERIAPSIS_VIS_INDEX_CHECK=1` also runs `FindBelow` on every lookup and logs `visibility index differs from FindBelow`.
+
+**Runs.** `-harness launch -site pad` with the 601-part craft (`tools/gen-big-craft.py`, 8 copies), `PERIAPSIS_LAUNCH_STAGE_EVERY=2`, `PERIAPSIS_FRAME_PROF=1`, `PERIAPSIS_HITCH_MS=20`, `PERIAPSIS_QUALITY=0`, vsync off through `-game-settings`, no `--max-fps`. Baseline worktree detached at a7d8e523, branch worktree; alternated base, branch, three times. Scope: `vl.shrink` (`profilePresses`) at the decoupler press, frame 272.
+
+| Pair | base (ms) | branch (ms) | change |
+|---|---|---|---|
+| 1 | 7.65 | 1.13 | -85 % |
+| 2 | 14.21 | 1.03 | -93 % |
+| 3 | 19.81 | 0.80 | -96 % |
+
+At the other presses (152, 212, 332, 392) there is no consistent change. At the first press (152) the branch was 0.3 to 1.3 ms higher in each pair (the index builds, one walk per model), within the noise of values under 3 ms. `pose-nodes` at frame 272 was base 29.8 / 46.0 / 54.8 ms and branch 33.1 / 26.1 / 19.0 ms: the spread of identical builds (plans 2308, 2326) is larger than any difference here, so the press mean is not used as the acceptance number.
+
+**Same end state** in all six runs and in the check run: `altitudeEndMetres` 10.1477, `utEndPhysics` 11689.9401, `partCount` 0, `frames` 900. The craft is destroyed in every run (impact 27.1 m/s after 17 s of flight, "0 of 601" parts). That does not match the end state recorded in Method above (7.6698 m, 11703.3068 s, 25 parts). The baseline at a7d8e523 does not reproduce it either, so it is an environment difference that was not investigated here. The baseline and the branch agree with each other.
+
+**Screenshot.** `harness-launch.png` is not byte-identical even between two base runs, so the comparison was visual: base and branch show the same "Craft destroyed" frame with the same layout.
+
+**Check mode.** Launch with `PERIAPSIS_VIS_INDEX_CHECK=1` (at frame 272: `vl.shrink` 7.36 ms, as expected with the second walk), `-harness staging` and `-harness editor-fixes -sym638 vab` with the check on: exit 0 and zero "differs from FindBelow" lines. The check prints a count only at the first lookup and every 1000th, and only the first appeared, so each run made fewer than 1000 compared lookups (the exact number was not logged).
+
+**Tests.** Quick tier: three `Passed!` lines (Data 1067, ModHost.Native 754 with 10 skipped, Sim 5530). `dotnet build godot/Periapsis.Godot.csproj --no-incremental`: 0 warnings, 0 errors.
+
+**Not verified.** Slice A (not in this branch). A flying variant of the press. `-harness vessels`. The baseline's recorded end state (see above). The `editor-fixes` check was run only with the check on (exit 0), not compared with a base run.

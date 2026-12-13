@@ -61,6 +61,82 @@ public readonly struct GodotClipTree : IClipTree<Node3D>
         return null;
     }
 
+    // Plan 2329: one name index per part model. A stage press that releases a shroud looked up 40 names under 8 parts, each a walk of the part's tree through the engine
+    // (0.15 to 0.37 ms a lookup). The index is the same pre-order walk once per model, and a lookup is a dictionary read.
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Node3D, Dictionary<string, Node3D>> NameIndexes = new();
+
+    private static readonly bool IndexCheck = System.Environment.GetEnvironmentVariable("PERIAPSIS_VIS_INDEX_CHECK") == "1";
+    private static int _indexChecks;
+
+    /// <summary>
+    /// Plan 2329: <see cref="FindBelow"/> answered from a per-model name index (the first model object below <paramref name="root"/> with this name, in the same pre-order walk).
+    /// A hit whose node was freed or is no longer below <paramref name="root"/> rebuilds the index once. A name the index does not hold is a miss, so code that adds model
+    /// objects under a built model calls <see cref="Forget"/>. With <c>PERIAPSIS_VIS_INDEX_CHECK=1</c> every answer is also compared with <see cref="FindBelow"/>, and a difference is logged.
+    /// </summary>
+    public static Node3D? FindBelowIndexed(Node3D root, string? name)
+    {
+        if (string.IsNullOrEmpty(name))
+            return null;
+        var answer = IndexedAnswer(root, name);
+        if (IndexCheck)
+            CheckAgainstWalk(root, name, answer);
+        return answer;
+    }
+
+    /// <summary>Plan 2329: drops the index of a model that has had model objects added under it since it was built; the next indexed lookup builds it again.</summary>
+    public static void Forget(Node3D root) => NameIndexes.Remove(root);
+
+    private static Node3D? IndexedAnswer(Node3D root, string name)
+    {
+        var index = NameIndexes.GetValue(root, BuildNameIndex);
+        if (!index.TryGetValue(name, out var hit))
+            return null;
+        if (IsBelow(hit, root))
+            return hit;
+        index = BuildNameIndex(root); // stale: the node was freed or moved out of the model
+        NameIndexes.AddOrUpdate(root, index);
+        return index.TryGetValue(name, out var rebuilt) ? rebuilt : null;
+    }
+
+    private static Dictionary<string, Node3D> BuildNameIndex(Node3D root)
+    {
+        var index = new Dictionary<string, Node3D>(System.StringComparer.Ordinal);
+        AddNamesBelow(root, index);
+        return index;
+    }
+
+    /// <summary>The model objects below <paramref name="node"/> in <see cref="FindBelow"/>'s order (pre-order, model-object children only); the first node of a name is kept.</summary>
+    private static void AddNamesBelow(Node node, Dictionary<string, Node3D> index)
+    {
+        foreach (var child in node.GetChildren())
+        {
+            if (child is not Node3D n || !n.HasMeta(ModelBuilder.ModelNodeNameMeta))
+                continue;
+            index.TryAdd(new GodotClipTree().NameOf(n), n);
+            AddNamesBelow(n, index);
+        }
+    }
+
+    private static bool IsBelow(Node3D node, Node root)
+    {
+        if (!GodotObject.IsInstanceValid(node))
+            return false;
+        for (Node? up = node.GetParent(); up is not null; up = up.GetParent())
+            if (up == root)
+                return true;
+        return false;
+    }
+
+    private static void CheckAgainstWalk(Node3D root, string name, Node3D? answer)
+    {
+        var checks = ++_indexChecks;
+        if (checks == 1 || checks % 1000 == 0)
+            GD.Print($"[Periapsis.Godot] visibility index check: {checks} indexed lookups compared with FindBelow so far");
+        var walked = FindBelow(root, name);
+        if ((walked?.GetInstanceId() ?? 0) != (answer?.GetInstanceId() ?? 0))
+            GD.PushError($"[Periapsis.Godot] visibility index differs from FindBelow for '{name}' under '{root.Name}': index {answer?.Name ?? "none"}, FindBelow {walked?.Name ?? "none"}");
+    }
+
     /// <summary>Plan 1534: every model object <b>below</b> <paramref name="root"/> whose name is one of <paramref name="names"/> (a name may belong to several objects, the panels of a reactor), added to <paramref name="found"/>.</summary>
     public static void FindAllBelow(Node3D root, ICollection<string> names, List<Node3D> found)
     {

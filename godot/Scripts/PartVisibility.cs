@@ -27,7 +27,7 @@ public static class PartVisibility
     {
         if (BrokenNameCache.GetValue(definition, ReadBrokenName).Name is not { } brokenName)
             return;
-        if (GodotClipTree.FindBelow(clone, brokenName) is { } broken)
+        if (GodotClipTree.FindBelowIndexed(clone,brokenName) is { } broken)
             broken.Visible = false;
     }
 
@@ -172,7 +172,7 @@ public static class PartVisibility
         var hidden = 0;
         foreach (var name in Periapsis.Data.Mods.ModPlugins.HiddenObjectsOf(definition))
         {
-            if (GodotClipTree.FindBelow(clone, name) is { } mask)
+            if (GodotClipTree.FindBelowIndexed(clone,name) is { } mask)
             {
                 mask.Visible = false;
                 hidden++;
@@ -181,7 +181,7 @@ public static class PartVisibility
         if (Periapsis.Sim.World.ExternalModules.Provider is { } provider)
             foreach (var name in provider.PreviewHiddenObjects(definition))
             {
-                if (GodotClipTree.FindBelow(clone, name) is { } mask)
+                if (GodotClipTree.FindBelowIndexed(clone,name) is { } mask)
                 {
                     mask.Visible = false;
                     hidden++;
@@ -369,7 +369,7 @@ public static class PartVisibility
     /// the stock <c>ends</c> or <c>sides</c> of a root-level object (Procedural Parts' tank) hid nothing. Those mesh nodes are found by name under the part's model.
     /// </summary>
     private static Node3D? FindHiddenObject(Node3D clone, string name) =>
-        GodotClipTree.FindBelow(clone, name) ?? FindMeshBelow(clone, name);
+        GodotClipTree.FindBelowIndexed(clone,name) ?? FindMeshBelow(clone, name);
 
     private static Node3D? FindMeshBelow(Node n, string name)
     {
@@ -391,7 +391,7 @@ public static class PartVisibility
         var shrouds = ShroudNames(definition);
         foreach (var name in shrouds)
         {
-            if (GodotClipTree.FindBelow(clone, name) is { } shroud)
+            if (GodotClipTree.FindBelowIndexed(clone,name) is { } shroud)
             {
                 shroud.Visible = bottomOccupied && !shroudHidden; // plan 930: the player's Shroud switch hides it too
                 if (bottomOccupied && !shroudHidden)
@@ -402,18 +402,18 @@ public static class PartVisibility
         if (definition.WithB9Choices(b9Choices).B9State is { } b9)
         {
             foreach (var name in b9.HiddenTransforms)
-                if (GodotClipTree.FindBelow(clone, name) is { } hidden)
+                if (GodotClipTree.FindBelowIndexed(clone,name) is { } hidden)
                     hidden.Visible = false;
             foreach (var name in b9.ShownTransforms)
-                if (GodotClipTree.FindBelow(clone, name) is { } shown)
+                if (GodotClipTree.FindBelowIndexed(clone,name) is { } shown)
                     shown.Visible = true;
         }
         // Plan 753: only the chosen mount layout's mesh of a ModuleDynamicNodes part is drawn (the engine plate carried the mounts of every layout at once).
         var layoutPart = definition.WithB9Choices(b9Choices);
         foreach (var name in DynamicNodesData.HiddenObjects(layoutPart))
-            if (GodotClipTree.FindBelow(clone, name) is { } hiddenMount)
+            if (GodotClipTree.FindBelowIndexed(clone,name) is { } hiddenMount)
                 hiddenMount.Visible = false;
-        if (DynamicNodesData.ShownObject(layoutPart) is { } shownMountName && GodotClipTree.FindBelow(clone, shownMountName) is { } shownMount)
+        if (DynamicNodesData.ShownObject(layoutPart) is { } shownMountName && GodotClipTree.FindBelowIndexed(clone,shownMountName) is { } shownMount)
             shownMount.Visible = true;
         // Plan 330: a part with variants and no saved selection takes the default variant (before, none was applied and every object of every variant showed together:
         // the Terrier drew its tall and short shrouds, both trusses and the toroid at once, a grey shell round the bell).
@@ -421,7 +421,7 @@ public static class PartVisibility
             return;
         foreach (var pair in PartVariantsData.VisibleObjects(variants, variantName, shrouds))
         {
-            if (GodotClipTree.FindBelow(clone, pair.Key) is { } node)
+            if (GodotClipTree.FindBelowIndexed(clone,pair.Key) is { } node)
                 node.Visible = pair.Value;
         }
     }
