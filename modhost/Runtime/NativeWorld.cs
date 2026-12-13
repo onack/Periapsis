@@ -1168,7 +1168,9 @@ public sealed class NativePartHost
         part.crossfeedPartSet = vessel.PeriapsisJoinCrossfeed(part); // plan 1639
         // Plan 1633: the part's prefab, as the original's loader made it once per part when the game loaded (B9PartSwitch keeps its subtypes there and
         // copies them in any other scene: measured, with no prefab its fuel switch had 0 subtypes and threw in OnStart).
+        var previousPrefab = part.partInfo.partPrefab;
         part.partInfo.partPrefab = PrefabOf(world, definition, resolve, clips, modelRoots, extraModules);
+        CarryPrefabResources(previousPrefab, part.partInfo.partPrefab, part); // plan 2317
         part.partInfo.iconPrefab ??= IconPrefabOf(modelRoots, definition.Name); // plan 1769: a mod's editor icon reads its model's meshes by name
         // Plan 1612: the part's saved form, as the flight-scene addons read it from the vessel's (refreshed from the modules' saves, RefreshSnapshot).
         part.protoPartSnapshot = new ProtoPartSnapshot { partName = definition.Name, flightID = flightId, pVesselRef = vessel.protoVessel };
@@ -1545,6 +1547,33 @@ public sealed class NativePartHost
 
     /// <summary>Plan 1928: true for a light prefab (a part of the loader's list with no modules, model or collider), false for a full prefab.</summary>
     internal static bool IsLightPrefab(Part part) => LightPrefabs.Contains(part);
+
+    /// <summary>
+    /// Plan 2317: the resources a mod added to a part's loader prefab before the part's first spawn stay with it. TAC Life Support fills the kerbal prefab
+    /// in <c>AddLifeSupport.run</c> at the space centre; the first spawn then replaces the entry's prefab with a full one, which had none, so the person's
+    /// EVA supplies were missing and the mod dropped them. The new prefab and the stand-in each take the resources they lack from the previous prefab
+    /// (a light prefab has none of its own, so only what a mod added moves). The original's EVA part is instantiated from the prefab the same way.
+    /// </summary>
+    internal static void CarryPrefabResources(Part? previous, Part prefab, Part stand)
+    {
+        if (previous is null || ReferenceEquals(previous, prefab) || previous.Resources is null)
+            return;
+        foreach (var r in previous.Resources)
+        {
+            if (!prefab.Resources.Contains(r.resourceName))
+            {
+                var pr = prefab.Resources.Ensure(r.resourceName, prefab);
+                pr.maxAmount = r.maxAmount;
+                pr.amount = r.amount;
+            }
+            if (!stand.Resources.Contains(r.resourceName))
+            {
+                var sr = stand.Resources.Ensure(r.resourceName, stand);
+                sr.maxAmount = r.maxAmount;
+                sr.amount = r.amount;
+            }
+        }
+    }
 
     /// <summary>
     /// Plan 1928: a light prefab for every entry of the loader's list that has none, made before any addon starts. The original's loader gives every part

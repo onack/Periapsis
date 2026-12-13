@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+﻿// SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 Onack and the Periapsis contributors
 using Periapsis.Sim.World;
 
@@ -15,14 +15,19 @@ public sealed partial class NativeModuleProvider
     /// <summary>The people on EVA that the host has announced, by name: their kerbal stand-in part and the part they left.</summary>
     private readonly Dictionary<string, (Part Kerbal, Part Origin)> _evaOut = new(StringComparer.Ordinal);
 
-    /// <summary>The stand-in part each person sat in, by name, as the last step wrote it (read before the step's craft crew is mirrored).</summary>
+    /// <summary>
+    /// The stand-in part each person last sat in, by name. It is kept across steps: a person's craft drops them from its written list in the step that
+    /// first sees them on EVA, so the origin must outlive the list (and the kerbal part may be a step late).
+    /// </summary>
+    private readonly Dictionary<string, Part> _crewOrigins = new(StringComparer.Ordinal);
+
+    /// <summary>The stand-in part each person sat in, as the last step wrote it (read before the step's craft crew is mirrored).</summary>
     private Dictionary<string, Part> CrewOriginsBeforeStep()
     {
-        var map = new Dictionary<string, Part>(StringComparer.Ordinal);
         foreach (var written in _crewWritten.Values)
             foreach (var (part, name) in written)
-                map[name] = part;
-        return map;
+                _crewOrigins[name] = part;
+        return _crewOrigins;
     }
 
     /// <summary>

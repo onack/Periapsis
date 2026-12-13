@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+﻿// SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 Onack and the Periapsis contributors
 using Periapsis.Data.Config;
 using Periapsis.Data.Content;
@@ -504,7 +504,9 @@ public sealed partial class NativeModuleProvider : IExternalModuleProvider, IExt
         _partsVersion++;
         LinkFlightPart(host.Part, request);
         if (request.Definition.Name == KerbalPartName)
+        {
             GiveKerbalCollider(host.Part); // plan 2119 (slice 4)
+        }
         // Plan 2119 (slice 4): KIS reads the config of a part it takes into an inventory from the part's loader entry (partInfo.partConfig: its resources), and
         // the host leaves a flight part the empty entry. With KIS loaded a flight part has its own, as the original's has [H: other mods are left as they were].
         if (KisLoaded() && PartLoader.getPartInfoByName(request.Definition.Name.Replace('.', '_')) is { } entry)
@@ -2569,7 +2571,7 @@ public sealed partial class NativeModuleProvider : IExternalModuleProvider, IExt
                 state.Z = (float)input.Z;
             }
             vessel.staticPressurekPa = v.StaticPressureKpa; // plan 1622
-            // Plan 1631: the air density there (kg/m³) from that pressure and the vessel's air temperature, by the stand-in body's gas law [P]; each part
+            // Plan 1631: the air density there (kg/mÂ³) from that pressure and the vessel's air temperature, by the stand-in body's gas law [P]; each part
             // gets the vessel's (SmokeScreen's emission reads it).
             vessel.atmDensity = vessel.mainBody != null && v.StaticPressureKpa > 0 ? vessel.mainBody.GetDensity(v.StaticPressureKpa, vessel.externalTemperature) : 0.0;
             // Plan 1665: the airflow as our atmosphere has it (density, Mach, surface velocity in the world's axes), so the aerodynamics mod's model reads
@@ -2654,7 +2656,7 @@ public sealed partial class NativeModuleProvider : IExternalModuleProvider, IExt
             var rel = v.BodyRelativePosition;
             // Plan 1725: a landed vessel has no sim velocity (BodyRelativeVelocity is null), so its orbit stayed zero on the pad and MechJeb's launch heading
             // (HeadingForLaunchInclination, read by VerticalHeadingTo before liftoff) was NaN. The ground turns with the body: its velocity relative to the
-            // body's centre is the spin about the sim's +Z at 2π/period crossed with the position (SpinInWorld's convention).
+            // body's centre is the spin about the sim's +Z at 2Ï€/period crossed with the position (SpinInWorld's convention).
             var bodyVel = v.BodyRelativeVelocity ?? (vessel.mainBody is { } spinBody ? LandedBodyVelocity(rel, spinBody.rotationPeriod) : null);
             if (bodyVel is { } vel && vessel.mainBody != null)
                 vessel.orbit.UpdateFromStateVectors(new Vector3d(rel.X, rel.Z, rel.Y), new Vector3d(vel.X, vel.Z, vel.Y), vessel.mainBody, v.UniversalTime);
@@ -5003,6 +5005,11 @@ public sealed partial class NativeModuleProvider : IExternalModuleProvider, IExt
         using var installScope = new InstallFolderScope(_installRoot);
         LoadedLoader();
         var world = EnsureWorld(null, null);
+        // Plan 2317: the original's game always passes the space centre before a flight, so the space centre's addons have run (TAC's SpaceCenterManager
+        // starts AddLifeSupport.run, which puts the EVA resources on the kerbal part). A flight entered with no scene before (a resumed flight, a test)
+        // enters the space centre first; the flight then ends that scene as it does a normal one.
+        if (scene == ExternalScene.Flight && (_scene is null || _scene == ExternalScene.MainMenu) && !_sceneEndedEarly)
+            EnterScene(ExternalScene.SpaceCentre, tick: true); // tick: the space centre's Start (TAC's SpaceCenterManager runs AddLifeSupport.run there)
         var next = GameSceneOf(scene);
         if (_sceneEndedEarly)
             _sceneEndedEarly = false; // plan 1642: the flight's first part already ended the scene before
@@ -6659,7 +6666,7 @@ public sealed partial class NativeModuleProvider : IExternalModuleProvider, IExt
 
     /// <summary>
     /// Plan 1725: a landed vessel's velocity relative to its body's centre in the sim's inertial frame, from its position: the body spins about the
-    /// sim's +Z at 2π/period (<see cref="NativeWorld.SpinInWorld"/>'s convention), so the ground's velocity is that spin crossed with the position. Null
+    /// sim's +Z at 2Ï€/period (<see cref="NativeWorld.SpinInWorld"/>'s convention), so the ground's velocity is that spin crossed with the position. Null
     /// for a body that does not turn or a position on the spin axis.
     /// </summary>
     public static (double X, double Y, double Z)? LandedBodyVelocity((double X, double Y, double Z) position, double rotationPeriod)
@@ -6670,7 +6677,7 @@ public sealed partial class NativeModuleProvider : IExternalModuleProvider, IExt
         return (-spin * position.Y, spin * position.X, 0.0);
     }
 
-    /// <summary>Plan 1725: a vessel's angular momentum in its own frame, L = MOI ∘ ω (the inertia diagonal in that frame), as MechJeb's VesselState reads it.</summary>
+    /// <summary>Plan 1725: a vessel's angular momentum in its own frame, L = MOI âˆ˜ Ï‰ (the inertia diagonal in that frame), as MechJeb's VesselState reads it.</summary>
     public static Vector3 AngularMomentum(Vector3 moi, Vector3 omega) => new(moi.x * omega.x, moi.y * omega.y, moi.z * omega.z);
 
     /// <summary>One part's DLL modules as the session sees them.</summary>
@@ -7203,3 +7210,4 @@ public sealed partial class NativeModuleProvider : IExternalModuleProvider, IExt
         }
     }
 }
+
