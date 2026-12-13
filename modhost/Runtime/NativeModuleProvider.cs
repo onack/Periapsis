@@ -2396,23 +2396,32 @@ public sealed partial class NativeModuleProvider : IExternalModuleProvider, IExt
             if (v is null || v.parts is null)
                 continue;
             var n = 0;
-            var set = new HashSet<Part>();
             foreach (var p in v.parts)
-                if (p is not null)
-                {
-                    set.Add(p);
-                    if (p.protoModuleCrew is { Count: > 0 })
-                        n++;
-                }
+                if (p is not null && p.protoModuleCrew is { Count: > 0 })
+                    n++;
             v.crewedParts = n;
             // Plan 2312: the game's respawn option (the session's ExternalModules.MissingCrewsRespawn) is the stand-in's difficulty.
             if (HighLogic.CurrentGame?.Parameters?.Difficulty is { } difficulty)
                 difficulty.MissingCrewsRespawn = Periapsis.Sim.World.ExternalModules.MissingCrewsRespawn;
-            // Plan 2312: the vessel's connected-resource set (the original's Vessel.resourcePartSet): the mods' resource helpers read it. Every part
-            // of a stand-in vessel is one set here [H: the original's set follows the couplings; a decoupled piece gets its own vessel].
-            if (v.resourcePartSet is null || v.resourcePartSet.GetParts().Count != set.Count)
-                v.resourcePartSet = new PartSet(set);
+            RefreshResourcePartSet(v);
         }
+    }
+
+    /// <summary>
+    /// Plan 2312: the vessel's connected-resource set (the original's Vessel.resourcePartSet): the mods' resource helpers read it. Every part of a stand-in
+    /// vessel is one set here [H: the original's set follows the couplings; a decoupled piece gets its own vessel]. Plan 2320: also made for a vessel the
+    /// flight has not announced yet (a person who just went out, before <see cref="AnnounceFlightVessels"/>): TAC's FillEvaSuit reads it on the event.
+    /// </summary>
+    private static void RefreshResourcePartSet(Vessel v)
+    {
+        if (v is null || v.parts is null)
+            return;
+        var set = new HashSet<Part>();
+        foreach (var p in v.parts)
+            if (p is not null)
+                set.Add(p);
+        if (v.resourcePartSet is null || v.resourcePartSet.GetParts().Count != set.Count)
+            v.resourcePartSet = new PartSet(set);
     }
 
     private void AnnounceFlightVessels()
@@ -2481,6 +2490,7 @@ public sealed partial class NativeModuleProvider : IExternalModuleProvider, IExt
                     if (p.VesselKey == v.VesselKey && p.Host.Part.name == KerbalPartName)
                     {
                         ApplyEvaState(p.Host.Part, evaState);
+                        CopyEvaSupplyResources(p.Host.Part); // plan 2320: the prefab's supplies, once a mod has filled it (the space centre's tick may come after the person went out)
                         if (KisInventoryOf(p) is not null)
                             personKitNow.Add(v.VesselKey); // plan 2119 (slice 8): the person has a mod's inventory
                     }
@@ -2673,10 +2683,16 @@ public sealed partial class NativeModuleProvider : IExternalModuleProvider, IExt
             totals.Clear();
             foreach (var r in v.ResourceTotals)
                 totals[r.Name] = (r.Amount, r.Max);
+            // Plan 2320: a person on EVA keeps the supplies a mod put on the kerbal part (TAC's suit has no tank in the sim): only the resources the sim names
+            // are reset here, and the sim's amounts are written below. Every other part is reset as before.
             foreach (var p in _parts)
                 if (p.VesselKey == v.VesselKey)
+                {
+                    var onEva = v.Eva is not null && p.Host.Part.name == KerbalPartName;
                     foreach (var res in p.Host.Part.Resources)
-                        res.amount = res.maxAmount = 0;
+                        if (!onEva || v.PartResources.Any(r => r.PartId == p.PartId && r.Name == res.resourceName))
+                            res.amount = res.maxAmount = 0;
+                }
             foreach (var r in v.PartResources)
                 foreach (var p in _parts)
                     if (p.VesselKey == v.VesselKey && p.PartId == r.PartId)

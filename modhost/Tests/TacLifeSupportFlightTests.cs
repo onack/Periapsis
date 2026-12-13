@@ -87,14 +87,14 @@ public sealed class TacLifeSupportFlightTests : IDisposable
     /// with its parts either way. (Plan 2314: a lift-off from the pad dropped the craft back into the pad, the impact broke it up, and TAC deleted its
     /// record: the earlier tests measured that, not the rails move.)
     /// </summary>
-    private static (NativeModuleProvider Provider, DemoFreePlaySession Session, List<string> Exceptions) FlyInOrbit(string tag)
+    internal static (NativeModuleProvider Provider, DemoFreePlaySession Session, List<string> Exceptions) FlyInOrbit(string tag)
     {
         var (provider, exceptions) = Provide();
         var root = DMagicFromDllTests.ModRoot()!;
         var craft = WriteCraft(tag);
         var data = InstallData.Read(root);
         var s = FlightSessionBootstrap.Create(new FlightSessionRequest { InstallRoot = root, CraftPath = craft, Data = data, SpawnOnPad = true }).Session!;
-        Assert.True(s.TrySpawnSingleCraftOrbital(craft, data.Parts.OrThrow().Value, data.Densities.OrThrow().Value), "the craft is put in orbit");
+        Assert.True(s.TrySpawnSingleCraftOrbital(craft, data.Parts.OrThrow().Value!, data.Densities.OrThrow().Value), "the craft is put in orbit");
         s.CrewPrimaryFromRoster();
         Assert.Equal(1, CrewAboard(s));
         return (provider, s, exceptions);

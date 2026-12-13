@@ -980,20 +980,28 @@ public sealed partial class NativeModuleProvider
     /// <summary>
     /// Plan 1959: the MODULE nodes a kerbal's stand-in part has beyond its config: KIS's <c>ModuleKISInventory</c>, which KIS adds to the kerbal's part at
     /// load (<c>KISAddonConfig.UpdateEvaPrefab</c>, IL: <c>LoadModuleConfig(prefab, ModuleKISInventory, evaInventory)</c>). No config names it (plan 1958), so
-    /// it is the node the config would have had. Empty for any other part, or when KIS is not loaded.
+    /// it is the node the config would have had. Empty for any other part; KIS's nodes need KIS loaded (plan 2320: TAC's LifeSupportModule is added beside them).
     /// </summary>
     internal static IReadOnlyList<Periapsis.Data.Config.ConfigNode> KerbalExtraModules(PartDefinition definition, Func<string, Type?> resolve,
         Func<string, IReadOnlyList<Periapsis.Data.Config.ConfigPair>?>? settingsNode = null)
     {
-        if (definition.Name != KerbalPartName || resolve("ModuleKISInventory") is null)
+        if (definition.Name != KerbalPartName)
             return Array.Empty<Periapsis.Data.Config.ConfigNode>();
-        // Plan 2119 (slice 0, IL of KISPodInventoryLoader.StartLoad): at load KIS adds ModuleKISInventory and then ModuleKISPickup to the part of the kerbal (by
-        // the part's KerbalEVA module), each with the fields of its settings node (EvaInventory, EvaPickup) loaded over the class defaults. The defaults differ
-        // from the settings (inventory 6 x 4 slots against 2 x 4; pickup may attach parts against not), so without the node the kerbal's window was the wrong size.
-        LoadEquipAliases(resolve("ModuleKISInventory")!, settingsNode);
-        var list = new List<Periapsis.Data.Config.ConfigNode> { ModuleNodeWithSettings("ModuleKISInventory", settingsNode?.Invoke("EvaInventory")) };
-        if (resolve("ModuleKISPickup") is not null)
-            list.Add(ModuleNodeWithSettings("ModuleKISPickup", settingsNode?.Invoke("EvaPickup")));
+        var list = new List<Periapsis.Data.Config.ConfigNode>();
+        if (resolve("ModuleKISInventory") is not null)
+        {
+            // Plan 2119 (slice 0, IL of KISPodInventoryLoader.StartLoad): at load KIS adds ModuleKISInventory and then ModuleKISPickup to the part of the kerbal (by
+            // the part's KerbalEVA module), each with the fields of its settings node (EvaInventory, EvaPickup) loaded over the class defaults. The defaults differ
+            // from the settings (inventory 6 x 4 slots against 2 x 4; pickup may attach parts against not), so without the node the kerbal's window was the wrong size.
+            LoadEquipAliases(resolve("ModuleKISInventory")!, settingsNode);
+            list.Add(ModuleNodeWithSettings("ModuleKISInventory", settingsNode?.Invoke("EvaInventory")));
+            if (resolve("ModuleKISPickup") is not null)
+                list.Add(ModuleNodeWithSettings("ModuleKISPickup", settingsNode?.Invoke("EvaPickup")));
+        }
+        // Plan 2320: TAC Life Support's EVA part. Its AddLifeSupport.run adds the LifeSupportModule to the kerbal prefab (the suit's supplies drain in the part
+        // that holds them, and the person's life support runs there); a stand-in made from the config has none, as the config names none.
+        if (resolve("LifeSupportModule") is not null)
+            list.Add(new Periapsis.Data.Config.ConfigNode("MODULE", new[] { new Periapsis.Data.Config.ConfigPair("name", "LifeSupportModule") }));
         return list;
     }
 

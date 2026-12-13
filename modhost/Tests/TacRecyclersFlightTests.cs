@@ -50,7 +50,7 @@ public sealed class TacRecyclersFlightTests : IDisposable
             + "PART\n{\n\tpart = " + recycler + "_200\n\tpos = 0,-1.4,0\n\trot = 0,0,0,1\n\tattN = top,mk1pod.v2_100_0|0|0\n}\n");
         var data = InstallData.Read(root);
         var s = FlightSessionBootstrap.Create(new FlightSessionRequest { InstallRoot = root, CraftPath = craft, Data = data, SpawnOnPad = true }).Session!;
-        Assert.True(s.TrySpawnSingleCraftOrbital(craft, data.Parts.OrThrow().Value, data.Densities.OrThrow().Value));
+        Assert.True(s.TrySpawnSingleCraftOrbital(craft, data.Parts.OrThrow().Value!, data.Densities.OrThrow().Value));
         var inv = s.World.Vessels[0].Inventory!;
         s.World.ReplaceInventory(0, inv.WithTanks(inv.Tanks.Select(t =>
             amounts.TryGetValue(t.Definition.Name, out var a) ? t.WithAmount(a) : t).ToArray()));

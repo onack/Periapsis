@@ -54,6 +54,10 @@ public sealed partial class NativeModuleProvider
     /// </summary>
     private void FireCrewEvaEvents(IReadOnlyList<ExternalVesselState> vessels, Dictionary<string, Part> origins)
     {
+        // Plan 2320: the events wait for the flight scene. The first step of a flight started with no scene enters it after this point (the space centre's
+        // tick, where TAC fills the kerbal prefab), so a person who went out in that step is announced in the next one, with the supplies in place.
+        if (_scene != ExternalScene.Flight)
+            return;
         var onEva = new Dictionary<string, ExternalVesselState>(StringComparer.Ordinal);
         foreach (var v in vessels)
             if (v.Eva is { } eva)
@@ -70,6 +74,7 @@ public sealed partial class NativeModuleProvider
             origins.TryGetValue(name, out var origin);
             _evaOut[name] = (kerbal, origin!);
             CopyEvaSupplyResources(kerbal); // plan 2317: the supplies the prefab holds as the person goes out (the original instantiates the part there)
+            RefreshResourcePartSet(kerbal.vessel); // plan 2320: TAC's FillEvaSuit reads the suit's vessel set
             if (origin is not null)
                 GameEvents.onCrewOnEva.Fire(new GameEvents.FromToAction<Part, Part>(origin, kerbal));
         }
@@ -82,7 +87,11 @@ public sealed partial class NativeModuleProvider
             // Aboard a craft again: the part the step wrote the person into.
             var target = _crewWritten.Values.SelectMany(w => w).FirstOrDefault(w => string.Equals(w.Name, name, StringComparison.Ordinal)).Part;
             if (target is not null)
+            {
+                RefreshResourcePartSet(target.vessel); // plan 2320: the craft's set, read by TAC's EmptyEvaSuit
+                RefreshResourcePartSet(kerbal.vessel);
                 GameEvents.onCrewBoardVessel.Fire(new GameEvents.FromToAction<Part, Part>(kerbal, target));
+            }
         }
     }
 }
