@@ -154,6 +154,7 @@ public sealed class NativeWorld
         // Plan 1820: the map camera exists from the start, as in the game (a mod reads its target in the tracking station).
         PlanetariumCamera.fetch = new GameObject("PlanetariumCamera").AddComponent<PlanetariumCamera>();
         Vessel = new GameObject("vessel").AddComponent<Vessel>();
+        Vessel.protoVessel.vesselRef = Vessel; // plan 2322: the vessel's proto points at it, as the original's does
         GiveMainBody(Vessel); // plan 1965
         Vessel.vesselTransform = Vessel.transform; // plan 1629
         Vessel.patchedConicSolver = Vessel.gameObject.AddComponent<PatchedConicSolver>(); // plan 1683
@@ -472,6 +473,7 @@ public sealed class NativeWorld
         else
         {
             v = new GameObject("vessel").AddComponent<Vessel>();
+            v.protoVessel.vesselRef = v; // plan 2322: the vessel's proto points at it, as the original's does
             v.vesselTransform = v.transform; // plan 1629
             v.patchedConicSolver = v.gameObject.AddComponent<PatchedConicSolver>(); // plan 1683: an autopilot's circularisation places a node
             if (!editor)
@@ -548,6 +550,7 @@ public sealed class NativeWorld
             return kept.Vessel;
         }
         var v = new GameObject("vessel").AddComponent<Vessel>();
+        v.protoVessel.vesselRef = v; // plan 2322: the unloaded stand-in's proto points at it (BackgroundResources keys its record on it)
         GiveSimIdentity(v, key);
         v.vesselName = name ?? "";
         v.protoVessel.vesselName = v.vesselName;

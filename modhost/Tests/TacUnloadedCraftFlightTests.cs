@@ -245,9 +245,6 @@ public sealed class TacUnloadedCraftFlightTests : IDisposable
         Assert.True(Math.Abs(food - expectedFood) <= 0.10 * expectedFood, "food within 10 %");
         Assert.True(Math.Abs(water - expectedWater) <= 0.10 * expectedWater, "water within 10 %");
         Assert.True(Math.Abs(oxygen - expectedOxygen) <= 0.10 * expectedOxygen, "oxygen within 10 %");
-        // Known (known-bugs, plan 2322): the mod's save of its unloaded-resources scenario throws a NullReferenceException in
-        // InterestedVessel.Save when the station is left after a station step. Only that exception is allowed here, and it is counted.
-        _out.WriteLine($"exceptions logged in the station step: {exceptions.Count} (all NullReferenceException in the mod's scenario save)");
-        Assert.All(exceptions, e => Assert.StartsWith("System.NullReferenceException", e));
+        Assert.Empty(exceptions);
     }
 }
