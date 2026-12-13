@@ -4,6 +4,7 @@ using Periapsis.Data.Content;
 using Periapsis.ModHost.Native.Engine;
 using Periapsis.Sim.Presentation;
 using Periapsis.Sim.World;
+using Periapsis.Testing;
 using Xunit.Abstractions;
 
 namespace Periapsis.ModHost.Native.Tests;
@@ -20,29 +21,19 @@ public sealed class TweakScaleFromDllTests
 
     public TweakScaleFromDllTests(ITestOutputHelper o) => _out = o;
 
-    internal static string? TweakScaleRoot()
-    {
-        var root = Environment.GetEnvironmentVariable("PERIAPSIS_MOD_CORPUS");
-        return root is not null && Directory.Exists(Path.Combine(root, "GameData", "TweakScale", "Plugins")) ? root : null;
-    }
+    /// <summary>The folders these tests load (plan 2335): every <c>[ModFact]</c> in this class names the same ones.</summary>
+    internal static readonly string[] Needs = { "TweakScale", "ModuleManager.4.2.3.dll" };
+
+    /// <summary>The TweakScale copy the tests read: the first present mod set holding <see cref="Needs"/> (plan 2335).</summary>
+    internal static string TweakScaleRoot() => ModTier.RootRequired(Needs);
 
     private static readonly string[] TweakScaleDlls = { "KSPe.Light.TweakScale.dll", "Scale.dll", "999_Scale_Redist.dll", "TweakScale.WatchDog.dll" };
-
-    /// <summary>A fact skipped unless the corpus holds TweakScale.</summary>
-    public sealed class TweakScaleCorpusFactAttribute : FactAttribute
-    {
-        public TweakScaleCorpusFactAttribute()
-        {
-            if (TweakScaleRoot() is null)
-                Skip = "no TweakScale copy; set PERIAPSIS_MOD_CORPUS to an install root with GameData/TweakScale/Plugins";
-        }
-    }
 
     /// <summary>
     /// Plan 1753: the TweakScale folder loads through the layer's loader with every type of its assemblies loadable (the monolithic engine name is
     /// answered by its forwarder: before it, 37 types of these DLLs failed with 0x80131509, and their addons never started).
     /// </summary>
-    [TweakScaleCorpusFact]
+    [ModFact("TweakScale", "ModuleManager.4.2.3.dll")]
     public void TweakScale_assemblies_load_every_type_through_the_layer()
     {
         var gameData = Path.Combine(TweakScaleRoot()!, "GameData");
@@ -60,7 +51,7 @@ public sealed class TweakScaleFromDllTests
     /// Plan 2101: TweakScale's module on a stock gear (its patch gives every gear one) does not make the gear's model collider a mod wheel: the gear's wheel
     /// is the stock module's, and the layer reports no live wheel drive for it (the stand-in collider's spring of 0 left the aircraft on its hull).
     /// </summary>
-    [TweakScaleCorpusFact]
+    [ModFact("TweakScale", "ModuleManager.4.2.3.dll")]
     public void Stock_gear_with_a_TweakScale_module_is_no_collider_wheel()
     {
         var root = Path.GetFullPath(TweakScaleRoot()!);
@@ -84,7 +75,7 @@ public sealed class TweakScaleFromDllTests
     /// Plan 1768: a stock tank set to scale 2.5 in the editor (TweakScale's default is 1.25) reloads from its saved node at twice the size: the slider
     /// keeps 2.5 and the reported size ratio is the drawn model's (2.5 / 1.25). Mass, resources and attach nodes are not asserted (not yet applied).
     /// </summary>
-    [TweakScaleCorpusFact]
+    [ModFact("TweakScale", "ModuleManager.4.2.3.dll")]
     public void Tank_set_to_2_5_reloads_at_twice_the_drawn_size()
     {
         var root = Path.GetFullPath(TweakScaleRoot()!);
@@ -116,7 +107,7 @@ public sealed class TweakScaleFromDllTests
     /// Plan 1771: a stock tank set to 2.5 holds 8x its stock capacity (TweakScale's Part exponent for resources is 3, the drawn size ratio 2.0). The
     /// capacities are the stand-in part's RESOURCE list, built from the config, which the mod scales; reported through <see cref="ExternalPartScale"/>.
     /// </summary>
-    [TweakScaleCorpusFact]
+    [ModFact("TweakScale", "ModuleManager.4.2.3.dll")]
     public void Tank_set_to_2_5_holds_eight_times_its_stock_fuel()
     {
         var root = Path.GetFullPath(TweakScaleRoot()!);
@@ -152,7 +143,7 @@ public sealed class TweakScaleFromDllTests
     /// <c>GetModuleMass</c>: <c>prefab.mass * (MassScale - 1)</c>, with <c>MassScale</c> the exponent's factor (8) written by the exponent block of the
     /// module's own key <c>TweakScale</c>.
     /// </summary>
-    [TweakScaleCorpusFact]
+    [ModFact("TweakScale", "ModuleManager.4.2.3.dll")]
     public void Tank_set_to_2_5_weighs_eight_times_its_stock_dry_mass()
     {
         var root = Path.GetFullPath(TweakScaleRoot()!);
@@ -185,7 +176,7 @@ public sealed class TweakScaleFromDllTests
     /// rescale factor), on the editor's own set and on the reload from the saved state (the stack nodes the craft kept). The node loop runs; it needed the
     /// editor scene flag, which the throwaway editor part now runs under (TweakScale's first step moves the nodes only with it).
     /// </summary>
-    [TweakScaleCorpusFact]
+    [ModFact("TweakScale", "ModuleManager.4.2.3.dll")]
     public void Tank_set_to_2_5_moves_its_attach_nodes_with_it()
     {
         var root = Path.GetFullPath(TweakScaleRoot()!);
@@ -221,7 +212,7 @@ public sealed class TweakScaleFromDllTests
     }
 
     /// <summary>Plan 1768: TweakScale's toolbar icon PNGs decode through the stand-in <c>LoadImage</c> (KSPe refuses a file that does not).</summary>
-    [TweakScaleCorpusFact]
+    [ModFact("TweakScale", "ModuleManager.4.2.3.dll")]
     public void Toolbar_icon_pngs_decode_through_the_stand_in()
     {
         var dir = Path.Combine(TweakScaleRoot()!, "GameData", "TweakScale", "PluginData", "Icons");
@@ -237,7 +228,7 @@ public sealed class TweakScaleFromDllTests
     /// Plan 1768: TweakScale's toolbar icon type (<c>TweakScale.GUI.Icons</c>) initialises without an exception. Its type initialiser reads KSPe's
     /// install root, which walks up from the engine assembly's location to a <c>GameData</c> folder.
     /// </summary>
-    [TweakScaleCorpusFact]
+    [ModFact("TweakScale", "ModuleManager.4.2.3.dll")]
     public void Icons_type_initialiser_runs_without_exception()
     {
         var gameData = Path.Combine(TweakScaleRoot()!, "GameData");
@@ -261,7 +252,7 @@ public sealed class TweakScaleFromDllTests
     /// replaces its patcher, and TweakScale's watch dog says "There's no Module Manager on this KSP installation!" without the entry). The entry's
     /// assembly is non-null (the watch dog reads its name): a null one threw a NullReferenceException in the check.
     /// </summary>
-    [TweakScaleCorpusFact]
+    [ModFact("TweakScale", "ModuleManager.4.2.3.dll")]
     public void ModuleManager_is_listed_from_its_dll()
     {
         var root = TweakScaleRoot()!;
@@ -284,7 +275,7 @@ public sealed class TweakScaleFromDllTests
     /// is added. Under the editor's flag that Setup read the prefab's ScaleType before SetupPrefab (in OnLoad, after the adding) had set it, and
     /// SetupFromConfig threw on the null: one NullReferenceException per part built in an editor scene (17 to 18 in the MechJeb ascent run).
     /// </summary>
-    [TweakScaleCorpusFact]
+    [ModFact("TweakScale", "ModuleManager.4.2.3.dll")]
     public void Prefab_of_a_scaled_part_is_built_without_a_setup_in_the_editor_scene()
     {
         var root = Path.GetFullPath(TweakScaleRoot()!);
@@ -313,7 +304,7 @@ public sealed class TweakScaleFromDllTests
     /// prefab's ScaleType), the prefab's module holds one too, and TweakScale's start-up check shows no "Missing DLLs" or other Show Stopper window
     /// (its log line says "was displayed"). The editor scene's throwaway part is built first, under the editor flags.
     /// </summary>
-    [TweakScaleCorpusFact]
+    [ModFact("TweakScale", "ModuleManager.4.2.3.dll")]
     public void Scaled_part_starts_and_updates_with_a_scaler_and_no_error_window()
     {
         var root = Path.GetFullPath(TweakScaleRoot()!);
@@ -370,7 +361,7 @@ public sealed class TweakScaleFromDllTests
         }
     }
 
-    [TweakScaleCorpusFact]
+    [ModFact("TweakScale", "ModuleManager.4.2.3.dll")]
     public void TweakScale_dlls_are_counted_with_their_denominators()
     {
         var gameData = Path.Combine(TweakScaleRoot()!, "GameData");
@@ -403,7 +394,7 @@ public sealed class TweakScaleFromDllTests
     /// (TweakScale's dry-cost writer and its companions' sanity checks) find no null <c>partPrefab</c>. A light prefab (made before any addon starts)
     /// has no module, so those walks count the part and write nothing; the part spawned in the test keeps its full prefab.
     /// </summary>
-    [TweakScaleCorpusFact]
+    [ModFact("TweakScale", "ModuleManager.4.2.3.dll")]
     public void Every_loaded_part_has_a_prefab_once_the_world_is_made_and_a_light_one_has_no_module()
     {
         var root = Path.GetFullPath(TweakScaleRoot()!);
@@ -470,7 +461,7 @@ public sealed class TweakScaleFromDllTests
     /// failures of this class after <c>Tank_set_to_2_5_holds_eight_times_its_stock_fuel</c>). The second world must also log no "already loaded" line and
     /// no <c>MissingMethodException</c> of its own.
     /// </summary>
-    [TweakScaleCorpusFact]
+    [ModFact("TweakScale", "ModuleManager.4.2.3.dll")]
     public void Second_world_scales_the_tank_like_the_first()
     {
         var first = TankSetTo2_5InANewWorld();

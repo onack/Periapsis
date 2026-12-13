@@ -2,20 +2,11 @@
 // Copyright 2026 Onack and the Periapsis contributors
 using Periapsis.Sim.World;
 using Periapsis.Sim.Presentation;
+using Periapsis.Testing;
 using UnityEngine;
 using Xunit.Abstractions;
 
 namespace Periapsis.ModHost.Native.Tests;
-
-/// <summary>A test that needs a Procedural Fairings copy (<c>PERIAPSIS_MOD_CORPUS</c>, an install root holding <c>GameData/ProceduralFairings/Plugins</c>); skipped without it.</summary>
-public sealed class ProceduralFairingsCorpusFactAttribute : FactAttribute
-{
-    public ProceduralFairingsCorpusFactAttribute()
-    {
-        if (ProceduralFairingsFromDllTests.ModRoot() is null)
-            Skip = "no Procedural Fairings copy; set PERIAPSIS_MOD_CORPUS to an install root with GameData/ProceduralFairings/Plugins";
-    }
-}
 
 /// <summary>
 /// Procedural Fairings (fairing bases, and fairing sides the mod shapes around the payload) run from its own DLL through the native layer: the load, the
@@ -29,20 +20,20 @@ public sealed class ProceduralFairingsFromDllTests
 
     public ProceduralFairingsFromDllTests(ITestOutputHelper output) => _out = output;
 
-    internal static string? ModRoot()
-    {
-        var root = Environment.GetEnvironmentVariable("PERIAPSIS_MOD_CORPUS");
-        return root is not null && Directory.Exists(Path.Combine(root, "GameData", "ProceduralFairings", "Plugins")) ? root : null;
-    }
+    /// <summary>The folders these tests load (plan 2335): every <c>[ModFact]</c> in this class names the same ones.</summary>
+    internal static readonly string[] Needs = { "ProceduralFairings", "ProceduralFairings-ForEverything", "ROUtils", "KSPCommunityFixes", "ModuleManager.4.2.3.dll" };
+
+    /// <summary>The Procedural Fairings copy the tests read: the first present mod set holding <see cref="Needs"/> (plan 2335).</summary>
+    internal static string ModRoot() => ModTier.RootRequired(Needs);
 
     /// <summary>The folders whose DLLs load: the mod, its library (ROUtils, which needs the community fixes) and the patcher.</summary>
-    internal static readonly string[] Folders = { "ProceduralFairings", "ProceduralFairings-ForEverything", "ROUtils", "KSPCommunityFixes", "ModuleManager.4.2.3.dll" };
+    internal static readonly string[] Folders = Needs;
 
     /// <summary>The part module classes the mod's part configs name; each must register from the DLL.</summary>
     internal static readonly string[] PartModules =
         { "ProceduralFairingBase", "ProceduralFairingSide", "ProceduralFairingDecoupler", "KzNodeNumberTweaker", "KzFairingBaseShielding" };
 
-    [ProceduralFairingsCorpusFact]
+    [ModFact("ProceduralFairings", "ProceduralFairings-ForEverything", "ROUtils", "KSPCommunityFixes", "ModuleManager.4.2.3.dll")]
     public void Procedural_fairings_dll_loads_and_registers_every_part_module_class()
     {
         var loader = NativeModLoader.Load(Path.Combine(ModRoot()!, "GameData"), Folders);
@@ -57,7 +48,7 @@ public sealed class ProceduralFairingsFromDllTests
     /// Every method of the mod's DLL binds to the stand-ins (the census's per-method gaps: 22 methods were blocked before, by 30 missing members), and so does
     /// the drag cube tool of the library it calls.
     /// </summary>
-    [ProceduralFairingsCorpusFact]
+    [ModFact("ProceduralFairings", "ProceduralFairings-ForEverything", "ROUtils", "KSPCommunityFixes", "ModuleManager.4.2.3.dll")]
     public void Procedural_fairings_dll_has_no_stand_in_gaps()
     {
         var dll = Path.Combine(ModRoot()!, "GameData", "ProceduralFairings", "Plugins", "ProceduralFairings.dll");
@@ -90,7 +81,7 @@ public sealed class ProceduralFairingsFromDllTests
     /// rebuilt mesh for the head, and nothing throws. Negative control: the same craft with every part at the origin (the editor ship before its parts were
     /// posed) gives a side that does not clear the tank.
     /// </summary>
-    [ProceduralFairingsCorpusFact]
+    [ModFact("ProceduralFairings", "ProceduralFairings-ForEverything", "ROUtils", "KSPCommunityFixes", "ModuleManager.4.2.3.dll")]
     public void Fairing_sides_in_the_editor_ship_build_their_mesh_around_the_payload()
     {
         var posed = SideShapes(withPoses: true);
@@ -227,7 +218,7 @@ public sealed class ProceduralFairingsFromDllTests
     /// wider than the mod's own segment step (360 / 2 sides / 12 segments = 15 degrees). Negative control: the bare craft file (no module state from the
     /// editor) gives sides whose tops stand off the axis, as the gap in the picture showed.
     /// </summary>
-    [ProceduralFairingsCorpusFact]
+    [ModFact("ProceduralFairings", "ProceduralFairings-ForEverything", "ROUtils", "KSPCommunityFixes", "ModuleManager.4.2.3.dll")]
     public void Fairing_sides_close_into_one_nose_in_flight()
     {
         var root = ModRoot()!;
@@ -303,7 +294,7 @@ public sealed class ProceduralFairingsFromDllTests
     /// On the pad the fairing is one vessel; the first stage press fires the sides' decouplers and each side leaves as a vessel of its own; the second fires
     /// the base's decoupler (its top node) and the payload leaves the base.
     /// </summary>
-    [ProceduralFairingsCorpusFact]
+    [ModFact("ProceduralFairings", "ProceduralFairings-ForEverything", "ROUtils", "KSPCommunityFixes", "ModuleManager.4.2.3.dll")]
     public void Fairing_sides_and_base_decoupler_separate_when_staged()
     {
         var run = StageRun(onPad: true, ejection: true);
@@ -319,7 +310,7 @@ public sealed class ProceduralFairingsFromDllTests
     /// In orbit the mod's fairing decoupler pushes each side off as it leaves: two seconds after the press both sides are more than 2 m from the payload.
     /// Negative control: with the decoupler's push set to zero they stay within 2 m (they part only by the separation itself).
     /// </summary>
-    [ProceduralFairingsCorpusFact]
+    [ModFact("ProceduralFairings", "ProceduralFairings-ForEverything", "ROUtils", "KSPCommunityFixes", "ModuleManager.4.2.3.dll")]
     public void Fairing_sides_are_pushed_away_from_the_payload()
     {
         var pushed = StageRun(onPad: false, ejection: true);

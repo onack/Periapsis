@@ -3,6 +3,7 @@
 using System.Globalization;
 using System.Reflection;
 using Periapsis.Sim.Math;
+using Periapsis.Testing;
 using Periapsis.Sim.World;
 using Periapsis.Sim.Presentation;
 using UnityEngine;
@@ -83,7 +84,7 @@ public sealed partial class KasFromDllTests
     /// person, as long as the winch allows: 50 m) and the winch's window now offers "Return connector" in place of the grab. A person too far away is refused in the
     /// window (the event's own 2 m).
     /// </summary>
-    [KasCorpusFact]
+    [ModFact("KAS")]
     public void Kas_person_takes_the_connector_from_the_winch_window()
     {
         using var flight = StartEvaWithWinchAndPort(out var craft, out var winchId, out _, out _);
@@ -112,7 +113,7 @@ public sealed partial class KasFromDllTests
     /// Plan 2125 (the carry): the person walks away with the connector: the cable pays out behind them (the rope's rest is the winch's 50 m and the person stays on it,
     /// stopped by it when it is taut) and the cable is drawn from the winch to them (the mod's pipe mesh reaches the person, not the winch's own end).
     /// </summary>
-    [KasCorpusFact]
+    [ModFact("KAS")]
     public void Kas_person_walks_away_with_the_connector_and_the_cable_pays_out_behind()
     {
         using var flight = StartEvaWithWinchAndPort(out var craft, out var winchId, out _, out _, 14.0);
@@ -166,7 +167,7 @@ public sealed partial class KasFromDllTests
     /// carrying person's module puts into the target's window, so the window's open is what raises the game's event for it): the winch is then linked to the socket, the
     /// cable is as long as the gap, and the person has no link. The button is not there for a person who carries nothing.
     /// </summary>
-    [KasCorpusFact]
+    [ModFact("KAS")]
     public void Kas_person_plugs_the_connector_into_a_socket_on_another_craft()
     {
         using var flight = StartEvaWithWinchAndPort(out var craft, out var winchId, out var port, out var socketId);
@@ -208,7 +209,7 @@ public sealed partial class KasFromDllTests
     /// Pickup connector" is on screen then and not before), the same key drops what is carried (the connector hangs on the cable again), and "Return connector" on
     /// the winch's window puts a carried connector back in the winch (no link; the winch offers the grab again).
     /// </summary>
-    [KasCorpusFact]
+    [ModFact("KAS")]
     public void Kas_person_picks_up_drops_and_returns_the_connector()
     {
         using var flight = StartEvaWithWinchAndPort(out var craft, out var winchId, out _, out _, 14.0);
@@ -258,7 +259,7 @@ public sealed partial class KasFromDllTests
     /// before: the way to take a connector that is away from its winch (the original shows it in the right-click menu of the person). Pressing it takes the
     /// connector. Pressing "Eject connector" on the winch no longer throws on a missing rigid-body member (the connector's collision mode).
     /// </summary>
-    [KasCorpusFact]
+    [ModFact("KAS")]
     public void Kas_person_window_offers_pickup_only_within_reach_of_a_hanging_connector()
     {
         // The owner's case (a quicksave: the cable out, the connector hanging on it beside the person): offered inside the connector's trigger reach, not 6 m off
@@ -279,7 +280,7 @@ public sealed partial class KasFromDllTests
         Assert.NotNull(PersonButton(session, "Pickup connector"));
     }
 
-    [KasCorpusFact]
+    [ModFact("KAS")]
     public void Kas_person_window_offers_pickup_for_a_connector_on_the_ground_and_eject_works()
     {
         using var flight = StartEvaWithWinchAndPort(out var craft, out var winchId, out _, out _, 14.0);

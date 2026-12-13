@@ -4,20 +4,11 @@ using System.Reflection;
 using Periapsis.Data.Content;
 using Periapsis.Sim.Presentation;
 using Periapsis.Sim.World;
+using Periapsis.Testing;
 using UnityEngine;
 using Xunit.Abstractions;
 
 namespace Periapsis.ModHost.Native.Tests;
-
-/// <summary>A test that needs the Kerbal Inventory System copy (<c>PERIAPSIS_MOD_CORPUS</c>, an install root holding <c>GameData/KIS/Plugins</c>); skipped without it.</summary>
-public sealed class KisCorpusFactAttribute : FactAttribute
-{
-    public KisCorpusFactAttribute()
-    {
-        if (KasFromDllTests.ModRoot() is null)
-            Skip = "no KIS copy; set PERIAPSIS_MOD_CORPUS to an install root with GameData/KAS/Plugins (the KIS DLLs are read from GameData/KIS)";
-    }
-}
 
 /// <summary>
 /// Plan 1871: a Kerbal Inventory System container opens its inventory from the part window's button. Before the stand-ins were completed the press
@@ -28,14 +19,17 @@ public sealed class KisCorpusFactAttribute : FactAttribute
 [Trait("Tier", "Install")]
 public sealed class KisInventoryFromDllTests
 {
+    /// <summary>The folders these tests load (plan 2335): every <c>[ModFact]</c> in this class names the same ones.</summary>
+    internal static readonly string[] Needs = { "KIS", "KAS" };
+
     private readonly ITestOutputHelper _out;
 
     public KisInventoryFromDllTests(ITestOutputHelper output) => _out = output;
 
-    [KisCorpusFact]
+    [ModFact("KIS", "KAS")]
     public void Kis_container_opens_its_inventory_from_the_part_button_without_exceptions()
     {
-        var root = KasFromDllTests.ModRoot()!;
+        var root = ModTier.RootRequired(Needs);
         var gameData = Path.Combine(root, "GameData");
         var loader = NativeModLoader.Load(gameData, "KIS");
         var data = BootstrapData.Fresh(root, parallel: false);
@@ -76,10 +70,10 @@ public sealed class KisInventoryFromDllTests
     /// <c>CleanupFieldsInModule</c>. A module whose check throws is logged as "setup improperly ... Drop it!" and removed (the three warnings of plan 1931's
     /// run). This calls that check on each module of an item's prefab directly, so the exception that the caller's catch swallows is named.
     /// </summary>
-    [KisCorpusFact]
+    [ModFact("KIS", "KAS")]
     public void Kis_item_prefab_modules_pass_the_setup_check_without_an_exception()
     {
-        var root = KasFromDllTests.ModRoot()!;
+        var root = ModTier.RootRequired(Needs);
         var gameData = Path.Combine(root, "GameData");
         var loader = NativeModLoader.Load(gameData, "KIS");
         var data = BootstrapData.Fresh(root, parallel: false);
@@ -134,10 +128,10 @@ public sealed class KisInventoryFromDllTests
     /// module is the kerbal's inventory that Drop and Equip are offered for (plan 1956). Built the way the provider builds a kerbal (the extra module node,
     /// the start hook), and it starts with no exception.
     /// </summary>
-    [KisCorpusFact]
+    [ModFact("KIS", "KAS")]
     public void Kis_kerbal_stand_in_has_an_inventory_of_type_2_without_exceptions()
     {
-        var root = KasFromDllTests.ModRoot()!;
+        var root = ModTier.RootRequired(Needs);
         var gameData = Path.Combine(root, "GameData");
         var loader = NativeModLoader.Load(gameData, "KIS");
         var data = BootstrapData.Fresh(root, parallel: false);
@@ -187,7 +181,7 @@ public sealed class KisInventoryFromDllTests
 
         public static KerbalFixture Make()
         {
-            var root = KasFromDllTests.ModRoot()!;
+            var root = ModTier.RootRequired(Needs);
             var gameData = Path.Combine(root, "GameData");
             var loader = NativeModLoader.Load(gameData, "KIS");
             var data = BootstrapData.Fresh(root, parallel: false);
@@ -224,7 +218,7 @@ public sealed class KisInventoryFromDllTests
     /// settings of the install's <c>EvaInventory</c> and <c>EvaPickup</c> nodes (2 x 4 slots, 110 L; 3 m reach, 1 t, no attaching of parts), and the crew record
     /// KIS's inventory start reads (its trait), and the stock module reports the person's state; nothing is thrown.
     /// </summary>
-    [KisCorpusFact]
+    [ModFact("KIS", "KAS")]
     public void Kis_kerbal_has_the_pickup_module_the_eva_settings_and_a_crew_record_without_exceptions()
     {
         var f = KerbalFixture.Make();
@@ -258,7 +252,7 @@ public sealed class KisInventoryFromDllTests
     /// Plan 2119 slice 1: the kerbal's inventory with an item in it is saved with the part (<c>OnSave</c>) and a new stand-in made from that saved state has the
     /// item again with the same slot and quantity, as when a person steps out again after boarding.
     /// </summary>
-    [KisCorpusFact]
+    [ModFact("KIS", "KAS")]
     public void Kis_kerbal_items_come_back_from_the_saved_state_into_a_new_stand_in_part()
     {
         var f = KerbalFixture.Make();
@@ -290,7 +284,7 @@ public sealed class KisInventoryFromDllTests
     /// part's colliders: a person with no collider was never in reach, and the item in hand was never put down (the open placement click of plans 1970 and 1974).
     /// With the capsule the provider gives the person it is in reach.
     /// </summary>
-    [KisCorpusFact]
+    [ModFact("KIS", "KAS")]
     public void Kis_pickup_reaches_the_person_s_own_part_only_once_it_has_a_collider()
     {
         var f = KerbalFixture.Make();
@@ -333,7 +327,7 @@ public sealed class KisInventoryFromDllTests
     /// the model, raising <c>OnHelmetChanged</c>) and KIS's inventory button (a toggle on the module, reported to the host). A listener of KIS's own that answers the
     /// sync with a toggle of its own would be reported as the player's click and put the helmet back, so the helmet "stayed on". Each way flips the helmet and keeps it.
     /// </summary>
-    [KisCorpusFact]
+    [ModFact("KIS", "KAS")]
     public void Helmet_changes_by_the_part_window_and_by_the_kis_button_stay_as_asked_with_kis_loaded()
     {
         var f = KerbalFixture.Make();
@@ -410,7 +404,7 @@ public sealed class KisInventoryFromDllTests
     /// with no press on a button, holding the grab key starts KIS's grab mode and letting go ends it, and the addons are not muted by an exception in the
     /// ticks that read the keys (before the keys were forwarded the pick-up addon threw on the string overloads ten frames in a row and was muted).
     /// </summary>
-    [KisCorpusFact]
+    [ModFact("KIS", "KAS")]
     public void Kis_reads_the_forwarded_keys_the_backpack_opens_on_its_key_and_the_grab_mode_follows_the_grab_key()
     {
         var f = KerbalFixture.Make();
@@ -490,7 +484,7 @@ public sealed class KisInventoryFromDllTests
     /// Plan 2119 slice 6: the slot hotkeys and the right-hand key reach KIS's slot handler and hand handler for a person outside. A tap of the key of a slot with
     /// an item runs the item's shortcut action (KIS's own: the equip for a tool); the hand key with nothing in the hand says so on the screen (KIS's message).
     /// </summary>
-    [KisCorpusFact]
+    [ModFact("KIS", "KAS")]
     public void Kis_slot_hotkey_and_right_hand_key_reach_the_backpack_s_handlers()
     {
         var f = KerbalFixture.Make();
@@ -586,7 +580,7 @@ public sealed class KisInventoryFromDllTests
     /// the type was set after the load, the item kept its saved flag and nothing was held (no hand object, no held part), so a tool did not work until it was put away
     /// and equipped again.
     /// </summary>
-    [KisCorpusFact]
+    [ModFact("KIS", "KAS")]
     public void Kis_item_saved_as_equipped_is_in_hand_after_the_person_loads()
     {
         var f = KerbalFixture.Make();
@@ -632,7 +626,7 @@ public sealed class KisInventoryFromDllTests
     /// Plan 2119 slice 7: an item equipped by a tap of its slot key is held where the person's right hand is, and follows it when the head sends the hand's new pose
     /// (the distance from the hand's point under 0.05 m after a step); a second tap puts it away; the helmet transform is there for KIS's helmet item.
     /// </summary>
-    [KisCorpusFact]
+    [ModFact("KIS", "KAS")]
     public void Kis_equipped_tool_follows_the_right_hand_bone_and_a_second_tap_puts_it_away()
     {
         var f = KerbalFixture.Make();
@@ -693,7 +687,7 @@ public sealed class KisInventoryFromDllTests
     /// Plan 2119 slice 7: the wrench asks for the engineer's skill outside the sandbox (KIS's own gate, which reads the person's trait): a pilot's tap is refused with a
     /// message and nothing is equipped, an engineer's equips it. In the sandbox everybody may.
     /// </summary>
-    [KisCorpusFact]
+    [ModFact("KIS", "KAS")]
     public void Kis_wrench_is_refused_to_a_pilot_outside_the_sandbox_and_equipped_by_an_engineer()
     {
         var wasMode = HighLogic.CurrentGame.Mode;
@@ -732,7 +726,7 @@ public sealed class KisInventoryFromDllTests
     /// Plan 2119 slice 8: what a person carried in the stock backpack is given to KIS's one by the flight (<c>GivePersonItem</c>): an item goes into the first free slot
     /// (a stock part with no KIS item module too), one that takes the contents over the volume cap is taken out again, and a full backpack takes none.
     /// </summary>
-    [KisCorpusFact]
+    [ModFact("KIS", "KAS")]
     public void Kis_backpack_takes_a_stock_item_into_the_first_free_slot_and_refuses_one_over_the_volume_cap_or_with_no_slot()
     {
         var f = KerbalFixture.Make();
@@ -745,7 +739,7 @@ public sealed class KisInventoryFromDllTests
             FlightGlobals.fetch.activeVessel = host.Part.vessel;
             var inventory = host.Modules.Select(x => x.Module).First(m => m.GetType().Name == "ModuleKISInventory");
             var items = (System.Collections.IDictionary)Read(inventory, "items")!;
-            var data = BootstrapData.Fresh(KasFromDllTests.ModRoot()!, parallel: false);
+            var data = BootstrapData.Fresh(ModTier.RootRequired(Needs), parallel: false);
             // The box (a part KIS lets a person carry: its volume is not counted in a person's backpack) goes in; the radial drill's volume override (2637 L) is over the 110 L cap.
             Part Prefab(string name, uint flightId)
             {
@@ -787,7 +781,7 @@ public sealed class KisInventoryFromDllTests
     /// own volume rule reads its volume rather than 0 L. The wrench (0.22 L by the box) goes into the backpack with that volume; a fuel tank (over 1,000 L by its
     /// box) is refused by the 110 L cap, where it was taken before with 0 L.
     /// </summary>
-    [KisCorpusFact]
+    [ModFact("KIS", "KAS")]
     public void Kis_backpack_gives_a_stock_part_with_no_drawn_mesh_its_model_volume_and_refuses_a_large_stock_tank()
     {
         var f = KerbalFixture.Make();
@@ -800,7 +794,7 @@ public sealed class KisInventoryFromDllTests
             FlightGlobals.fetch.activeVessel = host.Part.vessel;
             var inventory = host.Modules.Select(x => x.Module).First(m => m.GetType().Name == "ModuleKISInventory");
             var items = (System.Collections.IDictionary)Read(inventory, "items")!;
-            var data = BootstrapData.Fresh(KasFromDllTests.ModRoot()!, parallel: false);
+            var data = BootstrapData.Fresh(ModTier.RootRequired(Needs), parallel: false);
             Part Prefab(string name, uint flightId)
             {
                 Assert.True(data.Parts.Value!.ByName.TryGetValue(name, out var definition), name + " is not in the catalogue");
@@ -834,7 +828,7 @@ public sealed class KisInventoryFromDllTests
     /// Plan 2119 slice 6: the stock cargo containers carry KIS's inventory through the install's patch (<c>Patches/MM-StockParts.cfg</c>), with the patch's sizes,
     /// and an item put in one comes out into a person's backpack by KIS's own move.
     /// </summary>
-    [KisCorpusFact]
+    [ModFact("KIS", "KAS")]
     public void Kis_stock_cargo_containers_hold_the_patched_inventory_and_give_an_item_to_a_person()
     {
         foreach (var (partName, maxVolume, slotsX, slotsY) in new[] { ("cargoContainer", 650.0, 3, 4), ("CargoStorageUnit", 2500.0, 7, 5) })
@@ -846,7 +840,7 @@ public sealed class KisInventoryFromDllTests
             try
             {
                 f.Loader.StartAddons(KSPAddon.Startup.Flight, new HashSet<Type>());
-                var data = BootstrapData.Fresh(KasFromDllTests.ModRoot()!, parallel: false);
+                var data = BootstrapData.Fresh(ModTier.RootRequired(Needs), parallel: false);
                 Assert.True(data.Parts.Value!.ByName.TryGetValue(partName, out var definition), partName + " is not in the catalogue");
                 container = NativePartHost.Create(f.World, definition!, f.Resolve, 510, new List<(string, double)>(), PartModule.StartState.PreLaunch);
                 f.World.Tick(0.02);
@@ -900,7 +894,7 @@ public sealed class KisInventoryFromDllTests
     /// volume against the 110 L cap even so. Plan 2131 saw it go in only because a stand-in prefab read 0 L; with its model's volume (325 L by the box, 1,332 L with
     /// its drawn meshes) KIS refuses it. The small wrench goes in and the radial drill (2,637 L override) is refused with the slots as they were.
     /// </summary>
-    [KisCorpusFact]
+    [ModFact("KIS", "KAS")]
     public void Kis_backpack_refuses_the_carriable_pylon_by_its_volume_and_still_takes_a_small_part_and_refuses_a_part_over_the_cap()
     {
         var f = KerbalFixture.Make();
@@ -913,7 +907,7 @@ public sealed class KisInventoryFromDllTests
             FlightGlobals.fetch.activeVessel = host.Part.vessel;
             var inventory = host.Modules.Select(x => x.Module).First(m => m.GetType().Name == "ModuleKISInventory");
             var items = (System.Collections.IDictionary)Read(inventory, "items")!;
-            var data = BootstrapData.Fresh(KasFromDllTests.ModRoot()!, parallel: false);
+            var data = BootstrapData.Fresh(ModTier.RootRequired(Needs), parallel: false);
             Part Prefab(string name, uint flightId)
             {
                 Assert.True(data.Parts.Value!.ByName.TryGetValue(name, out var definition), name + " is not in the catalogue");
@@ -949,7 +943,7 @@ public sealed class KisInventoryFromDllTests
     /// and the negative control is the bypass: a plain <c>AddItem</c> (what the host's paths called before the rule was asked) puts the drill in and the contents go
     /// to 2,637 L of 650 L, the owner's overfill.
     /// </summary>
-    [KisCorpusFact]
+    [ModFact("KIS", "KAS")]
     public void Kis_container_refuses_an_item_over_its_cap_by_kis_own_rule_and_the_bypass_shows_the_overfill()
     {
         var f = KerbalFixture.Make();
@@ -960,7 +954,7 @@ public sealed class KisInventoryFromDllTests
             f.Loader.StartAddons(KSPAddon.Startup.Flight, new HashSet<Type>());
             host = f.MakeKerbal(501, new Periapsis.Sim.World.ExternalEvaState("Bob Kerman", "Engineer", OnLadder: false, JetpackOn: false, Fuel: 5.0));
             FlightGlobals.fetch.activeVessel = host.Part.vessel;
-            var data = BootstrapData.Fresh(KasFromDllTests.ModRoot()!, parallel: false);
+            var data = BootstrapData.Fresh(ModTier.RootRequired(Needs), parallel: false);
             Assert.True(data.Parts.Value!.ByName.TryGetValue("cargoContainer", out var containerDef), "cargoContainer is not in the catalogue");
             var container = NativePartHost.Create(f.World, containerDef!, f.Resolve, 710, new List<(string, double)>(), PartModule.StartState.PreLaunch);
             f.World.Tick(0.02);

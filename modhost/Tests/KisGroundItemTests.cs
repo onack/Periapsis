@@ -3,6 +3,7 @@
 using Periapsis.Data.Content;
 using Periapsis.Sim.Presentation;
 using Periapsis.Sim.World;
+using Periapsis.Testing;
 using UnityEngine;
 using Xunit.Abstractions;
 
@@ -17,6 +18,9 @@ namespace Periapsis.ModHost.Native.Tests;
 [Trait("Tier", "Install")]
 public sealed class KisGroundItemTests
 {
+    /// <summary>The folders these tests load (plan 2335): every <c>[ModFact]</c> in this class names the same ones.</summary>
+    internal static readonly string[] Needs = { "KIS", "KAS" };
+
     private readonly ITestOutputHelper _out;
 
     public KisGroundItemTests(ITestOutputHelper output) => _out = output;
@@ -27,10 +31,10 @@ public sealed class KisGroundItemTests
         + "PART\n{\n\tpart = cargoContainer_101\n\tpos = 0,-1.2,0\n\trot = 0,0,0,1\n\tistg = 0\n"
         + "\tMODULE\n\t{\n\t\tname = ModuleInventoryPart\n\t\tSTOREDPARTS\n\t\t{\n\t\t\tSTOREDPART\n\t\t\t{\n\t\t\t\tslotIndex = 0\n\t\t\t\tpartName = KAS.PortPylon\n\t\t\t\tquantity = 1\n\t\t\t\tstackCapacity = 1\n\t\t\t}\n\t\t}\n\t}\n}\n\n";
 
-    [KisCorpusFact]
+    [ModFact("KIS", "KAS")]
     public void The_pylon_dropped_out_of_a_stock_container_is_a_part_KIS_takes_into_the_backpack()
     {
-        var root = KasFromDllTests.ModRoot()!;
+        var root = ModTier.RootRequired(Needs);
         var exceptions = new List<string>();
         var provider = new NativeModuleProvider(root, new[] { "KIS", "KAS" })
         {
@@ -114,10 +118,10 @@ public sealed class KisGroundItemTests
     /// the part to the world; it never places the vessel again as a drop does. The part was left in the stand-in alone and the item that left the backpack vanished.
     /// It must be a part the flight holds, near the pointer and at rest on the surface.
     /// </summary>
-    [KisCorpusFact]
+    [ModFact("KIS", "KAS")]
     public void An_item_attached_to_the_ground_by_KIS_is_a_part_the_flight_holds_at_the_pointer_and_stays_there()
     {
-        var root = KasFromDllTests.ModRoot()!;
+        var root = ModTier.RootRequired(Needs);
         var data = InstallData.Read(root);
         var catalogue = data.Parts.OrThrow().Value!;
         var baseDefinition = catalogue.TryGet("kis_concreteBase1", out var b) ? b! : throw new Exception("no kis_concreteBase1");
@@ -185,10 +189,10 @@ public sealed class KisGroundItemTests
     }
 
     /// <summary>A flight container holds an item from a saved craft: the same fresh-session prefab need as the editor's (the item's icon model).</summary>
-    [KisCorpusFact]
+    [ModFact("KIS", "KAS")]
     public void A_flight_container_holding_a_saved_item_opens_its_window_in_a_fresh_session_with_the_items_volume()
     {
-        var root = KasFromDllTests.ModRoot()!;
+        var root = ModTier.RootRequired(Needs);
         var data = InstallData.Read(root);
         var catalogue = data.Parts.OrThrow().Value!;
         var container = catalogue.TryGet("cargoContainer", out var c) ? c! : throw new Exception("no cargoContainer");

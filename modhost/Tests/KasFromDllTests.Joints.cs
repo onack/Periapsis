@@ -2,6 +2,7 @@
 // Copyright 2026 Onack and the Periapsis contributors
 using System.Reflection;
 using Periapsis.Sim.Physics;
+using Periapsis.Testing;
 using Periapsis.Sim.Presentation;
 using Periapsis.Sim.World;
 using UnityEngine;
@@ -75,7 +76,7 @@ public sealed partial class KasFromDllTests
     /// carries the break force KAS's own module read from the part's config (<c>linkBreakForce = 600</c>, kN: 600 000 N). The old stand-in held a rigid link
     /// with no break force at all (it never broke).
     /// </summary>
-    [KasCorpusFact]
+    [ModFact("KAS")]
     public void Kas_undocked_telescopic_link_is_rigid_and_carries_the_configured_break_force()
     {
         using var flight = StartEvaBesidePort(out var craft, out var joint, out var target, out var port);
@@ -96,7 +97,7 @@ public sealed partial class KasFromDllTests
     /// and the part's link source lets go: the two craft are not linked any more and nothing was logged as an exception. The flight's own break is measured by
     /// <c>VesselLinkBreakTests</c>; here the link is taken out of the flight as its break does, with the force it broke at.
     /// </summary>
-    [KasCorpusFact]
+    [ModFact("KAS")]
     public void Kas_telescopic_link_lets_go_when_the_flight_breaks_it()
     {
         using var flight = StartEvaBesidePort(out var craft, out var joint, out var target, out var port);
@@ -123,7 +124,7 @@ public sealed partial class KasFromDllTests
     /// limited to the hose's length, 30 m) and its link is a rope of that length with the hose's own break force (<c>linkBreakForce = 1</c> kN: a hose that
     /// tears at 1 000 N). The distance never exceeds the limit within a small tolerance after the link is made.
     /// </summary>
-    [KasCorpusFact]
+    [ModFact("KAS")]
     public void Kas_pipe_between_two_craft_is_a_rope_of_its_length_with_its_own_break_force()
     {
         var (flight, linked) = LinkPartsByApi("KAS_RTS1", "KAS_PortPylon");
@@ -143,7 +144,7 @@ public sealed partial class KasFromDllTests
     }
 
     /// <summary>Plan 2126 (slice d): a cable brace (<c>KAS_PCB1</c> to <c>KAS_CH1</c>) is a rope of the length it was linked at, with its own break force (100 kN).</summary>
-    [KasCorpusFact]
+    [ModFact("KAS")]
     public void Kas_cable_brace_between_two_craft_is_a_rope_with_its_own_break_force()
     {
         var (flight, linked) = LinkPartsByApi("KAS_PCB1", "KAS_CH1");
@@ -174,7 +175,7 @@ public sealed partial class KasFromDllTests
     /// Plan 2126: the tow bar (<c>KAS_TB60</c>, a length range of 0.78 to 1.68 m) linked to a strut port 1.2 m away, inside its range, is a rigid link with KAS's
     /// 600 kN break force; a port pulled out to 3 m is pulled back to the bar's length, and with no link made (the negative control) it stays at 3 m.
     /// </summary>
-    [KasCorpusFact]
+    [ModFact("KAS")]
     public void Kas_tow_bar_inside_its_range_holds_the_second_craft_at_its_length()
     {
         var (flight, linked) = LinkPartsByApi("KAS_TB60", "KAS_JS1", 1.2, true, TowBarFacing, "0,0,0,1");
@@ -213,7 +214,7 @@ public sealed partial class KasFromDllTests
     /// Plan 2126: the flexible telescopic joint (<c>KAS_TJ2</c>) is a connector body with a locked-linear joint to each end (angles free or limited), a rigid
     /// link at its length with KAS's 600 kN. A port pulled out to 4 m is pulled back; with no link it stays at 4 m.
     /// </summary>
-    [KasCorpusFact]
+    [ModFact("KAS")]
     public void Kas_flexible_telescopic_joint_holds_the_second_craft_within_its_longest_link()
     {
         var (flight, linked) = LinkPartsByApi("KAS_TJ2", "KAS_JS1", 1.3);
@@ -244,7 +245,7 @@ public sealed partial class KasFromDllTests
     /// its link carries a cone of 100 degrees and no locked axis. (The cone turns the two craft once they are in physics; both craft are held on the pad here,
     /// so this checks what the joint hands the flight, not a swing.)
     /// </summary>
-    [KasCorpusFact]
+    [ModFact("KAS")]
     public void Kas_flexible_telescopic_joint_link_carries_its_100_degree_cone()
     {
         var (flight, linked) = LinkPartsByApi("KAS_TJ2", "KAS_JS1", 1.3);
@@ -266,7 +267,7 @@ public sealed partial class KasFromDllTests
     /// Plan 2305: the rigid strut (<c>KAS_TJ1</c>, all axes locked, a rigid bar) holds the relative orientation of its two craft: its link carries three locked
     /// axes and no cone.
     /// </summary>
-    [KasCorpusFact]
+    [ModFact("KAS")]
     public void Kas_rigid_strut_link_locks_all_three_angular_axes()
     {
         var (flight, linked) = LinkPartsByApi("KAS_TJ1", "KAS_JS1", 1.3);
@@ -288,7 +289,7 @@ public sealed partial class KasFromDllTests
     /// it acts beyond the limit). Its link is a rope of that length with that spring, not a hard rope; with the brace's partner pulled out to 4 m, the
     /// spring holds it inside 4 m (the hard rope it was before also held, so this checks the spring is there, not a new hold).
     /// </summary>
-    [KasCorpusFact]
+    [ModFact("KAS")]
     public void Kas_cable_brace_link_is_a_soft_rope_with_the_joint_spring_and_damper()
     {
         var (flight, linked) = LinkPartsByApi("KAS_PCB1", "KAS_CH1");
@@ -314,7 +315,7 @@ public sealed partial class KasFromDllTests
     }
 
     /// <summary>Plan 2302: KAS's pipe (<c>KAS_RTS1</c>) has a linear spring of 1 N/m: a soft rope of its 30 m limit, not a hard one.</summary>
-    [KasCorpusFact]
+    [ModFact("KAS")]
     public void Kas_pipe_link_is_soft_with_the_pipe_spring()
     {
         var (flight, linked) = LinkPartsByApi("KAS_RTS1", "KAS_PortPylon");
@@ -338,7 +339,7 @@ public sealed partial class KasFromDllTests
     /// Plan 2126 (slice b, the head harness's check in the test): the second craft is pulled out from 1.3 m to 3 m beside a craft joined to it by a telescopic joint
     /// (KAS's own link, rigid). The strut pulls it back to its length; with no link made (the negative control, what the old stand-in did) it stays where it was pulled.
     /// </summary>
-    [KasCorpusFact]
+    [ModFact("KAS")]
     public void Kas_rigid_strut_holds_the_second_craft_at_its_length_when_it_is_pulled_away()
     {
         var (flight, linked) = LinkPartsByApi("KAS_TJ1", "KAS_JS1", 1.3);
@@ -372,7 +373,7 @@ public sealed partial class KasFromDllTests
     /// Plan 2126 (slice a): a telescopic joint between two parts of one craft holds under thrust and gravity: the craft is one body, the joint's part keeps its
     /// place against its neighbours (every part's pose from the pod is the same after the engine has burned and the craft left the pad) and the craft stays one vessel.
     /// </summary>
-    [KasCorpusFact]
+    [ModFact("KAS")]
     public void Kas_telescopic_joint_inside_one_craft_holds_under_thrust()
     {
         var text = "ship = KAS Rocket\nversion = periapsis-test\ntype = VAB\n\n"

@@ -2,6 +2,7 @@
 // Copyright 2026 Onack and the Periapsis contributors
 using Periapsis.Sim.Presentation;
 using Periapsis.Sim.World;
+using Periapsis.Testing;
 using Xunit.Abstractions;
 
 namespace Periapsis.ModHost.Native.Tests;
@@ -17,6 +18,9 @@ namespace Periapsis.ModHost.Native.Tests;
 [Trait("Tier", "Install")]
 public sealed class ModelObjectVisibilityTests : IDisposable
 {
+    /// <summary>The folders these tests load (plan 2335): every <c>[ModFact]</c> in this class names the same ones.</summary>
+    internal static readonly string[] Needs = { "PlanetaryBaseInc" };
+
     private readonly ITestOutputHelper _out;
 
     public ModelObjectVisibilityTests(ITestOutputHelper o) => _out = o;
@@ -41,7 +45,7 @@ public sealed class ModelObjectVisibilityTests : IDisposable
     /// <summary>Flies the craft on the pad for a moment; returns the session and the corridor's part instance id.</summary>
     internal static (DemoFreePlaySession Session, string CorridorId) Fly(NativeModuleProvider provider, bool tankOnFront)
     {
-        var root = DMagicFromDllTests.ModRoot()!;
+        var root = ModTier.RootRequired(Needs);
         ExternalModules.Provider = provider;
         var dir = Path.Combine(CorpusCopy.RunRoot, Guid.NewGuid().ToString("N")[..12]);
         Directory.CreateDirectory(dir);
@@ -62,7 +66,7 @@ public sealed class ModelObjectVisibilityTests : IDisposable
         return changes;
     }
 
-    [KpbsCorpusFact]
+    [ModFact("PlanetaryBaseInc")]
     public void Corridor_with_nothing_on_its_front_hides_its_front_object()
     {
         var (s, corridor) = Fly(Provider(), tankOnFront: false);
@@ -71,10 +75,10 @@ public sealed class ModelObjectVisibilityTests : IDisposable
     }
 
     /// <summary>Plan 1766: the corridor with nothing attached at all (no pod, no tank): the module's rule with no attachment, as the editor's alone state.</summary>
-    [KpbsCorpusFact]
+    [ModFact("PlanetaryBaseInc")]
     public void Corridor_alone_with_no_attachment_reports_what_the_module_decides()
     {
-        var root = DMagicFromDllTests.ModRoot()!;
+        var root = ModTier.RootRequired(Needs);
         ExternalModules.Provider = Provider();
         var dir = Path.Combine(CorpusCopy.RunRoot, Guid.NewGuid().ToString("N")[..12]);
         Directory.CreateDirectory(dir);
@@ -89,7 +93,7 @@ public sealed class ModelObjectVisibilityTests : IDisposable
         Assert.Equal("", ChangesOf(s, corridor));
     }
 
-    [KpbsCorpusFact]
+    [ModFact("PlanetaryBaseInc")]
     public void Corridor_with_a_tank_on_its_front_keeps_its_front_object_as_the_model_has_it()
     {
         var (s, corridor) = Fly(Provider(), tankOnFront: true);

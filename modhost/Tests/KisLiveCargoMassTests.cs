@@ -3,6 +3,7 @@
 using Periapsis.Data.Content;
 using Periapsis.Sim.Presentation;
 using Periapsis.Sim.World;
+using Periapsis.Testing;
 using Xunit.Abstractions;
 
 namespace Periapsis.ModHost.Native.Tests;
@@ -16,14 +17,17 @@ namespace Periapsis.ModHost.Native.Tests;
 [Trait("Tier", "Install")]
 public sealed class KisLiveCargoMassTests
 {
+    /// <summary>The folders these tests load (plan 2335): every <c>[ModFact]</c> in this class names the same ones.</summary>
+    internal static readonly string[] Needs = { "KIS", "KAS" };
+
     private readonly ITestOutputHelper _out;
 
     public KisLiveCargoMassTests(ITestOutputHelper output) => _out = output;
 
-    [KisCorpusFact]
+    [ModFact("KIS", "KAS")]
     public void An_item_taken_out_of_a_container_on_EVA_lightens_the_craft_and_weighs_on_the_person_and_back()
     {
-        var root = KasFromDllTests.ModRoot()!;
+        var root = ModTier.RootRequired(Needs);
         var data = InstallData.Read(root);
         var catalogue = data.Parts.OrThrow().Value!;
         var container = catalogue.TryGet("cargoContainer", out var c) ? c! : throw new Exception("no cargoContainer");

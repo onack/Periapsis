@@ -3,6 +3,7 @@
 using Periapsis.Data.Content;
 using Periapsis.Sim.Presentation;
 using Periapsis.Sim.World;
+using Periapsis.Testing;
 
 namespace Periapsis.ModHost.Native.Tests;
 
@@ -14,6 +15,9 @@ namespace Periapsis.ModHost.Native.Tests;
 [Trait("Tier", "Install")]
 public sealed class TacRecyclersFlightTests : IDisposable
 {
+    /// <summary>The folders these tests load (plan 2335): every <c>[ModFact]</c> in this class names the same ones.</summary>
+    internal static readonly string[] Needs = { "ThunderAerospace", "REPOSoftTech" };
+
     private static readonly string[] Mods = { "ModuleManager.4.2.3.dll", "CommunityResourcePack", "ThunderAerospace", "REPOSoftTech" };
 
     // The rates the recyclers' config files give (GameData/ThunderAerospace/TacLifeSupportRecyclers), per second.
@@ -41,7 +45,7 @@ public sealed class TacRecyclersFlightTests : IDisposable
     /// <summary>Spawns a crewless craft with one recycler on a pod, in orbit, with the given tank amounts set.</summary>
     private static (DemoFreePlaySession Session, string PartId) Spawn(string recycler, IReadOnlyDictionary<string, double> amounts)
     {
-        var root = DMagicFromDllTests.ModRoot()!;
+        var root = ModTier.RootRequired(Needs);
         var dir = Path.Combine(CorpusCopy.RunRoot, "recycler-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(dir);
         var craft = Path.Combine(dir, "recycler.craft");
@@ -71,7 +75,7 @@ public sealed class TacRecyclersFlightTests : IDisposable
         for (var i = 0; i < steps; i++) s.Step(0.5, 1.0);
     }
 
-    [TacCorpusFact]
+    [ModFact("ThunderAerospace", "REPOSoftTech")]
     public void Water_purifier_turns_waste_water_into_water_at_the_config_rate()
     {
         using var mods = ModSelectionScope.Set(ModSet.ParseArgument(string.Join(",", Mods)));
@@ -91,7 +95,7 @@ public sealed class TacRecyclersFlightTests : IDisposable
         AssertRate("purifier power", (power0 - Sum(s, "ElectricCharge")) / window, PurifierPower);
     }
 
-    [TacCorpusFact]
+    [ModFact("ThunderAerospace", "REPOSoftTech")]
     public void Carbon_extractor_turns_carbon_dioxide_into_oxygen_at_the_config_rate()
     {
         using var mods = ModSelectionScope.Set(ModSet.ParseArgument(string.Join(",", Mods)));
@@ -111,7 +115,7 @@ public sealed class TacRecyclersFlightTests : IDisposable
         AssertRate("extractor power", (power0 - Sum(s, "ElectricCharge")) / window, ExtractorPower);
     }
 
-    [TacCorpusFact]
+    [ModFact("ThunderAerospace", "REPOSoftTech")]
     public void Recycler_stops_when_the_power_is_out()
     {
         using var mods = ModSelectionScope.Set(ModSet.ParseArgument(string.Join(",", Mods)));

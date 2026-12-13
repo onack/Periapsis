@@ -2,6 +2,7 @@
 // Copyright 2026 Onack and the Periapsis contributors
 using Periapsis.Sim.Math;
 using Periapsis.Sim.World;
+using Periapsis.Testing;
 using Periapsis.Sim.Presentation;
 using UnityEngine;
 
@@ -84,7 +85,7 @@ public sealed partial class KasFromDllTests
     }
 
     /// <summary>Plan 2133: the owner's order on the winch: grab, walk, drop with the key, grab again (button and key), walk: what is drawn at each stage, with the GUI pass running.</summary>
-    [KasCorpusFact]
+    [ModFact("KAS")]
     public void Kas_winch_connector_is_drawn_through_grab_drop_grab()
     {
         using var flight = StartEvaWithWinchAndPort(out var craft, out var winchId, out _, out _, 14.0);
@@ -139,7 +140,7 @@ public sealed partial class KasFromDllTests
     /// Plan 2133: an earlier launch of the same craft lies on the pad (a craft's part ids are unique in a vessel, not in the world, so the two winches share an id): the
     /// person takes the connector of the later one, and the objects the provider reads for it carry that vessel's key, apart from the older craft's.
     /// </summary>
-    [KasCorpusFact]
+    [ModFact("KAS")]
     public void Kas_connector_of_a_craft_launched_twice_is_read_under_its_own_vessel()
     {
         using var flight = StartEvaWithWinchAndPort(out var older, out var winchId, out _, out _, 14.0);
@@ -180,7 +181,7 @@ public sealed partial class KasFromDllTests
     }
 
     /// <summary>Plan 2133: the carried hose of the RTS-1 is drawn: render objects under the station with the hose texture, reaching the person.</summary>
-    [KasCorpusFact]
+    [ModFact("KAS")]
     public void Kas_person_carries_the_station_hose_and_it_is_drawn()
     {
         using var flight = StartEvaWithStation(out var craft, out var stationId, out _, out _);

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 Onack and the Periapsis contributors
+using Periapsis.Testing;
 using Xunit.Abstractions;
 
 namespace Periapsis.ModHost.Native.Tests;
@@ -18,14 +19,13 @@ public sealed class KpbsFromDllTests
 
     public KpbsFromDllTests(ITestOutputHelper o) => _out = o;
 
-    internal static string? KpbsGameData()
-    {
-        var root = Environment.GetEnvironmentVariable("PERIAPSIS_MOD_CORPUS");
-        var gd = root is null ? null : Path.Combine(root, "GameData");
-        return gd is not null && Directory.Exists(Path.Combine(gd, "PlanetaryBaseInc", "BaseSystem", "Plugins")) ? gd : null;
-    }
+    /// <summary>The folders these tests load (plan 2335): every <c>[ModFact]</c> in this class names the same ones.</summary>
+    internal static readonly string[] Needs = { "PlanetaryBaseInc" };
 
-    [KpbsCorpusFact]
+    /// <summary>The GameData folder of the KPBS copy the tests read (plan 2335: <see cref="ModTier.RootRequired"/> with <see cref="Needs"/>).</summary>
+    internal static string KpbsGameData() => Path.Combine(ModTier.RootRequired(Needs), "GameData");
+
+    [ModFact("PlanetaryBaseInc")]
     public void Kpbs_plugin_is_counted_and_its_gaps_are_listed()
     {
         var rows = NativeLoadCensus.Run(KpbsGameData()!, out var missing);
@@ -49,12 +49,3 @@ public sealed class KpbsFromDllTests
     }
 }
 
-/// <summary>Skips when no corpus holds KPBS (<c>PERIAPSIS_MOD_CORPUS</c> names an install root with <c>GameData/PlanetaryBaseInc</c>).</summary>
-public sealed class KpbsCorpusFactAttribute : FactAttribute
-{
-    public KpbsCorpusFactAttribute()
-    {
-        if (KpbsFromDllTests.KpbsGameData() is null)
-            Skip = "no mod corpus with GameData/PlanetaryBaseInc; set PERIAPSIS_MOD_CORPUS";
-    }
-}

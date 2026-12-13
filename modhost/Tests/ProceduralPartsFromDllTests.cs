@@ -5,20 +5,11 @@ using Periapsis.Data.Content;
 using Periapsis.Data.Model;
 using Periapsis.Data.Parts;
 using Periapsis.Sim.Presentation;
+using Periapsis.Testing;
 using UnityEngine;
 using Xunit.Abstractions;
 
 namespace Periapsis.ModHost.Native.Tests;
-
-/// <summary>A test that needs a Procedural Parts copy (<c>PERIAPSIS_MOD_CORPUS</c>, an install root holding <c>GameData/ProceduralParts/Plugins</c>); skipped without it.</summary>
-public sealed class ProceduralPartsCorpusFactAttribute : FactAttribute
-{
-    public ProceduralPartsCorpusFactAttribute()
-    {
-        if (ProceduralPartsFromDllTests.ModRoot() is null)
-            Skip = "no Procedural Parts copy; set PERIAPSIS_MOD_CORPUS to an install root with GameData/ProceduralParts/Plugins";
-    }
-}
 
 /// <summary>
 /// Plan 1769: Procedural Parts (KSP-RO, 2.8.0.0 for KSP 1.12; procedurally shaped tanks, SRBs and structural parts) run from its own DLL through the native
@@ -42,11 +33,11 @@ public sealed class ProceduralPartsFromDllTests
         _out.WriteLine($"craft written to {Path.Combine(dir, name + ".craft")}");
     }
 
-    internal static string? ModRoot()
-    {
-        var root = Environment.GetEnvironmentVariable("PERIAPSIS_MOD_CORPUS");
-        return root is not null && Directory.Exists(Path.Combine(root, "GameData", "ProceduralParts", "Plugins")) ? root : null;
-    }
+    /// <summary>The folders these tests load (plan 2335): every <c>[ModFact]</c> in this class names the same ones.</summary>
+    internal static readonly string[] Needs = { "ProceduralParts", "ROUtils", "KSPCommunityFixes", "ModuleManager.4.2.3.dll" };
+
+    /// <summary>The Procedural Parts copy the tests read: the first present mod set holding <see cref="Needs"/> (plan 2335).</summary>
+    internal static string ModRoot() => ModTier.RootRequired(Needs);
 
     /// <summary>The folders whose DLLs load: the mod, its library (ROUtils needs the community fixes to be present, a plugin with a missing dependency is held back).</summary>
     internal static readonly string[] Folders = { "ProceduralParts", "ROUtils", "KSPCommunityFixes", "ModuleManager.4.2.3.dll" };
@@ -61,7 +52,7 @@ public sealed class ProceduralPartsFromDllTests
     /// <summary>One part of each Procedural Parts part file (the names as the configs name them).</summary>
     internal static readonly string[] Parts = { "proceduralTankLiquid", "proceduralStackDecoupler", "proceduralHeatshield" };
 
-    [ProceduralPartsCorpusFact]
+    [ModFact("ProceduralParts", "ROUtils", "KSPCommunityFixes", "ModuleManager.4.2.3.dll")]
     public void Procedural_parts_dll_loads_and_registers_every_part_module_class()
     {
         var gameData = Path.Combine(ModRoot()!, "GameData");
@@ -73,7 +64,7 @@ public sealed class ProceduralPartsFromDllTests
             Assert.True(loader.Modules.ContainsKey(name), "not registered from the DLL: " + name);
     }
 
-    [ProceduralPartsCorpusFact]
+    [ModFact("ProceduralParts", "ROUtils", "KSPCommunityFixes", "ModuleManager.4.2.3.dll")]
     public void Procedural_parts_start_on_the_pad_and_their_exceptions_are_reported()
     {
         var started = StartOnPad();
@@ -94,7 +85,7 @@ public sealed class ProceduralPartsFromDllTests
     /// Plan 1771: the tank builds its shape once its texture sets resolve: its attachment nodes are set and its mass is positive. The reflection dump
     /// lists what the part's DLL module holds (its mesh, volume and so on), for the report.
     /// </summary>
-    [ProceduralPartsCorpusFact]
+    [ModFact("ProceduralParts", "ROUtils", "KSPCommunityFixes", "ModuleManager.4.2.3.dll")]
     public void Procedural_tank_resolves_its_texture_sets_and_builds_its_shape()
     {
         var started = StartOnPad();
@@ -122,7 +113,7 @@ public sealed class ProceduralPartsFromDllTests
     /// Plan 1774: the tank's sides and ends are the meshes the mod wrote (the model's own objects, changed after the build), so the render channel draws them
     /// and the head hides the built copies. The ends had no drawn mesh before: the channel read only mesh objects a mod made.
     /// </summary>
-    [ProceduralPartsCorpusFact]
+    [ModFact("ProceduralParts", "ROUtils", "KSPCommunityFixes", "ModuleManager.4.2.3.dll")]
     public void Procedural_tank_sides_and_ends_are_drawn_as_the_mods_meshes()
     {
         var started = StartOnPad();
@@ -157,7 +148,7 @@ public sealed class ProceduralPartsFromDllTests
     /// Plan 1910: the generated meshes the editor draws the tank with carry the texture their renderers draw with (the file under GameData, the mesh's
     /// coordinates and the material's scale and offset), so the editor's copy is textured as the mod's renderer is. Before the fix they carried none.
     /// </summary>
-    [ProceduralPartsCorpusFact]
+    [ModFact("ProceduralParts", "ROUtils", "KSPCommunityFixes", "ModuleManager.4.2.3.dll")]
     public void Procedural_tank_generated_meshes_carry_the_texture_their_renderers_draw_with()
     {
         var root = Path.GetFullPath(ModRoot()!);
@@ -184,7 +175,7 @@ public sealed class ProceduralPartsFromDllTests
     /// Plan 1774: the default tank holds its fuel (the tank switcher sets its LiquidFuel and Oxidizer in the editor; the amounts are full) and its dry mass
     /// is the switcher's own (0.064 t, the module's dry density times the volume), which the sim adds the fuel to.
     /// </summary>
-    [ProceduralPartsCorpusFact]
+    [ModFact("ProceduralParts", "ROUtils", "KSPCommunityFixes", "ModuleManager.4.2.3.dll")]
     public void Default_tank_holds_its_fuel_and_its_dry_mass_is_the_tank_switchers()
     {
         var root = Path.GetFullPath(ModRoot()!);
@@ -217,7 +208,7 @@ public sealed class ProceduralPartsFromDllTests
     /// Plan 1776: a tank placed in the editor weighs what its module gives it (the draft entry), is written with the resources its module
     /// left it (the craft's RESOURCE nodes), and the sim's inventory holds them (the craft is built from that file on launch).
     /// </summary>
-    [ProceduralPartsCorpusFact]
+    [ModFact("ProceduralParts", "ROUtils", "KSPCommunityFixes", "ModuleManager.4.2.3.dll")]
     public void Placed_tank_weighs_and_holds_what_its_modules_give_it_in_the_draft_and_the_sim()
     {
         var root = Path.GetFullPath(ModRoot()!);
@@ -260,7 +251,7 @@ public sealed class ProceduralPartsFromDllTests
     /// Plan 1776: the tank's editor fields are its diameter and length (the shape module's sliders). Setting the diameter in the editor rebuilds the draft
     /// entry: the module's kept MODULE node, the mass and the resources the sim is built from, and the stand-in's mesh and attachment nodes.
     /// </summary>
-    [ProceduralPartsCorpusFact]
+    [ModFact("ProceduralParts", "ROUtils", "KSPCommunityFixes", "ModuleManager.4.2.3.dll")]
     public void Tank_resized_in_the_editor_rebuilds_its_mass_and_fuel_in_the_draft_and_the_sim()
     {
         var root = Path.GetFullPath(ModRoot()!);
@@ -322,7 +313,7 @@ public sealed class ProceduralPartsFromDllTests
     /// Plan 2110: a decoupler placed under a tank sits on the tank's node: the part in hand and the placed part stack by the node positions the mod gave the
     /// decoupler (0.2 m tall), not the config's (1 m); before, the placed part was drawn right but sat 0.4 m off its parent until a property changed.
     /// </summary>
-    [ProceduralPartsCorpusFact]
+    [ModFact("ProceduralParts", "ROUtils", "KSPCommunityFixes", "ModuleManager.4.2.3.dll")]
     public void Placed_decoupler_sits_on_its_parent_node_with_no_offset()
     {
         var root = Path.GetFullPath(ModRoot()!);
@@ -367,7 +358,7 @@ public sealed class ProceduralPartsFromDllTests
     /// Plan 2111: the tank's texture and shape fields are option choosers (a name from a list), not free sliders: they come as <see cref="ExternalFieldKind.Choice"/>
     /// with their option labels, and setting option N switches the texture set or the shape.
     /// </summary>
-    [ProceduralPartsCorpusFact]
+    [ModFact("ProceduralParts", "ROUtils", "KSPCommunityFixes", "ModuleManager.4.2.3.dll")]
     public void Texture_and_shape_fields_are_option_choosers_and_option_n_switches_them()
     {
         var root = Path.GetFullPath(ModRoot()!);
@@ -410,7 +401,7 @@ public sealed class ProceduralPartsFromDllTests
     /// and setting the thrust, over the slider's range, gives a finite thrust and burn time. Before: the thrust slider's range ended at infinity and a drag
     /// gave NaN.
     /// </summary>
-    [ProceduralPartsCorpusFact]
+    [ModFact("ProceduralParts", "ROUtils", "KSPCommunityFixes", "ModuleManager.4.2.3.dll")]
     public void Procedural_srb_thrust_and_burn_time_stay_finite_when_the_thrust_is_changed()
     {
         var root = Path.GetFullPath(ModRoot()!);
@@ -462,7 +453,7 @@ public sealed class ProceduralPartsFromDllTests
     /// Plan 2113: changing the procedural SRB's length (or diameter) keeps its bell: the part scale reports the pose of the bell model the mod moved, at the
     /// bottom of the new length, with a finite scale.
     /// </summary>
-    [ProceduralPartsCorpusFact]
+    [ModFact("ProceduralParts", "ROUtils", "KSPCommunityFixes", "ModuleManager.4.2.3.dll")]
     public void Procedural_srb_keeps_its_bell_at_the_bottom_when_the_length_or_diameter_changes()
     {
         var root = Path.GetFullPath(ModRoot()!);
@@ -530,7 +521,7 @@ public sealed class ProceduralPartsFromDllTests
     /// Plan 2110: a sandbox game applies every part upgrade (the mod asks for them in sandbox), so the decoupler's diameter limit is the largest the config
     /// names (unlimited), not the base 1.75 m, and the battery's are its largest (1.75 m, 0.64 m3 at most; the config's unlimited upgrades follow).
     /// </summary>
-    [ProceduralPartsCorpusFact]
+    [ModFact("ProceduralParts", "ROUtils", "KSPCommunityFixes", "ModuleManager.4.2.3.dll")]
     public void In_sandbox_the_size_limits_are_the_configs_largest()
     {
         var started = StartOnPad(new[] { "proceduralStackDecoupler", "proceduralBattery" });
@@ -545,7 +536,7 @@ public sealed class ProceduralPartsFromDllTests
     }
 
     /// <summary>Plan 2110: in a career only the researched tech's upgrades apply: with nothing researched the decoupler keeps its base 1.75 m.</summary>
-    [ProceduralPartsCorpusFact]
+    [ModFact("ProceduralParts", "ROUtils", "KSPCommunityFixes", "ModuleManager.4.2.3.dll")]
     public void In_a_career_only_the_researched_upgrades_apply()
     {
         var mode = HighLogic.CurrentGame.Mode;

@@ -4,6 +4,7 @@ using System.Reflection;
 using Periapsis.Data.Content;
 using Periapsis.Sim.Presentation;
 using Periapsis.Sim.World;
+using Periapsis.Testing;
 using Xunit.Abstractions;
 
 namespace Periapsis.ModHost.Native.Tests;
@@ -17,6 +18,9 @@ namespace Periapsis.ModHost.Native.Tests;
 [Trait("Tier", "Install")]
 public sealed class KisInventoryGuiIlTests
 {
+    /// <summary>The folders these tests load (plan 2335): every <c>[ModFact]</c> in this class names the same ones.</summary>
+    internal static readonly string[] Needs = { "KIS", "KAS" };
+
     private readonly ITestOutputHelper _out;
 
     public KisInventoryGuiIlTests(ITestOutputHelper output) => _out = output;
@@ -25,10 +29,10 @@ public sealed class KisInventoryGuiIlTests
         "GuiContextMenu", "get_mousePosition", "GUI.Label", "GUI.Toggle", "get_isMouse", "Use", "ShowContext", "GUI.Box", "GUIUtility",
         "Window", "BeginArea", "GUILayout.Begin", "GUI.Begin", "DrawTexture", "GetRect", "Button", "ToggleInventory", "get_showGui" };
 
-    [KisCorpusFact]
+    [ModFact("KIS", "KAS")]
     public void Kis_inventory_gui_methods_call_these_members()
     {
-        var root = KasFromDllTests.ModRoot()!;
+        var root = ModTier.RootRequired(Needs);
         var loader = NativeModLoader.Load(Path.Combine(root, "GameData"), "KIS");
         _ = loader;
         var kis = NativeModLoadContext.LiveAssembly("KIS")!;
@@ -78,10 +82,10 @@ public sealed class KisInventoryGuiIlTests
     }
 
     /// <summary>Plan 1956 (diagnostic): the control flow of the named methods, one line an instruction, calls and fields by name, branches by target.</summary>
-    [KisCorpusFact]
+    [ModFact("KIS", "KAS")]
     public void Kis_method_control_flow()
     {
-        var root = KasFromDllTests.ModRoot()!;
+        var root = ModTier.RootRequired(Needs);
         _ = NativeModLoader.Load(Path.Combine(root, "GameData"), "KIS");
         var assemblyName = Environment.GetEnvironmentVariable("PERIAPSIS_IL_ASSEMBLY") ?? "KIS";
         var kis = AppDomain.CurrentDomain.GetAssemblies().FirstOrDefault(a => a.GetName().Name == assemblyName)
@@ -160,10 +164,10 @@ public sealed class KisInventoryGuiIlTests
     /// Plan 1956 (diagnostic): the carried-item path. Every method of the inventory module, the item and the pick-up whose body names a member with
     /// Equip, Carr, Hand, Unequip or Eva, with all its call and field names (not filtered), so the menu's Equip and the carried slot's Drop are read from the IL.
     /// </summary>
-    [KisCorpusFact]
+    [ModFact("KIS", "KAS")]
     public void Kis_carried_item_path_calls()
     {
-        var root = KasFromDllTests.ModRoot()!;
+        var root = ModTier.RootRequired(Needs);
         _ = NativeModLoader.Load(Path.Combine(root, "GameData"), "KIS");
         var kis = NativeModLoadContext.LiveAssembly("KIS")!;
         Type[] types;
@@ -211,10 +215,10 @@ public sealed class KisInventoryGuiIlTests
     /// Plan 1962 (diagnostic): every method and constructor of the KIS assembly that writes a field named <c>carriable</c> (the flag the item's Drop button
     /// needs: <c>GuiContextMenu</c> offers Drop only for a carriable item in a kerbal's inventory). Printed, not asserted.
     /// </summary>
-    [KisCorpusFact]
+    [ModFact("KIS", "KAS")]
     public void Kis_carriable_writers()
     {
-        var root = KasFromDllTests.ModRoot()!;
+        var root = ModTier.RootRequired(Needs);
         _ = NativeModLoader.Load(Path.Combine(root, "GameData"), "KIS");
         var kis = NativeModLoadContext.LiveAssembly("KIS")!;
         Type[] types;
@@ -252,10 +256,10 @@ public sealed class KisInventoryGuiIlTests
     /// that adds a module). Every method and constructor of the KIS assembly is read from its IL. The writes are printed, and at least one is required:
     /// the kerbal's inventory is built by KIS's code (no config gives a kerbal one, plan 1958), so a write has to exist.
     /// </summary>
-    [KisCorpusFact]
+    [ModFact("KIS", "KAS")]
     public void Kis_invtype_writers()
     {
-        var root = KasFromDllTests.ModRoot()!;
+        var root = ModTier.RootRequired(Needs);
         _ = NativeModLoader.Load(Path.Combine(root, "GameData"), "KIS");
         var kis = NativeModLoadContext.LiveAssembly("KIS")!;
         Type[] types;

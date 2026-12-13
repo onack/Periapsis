@@ -6,6 +6,7 @@ using Periapsis.Data.Content;
 using Periapsis.Sim.Physics;
 using Periapsis.Sim.Presentation;
 using Periapsis.Sim.World;
+using Periapsis.Testing;
 using Xunit.Abstractions;
 
 namespace Periapsis.ModHost.Native.Tests;
@@ -22,6 +23,9 @@ namespace Periapsis.ModHost.Native.Tests;
 [Trait("Tier", "Install")]
 public sealed class TacLifeSupportFlightTests : IDisposable
 {
+    /// <summary>The folders these tests load (plan 2335): every <c>[ModFact]</c> in this class names the same ones.</summary>
+    internal static readonly string[] Needs = { "ThunderAerospace", "REPOSoftTech" };
+
     private static readonly string[] Mods = { "ModuleManager.4.2.3.dll", "CommunityResourcePack", "ThunderAerospace", "REPOSoftTech" };
 
     /// <summary>
@@ -42,7 +46,7 @@ public sealed class TacLifeSupportFlightTests : IDisposable
     /// <summary>The mod's own global settings, read from its config (<c>TACLSGlobalSettings</c>, a number per key).</summary>
     private static double Setting(string key)
     {
-        var path = Path.Combine(DMagicFromDllTests.ModRoot()!, "GameData", "ThunderAerospace", "TacLifeSupport", "LifeSupport.cfg");
+        var path = Path.Combine(ModTier.RootRequired(Needs), "GameData", "ThunderAerospace", "TacLifeSupport", "LifeSupport.cfg");
         var m = Regex.Match(File.ReadAllText(path), @"^\s*" + key + @"\s*=\s*([0-9.E+\-]+)", RegexOptions.Multiline);
         Assert.True(m.Success, "setting " + key + " is in the mod's LifeSupport.cfg");
         return double.Parse(m.Groups[1].Value, NumberStyles.Float, CultureInfo.InvariantCulture);
@@ -90,7 +94,7 @@ public sealed class TacLifeSupportFlightTests : IDisposable
     internal static (NativeModuleProvider Provider, DemoFreePlaySession Session, List<string> Exceptions) FlyInOrbit(string tag, double altitudeMetres = 100_000)
     {
         var (provider, exceptions) = Provide();
-        var root = DMagicFromDllTests.ModRoot()!;
+        var root = ModTier.RootRequired(Needs);
         var craft = WriteCraft(tag);
         var data = InstallData.Read(root);
         var s = FlightSessionBootstrap.Create(new FlightSessionRequest { InstallRoot = root, CraftPath = craft, Data = data, SpawnOnPad = true }).Session!;
@@ -104,7 +108,7 @@ public sealed class TacLifeSupportFlightTests : IDisposable
     internal static (NativeModuleProvider Provider, DemoFreePlaySession Session, List<string> Exceptions) Fly()
     {
         var (provider, exceptions) = Provide();
-        var root = DMagicFromDllTests.ModRoot()!;
+        var root = ModTier.RootRequired(Needs);
         var craft = WriteCraft("pad");
         var s = FlightSessionBootstrap.Create(new FlightSessionRequest
         {
@@ -116,7 +120,7 @@ public sealed class TacLifeSupportFlightTests : IDisposable
         return (provider, s, exceptions);
     }
 
-    [TacCorpusFact]
+    [ModFact("ThunderAerospace", "REPOSoftTech")]
     public void One_crew_member_uses_food_water_and_oxygen_at_the_mods_rates_over_600_seconds()
     {
         using var mods = ModSelectionScope.Set(ModSet.ParseArgument(string.Join(",", Mods)));
@@ -153,7 +157,7 @@ public sealed class TacLifeSupportFlightTests : IDisposable
     /// </list>
     /// The owner's original-game check of the death timing is on owner-test-list.md (TAC Life Support).
     /// </summary>
-    [TacCorpusFact]
+    [ModFact("ThunderAerospace", "REPOSoftTech")]
     public void A_lone_pod_runs_out_of_charge_to_one_calls_residual_and_a_loaded_crew_does_not_die_under_steady_stepping()
     {
         using var mods = ModSelectionScope.Set(ModSet.ParseArgument(string.Join(",", Mods)));
@@ -189,7 +193,7 @@ public sealed class TacLifeSupportFlightTests : IDisposable
         Assert.Empty(exceptions);
     }
 
-    [TacCorpusFact]
+    [ModFact("ThunderAerospace", "REPOSoftTech")]
     public void A_save_and_resume_keeps_the_mods_state_and_the_tank_amounts()
     {
         using var mods = ModSelectionScope.Set(ModSet.ParseArgument(string.Join(",", Mods)));
@@ -209,7 +213,7 @@ public sealed class TacLifeSupportFlightTests : IDisposable
 
         // The resume: a new provider reads the scenarios, a new flight of the same craft takes the saved state and the saved tanks.
         ExternalModules.Provider = null;
-        var root = DMagicFromDllTests.ModRoot()!;
+        var root = ModTier.RootRequired(Needs);
         var q = CorpusCopy.Provider(Mods);
         var again = new List<string>();
         q.Log = (k, t) =>
@@ -245,7 +249,7 @@ public sealed class TacLifeSupportFlightTests : IDisposable
         Assert.Empty(again);
     }
 
-    [TacCorpusFact]
+    [ModFact("ThunderAerospace", "REPOSoftTech")]
     public void A_vessel_on_the_pad_uses_no_food_water_or_oxygen_because_it_is_prelaunch()
     {
         using var mods = ModSelectionScope.Set(ModSet.ParseArgument(string.Join(",", Mods)));

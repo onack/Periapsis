@@ -2,6 +2,7 @@
 // Copyright 2026 Onack and the Periapsis contributors
 using Periapsis.Data.Content;
 using Periapsis.Sim.World;
+using Periapsis.Testing;
 using Xunit.Abstractions;
 
 namespace Periapsis.ModHost.Native.Tests;
@@ -15,6 +16,9 @@ namespace Periapsis.ModHost.Native.Tests;
 [Trait("Tier", "Install")]
 public sealed class HangarExtenderFromDllTests : IDisposable
 {
+    /// <summary>The folders these tests load (plan 2340, plan 2335): every <c>[ModFact]</c> in this class names the same ones.</summary>
+    internal static readonly string[] Needs = { "FShangarExtender", "000_Harmony", "000_ClickThroughBlocker", "001_ToolbarControl" };
+
     private const string Dll = "HangerExtenderExtended.dll";
     private static readonly string[] Mods = { "000_Harmony", "000_ClickThroughBlocker", "001_ToolbarControl", "FShangarExtender" };
 
@@ -27,10 +31,10 @@ public sealed class HangarExtenderFromDllTests : IDisposable
 
     public void Dispose() => ExternalModules.Provider = null;
 
-    [HangarExtenderCorpusFact]
+    [ModFact("FShangarExtender", "000_Harmony", "000_ClickThroughBlocker", "001_ToolbarControl")]
     public void The_plugin_binds_whole_against_the_stand_ins()
     {
-        var gameData = Path.Combine(DMagicFromDllTests.ModRoot()!, "GameData");
+        var gameData = Path.Combine(ModTier.RootRequired(Needs), "GameData");
         var rows = NativeLoadCensus.Run(gameData, out var missing);
         var row = rows.Single(r => r.Dll == Dll);
         _out.WriteLine($"{row.Dll}: types {row.TypesDefined} (failed {row.TypesFailed}), methods {row.Methods} (failed {row.MethodsFailed}), " +
@@ -55,7 +59,7 @@ public sealed class HangarExtenderFromDllTests : IDisposable
             p.SceneStep(0.02);
     }
 
-    [HangarExtenderCorpusFact]
+    [ModFact("FShangarExtender", "000_Harmony", "000_ClickThroughBlocker", "001_ToolbarControl")]
     public void Its_button_widens_the_editor_limits_and_a_second_press_puts_them_back()
     {
         using var mods = ModSelectionScope.Set(ModSet.ParseArgument(string.Join(",", Mods)));
@@ -116,7 +120,7 @@ public sealed class HangarExtenderFromDllTests : IDisposable
         Assert.True(provider.SetSettingValue(page.Id, "hideHangars", hide ? "True" : "False"));
     }
 
-    [HangarExtenderCorpusFact]
+    [ModFact("FShangarExtender", "000_Harmony", "000_ClickThroughBlocker", "001_ToolbarControl")]
     public void With_the_building_shown_its_scale_follows_the_button()
     {
         using var mods = ModSelectionScope.Set(ModSet.ParseArgument(string.Join(",", Mods)));
@@ -162,7 +166,7 @@ public sealed class HangarExtenderFromDllTests : IDisposable
         Assert.Empty(exceptions);
     }
 
-    [HangarExtenderCorpusFact]
+    [ModFact("FShangarExtender", "000_Harmony", "000_ClickThroughBlocker", "001_ToolbarControl")]
     public void Without_the_mod_the_editor_limits_are_unchanged()
     {
         var others = new[] { "000_Harmony", "000_ClickThroughBlocker", "001_ToolbarControl" };
@@ -178,14 +182,4 @@ public sealed class HangarExtenderFromDllTests : IDisposable
     }
 }
 
-/// <summary>Skips when no corpus holds the hangar extender (<c>PERIAPSIS_MOD_CORPUS</c> names an install root with <c>GameData/FShangarExtender</c>).</summary>
-public sealed class HangarExtenderCorpusFactAttribute : FactAttribute
-{
-    public HangarExtenderCorpusFactAttribute()
-    {
-        var root = DMagicFromDllTests.ModRoot();
-        if (root is null || !Directory.Exists(Path.Combine(root, "GameData", "FShangarExtender")) || !Directory.Exists(Path.Combine(root, "GameData", "001_ToolbarControl")))
-            Skip = "no corpus with the hangar extender (PERIAPSIS_MOD_CORPUS)";
-    }
-}
 

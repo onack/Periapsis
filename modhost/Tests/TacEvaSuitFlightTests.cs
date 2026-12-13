@@ -4,6 +4,7 @@ using System.Reflection;
 using Periapsis.Data.Content;
 using Periapsis.Sim.Presentation;
 using Periapsis.Sim.World;
+using Periapsis.Testing;
 using Xunit.Abstractions;
 
 namespace Periapsis.ModHost.Native.Tests;
@@ -16,6 +17,9 @@ namespace Periapsis.ModHost.Native.Tests;
 [Trait("Tier", "Install")]
 public sealed class TacEvaSuitFlightTests : IDisposable
 {
+    /// <summary>The folders these tests load (plan 2335): every <c>[ModFact]</c> in this class names the same ones.</summary>
+    internal static readonly string[] Needs = { "ThunderAerospace", "REPOSoftTech" };
+
     private static readonly string[] Mods = { "ModuleManager.4.2.3.dll", "CommunityResourcePack", "ThunderAerospace", "REPOSoftTech" };
 
     private static readonly string[] SuitResources = { "Food", "Water", "Oxygen", "ElectricCharge" };
@@ -51,7 +55,7 @@ public sealed class TacEvaSuitFlightTests : IDisposable
         return name;
     }
 
-    [TacCorpusFact]
+    [ModFact("ThunderAerospace", "REPOSoftTech")]
     public void Going_out_moves_the_eva_default_amounts_from_the_craft_into_the_suit()
     {
         using var mods = ModSelectionScope.Set(ModSet.ParseArgument(string.Join(",", Mods)));
@@ -73,7 +77,7 @@ public sealed class TacEvaSuitFlightTests : IDisposable
         Assert.Empty(exceptions);
     }
 
-    [TacCorpusFact]
+    [ModFact("ThunderAerospace", "REPOSoftTech")]
     public void Living_outside_drains_the_suit_and_leaves_the_craft_alone()
     {
         using var mods = ModSelectionScope.Set(ModSet.ParseArgument(string.Join(",", Mods)));
@@ -103,7 +107,7 @@ public sealed class TacEvaSuitFlightTests : IDisposable
     /// Plan 2323: a kerbal on EVA under time warp above 1x. The suit's supplies drain at the mod's rates over 600 game seconds of physics warp (5x) and of
     /// rails warp (1000x), each read on its own; the craft's sums stay put. The rates are the mod's own (<c>LifeSupport.cfg</c>).
     /// </summary>
-    [TacCorpusFact]
+    [ModFact("ThunderAerospace", "REPOSoftTech")]
     public void Living_outside_under_time_warp_drains_the_suit_at_the_mods_rates()
     {
         using var mods = ModSelectionScope.Set(ModSet.ParseArgument(string.Join(",", Mods)));
@@ -141,7 +145,7 @@ public sealed class TacEvaSuitFlightTests : IDisposable
     /// Plan 2323: a kerbal on EVA through a long rails warp (21,000 game seconds at 1000x, in 1,000 s frames) keeps draining at the mod's rates: the suit's
     /// use over the whole stretch is the rate times its length. The distance from the craft is read at each frame (the test's kerbal stays in range).
     /// </summary>
-    [TacCorpusFact]
+    [ModFact("ThunderAerospace", "REPOSoftTech")]
     public void Living_outside_through_long_rails_warp_drains_the_suit_at_the_mods_rates()
     {
         using var mods = ModSelectionScope.Set(ModSet.ParseArgument(string.Join(",", Mods)));
@@ -173,13 +177,13 @@ public sealed class TacEvaSuitFlightTests : IDisposable
 
     private static double TacRate(string key)
     {
-        var path = Path.Combine(DMagicFromDllTests.ModRoot()!, "GameData", "ThunderAerospace", "TacLifeSupport", "LifeSupport.cfg");
+        var path = Path.Combine(ModTier.RootRequired(Needs), "GameData", "ThunderAerospace", "TacLifeSupport", "LifeSupport.cfg");
         var m = System.Text.RegularExpressions.Regex.Match(File.ReadAllText(path), @"^\s*" + key + @"\s*=\s*([0-9.E+\-]+)", System.Text.RegularExpressions.RegexOptions.Multiline);
         Assert.True(m.Success, "setting " + key + " is in the mod's LifeSupport.cfg");
         return double.Parse(m.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture);
     }
 
-    [TacCorpusFact]
+    [ModFact("ThunderAerospace", "REPOSoftTech")]
     public void Boarding_returns_what_is_left_in_the_suit_to_the_craft()
     {
         using var mods = ModSelectionScope.Set(ModSet.ParseArgument(string.Join(",", Mods)));
@@ -207,7 +211,7 @@ public sealed class TacEvaSuitFlightTests : IDisposable
         Assert.Empty(exceptions);
     }
 
-    [TacCorpusFact]
+    [ModFact("ThunderAerospace", "REPOSoftTech")]
     public void A_person_who_runs_out_of_oxygen_outside_dies_and_the_sim_loses_them()
     {
         using var mods = ModSelectionScope.Set(ModSet.ParseArgument(string.Join(",", Mods)));
@@ -248,7 +252,7 @@ public sealed class TacEvaSuitFlightTests : IDisposable
     /// Plan 2328: a kerbal on EVA while the player is in the tracking station (the clock steps of the station) drains the suit at the mod's rates, as the
     /// flight does. The suit is the kerbal part's amounts; the craft's sums stay put. (The stand-in is still loaded there: the scene's tick runs it.)
     /// </summary>
-    [TacCorpusFact]
+    [ModFact("ThunderAerospace", "REPOSoftTech")]
     public void Living_outside_while_the_player_is_in_the_tracking_station_drains_the_suit_at_the_mods_rates()
     {
         using var mods = ModSelectionScope.Set(ModSet.ParseArgument(string.Join(",", Mods)));
@@ -286,7 +290,7 @@ public sealed class TacEvaSuitFlightTests : IDisposable
     /// rates. Before the fix the stand-in of a person beyond the load range was dropped and the suit stopped draining. The stretch stays above the ground
     /// (plan 2331: a kerbal in a 100 km orbit that the push sends down hits the ground, the crash ends the person, see the crash test).
     /// </summary>
-    [TacCorpusFact]
+    [ModFact("ThunderAerospace", "REPOSoftTech")]
     public void Living_outside_beyond_the_load_range_under_rails_warp_drains_the_suit_at_the_mods_rates()
     {
         using var mods = ModSelectionScope.Set(ModSet.ParseArgument(string.Join(",", Mods)));
@@ -320,7 +324,7 @@ public sealed class TacEvaSuitFlightTests : IDisposable
     /// (about 100 m/s, the jetpack's 25 s) leaves the kerbal's perigee above the atmosphere; in a 100 km orbit the same push puts the kerbal on the ground
     /// under the craft, where it dies in the crash (see <see cref="The_kerbal_who_crashes_on_eva_loses_the_vessel_and_the_player_is_on_the_craft"/>).
     /// </summary>
-    [TacCorpusFact]
+    [ModFact("ThunderAerospace", "REPOSoftTech")]
     public void Living_outside_at_200_km_under_rails_warp_drains_the_suit_at_the_mods_rates()
     {
         using var mods = ModSelectionScope.Set(ModSet.ParseArgument(string.Join(",", Mods)));
@@ -361,7 +365,7 @@ public sealed class TacEvaSuitFlightTests : IDisposable
     /// the sim loses them in the crash. The EVA vessel is then left listed with nobody aboard (known-bugs; removing it in the crash step breaks the base
     /// suite's crash flag, see the plan). The separation read 100 km: the craft's altitude over the ground beneath the kerbal.
     /// </summary>
-    [TacCorpusFact]
+    [ModFact("ThunderAerospace", "REPOSoftTech")]
     public void The_kerbal_who_crashes_on_eva_is_lost_to_the_sim()
     {
         using var mods = ModSelectionScope.Set(ModSet.ParseArgument(string.Join(",", Mods)));
@@ -399,7 +403,7 @@ public sealed class TacEvaSuitFlightTests : IDisposable
     /// Plan 2328: the only person on an EVA vessel dies (the mod's running-out setting "Die", the suit's oxygen emptied): the sim takes them off and removes
     /// the EVA vessel, as the original does, and the player is on the craft they left.
     /// </summary>
-    [TacCorpusFact]
+    [ModFact("ThunderAerospace", "REPOSoftTech")]
     public void The_only_person_on_an_eva_vessel_dies_and_the_vessel_is_removed()
     {
         using var mods = ModSelectionScope.Set(ModSet.ParseArgument(string.Join(",", Mods)));

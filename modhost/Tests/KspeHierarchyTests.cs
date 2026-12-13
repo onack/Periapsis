@@ -3,6 +3,7 @@
 using System.Runtime.CompilerServices;
 using System.Text;
 using Periapsis.ModHost.Native.Game;
+using Periapsis.Testing;
 using Xunit;
 using Xunit.Abstractions;
 
@@ -118,7 +119,7 @@ public sealed class KspeHierarchyTests
     /// Case 7 (the fix): the provider is made before any mod runs, with no root set before (a normal start). The install is then the root, the game
     /// assembly lies under the root the mods see, and KSPe's Hierarchy initialisers succeed.
     /// </summary>
-    [CorpusFact]
+    [ModFact("TweakScale")]
     public void Case7_provider_sets_the_install_root_before_the_first_mod_load()
     {
         using var _ = ModWriteOverlay.Restoring();
@@ -140,7 +141,7 @@ public sealed class KspeHierarchyTests
     /// Plan 2013: the type scan that KSPe's <c>Type.Find.ByQualifiedName</c> runs (<c>GetTypes()</c> on each loaded assembly) passes for the TweakScale
     /// load, and KSPe's generic <c>Version`1</c> initialises. The scan failed on the missing <c>Unity.IO.LowLevel.Unsafe.ReadCommand</c>.
     /// </summary>
-    [CorpusFact]
+    [ModFact("TweakScale")]
     public void Case8_type_scan_and_version_generic_initialise_after_the_stand_in_fix()
     {
         using var _ = ModWriteOverlay.Restoring();
@@ -159,7 +160,7 @@ public sealed class KspeHierarchyTests
     }
 
     /// <summary>Case 6: the .version decode that KSPe runs when the checker loads (the Versioning field has no parameterless constructor).</summary>
-    [CorpusFact]
+    [ModFact("TweakScale")]
     public void Case6_version_file_decode()
     {
         using var _ = ModWriteOverlay.Restoring();
@@ -168,24 +169,13 @@ public sealed class KspeHierarchyTests
         _out.WriteLine(DecodeVersion(Path.Combine(install, "GameData")));
     }
 
-    private static string? CorpusTweakScale()
-    {
-        var root = Environment.GetEnvironmentVariable("PERIAPSIS_MOD_CORPUS");
-        var dir = root is null ? null : Path.Combine(root, "GameData", "TweakScale");
-        return dir is not null && Directory.Exists(Path.Combine(dir, "Plugins")) ? dir : null;
-    }
+    /// <summary>The folders these tests load (plan 2335): every <c>[ModFact]</c> in this class names the same ones.</summary>
+    internal static readonly string[] Needs = { "TweakScale" };
 
-    private sealed class CorpusFactAttribute : FactAttribute
-    {
-        public CorpusFactAttribute()
-        {
-            if (CorpusTweakScale() is null)
-                Skip = "no TweakScale copy; set PERIAPSIS_MOD_CORPUS to an install root with GameData/TweakScale/Plugins";
-        }
-    }
+    private static string CorpusTweakScale() => Path.Combine(ModTier.RootRequired(Needs), "GameData", "TweakScale");
 
     /// <summary>Case 1: a normal start. The install is not protected, so the mods see the install itself.</summary>
-    [CorpusFact]
+    [ModFact("TweakScale")]
     public void Case1_normal_start_install_root_with_GameData()
     {
         using var _ = ModWriteOverlay.Restoring();
@@ -197,7 +187,7 @@ public sealed class KspeHierarchyTests
     }
 
     /// <summary>Case 2: a protected install (a harness, or a shell naming it) with the run's overlay as the root the mods see.</summary>
-    [CorpusFact]
+    [ModFact("TweakScale")]
     public void Case2_protected_install_with_overlay_root()
     {
         using var _ = ModWriteOverlay.Restoring();
@@ -211,7 +201,7 @@ public sealed class KspeHierarchyTests
     }
 
     /// <summary>Case 3: no install root set (the stand-in game assembly has no path, and ApplicationRootPath is empty).</summary>
-    [CorpusFact]
+    [ModFact("TweakScale")]
     public void Case3_empty_install_root()
     {
         using var _ = ModWriteOverlay.Restoring();
@@ -228,7 +218,7 @@ public sealed class KspeHierarchyTests
     /// Case 5: the install root is set only after the mods' loader has run (the provider's loader runs before its world sets the root, as on
     /// a start with no world yet). The loader's own static initialisers then see no root.
     /// </summary>
-    [CorpusFact]
+    [ModFact("TweakScale")]
     public void Case5_install_root_set_after_the_loader_runs()
     {
         using var _ = ModWriteOverlay.Restoring();
@@ -240,7 +230,7 @@ public sealed class KspeHierarchyTests
     }
 
     /// <summary>Case 4: the install root has no GameData above the game assembly, while the mods load from another tree.</summary>
-    [CorpusFact]
+    [ModFact("TweakScale")]
     public void Case4_no_GameData_above_the_stand_in_location()
     {
         using var _ = ModWriteOverlay.Restoring();

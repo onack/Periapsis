@@ -3,6 +3,7 @@
 using Periapsis.Data.Content;
 using Periapsis.Sim.Presentation;
 using Periapsis.Sim.World;
+using Periapsis.Testing;
 using Xunit.Abstractions;
 
 namespace Periapsis.ModHost.Native.Tests;
@@ -16,6 +17,9 @@ namespace Periapsis.ModHost.Native.Tests;
 [Trait("Tier", "Install")]
 public sealed class TacLifeSupportFromDllTests : IDisposable
 {
+    /// <summary>The folders these tests load (plan 2335): every <c>[ModFact]</c> in this class names the same ones.</summary>
+    internal static readonly string[] Needs = { "ThunderAerospace", "REPOSoftTech" };
+
     private static readonly string[] Mods = { "ModuleManager.4.2.3.dll", "CommunityResourcePack", "ThunderAerospace", "REPOSoftTech" };
     private static readonly string[] Dlls = { "TacLifeSupport.dll", "BackgroundResources.dll" };
 
@@ -34,10 +38,10 @@ public sealed class TacLifeSupportFromDllTests : IDisposable
             s.Step(0.02);
     }
 
-    [TacCorpusFact]
+    [ModFact("ThunderAerospace", "REPOSoftTech")]
     public void Both_plugins_bind_whole_against_the_stand_ins_except_the_settings_attribute()
     {
-        var gameData = Path.Combine(DMagicFromDllTests.ModRoot()!, "GameData");
+        var gameData = Path.Combine(ModTier.RootRequired(Needs), "GameData");
         var rows = NativeLoadCensus.Run(gameData, out var missing);
         foreach (var dll in Dlls)
         {
@@ -58,7 +62,7 @@ public sealed class TacLifeSupportFromDllTests : IDisposable
         }
     }
 
-    [TacCorpusFact]
+    [ModFact("ThunderAerospace", "REPOSoftTech")]
     public void The_controller_starts_without_an_exception_and_its_toolbar_button_opens_its_window()
     {
         using var mods = ModSelectionScope.Set(ModSet.ParseArgument(string.Join(",", Mods)));
@@ -107,7 +111,7 @@ public sealed class TacLifeSupportFromDllTests : IDisposable
     /// Plan 2315: a new game has no saved scenario node, so the mod's scenario is loaded from an empty one. Its OnLoad calls the editor filter its
     /// SpaceCentre addon makes (Awake sets the instance), and it logs no exception; the editor then lists the mod's filter.
     /// </summary>
-    [TacCorpusFact]
+    [ModFact("ThunderAerospace", "REPOSoftTech")]
     public void The_scenario_loads_from_an_empty_node_without_an_exception_and_the_editor_filter_registers()
     {
         using var mods = ModSelectionScope.Set(ModSet.ParseArgument(string.Join(",", Mods)));
@@ -131,13 +135,3 @@ public sealed class TacLifeSupportFromDllTests : IDisposable
     }
 }
 
-/// <summary>Skips when no corpus holds the life-support mod (<c>PERIAPSIS_MOD_CORPUS</c> names an install root with <c>TacLifeSupport.dll</c> beneath it).</summary>
-public sealed class TacCorpusFactAttribute : FactAttribute
-{
-    public TacCorpusFactAttribute()
-    {
-        var root = DMagicFromDllTests.ModRoot();
-        if (root is null || !Directory.Exists(Path.Combine(root, "GameData", "ThunderAerospace")) || !Directory.Exists(Path.Combine(root, "GameData", "REPOSoftTech")))
-            Skip = "no mod corpus with GameData/ThunderAerospace and GameData/REPOSoftTech; set PERIAPSIS_MOD_CORPUS";
-    }
-}

@@ -2,6 +2,7 @@
 // Copyright 2026 Onack and the Periapsis contributors
 using Periapsis.Sim.Presentation;
 using Periapsis.Sim.World;
+using Periapsis.Testing;
 using UnityEngine;
 using Xunit.Abstractions;
 
@@ -16,6 +17,9 @@ namespace Periapsis.ModHost.Native.Tests;
 [Trait("Tier", "Install")]
 public sealed class KisEditorContainerTests : IDisposable
 {
+    /// <summary>The folders these tests load (plan 2335): every <c>[ModFact]</c> in this class names the same ones.</summary>
+    internal static readonly string[] Needs = { "KIS", "KAS" };
+
     private readonly ITestOutputHelper _out;
     private static BootstrapData? _data;
 
@@ -24,7 +28,7 @@ public sealed class KisEditorContainerTests : IDisposable
     public void Dispose() => ExternalModules.Provider = null;
 
     private static Periapsis.Data.Parts.PartCatalogue Catalogue() =>
-        (_data = InstallDataCache.For(DMagicFromDllTests.ModRoot()!, r => BootstrapData.Fresh(r, parallel: false))).Parts.OrThrow().Value!;
+        (_data = InstallDataCache.For(ModTier.RootRequired(Needs),r => BootstrapData.Fresh(r, parallel: false))).Parts.OrThrow().Value!;
 
     private static ExternalEditorCraft Craft(Periapsis.Data.Parts.PartDefinition def, IReadOnlyList<Periapsis.Data.Config.ConfigNode>? kept) =>
         new("T", false, new[] { new ExternalEditorCraftPart("e0", def, -1, kept) })
@@ -38,7 +42,7 @@ public sealed class KisEditorContainerTests : IDisposable
             Log = (k, t) => { if (k is "Exception") exceptions.Add(string.Join(" | ", t.Split('\n').Take(3).Select(l => l.Trim()))); },
         };
 
-    [KisCorpusFact]
+    [ModFact("KIS", "KAS")]
     public void The_containers_inventory_button_opens_its_window_and_a_dropped_part_goes_into_it_and_stays_across_a_rebuild()
     {
         var exceptions = new List<string>();
@@ -105,7 +109,7 @@ public sealed class KisEditorContainerTests : IDisposable
         Assert.Empty(exceptions);
     }
 
-    [KisCorpusFact]
+    [ModFact("KIS", "KAS")]
     public void The_inventory_button_opens_the_window_of_a_container_that_already_holds_an_item_from_a_saved_craft()
     {
         var catalogue = Catalogue();
@@ -152,7 +156,7 @@ public sealed class KisEditorContainerTests : IDisposable
 
     private static string Texts(Periapsis.ModHost.Native.Gui.GuiWindow w) => string.Join(" | ", w.Elements.Select(e => e.Text).Where(t => !string.IsNullOrEmpty(t)));
 
-    [KisCorpusFact]
+    [ModFact("KIS", "KAS")]
     public void The_reopened_window_keeps_its_rect_and_shows_the_items_volume_and_mass()
     {
         var exceptions = new List<string>();
@@ -203,7 +207,7 @@ public sealed class KisEditorContainerTests : IDisposable
         Assert.Empty(exceptions);
     }
 
-    [KisCorpusFact]
+    [ModFact("KIS", "KAS")]
     public void A_full_inventory_refuses_the_dropped_part()
     {
         var exceptions = new List<string>();

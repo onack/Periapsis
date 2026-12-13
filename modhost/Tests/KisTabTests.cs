@@ -3,6 +3,7 @@
 using Periapsis.Data.Content;
 using Periapsis.Sim.Presentation;
 using Periapsis.Sim.World;
+using Periapsis.Testing;
 using Xunit.Abstractions;
 
 namespace Periapsis.ModHost.Native.Tests;
@@ -15,6 +16,9 @@ namespace Periapsis.ModHost.Native.Tests;
 [Trait("Tier", "Install")]
 public sealed class KisTabTests
 {
+    /// <summary>The folders these tests load (plan 2335): every <c>[ModFact]</c> in this class names the same ones.</summary>
+    internal static readonly string[] Needs = { "KIS", "KAS" };
+
     private readonly ITestOutputHelper _out;
 
     public KisTabTests(ITestOutputHelper output) => _out = output;
@@ -79,18 +83,18 @@ public sealed class KisTabTests
             Log = (k, t) => { if (k == "Exception") exceptions.Add(string.Join(" | ", t.Split('\n').Select(l => l.Trim()).Where(l => l.Length > 0).Take(4))); },
         };
 
-    [KisCorpusFact]
+    [ModFact("KIS", "KAS")]
     public void Tab_opens_and_closes_one_inventory_window_on_a_first_outing() => Scenario(outings: 1, flights: 1);
 
-    [KisCorpusFact]
+    [ModFact("KIS", "KAS")]
     public void Tab_opens_one_window_after_boarding_and_going_out_again() => Scenario(outings: 2, flights: 1);
 
-    [KisCorpusFact]
+    [ModFact("KIS", "KAS")]
     public void Tab_opens_one_window_in_a_second_flight_of_the_same_process() => Scenario(outings: 1, flights: 2);
 
     private void Scenario(int outings, int flights)
     {
-        var root = KasFromDllTests.ModRoot()!;
+        var root = ModTier.RootRequired(Needs);
         var data = InstallData.Read(root);
         var exceptions = new List<string>();
         var provider = NewProvider(exceptions);

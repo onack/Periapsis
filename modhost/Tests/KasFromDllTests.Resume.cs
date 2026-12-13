@@ -2,6 +2,7 @@
 // Copyright 2026 Onack and the Periapsis contributors
 using System.Globalization;
 using Periapsis.Sim.Physics;
+using Periapsis.Testing;
 using Periapsis.Sim.Presentation;
 using Periapsis.Sim.World;
 using UnityEngine;
@@ -98,7 +99,7 @@ public sealed partial class KasFromDllTests
     }
 
     /// <summary>A winch's cable linked to a port on a second craft, the flight saved and resumed: the link and its cable come back, with no exception.</summary>
-    [KasCorpusFact]
+    [ModFact("KAS")]
     public void Kas_winch_cable_to_a_port_is_restored_when_the_flight_is_resumed()
     {
         string saveText;
@@ -131,7 +132,7 @@ public sealed partial class KasFromDllTests
     }
 
     /// <summary>A rigid strut (TJ-1) between two craft, undocked, saved and resumed.</summary>
-    [KasCorpusFact]
+    [ModFact("KAS")]
     public void Kas_undocked_strut_between_two_craft_is_restored_when_the_flight_is_resumed()
     {
         var linked = LinkPartsByApi("KAS_TJ1", "KAS_JS1", 1.3);
@@ -150,7 +151,7 @@ public sealed partial class KasFromDllTests
     /// The player's own way of linking, a telescopic joint attached by a click to another craft's port with a person outside, undocked (two craft and a bar
     /// between them), saved and resumed: the person's part (KAS gives it link modules) and both craft come back with the link and no exception.
     /// </summary>
-    [KasCorpusFact]
+    [ModFact("KAS")]
     public void Kas_eva_undocked_attach_is_restored_when_the_flight_is_resumed()
     {
         var first = StartEvaBesidePort(out var craft, out var joint, out var target, out var port);
@@ -171,7 +172,7 @@ public sealed partial class KasFromDllTests
     /// Plan 2254: the tow bar (a connector body with a joint to each end, so one rigid link) inside its range, saved and resumed in a fresh session. The
     /// pad-craft harness run shows the saved link not coming back (KAS logs a failed joint on the bar's module).
     /// </summary>
-    [KasCorpusFact]
+    [ModFact("KAS")]
     public void Kas_tow_bar_is_restored_when_the_flight_is_resumed()
     {
         var (first, linked) = LinkPartsByApi("KAS_TB60", "KAS_JS1", 1.2, true, TowBarFacing, "0,0,0,1");
@@ -189,7 +190,7 @@ public sealed partial class KasFromDllTests
     /// Plan 2254: the tow bar over a pad craft that carries one, resumed before the session's first step (the head's order: the save is applied at load,
     /// before any part of the craft it started with is made).
     /// </summary>
-    [KasCorpusFact]
+    [ModFact("KAS")]
     public void Kas_tow_bar_is_restored_when_a_head_resumes_before_its_first_step()
     {
         var (first, linked) = LinkPartsByApi("KAS_TB60", "KAS_JS1", 1.2, true, TowBarFacing, "0,0,0,1");
@@ -205,7 +206,7 @@ public sealed partial class KasFromDllTests
     /// Plan 2254: the same tow bar, resumed in a session that started with a craft of its own that carries a tow bar too (the harness's pad craft, which the
     /// head flies before the save is applied). The fresh launch loses the link here.
     /// </summary>
-    [KasCorpusFact]
+    [ModFact("KAS")]
     public void Kas_tow_bar_is_restored_when_the_flight_resumes_over_a_craft_with_a_tow_bar()
     {
         var (first, linked) = LinkPartsByApi("KAS_TB60", "KAS_JS1", 1.2, true, TowBarFacing, "0,0,0,1");
@@ -220,7 +221,7 @@ public sealed partial class KasFromDllTests
     }
 
     /// <summary>The same attach in KAS's docked mode: the two craft are one vessel (five parts) when saved and when resumed, and the link states hold.</summary>
-    [KasCorpusFact]
+    [ModFact("KAS")]
     public void Kas_eva_docked_attach_is_restored_when_the_flight_is_resumed()
     {
         var first = StartEvaBesidePort(out var craft, out var joint, out var target, out var port);

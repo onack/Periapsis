@@ -3,6 +3,7 @@
 using System.Globalization;
 using System.Reflection;
 using Periapsis.Sim.Math;
+using Periapsis.Testing;
 using Periapsis.Sim.World;
 using Periapsis.Data.Content;
 using Periapsis.Data.Model;
@@ -11,16 +12,6 @@ using UnityEngine;
 using Xunit.Abstractions;
 
 namespace Periapsis.ModHost.Native.Tests;
-
-/// <summary>A test that needs the Kerbal Attachment System copy (<c>PERIAPSIS_MOD_CORPUS</c>, an install root holding <c>GameData/KAS/Plugins</c>); skipped without it.</summary>
-public sealed class KasCorpusFactAttribute : FactAttribute
-{
-    public KasCorpusFactAttribute()
-    {
-        if (KasFromDllTests.ModRoot() is null)
-            Skip = "no KAS copy; set PERIAPSIS_MOD_CORPUS to an install root with GameData/KAS/Plugins";
-    }
-}
 
 /// <summary>
 /// Plan 1751: Kerbal Attachment System (KAS 1.12, winches, struts and pipes) run from its own DLLs through the native layer. The first checks are the
@@ -34,11 +25,11 @@ public sealed partial class KasFromDllTests
 
     public KasFromDllTests(ITestOutputHelper output) => _out = output;
 
-    internal static string? ModRoot()
-    {
-        var root = Environment.GetEnvironmentVariable("PERIAPSIS_MOD_CORPUS");
-        return root is not null && Directory.Exists(Path.Combine(root, "GameData", "KAS", "Plugins")) ? root : null;
-    }
+    /// <summary>The folders these tests load (plan 2335): every <c>[ModFact]</c> in this class names the same ones.</summary>
+    internal static readonly string[] Needs = { "KAS" };
+
+    /// <summary>The KAS copy the tests read: the first present mod set holding <see cref="Needs"/> (plan 2335).</summary>
+    internal static string ModRoot() => ModTier.RootRequired(Needs);
 
     /// <summary>The part module classes of KAS that its parts name; each must register from the DLL.</summary>
     internal static readonly string[] PartModules =
@@ -47,7 +38,7 @@ public sealed partial class KasFromDllTests
         "KASJointTwoEndsSphere", "KASRendererPipe", "KASRendererTelescopicPipe", "KASLinkResourceConnector", "KASModuleDart",
     };
 
-    [KasCorpusFact]
+    [ModFact("KAS")]
     public void Kas_dlls_load_and_register_every_part_module_class()
     {
         var gameData = Path.Combine(ModRoot()!, "GameData");
@@ -65,7 +56,7 @@ public sealed partial class KasFromDllTests
         "KAS_W1", "KAS_W2", "KAS_TJ1", "KAS_TJ2", "KAS_JS1", "KAS_TB60", "KAS_RTS1", "KAS_PortPylon", "KAS_PortPylonPwr", "KAS_Harpoon", "KAS_GrapplingHook",
     };
 
-    [KasCorpusFact]
+    [ModFact("KAS")]
     public void Kas_parts_tick_on_the_pad_without_logged_exceptions()
     {
         var root = ModRoot()!;
@@ -124,7 +115,7 @@ public sealed partial class KasFromDllTests
     /// events of the winch and the telescopic pipe. KSPDev's <c>SetupEvent</c> logged "Cannot find event" for it when the stand-in could not read the
     /// attribute (its <c>guiActiveUncommand</c> argument was missing from the stand-in <c>KSPEvent</c>).
     /// </summary>
-    [KasCorpusFact]
+    [ModFact("KAS")]
     public void Kas_winch_and_telescopic_pipe_expose_the_docking_mode_event()
     {
         var root = ModRoot()!;
@@ -152,7 +143,7 @@ public sealed partial class KasFromDllTests
     /// Plan 1758 step 1: the KAS parts as a player's craft on the pad, through the provider's own model hook and the flight session (the way the
     /// game sets them up, the hook the parts test above does not set). Zero runtime exceptions while the craft is built and stepped.
     /// </summary>
-    [KasCorpusFact]
+    [ModFact("KAS")]
     public void Kas_craft_on_the_pad_raises_no_exceptions()
     {
         var root = ModRoot()!;
@@ -201,7 +192,7 @@ public sealed partial class KasFromDllTests
     /// (<c>ILinkSource.LinkToTarget</c>, by reflection on the stand-in's own module objects). One session link appears; the winch's reel changes the rest
     /// length; the break removes the link. The second craft is added beside the controlled one (the session's own ground spawn replaces the primary).
     /// </summary>
-    [KasCorpusFact]
+    [ModFact("KAS")]
     public void Kas_winch_links_to_a_port_on_a_second_craft_on_the_ground()
     {
         var root = ModRoot()!;
@@ -355,7 +346,7 @@ public sealed partial class KasFromDllTests
     /// the window's layout scope and push-button calls too, so the window threw on every frame and nothing was drawn); a press on a button of the
     /// window reaches the winch; Close closes it.
     /// </summary>
-    [KasCorpusFact]
+    [ModFact("KAS")]
     public void Kas_winch_menu_opens_the_remote_window_and_its_buttons_reach_the_winch()
     {
         using var flight = StartFlight(ModRoot()!, CraftText("KAS Winch Strut", ("probeCoreCube_100", "0,0,0"), ("KAS_W1_101", "0,-1,0"), ("truss-micro-02_102", "0,-1.5,0")), "winch-strut");
@@ -397,7 +388,7 @@ public sealed partial class KasFromDllTests
     /// "Extend cable" or "Release cable" ran the machine's initial-entry path, threw, and left the connector half-switched; every event after it was
     /// dead. Each event now runs without an exception and changes the cable as KAS says.
     /// </summary>
-    [KasCorpusFact]
+    [ModFact("KAS")]
     public void Kas_winch_menu_cable_events_run_without_exceptions_on_the_owners_craft()
     {
         using var flight = StartFlight(ModRoot()!, CraftText("KAS Winch Strut", ("probeCoreCube_100", "0,0,0"), ("KAS_W1_101", "0,-1,0"), ("truss-micro-02_102", "0,-1.5,0")), "winch-strut");
@@ -432,7 +423,7 @@ public sealed partial class KasFromDllTests
     /// Plan 2109: the winch's part-menu events on a cable linked to a port on a second craft. "Release cable" pays the cable out and "Retract cable" (the
     /// motor) reels it back in, and the rest length of the session's link follows, as the API calls of plan 1762 do.
     /// </summary>
-    [KasCorpusFact]
+    [ModFact("KAS")]
     public void Kas_winch_menu_events_reel_a_linked_craft_out_and_in()
     {
         var root = ModRoot()!;
@@ -496,7 +487,7 @@ public sealed partial class KasFromDllTests
     /// node. KAS couples the winch's connector to the hook (the hook is a link target of the winch's cable type on the winch's attach node); Release cable
     /// lets the hook hang on the cable under the winch.
     /// </summary>
-    [KasCorpusFact]
+    [ModFact("KAS")]
     public void Kas_winch_with_a_hook_on_its_node_releases_the_hook_on_the_cable()
     {
         using var flight = StartFlight(ModRoot()!, WinchWithHookCraft(), "winch-hook");
@@ -535,7 +526,7 @@ public sealed partial class KasFromDllTests
     /// Plan 2118: the same Release as the owner pressed it, the button of the winch window (through the head's input path): with the hook on the winch's
     /// node the hook leaves the winch's vessel and hangs on the cable.
     /// </summary>
-    [KasCorpusFact]
+    [ModFact("KAS")]
     public void Kas_winch_window_release_lets_a_coupled_hook_hang_on_the_cable()
     {
         using var flight = StartFlight(ModRoot()!, WinchWithHookCraft(), "winch-hook-window");
@@ -561,7 +552,7 @@ public sealed partial class KasFromDllTests
     /// free (it is not held where it was); Retract lifts it on the cable and Extend lowers it, its distance from the winch following the cable; reeled in to nothing
     /// it is on the winch again (one vessel, no cable drawn); Extend lets it go again.
     /// </summary>
-    [KasCorpusFact]
+    [ModFact("KAS")]
     public void Kas_hook_hangs_on_the_cable_rises_and_lowers_with_it_and_docks_at_zero()
     {
         using var flight = StartFlight(ModRoot()!, HighWinchCraft, "winch-hook-extend");
@@ -662,7 +653,7 @@ public sealed partial class KasFromDllTests
     /// cable (<c>physicalConnectorObj</c>, a rigidbody joined to the winch by the distance joint), not a vessel. Release lets it go and Extend lowers it: it
     /// hangs from the winch's node on the cable's length (to the ground), rises on Retract and is in the winch again at 0 m.
     /// </summary>
-    [KasCorpusFact]
+    [ModFact("KAS")]
     public void Kas_bare_winch_lets_its_connector_hang_on_the_cable_and_lowers_it()
     {
         using var flight = StartFlight(ModRoot()!, BareWinchCraft(), "winch-bare");
@@ -764,7 +755,7 @@ public sealed partial class KasFromDllTests
         + "PART\n{\n\tpart = KAS.GrapplingHook_104\n\tpos = 0,0.66,-2.2\n\trot = 0,0,0,1\n\tistg = 0\n\tlink = KAS.W1_103\n\tattN = top,KAS.W1_103_0|0|0\n}\n\n";
 
     /// <summary>Plan 2120: the owner's craft through the winch window's own buttons (retract, extend, the hold toggles, Stretch): the hook is its own vessel after each press.</summary>
-    [KasCorpusFact]
+    [ModFact("KAS")]
     public void Kas_hook_window_buttons_keep_the_hook_a_vessel_of_its_own()
     {
         using var flight = StartFlight(ModRoot()!, OwnerCraft, "winch-hook-win2");
@@ -903,7 +894,7 @@ public sealed partial class KasFromDllTests
     /// person outside only (<c>externalToEVAOnly</c>), which the old filter read as "never shown", so the window had no button at all. The pod's own window is
     /// unchanged.
     /// </summary>
-    [KasCorpusFact]
+    [ModFact("KAS")]
     public void Kas_part_window_on_eva_offers_the_attach_buttons()
     {
         using var flight = StartEvaBesidePort(out var craft, out var joint, out _, out _);
@@ -925,7 +916,7 @@ public sealed partial class KasFromDllTests
     /// Plan 2123: the owner's winch craft with a person outside: the winch's window lists its events as for a person (the cable's, the link mode, "Open winches GUI"),
     /// the pod's window is its own. (The connector's grab on EVA is the person's own module, <c>KASLinkTargetKerbal</c>: plan 2125, <c>KasFromDllTests.ConnectorCarry.cs</c>.)
     /// </summary>
-    [KasCorpusFact]
+    [ModFact("KAS")]
     public void Kas_winch_window_on_eva_offers_its_events()
     {
         using var flight = StartFlight(ModRoot()!, OwnerCraft, "winch-eva");
@@ -988,7 +979,7 @@ public sealed partial class KasFromDllTests
     /// head's camera and pointer reach KAS while it waits for the click, for a person with no KIS). Undocked: two craft stay two vessels, joined by the bar
     /// (one rigid vessel link between the two parts). It fails without the fix at its first assertion (no such button).
     /// </summary>
-    [KasCorpusFact]
+    [ModFact("KAS")]
     public void Kas_eva_attach_to_a_vessel_by_click_joins_two_craft_undocked()
     {
         using var flight = StartEvaBesidePort(out var craft, out var joint, out var target, out var port);
@@ -1006,7 +997,7 @@ public sealed partial class KasFromDllTests
     /// until the mode ends. The mode ends with Escape, which KAS reads in an active part's update; a part that was not active (a source restored in its linking state
     /// by a load) never read it and the lock stood for ever. Escape must end the mode, also when the part is not active.
     /// </summary>
-    [KasCorpusFact]
+    [ModFact("KAS")]
     public void Kas_eva_linking_ends_with_escape_even_when_the_source_part_is_not_active()
     {
         using var flight = StartEvaBesidePort(out var craft, out var joint, out _, out _);
@@ -1045,7 +1036,7 @@ public sealed partial class KasFromDllTests
     /// Owner bug, the last resort: a linking lock that no mod ends (the saved state resumed a mode the module does not run) must not hold the player's keys for ever.
     /// Escape released while the lock stands for a few frames drops it; the claim's pointer flag goes with it. Before the fix the claim stayed up for ever.
     /// </summary>
-    [KasCorpusFact]
+    [ModFact("KAS")]
     public void Kas_eva_a_linking_lock_no_mod_ends_is_dropped_by_escape()
     {
         using var flight = StartEvaBesidePort(out _, out _, out _, out _);
@@ -1079,7 +1070,7 @@ public sealed partial class KasFromDllTests
     }
 
     /// <summary>Plan 2123: the same click in KAS's docked mode: the two craft become one vessel (five parts: the pod, the joint, the bar and the other craft's two), and no link is left.</summary>
-    [KasCorpusFact]
+    [ModFact("KAS")]
     public void Kas_eva_attach_to_a_vessel_by_click_merges_two_craft_docked()
     {
         using var flight = StartEvaBesidePort(out var craft, out var joint, out var target, out var port);
@@ -1092,7 +1083,7 @@ public sealed partial class KasFromDllTests
         Assert.Equal(VesselKind.Eva, session.PrimaryKind);
     }
 
-    [KasCorpusFact]
+    [ModFact("KAS")]
     public void Kas_census_of_its_references()
     {
         var gameData = Path.Combine(ModRoot()!, "GameData");

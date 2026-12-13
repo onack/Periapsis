@@ -7,6 +7,7 @@ using Periapsis.Sim.Craft;
 using Periapsis.Sim.Math;
 using Periapsis.Sim.Presentation;
 using Periapsis.Sim.World;
+using Periapsis.Testing;
 using Xunit.Abstractions;
 
 namespace Periapsis.ModHost.Native.Tests;
@@ -47,7 +48,7 @@ public sealed class TweakScaleSrbThrustTests
         return (factor, mass, module, thruster?.ThrustForceNewtons ?? 0.0);
     }
 
-    [TweakScaleFromDllTests.TweakScaleCorpusFact]
+    [ModFact("TweakScale", "ModuleManager.4.2.3.dll")]
     public void Flea_at_1_875_metres_burns_648_kN_and_stock_stays_192_kN()
     {
         var root = Path.GetFullPath(TweakScaleFromDllTests.TweakScaleRoot()!);

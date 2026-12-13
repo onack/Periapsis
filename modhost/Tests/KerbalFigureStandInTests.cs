@@ -6,6 +6,7 @@ using System.IO;
 using System.Linq;
 using System.Threading;
 using Periapsis.Sim.World;
+using Periapsis.Testing;
 using UnityEngine;
 using Xunit;
 
@@ -19,10 +20,13 @@ namespace Periapsis.ModHost.Native.Tests;
 [Trait("Tier", "Install")]
 public sealed class KerbalFigureStandInTests
 {
-    [KisCorpusFact]
+    /// <summary>The folders these tests load (plan 2335): every <c>[ModFact]</c> in this class names the same ones.</summary>
+    internal static readonly string[] Needs = { "KIS", "KAS" };
+
+    [ModFact("KIS", "KAS")]
     public void The_stand_in_kerbal_has_the_figures_meshes_with_a_skin_texture_and_keeps_its_bones()
     {
-        var install = KasFromDllTests.ModRoot()!;
+        var install = ModTier.RootRequired(Needs);
         var previous = NativeModuleProvider.KerbalFigureDataDirectory;
         try
         {
@@ -63,10 +67,10 @@ public sealed class KerbalFigureStandInTests
     /// <summary>
     /// Plan 2195: the figure's helmet and visor follow the person's helmet (the stand-in's helmet object does too): helmet off hides their meshes, on shows them.
     /// </summary>
-    [KisCorpusFact]
+    [ModFact("KIS", "KAS")]
     public void The_figures_helmet_and_visor_follow_the_persons_helmet()
     {
-        var install = KasFromDllTests.ModRoot()!;
+        var install = ModTier.RootRequired(Needs);
         var previous = NativeModuleProvider.KerbalFigureDataDirectory;
         try
         {

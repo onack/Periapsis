@@ -2,6 +2,7 @@
 // Copyright 2026 Onack and the Periapsis contributors
 using System.Reflection;
 using Periapsis.Data.Content;
+using Periapsis.Testing;
 using Periapsis.Data.Parts;
 using Periapsis.Sim.Presentation;
 using Periapsis.Sim.World;
@@ -18,6 +19,9 @@ namespace Periapsis.ModHost.Native.Tests;
 [Trait("Tier", "Install")]
 public sealed class KisCarryClickTests
 {
+    /// <summary>The folders these tests load (plan 2335): every <c>[ModFact]</c> in this class names the same ones.</summary>
+    internal static readonly string[] Needs = { "KIS", "KAS" };
+
     private const BindingFlags Static = BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
     private readonly ITestOutputHelper _out;
 
@@ -25,25 +29,25 @@ public sealed class KisCarryClickTests
 
     private static bool PointerRunning(Type pointer) => pointer.GetProperty("isRunning", Static)?.GetValue(null) is true;
 
-    [KisCorpusFact]
+    [ModFact("KIS", "KAS")]
     public void A_click_on_the_persons_window_stores_the_part_the_pointer_carries() => StoreByClick("KAS.JS1", gHeld: false, holdFrames: 1);
 
-    [KisCorpusFact]
+    [ModFact("KIS", "KAS")]
     public void A_click_on_the_persons_window_with_one_more_cable_bracing_in_the_pack_makes_a_stack_of_two() => StoreByClick("KAS.PCB1", gHeld: true, holdFrames: 3, alreadyHeld: 1);
 
-    [KisCorpusFact]
+    [ModFact("KIS", "KAS")]
     public void A_second_click_at_once_on_the_same_slot_stores_one_cable_bracing() => StoreByClick("KAS.PCB1", gHeld: true, holdFrames: 1, secondClicks: 1);
 
-    [KisCorpusFact]
+    [ModFact("KIS", "KAS")]
     public void A_click_with_G_let_go_at_the_press_stores_one_cable_bracing() => StoreByClick("KAS.PCB1", gHeld: true, holdFrames: 3, gAtRelease: false);
 
-    [KisCorpusFact]
+    [ModFact("KIS", "KAS")]
     public void A_click_with_G_pressed_after_the_press_stores_one_cable_bracing() => StoreByClick("KAS.PCB1", gHeld: false, holdFrames: 3, gAtRelease: true);
 
-    [KisCorpusFact]
+    [ModFact("KIS", "KAS")]
     public void A_quick_click_with_G_held_stores_one_cable_bracing() => StoreByClick("KAS.PCB1", gHeld: true, holdFrames: 0);
 
-    [KisCorpusFact]
+    [ModFact("KIS", "KAS")]
     public void A_click_held_for_a_while_with_G_held_stores_one_cable_bracing() => StoreByClick("KAS.PCB1", gHeld: true, holdFrames: 15);
 
     // Plan 2218: three more rows of the same click were cut (a second click two frames later, G held for a one-frame click, the cable bracing with
@@ -55,7 +59,7 @@ public sealed class KisCarryClickTests
     /// </summary>
     private void StoreByClick(string partName, bool gHeld, int holdFrames, bool? gAtRelease = null, int alreadyHeld = 0, int secondClicks = 0, int framesBetweenClicks = 0)
     {
-        var root = KasFromDllTests.ModRoot()!;
+        var root = ModTier.RootRequired(Needs);
         var data = InstallData.Read(root);
         var catalogue = data.Parts.OrThrow().Value!;
         PartDefinition? Lookup(string n) => catalogue.TryGet(n, out var d) ? d : null;

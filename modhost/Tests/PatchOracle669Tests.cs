@@ -5,27 +5,12 @@ using Periapsis.Data.Content;
 using Periapsis.Data.Localization;
 using Periapsis.Data.Mods;
 using Periapsis.Data.Patch.Dialect;
+using Periapsis.Testing;
 using Xunit;
 using Xunit.Abstractions;
 using DConfigNode = Periapsis.Data.Config.ConfigNode;
 
 namespace Periapsis.ModHost.Native.Tests;
-
-/// <summary>A test that needs the modded copy named by <c>PERIAPSIS_MOD_CORPUS</c> (any copy: the test reads its ModuleManager cache); skipped without it.</summary>
-public sealed class OracleFactAttribute : FactAttribute
-{
-    public OracleFactAttribute()
-    {
-        if (OracleCorpus() is null)
-            Skip = "no mod corpus; set PERIAPSIS_MOD_CORPUS to a copy of a modded install with GameData";
-    }
-
-    internal static string? OracleCorpus()
-    {
-        var root = Environment.GetEnvironmentVariable("PERIAPSIS_MOD_CORPUS");
-        return !string.IsNullOrEmpty(root) && Directory.Exists(Path.Combine(root, "GameData")) ? root : null;
-    }
-}
 
 /// <summary>
 /// Plan 669 (docs/40 §11): the patched config database compared with the original patcher's cache from a modded run
@@ -35,6 +20,9 @@ public sealed class OracleFactAttribute : FactAttribute
 /// </summary>
 public sealed class PatchOracle669Tests
 {
+    /// <summary>The file these tests read from the modded copy (plan 2335): the copy is pinned to the modtest set, whose numbers they assert.</summary>
+    internal static readonly string[] Needs = { "ModuleManager.ConfigCache" };
+
     private readonly ITestOutputHelper _output;
 
     public PatchOracle669Tests(ITestOutputHelper output) => _output = output;
@@ -49,7 +37,7 @@ public sealed class PatchOracle669Tests
 
     private static Oracle? Load()
     {
-        var root = OracleFactAttribute.OracleCorpus()!;
+        var root = ModTier.RootRequiredIn("modtest", Needs);
         var cache = Path.Combine(root, "GameData", "ModuleManager.ConfigCache");
         if (!File.Exists(cache))
             return null;
@@ -390,7 +378,7 @@ public sealed class PatchOracle669Tests
     /// docs/40 §11.1: the structure of the cache file, asserted over the whole file: <c>patchedNodeCount</c>, then <c>UrlConfig { parentUrl, one node }</c> entries, every node
     /// holding all its values before all its sub-nodes, no patch statement left in it.
     /// </summary>
-    [OracleFact]
+    [ModFact("ModuleManager.ConfigCache", Set = "modtest")]
     [Trait("Tier", "Install")]
     public void Cache_format_is_as_documented()
     {
@@ -452,7 +440,7 @@ public sealed class PatchOracle669Tests
     /// docs/40 §11.2-§11.4: every patched <c>PART</c> of the database that the cache holds equals its cache entry, once the format's own differences are read away; the rest are the
     /// parts of <c>zDeprecated</c> folders, which the cache does not hold. The counts are asserted with their denominators.
     /// </summary>
-    [OracleFact]
+    [ModFact("ModuleManager.ConfigCache", Set = "modtest")]
     [Trait("Tier", "Install")]
     public void Patched_parts_equal_the_cache_after_the_format_normalisations()
     {
@@ -563,7 +551,7 @@ public sealed class PatchOracle669Tests
     /// docs/40 §11.5: beyond parts, every file's top-level nodes (patch statements left out) equal the cache's nodes of the same <c>parentUrl</c> in order, except the files under
     /// <c>zDeprecated</c> (the cache holds none of them) and the install root's <c>Physics.cfg</c> (in the cache, outside <c>GameData</c>).
     /// </summary>
-    [OracleFact]
+    [ModFact("ModuleManager.ConfigCache", Set = "modtest")]
     [Trait("Tier", "Install")]
     public void Every_other_node_of_every_file_equals_the_cache_too()
     {

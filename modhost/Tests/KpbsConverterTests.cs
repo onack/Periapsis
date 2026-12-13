@@ -2,6 +2,7 @@
 // Copyright 2026 Onack and the Periapsis contributors
 using Periapsis.Sim.Presentation;
 using Periapsis.Sim.World;
+using Periapsis.Testing;
 using Xunit.Abstractions;
 
 namespace Periapsis.ModHost.Native.Tests;
@@ -16,6 +17,9 @@ namespace Periapsis.ModHost.Native.Tests;
 [Trait("Tier", "Install")]
 public sealed class KpbsConverterTests : IDisposable
 {
+    /// <summary>The folders these tests load (plan 2335): every <c>[ModFact]</c> in this class names the same ones.</summary>
+    internal static readonly string[] Needs = { "PlanetaryBaseInc" };
+
     private readonly ITestOutputHelper _out;
     private int _exceptions;
 
@@ -62,7 +66,7 @@ public sealed class KpbsConverterTests : IDisposable
 
     private static string Status(PartModule converter) => (string)converter.GetType().GetField("status")!.GetValue(converter)!;
 
-    [KpbsCorpusFact]
+    [ModFact("PlanetaryBaseInc")]
     public void The_fuel_cell_sees_the_craft_and_reports_no_room_above_its_fill_amount()
     {
         var provider = Provider();
@@ -91,7 +95,7 @@ public sealed class KpbsConverterTests : IDisposable
         Assert.Equal(0, _exceptions);
     }
 
-    [KpbsCorpusFact]
+    [ModFact("PlanetaryBaseInc")]
     public void The_fuel_cell_draws_its_fuel_and_fills_its_charge_when_the_craft_has_room()
     {
         var provider = Provider();
@@ -114,7 +118,7 @@ public sealed class KpbsConverterTests : IDisposable
         Assert.Equal(0, _exceptions);
     }
 
-    [KpbsCorpusFact]
+    [ModFact("PlanetaryBaseInc")]
     public void The_fuel_cell_puts_its_charge_in_the_craft_when_its_own_tank_is_full()
     {
         var provider = Provider();

@@ -7,6 +7,7 @@ using Periapsis.Data.Content;
 using Periapsis.Sim.Crew;
 using Periapsis.Sim.Presentation;
 using Periapsis.Sim.World;
+using Periapsis.Testing;
 using Xunit.Abstractions;
 
 namespace Periapsis.ModHost.Native.Tests;
@@ -21,6 +22,9 @@ namespace Periapsis.ModHost.Native.Tests;
 [Trait("Tier", "Install")]
 public sealed class TacUnloadedCraftFlightTests : IDisposable
 {
+    /// <summary>The folders these tests load (plan 2335): every <c>[ModFact]</c> in this class names the same ones.</summary>
+    internal static readonly string[] Needs = { "ThunderAerospace", "REPOSoftTech" };
+
     private static readonly string[] Mods = { "ModuleManager.4.2.3.dll", "CommunityResourcePack", "ThunderAerospace", "REPOSoftTech" };
 
     /// <summary>The craft of <c>TacLifeSupportFlightTests</c>: a pod on a small fuel tank and a liquid engine.</summary>
@@ -55,7 +59,7 @@ public sealed class TacUnloadedCraftFlightTests : IDisposable
 
     private static double Setting(string key)
     {
-        var path = Path.Combine(DMagicFromDllTests.ModRoot()!, "GameData", "ThunderAerospace", "TacLifeSupport", "LifeSupport.cfg");
+        var path = Path.Combine(ModTier.RootRequired(Needs), "GameData", "ThunderAerospace", "TacLifeSupport", "LifeSupport.cfg");
         var m = Regex.Match(File.ReadAllText(path), @"^\s*" + key + @"\s*=\s*([0-9.E+\-]+)", RegexOptions.Multiline);
         Assert.True(m.Success, "setting " + key + " is in the mod's LifeSupport.cfg");
         return double.Parse(m.Groups[1].Value, NumberStyles.Float, CultureInfo.InvariantCulture);
@@ -113,7 +117,7 @@ public sealed class TacUnloadedCraftFlightTests : IDisposable
     {
         var provider = Provide(exceptions);
         SetUnloadedProcessing(provider, on: true);
-        var root = DMagicFromDllTests.ModRoot()!;
+        var root = ModTier.RootRequired(Needs);
         var craft = WriteCraft(tag);
         var data = InstallData.Read(root);
         var parts = data.Parts.OrThrow().Value ?? throw new InvalidOperationException("the install has a part catalogue");
@@ -166,7 +170,7 @@ public sealed class TacUnloadedCraftFlightTests : IDisposable
         s.World.ReplaceInventory(index, inv.WithTanks(inv.Tanks.Select(t => t.Definition.Name == resource ? t.WithAmount(0) : t).ToArray()));
     }
 
-    [TacCorpusFact]
+    [ModFact("ThunderAerospace", "REPOSoftTech")]
     public void Crew_supplies_drop_at_the_mods_rates_while_the_craft_is_unloaded_and_the_sim_gets_the_reduced_amounts_back()
     {
         using var mods = ModSelectionScope.Set(ModSet.ParseArgument(string.Join(",", Mods)));
@@ -198,14 +202,14 @@ public sealed class TacUnloadedCraftFlightTests : IDisposable
         Assert.Empty(exceptions);
     }
 
-    [TacCorpusFact]
+    [ModFact("ThunderAerospace", "REPOSoftTech")]
     public void With_the_unloaded_processing_setting_off_an_unloaded_craft_keeps_its_supplies()
     {
         using var mods = ModSelectionScope.Set(ModSet.ParseArgument(string.Join(",", Mods)));
         var exceptions = new List<string>();
         var provider = Provide(exceptions);
         SetUnloadedProcessing(provider, on: false);
-        var root = DMagicFromDllTests.ModRoot()!;
+        var root = ModTier.RootRequired(Needs);
         var craft = WriteCraft("unloaded-off");
         var data = InstallData.Read(root);
         var parts = data.Parts.OrThrow().Value ?? throw new InvalidOperationException("the install has a part catalogue");
@@ -241,7 +245,7 @@ public sealed class TacUnloadedCraftFlightTests : IDisposable
     /// flight, with the provider in the station's scene), and goes back to the flight. A's supplies dropped at the mod's rates and the sim holds the
     /// reduced amounts.
     /// </summary>
-    [TacCorpusFact]
+    [ModFact("ThunderAerospace", "REPOSoftTech")]
     public void Crew_supplies_drop_at_the_mods_rates_while_the_player_is_in_the_tracking_station_and_the_sim_gets_the_reduced_amounts_back()
     {
         using var mods = ModSelectionScope.Set(ModSet.ParseArgument(string.Join(",", Mods)));
@@ -286,7 +290,7 @@ public sealed class TacUnloadedCraftFlightTests : IDisposable
     /// Plan 2323: the craft the player was flying (A, loaded, the primary) when the player goes to the tracking station. Its supplies use the mod's rates
     /// on the game clock while the station passes time, as an unloaded craft's do (plan 2322), and the sim holds the reduced amounts on the return.
     /// </summary>
-    [TacCorpusFact]
+    [ModFact("ThunderAerospace", "REPOSoftTech")]
     public void Crew_supplies_drop_at_the_mods_rates_while_the_loaded_craft_is_left_for_the_tracking_station()
     {
         using var mods = ModSelectionScope.Set(ModSet.ParseArgument(string.Join(",", Mods)));
@@ -356,7 +360,7 @@ public sealed class TacUnloadedCraftFlightTests : IDisposable
     /// when the oxygen comes back, is their own type again. The person is a name only this test uses, so the mod's records for it start empty. The setting is put
     /// back in <c>finally</c>.
     /// </summary>
-    [TacCorpusFact]
+    [ModFact("ThunderAerospace", "REPOSoftTech")]
     public void A_crewed_craft_beyond_the_load_range_with_no_oxygen_hibernates_the_person_and_returns_them_when_oxygen_returns()
     {
         using var mods = ModSelectionScope.Set(ModSet.ParseArgument(string.Join(",", Mods)));
@@ -440,7 +444,7 @@ public sealed class TacUnloadedCraftFlightTests : IDisposable
     /// Plan 2331: the loaded craft (A is the primary, in range) with no oxygen: the oxygen is emptied in the sim's tank and in its stand-in parts (the parts the mod
     /// reads), the setting at "Hibernate". The person becomes a Tourist and returns to their own type once the oxygen is back in both. Restored in <c>finally</c>.
     /// </summary>
-    [TacCorpusFact]
+    [ModFact("ThunderAerospace", "REPOSoftTech")]
     public void A_crewed_loaded_craft_with_no_oxygen_hibernates_the_person_and_returns_them_when_oxygen_returns()
     {
         using var mods = ModSelectionScope.Set(ModSet.ParseArgument(string.Join(",", Mods)));
@@ -490,7 +494,7 @@ public sealed class TacUnloadedCraftFlightTests : IDisposable
     /// <c>finally</c>). The mod kills the person once the time without oxygen passes its limit (<c>MaxTimeWithoutOxygen</c>, scaled by the warp rate index);
     /// the kill reaches the sim: the person is taken off craft A, and the craft stays.
     /// </summary>
-    [TacCorpusFact]
+    [ModFact("ThunderAerospace", "REPOSoftTech")]
     public void A_crewed_craft_beyond_the_load_range_that_runs_out_of_oxygen_loses_its_crew_when_the_mod_says_die()
     {
         using var mods = ModSelectionScope.Set(ModSet.ParseArgument(string.Join(",", Mods)));
@@ -531,7 +535,7 @@ public sealed class TacUnloadedCraftFlightTests : IDisposable
     /// no flight step). Craft A unloaded with its oxygen emptied, the setting at "Die", the station's clock steps only: the person is off craft A in the step
     /// that kills them.
     /// </summary>
-    [TacCorpusFact]
+    [ModFact("ThunderAerospace", "REPOSoftTech")]
     public void A_death_in_the_tracking_station_reaches_the_sim_at_once()
     {
         using var mods = ModSelectionScope.Set(ModSet.ParseArgument(string.Join(",", Mods)));
