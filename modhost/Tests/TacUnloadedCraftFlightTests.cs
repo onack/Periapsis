@@ -380,8 +380,9 @@ public sealed class TacUnloadedCraftFlightTests : IDisposable
             }
             _out.WriteLine($"unloaded craft, hibernate: after {steps} steps of 30 s the record is {PersonRecord(s, person.Name)}, aboard A {CrewOf(s, a)}");
             Assert.Equal("Tourist", MindTypeOf(person.Name));
+            Assert.Equal("Tourist", PersonRecord(s, person.Name).SaveType); // Plan 2333: the roster shows the current type
 
-            RefillTank(s, 0, "Oxygen");
+            RefillTank(s, IndexOf(s, a), "Oxygen"); // Plan 2333: A is not the controlled vessel here (B is at index 0)
             // The mods see a refilled unloaded craft when it is loaded again (the mirror of a loaded craft reads its tanks each step).
             Assert.Null(s.SwitchControlTo(IndexOf(s, a)));
             steps = 0;
@@ -392,11 +393,45 @@ public sealed class TacUnloadedCraftFlightTests : IDisposable
             }
             _out.WriteLine($"unloaded craft, oxygen back: after {steps} steps of 30 s the record is {PersonRecord(s, person.Name)}");
             Assert.Equal("Crew", MindTypeOf(person.Name));
+            Assert.Equal("Crew", PersonRecord(s, person.Name).SaveType); // Plan 2333: back to their own type in the roster
         }
         finally
         {
             hibernate.SetValue(settings, before);
         }
+        Assert.Equal(1, CrewOf(s, a));
+        Assert.Empty(exceptions);
+    }
+
+    /// <summary>The oxygen the provider's stand-in of craft <paramref name="pid"/> holds in its proto parts: what the mods read and write (0 when none).</summary>
+    private double SnapshotOxygen(string pid)
+    {
+        var vessel = _provider!.World!.ExistingVessel(pid);
+        return vessel?.protoVessel?.protoPartSnapshots.Sum(p => p.resources.Where(r => r.resourceName == "Oxygen").Sum(r => r.amount)) ?? 0.0;
+    }
+
+    /// <summary>
+    /// Plan 2333: a refill of an unloaded craft's tank is in the craft's proto snapshot after the next step, which is what the mods read. The craft stays unloaded
+    /// (A is out of the load range while B is flown). The mods' return of a hibernated person on the refill is a separate matter (known-bugs): it needs the craft loaded.
+    /// </summary>
+    [TacCorpusFact]
+    public void A_refilled_unloaded_craft_has_the_refill_in_its_proto_snapshot_after_one_step()
+    {
+        using var mods = ModSelectionScope.Set(ModSet.ParseArgument(string.Join(",", Mods)));
+        var exceptions = new List<string>();
+        var (s, a, b) = TwoInOrbit("unloaded-refill", exceptions);
+        EmptyTank(s, 0, "Oxygen");
+        Pass(s, 5, 1.0, 0.5);
+        Assert.Null(s.SwitchControlTo(IndexOf(s, b)));
+        Pass(s, 2, 1.0, 0.5);
+        Assert.Equal(0.0, SnapshotOxygen(a), 6);
+
+        RefillTank(s, IndexOf(s, a), "Oxygen"); // A is not the controlled vessel here (B is at index 0)
+        var max = s.World.Vessels[IndexOf(s, a)].Inventory!.Tanks.Where(t => t.Definition.Name == "Oxygen").Sum(t => t.MaxAmount);
+        Assert.True(max > 0, "the craft has an oxygen tank to refill");
+        s.Step(30.0, 1000.0);
+        _out.WriteLine($"refilled while unloaded: tank max {max:G6}, snapshot oxygen after one step {SnapshotOxygen(a):G6}");
+        Assert.True(SnapshotOxygen(a) > 0.99 * max, "the refill is in the snapshot the mods read");
         Assert.Equal(1, CrewOf(s, a));
         Assert.Empty(exceptions);
     }
@@ -429,6 +464,7 @@ public sealed class TacUnloadedCraftFlightTests : IDisposable
             }
             _out.WriteLine($"loaded craft, hibernate: after {steps} steps of 30 s the record is {PersonRecord(s, person.Name)}, aboard A {CrewOf(s, a)}");
             Assert.Equal("Tourist", MindTypeOf(person.Name));
+            Assert.Equal("Tourist", PersonRecord(s, person.Name).SaveType); // Plan 2333: the roster shows the current type
 
             RefillTank(s, 0, "Oxygen");
             SetStandInResource(a, "Oxygen", full: true);

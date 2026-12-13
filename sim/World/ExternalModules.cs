@@ -496,6 +496,12 @@ public interface IExternalModuleProvider
     IReadOnlyList<ExternalCrewLoss> TakeCrewLosses() => Array.Empty<ExternalCrewLoss>();
 
     /// <summary>
+    /// Plan 2333: the people whose type a mod changed since the last call (a hibernating person becomes a Tourist, and back), then forgotten. The session sets the
+    /// roster's type to it, as the original's roster shows the person's current type. Default: none.
+    /// </summary>
+    IReadOnlyList<ExternalCrewTypeChange> TakeCrewTypeChanges() => Array.Empty<ExternalCrewTypeChange>();
+
+    /// <summary>
     /// Plan 2318: the player switches control from one craft to another, before anything is mirrored (the original's <c>onVesselSwitching</c>, which a
     /// life-support mod reads to record the people of the craft it leaves while that craft's parts still hold them). <paramref name="fromKey"/> is the
     /// craft leaving control, <paramref name="toKey"/> the one taking it (the keys of <see cref="ExternalVesselKey"/>). Default: nothing.
@@ -1196,6 +1202,13 @@ public sealed record ExternalCrewMember(string Name, string Trait, string PartId
 /// <param name="VesselKey">The craft's key (<see cref="ExternalVesselState.VesselKey"/>).</param>
 /// <param name="Name">The person's name.</param>
 public sealed record ExternalCrewLoss(string VesselKey, string Name);
+
+/// <summary>
+/// Plan 2333: a person whose type a mod changed (the save's type literal, <c>Crew</c> or <c>Tourist</c>), for the roster's <c>SaveType</c>.
+/// </summary>
+/// <param name="Name">The person's name.</param>
+/// <param name="Type">The type the mod holds the person as now.</param>
+public sealed record ExternalCrewTypeChange(string Name, string Type);
 
 /// <summary>
 /// Plan 2311 (slice B): what a mod changed in one resource of an unloaded craft's part since the provider last wrote it there (the difference, never an absolute

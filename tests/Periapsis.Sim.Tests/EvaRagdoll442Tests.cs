@@ -204,4 +204,26 @@ PART
         Assert.True(s.IsCrashed);
         Assert.False(s.EvaLimp);
     }
+
+    /// <summary>
+    /// Plan 2333: the kerbal who dies in the fatal landing was the only one aboard the EVA vessel. The crash stays as the step declared it; when control
+    /// moves on from the dead kerbal the EVA vessel goes with it, and the craft takes control without the crash.
+    /// </summary>
+    [Fact]
+    public void Leaving_the_kerbal_who_died_on_eva_removes_their_vessel_and_the_crash_goes_with_it()
+    {
+        var s = Outside();
+        var count = s.World.Vessels.Count;
+        DropFrom(s, 9.0);
+        for (var i = 0; i < 150; i++)
+            s.Step(0.02);
+        Assert.True(s.IsCrashed);
+        Assert.Null(s.World.Vessels[DemoFreePlaySession.PrimaryVesselIndex].Crew);
+        var craft = Enumerable.Range(0, s.World.Vessels.Count).First(i => s.World.Vessels[i].Kind == Periapsis.Sim.World.VesselKind.Craft);
+        Assert.Null(s.SwitchControlTo(craft));
+        Assert.Equal(count - 1, s.World.Vessels.Count);
+        Assert.DoesNotContain(s.World.Vessels, v => v.Kind == Periapsis.Sim.World.VesselKind.Eva);
+        Assert.False(s.IsCrashed);
+        Assert.Equal(Periapsis.Sim.World.VesselKind.Craft, s.PrimaryKind);
+    }
 }

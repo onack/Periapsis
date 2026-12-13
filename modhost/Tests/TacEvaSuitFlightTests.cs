@@ -383,6 +383,15 @@ public sealed class TacEvaSuitFlightTests : IDisposable
         _out.WriteLine($"EVA crash: crashed {crashed}, vessels {string.Join(", ", s.World.Vessels.Select(v => v.Kind + "/" + (v.Crew is null ? "no crew" : "crew")))}, primary {s.PrimaryKind}");
         Assert.True(crashed, "the kerbal reaches the ground within 9,000 game seconds of rails warp");
         Assert.True(s.World.Vessels.Any(v => v.Kind == VesselKind.Craft), "the craft stays in the sim");
+        // Plan 2333: the dead kerbal's EVA vessel is listed until the player leaves it, then it is gone (the crash flag is read by the step that declared it).
+        if (s.IsCrashed && s.PrimaryKind == VesselKind.Eva)
+        {
+            var before = s.World.Vessels.Count;
+            Assert.Null(s.SwitchControlTo(Enumerable.Range(0, s.World.Vessels.Count).First(j => s.World.Vessels[j].Kind == VesselKind.Craft)));
+            Assert.Equal(before - 1, s.World.Vessels.Count);
+            Assert.DoesNotContain(s.World.Vessels, v => v.Kind == VesselKind.Eva);
+            Assert.False(s.IsCrashed);
+        }
         Assert.Empty(exceptions);
     }
 

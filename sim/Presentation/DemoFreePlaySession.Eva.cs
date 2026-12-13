@@ -211,9 +211,14 @@ public sealed partial class DemoFreePlaySession
         var switchingVessel = index >= 0 && index < World.Vessels.Count && index != PrimaryVesselIndex;
         if (switchingVessel && SwitchRefusal(index) is null)
             NotifyExternalVesselSwitch(index); // plan 2318: the mods see the switch before anything moves
+        // Plan 2333: an EVA vessel whose only person died in a crash is left behind by the switch and goes with it (the original has no such vessel); the crash
+        // flag is read by the step that declared it, so the vessel is removed when control leaves it, not in that step.
+        var leavingDeadEva = switchingVessel && _isCrashed && PrimaryKind == VesselKind.Eva && World.Vessels[PrimaryVesselIndex].Crew is null;
         var result = SwitchControlCore(index);
         if (result is null && switchingVessel)
             LockRevert();
+        if (result is null && leavingDeadEva)
+            RemoveVesselCore(PrimaryVesselIndex + 1); // the outgoing vessel is at the next index after the switch (RemoveVessel's rule)
         return result;
     }
 

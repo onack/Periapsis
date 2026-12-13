@@ -3804,8 +3804,7 @@ Periapsis.Sim.Diagnostics.FrameProfiler.Lap("hud.manoeuvre", ref lapH);
         // the head of the next step (the order the Unity head's probe keeps: measure after Step, apply before the next).
         if (deltaTime > 0)
             RunFacilityProbe(deltaTime, warpRate);
-            Periapsis.Sim.Diagnostics.FrameProfiler.Lap("sim.facility-probe", ref lapStep);
-    }
+            Periapsis.Sim.Diagnostics.FrameProfiler.Lap("sim.facility-probe", ref lapStep);    }
 
     private void StepCore(double deltaTime, double warpRate)
     {

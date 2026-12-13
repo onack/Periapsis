@@ -109,23 +109,21 @@ Not measured on a player's path: how much of the menu's read-ahead (config datab
 - With the scene tick left out (the unloaded mirror each step only), and separately with the mirror left out (the tick each step only), each still
   drops the same amount to 0.2 %. So the mod's drop follows the steps the host gives it; which of the mod's own calls takes it is not identified.
 
-### TAC: a supply that comes back to an unloaded craft is seen by the mods only once the craft is loaded (plan 2331)
-- Measured: an unloaded craft whose oxygen is refilled in the sim's tank stayed a Tourist for 4,000 steps of 30 s while it stayed unloaded. Loading
-  the craft again (one switch, one step) returned the person to Crew. So the mods do not read the unloaded craft's tanks back while it is unloaded.
-  Not identified which of the mod's calls reads them.
-
-### An EVA vessel stays listed with nobody aboard after its kerbal dies in a ground crash (plan 2331)
-- Measured: a kerbal on EVA who falls onto the ground (crash, `IsCrashed`) loses their crew (`LoseAllCrew`), and the EVA vessel stays in the sim with
-  `Crew` null. Removing it in the crash step clears `IsCrashed` for the rest of that step, and EvaRagdoll442 and EvaVesselHit454 read that flag after
-  the step. Open: the removal needs the crash flag to outlive the step, or the tests to read it from elsewhere.
+### TAC: a hibernated person does not return to Crew while their unloaded craft is refilled (plan 2331, narrowed by 2334)
+- Measured (plan 2334): the unloaded mirror does write the sim's refilled tank into the craft's proto snapshot on each step (the snapshot reads the refill
+  the next step, as the test `A_refilled_unloaded_craft_has_the_refill_in_its_proto_snapshot_after_one_step` checks). The mod still holds the person as a
+  Tourist for 4,000 steps of 30 s while the craft stays unloaded, and returns them to Crew only once the craft is loaded (one switch, one step). So the
+  return is not done by the mod while the craft is unloaded. Which of the mod's calls does the return is not identified.
 
 ### Hangar Extender: the hotkey is untested; the building's figures scale with it (plan 2340)
 - The mod's hotkey (numpad `*`) reads `Event.current` in `Update`; whether the host's event reaches it there is not tested. The toolbar button works.
 - With the building shown, the extend press scales the room's ambient figures with the building (they hang from the room's root object); the original keeps its crew figures at normal size.
 
-### TAC: a mod's change of a person's type does not reach the sim's roster (plan 2331)
-- Measured: with the setting at "Hibernate" the provider's record of the person becomes Tourist (`CrewTypeOf`), while the sim's roster keeps the role
-  and save type (Engineer, Crew). Nothing in the sim reads the mod's type back.
+### An EVA vessel stays listed after its kerbal dies in a ground crash until the player leaves it (plan 2331, narrowed by 2334)
+- Measured: a kerbal on EVA who falls onto the ground (crash, `IsCrashed`) loses their crew (`LoseAllCrew`) and the EVA vessel stays listed with `Crew`
+  null. Plan 2334: control moving on from it (`SwitchControlTo`) removes it, with the crash cleared. Still open: it stays listed while crashed. Removing it
+  in the crash step clears `IsCrashed` through `ResetPrimaryCaches`, and EvaRagdoll442 and EvaVesselHit454 read that flag after the step; so the removal
+  waits for the player. With no other vessel to switch to, it stays listed.
 
 ### TAC: food and water deaths on an unloaded craft are not tested (plan 2328)
 - The craft dies of air toxicity first (CO2 at 80,000 s), so food and water cannot be reached without a CO2 control in the fixture.

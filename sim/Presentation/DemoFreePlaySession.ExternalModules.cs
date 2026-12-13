@@ -1335,6 +1335,9 @@ public sealed partial class DemoFreePlaySession
     /// </summary>
     private void ApplyExternalCrewLosses(IExternalModuleProvider provider)
     {
+        // Plan 2333: a mod's change of a person's type (a hibernate sets Tourist, its return sets Crew) is the roster's type, as in the original.
+        foreach (var change in provider.TakeCrewTypeChanges())
+            World.Roster.Update(change.Name, m => m with { SaveType = change.Type });
         foreach (var loss in provider.TakeCrewLosses())
             // Plan 2318: a craft beyond the load range (unloaded) loses its people here too, from its own record in the sim.
             for (var i = 0; i < World.Vessels.Count; i++)

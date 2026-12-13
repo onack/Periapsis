@@ -31,6 +31,24 @@ public sealed partial class NativeModuleProvider
     /// <summary>Plan 2324: the people the provider last wrote into each unloaded craft's snapshots (by craft key): what a mod took off them is read against it.</summary>
     private readonly Dictionary<string, List<string>> _unloadedCrewWritten = new(StringComparer.Ordinal);
 
+    /// <summary>Plan 2333: the type each person's record was last reported with (a record is made as a Crew member).</summary>
+    private readonly Dictionary<string, string> _crewTypeReported = new(StringComparer.Ordinal);
+
+    /// <summary>Plan 2333: the people whose record's type changed since the last call (a mod's hibernate sets Tourist, its return sets Crew), then forgotten.</summary>
+    public IReadOnlyList<ExternalCrewTypeChange> TakeCrewTypeChanges()
+    {
+        List<ExternalCrewTypeChange>? list = null;
+        foreach (var (name, record) in _crewRecords)
+        {
+            var type = record.type.ToString();
+            if (string.Equals(_crewTypeReported.GetValueOrDefault(name, ProtoCrewMember.KerbalType.Crew.ToString()), type, StringComparison.Ordinal))
+                continue;
+            _crewTypeReported[name] = type;
+            (list ??= new List<ExternalCrewTypeChange>()).Add(new ExternalCrewTypeChange(name, type));
+        }
+        return list ?? (IReadOnlyList<ExternalCrewTypeChange>)Array.Empty<ExternalCrewTypeChange>();
+    }
+
     /// <summary>Plan 2311: the people a mod removed from a loaded craft since the last call, then forgotten.</summary>
     public IReadOnlyList<ExternalCrewLoss> TakeCrewLosses()
     {
