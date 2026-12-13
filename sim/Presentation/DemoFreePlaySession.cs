@@ -3820,6 +3820,7 @@ Periapsis.Sim.Diagnostics.FrameProfiler.Lap("hud.manoeuvre", ref lapH);
         {
             TickScience();
             TickExternalModules(deltaTime, warpRate); // plan 1611: nothing without an external module provider
+            RefreshSuppliedEngines(); // plan 2332 (F2): a DLL engine's thrust is known once its module has loaded
             Periapsis.Sim.Diagnostics.FrameProfiler.Lap("tick.science", ref lapStep);
             TickCrewLog();
             TickCrewG(deltaTime, warpRate);
@@ -7165,6 +7166,36 @@ Periapsis.Sim.Diagnostics.FrameProfiler.Lap("hud.manoeuvre", ref lapH);
         if (DemoEngineModule.TryFindOnPart(def, out var demoSpec) && demoSpec.IspSeconds > 0)
             return true;
         return false;
+    }
+
+    private IReadOnlyList<CraftAssemblyPart>? _suppliedScanParts;
+    private bool _suppliedScanResult;
+
+    /// <summary>
+    /// Plan 2332 (F2): a primary vessel with a part a provider may supply an engine for (<see cref="EngineModuleNames.HasSuppliedEngineCandidate"/>) reads its
+    /// thruster again each step: the provider's module loads after the craft is built (its thrust is 0 at spawn), so the thruster built then is the fallback.
+    /// The scan of the part list is kept by its reference (the list is replaced, never edited, when the craft changes).
+    /// </summary>
+    private void RefreshSuppliedEngines()
+    {
+        if (ExternalModules.Provider is null || _partCatalogueByName is null || World.Vessels.Count <= PrimaryVesselIndex)
+            return;
+        var parts = World.Vessels[PrimaryVesselIndex].AssemblyParts;
+        if (parts is null || parts.Count == 0)
+            return;
+        if (!ReferenceEquals(parts, _suppliedScanParts))
+        {
+            _suppliedScanParts = parts;
+            _suppliedScanResult = false;
+            foreach (var p in parts)
+                if (p.PartName is not null && _partCatalogueByName.TryGetValue(p.PartName, out var def) && EngineModuleNames.HasSuppliedEngineCandidate(def))
+                {
+                    _suppliedScanResult = true;
+                    break;
+                }
+        }
+        if (_suppliedScanResult)
+            RecomputeThrusterFromActivated();
     }
 
     /// <summary>

@@ -3,6 +3,7 @@
 using System.Collections.Generic;
 using Periapsis.Data.Parts;
 using Periapsis.Data.Science;
+using Periapsis.Sim.Craft;
 using Periapsis.Sim.Physics;
 using Periapsis.Sim.Science;
 
@@ -115,6 +116,9 @@ public static class ExternalModules
     /// </summary>
     public static ExternalPartScale? PartScale(PartDefinition definition, IReadOnlyList<Periapsis.Data.Config.ConfigNode>? craftModules) =>
         Provider?.PartScale(definition, craftModules);
+
+    /// <summary>Plan 2332 (F1): the engine state of a supplied module of a flight part (see <see cref="IExternalModuleProvider.EngineState"/>); null without a provider.</summary>
+    public static ExternalEngineState? EngineStateOf(string partId, int moduleIndex) => Provider?.EngineState(partId, moduleIndex);
 
     /// <summary>
     /// Plan 2110: <paramref name="definition"/> with its stack nodes where the provider's modules put them for a part that has no saved nodes yet (a part
@@ -713,6 +717,13 @@ public interface IExternalModuleProvider
     ExternalPartScale? PartScale(PartDefinition definition, IReadOnlyList<Periapsis.Data.Config.ConfigNode>? craftModules) => null;
 
     /// <summary>
+    /// Plan 2332 (F1): the engine a supplied module runs as, read from the module after its own code set it (a DLL engine whose maximum thrust comes from
+    /// its configs at load). <paramref name="moduleIndex"/> is the module's position among the part's MODULE nodes in definition order (the config's
+    /// index, as the native host counts it). Null when the module is not an engine the provider can read. Default: null.
+    /// </summary>
+    ExternalEngineState? EngineState(string partId, int moduleIndex) => null;
+
+    /// <summary>
     /// Plan 1614: the crafts beyond the load range (none of their modules run), as their saved forms: the provider shows them to addons as unloaded vessels
     /// (the original's <c>ProtoVessel</c>s, which DMagic's seismic pairing reads). The whole list each time; a vessel left out is gone. Default: ignored.
     /// </summary>
@@ -1293,6 +1304,15 @@ public sealed record ExternalEditorCraft(string Name, bool Hangar, IReadOnlyList
         return new ExternalEditorCraft(name, draft.Facility == Periapsis.Data.Scene.EditorFacility.SPH, parts) { DefinitionOf = lookup };
     }
 }
+
+/// <summary>
+/// Plan 2332 (F1): a supplied engine module's numbers as its own code leaves them. <paramref name="MaxThrustKn"/> and <paramref name="MinThrustKn"/> are the
+/// module's <c>maxThrust</c> and <c>minThrust</c> (kN); <paramref name="IspKeys"/> its atmosphere curve's keys (time 0 = vacuum, time 1 = sea level, as the
+/// stock engine reads them); <paramref name="Propellants"/> its propellant names and ratios; <paramref name="FlameOut"/> the module's flameout flag. <paramref name="Ignited"/>
+/// is the module's ignition (ours lights it: the sim's staging, plan 1622). <paramref name="IgnitionsLeft"/> is null when the module has no ignition count.
+/// </summary>
+public sealed record ExternalEngineState(double MaxThrustKn, double MinThrustKn, IReadOnlyList<(double Time, double Isp)> IspKeys,
+    IReadOnlyList<PropellantEntry> Propellants, bool Ignited, bool FlameOut, int? IgnitionsLeft, string? EngineId, string EngineType);
 
 /// <summary>
 /// Plan 1761: a part's size, mass and resource capacities as its modules leave them. <paramref name="ScaleRatio"/> is the factor the part is resized by

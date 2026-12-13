@@ -110,9 +110,6 @@ public sealed record CatalogueAction(ActionKey Key, string Label, PartActionKind
 /// </summary>
 public static class ActionCatalogue
 {
-    /// <summary>The first ordinal of a module that offers actions (one set per part, except converters).</summary>
-    private static readonly string[] EngineModules = { "ModuleEngines", "ModuleEnginesFX" };
-
     private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<PartDefinition, IReadOnlyList<CatalogueAction>> ByDefinition = new();
 
     /// <summary>
@@ -140,7 +137,8 @@ public static class ActionCatalogue
                 module.GetValues("defaultActionGroup") is { Count: > 0 } v ? ActionGroups.Parse(v[0]) : module0;
             ActionKey K(string action) => new(name, ordinal, action);
 
-            if (Array.IndexOf(EngineModules, name) >= 0 && ordinal == 0 && !engineDone)
+            // Plan 2332 (F2): the stock engines and a supplied engine-family module (the first ordinal of an engine module offers its actions).
+            if (EngineModuleNames.IsEngine(name) && ordinal == 0 && !engineDone)
             {
                 engineDone = true;
                 list.Add(new CatalogueAction(K("ActivateAction"), "Activate engine", PartActionKind.EngineActivate, DefaultOf(ActionGroupFlags.None)));

@@ -113,7 +113,7 @@ public static class ActiveEngines
                 ? System.Math.Clamp(l, 0.0, 1.0) : 1.0;
 
             // Try stock engine first, then demo.engine. The mode is the part's current one (plan 092).
-            if (DemoEngineModule.TryParseStockEngine(def, IsSecondary(engineModes, part.PartInstanceId), out var stockSpec) && stockSpec is not null)
+            if (DemoEngineModule.TryParseEngine(def, part.PartInstanceId, IsSecondary(engineModes, part.PartInstanceId), out var stockSpec) && stockSpec is not null)
             {
                 if (stockSpec.VacuumIspSeconds <= 0)
                     continue;
@@ -256,7 +256,7 @@ public static class ActiveEngines
                 ? System.Math.Clamp(l, 0.0, 1.0) : 1.0;
 
             double thrustN;
-            if (DemoEngineModule.TryParseStockEngine(def, IsSecondary(engineModes, part.PartInstanceId), out var stockSpec) && stockSpec is not null)
+            if (DemoEngineModule.TryParseEngine(def, part.PartInstanceId, IsSecondary(engineModes, part.PartInstanceId), out var stockSpec) && stockSpec is not null)
             {
                 if (stockSpec.VacuumIspSeconds <= 0)
                     continue;
@@ -307,7 +307,7 @@ public static class ActiveEngines
             if (!TryGetBound(partCatalogue, part, out var def))
                 continue;
 
-            if (DemoEngineModule.TryParseStockEngine(def, out var stockSpec) && stockSpec is not null
+            if (DemoEngineModule.TryParseEngine(def, part.PartInstanceId, false, out var stockSpec) && stockSpec is not null
                 && stockSpec.VacuumIspSeconds > 0 && stockSpec.MaxThrustNewtons > 0)
             {
                 indices.Add(i);
@@ -339,7 +339,7 @@ public static class ActiveEngines
             {
                 if (TryGetBound(partCatalogue, part, out var def))
                 {
-                    if (DemoEngineModule.TryParseStockEngine(def, out var stockSpec) && stockSpec is not null
+                    if (DemoEngineModule.TryParseEngine(def, part.PartInstanceId, false, out var stockSpec) && stockSpec is not null
                         && stockSpec.VacuumIspSeconds > 0)
                         return true;
                     if (DemoEngineModule.TryFindOnPart(def, out var demoSpec)
@@ -368,7 +368,7 @@ public static class ActiveEngines
             if (!TryGetBound(partCatalogue, part, out var def))
                 continue;
 
-            if (DemoEngineModule.TryParseStockEngine(def, out var stockSpec) && stockSpec is not null
+            if (DemoEngineModule.TryParseEngine(def, part.PartInstanceId, false, out var stockSpec) && stockSpec is not null
                 && stockSpec.VacuumIspSeconds > 0)
             {
                 // Plan 411: a throttle-locked engine (a solid booster) never lights by itself; it needs staging or an explicit Activate.
@@ -683,7 +683,7 @@ public static class ActiveEngines
             // Check if this part is actually an engine
             if (!TryGetBound(partCatalogue, part, out var def))
                 continue;
-            var isEngine = (DemoEngineModule.TryParseStockEngine(def, IsSecondary(engineModes, part.PartInstanceId), out var stockSpec) && stockSpec is not null && stockSpec.VacuumIspSeconds > 0)
+            var isEngine = (DemoEngineModule.TryParseEngine(def, part.PartInstanceId, IsSecondary(engineModes, part.PartInstanceId), out var stockSpec) && stockSpec is not null && stockSpec.VacuumIspSeconds > 0)
                         || (DemoEngineModule.TryFindOnPart(def, out var demoSpec) && demoSpec.IspSeconds > 0);
             if (!isEngine)
                 continue;
@@ -887,7 +887,7 @@ public static class ActiveEngines
     {
         if (!TryGetBound(partCatalogue, part, out var def))
             return false;
-        return (DemoEngineModule.TryParseStockEngine(def, out var stockSpec) && stockSpec is not null && stockSpec.VacuumIspSeconds > 0)
+        return (DemoEngineModule.TryParseEngine(def, part.PartInstanceId, false, out var stockSpec) && stockSpec is not null && stockSpec.VacuumIspSeconds > 0)
             || (DemoEngineModule.TryFindOnPart(def, out var demoSpec) && demoSpec.IspSeconds > 0);
     }
 

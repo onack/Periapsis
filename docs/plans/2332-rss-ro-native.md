@@ -232,6 +232,49 @@ the realism Earth; the set's `LaunchSites.cfg` sites are not read (the sim has n
 - Not verified: `-harness loading` (planet pack load time, longest frame, working set), a flying launch with a craft, the ground height under the pad
   (the test asserts it is not the datum only), and a second screenshot with the sun at a different elevation.
 
+## Outcome: slices F1 and F2 (branch `2332f-dll-engine-thrust`, not pushed)
+
+**F1 (provider side).** `IExternalModuleProvider.EngineState(partId, moduleIndex)` (default null) and the record `ExternalEngineState`
+(`sim/World/ExternalModules.cs`); the native host implements it in `modhost/Runtime/NativeModuleProvider.Engines.cs` for an engine-family
+module whose type comes from a DLL assembly (not the stand-in's own). `moduleIndex` is the MODULE node's index in the part definition, the
+same count as the native host's `ConfigIndex`. Realism copy, the overhaul booster (`solidBooster_v2`): maxThrust 533.3418 kN (within 0.1 %),
+atmosphere curve 294.4 (time 0) and 200 (time 1), propellant HTPB ratio 1, flameout false.
+
+**F2 (sim side).** `sim/Craft/EngineModuleNames.cs` (new): the stock names, or an engine-family (`ModuleEngines*`) module the provider
+supplies. `EngineModes.ListModesFor` / `TryPickFor` (reached through `DemoEngineModule.TryParseEngine`) list the part's engines in file order
+with the supplied ones read from their state; a flamed-out state gives zero thrust. The `ActiveEngines` call sites pass the part instance id.
+`ActionCatalogue` and `CraftDeployStates` use `EngineModuleNames.IsEngine`. `AnimateGenericDeploy` already matched by prefix (no change).
+`DemoFreePlaySession.RefreshSuppliedEngines` (after the provider tick, `DemoFreePlaySession.cs`) re-reads the thruster each step while the
+primary vessel holds a part a provider can supply an engine for: the module loads after the craft is built, so the spawn-time thruster is
+not the engine's. Stock craft are untouched (the scan is by definition, and no provider means no scan).
+
+**Numbers.**
+- `ExternalEngineTests` (quick, 6 of 6): a supplied engine burns 533 kN within 0.1 %; no provider, and a flamed-out state, give no thrust;
+  a pad craft of the engine and 2 t of SolidFuel rises more than 10 m in 5 s at throttle 1; the flamed-out pad stays within 0.5 m.
+- `ExternalEngineStateTests` on the realism copy (2 of 2): the provider reports 533.34 kN; the sim's thruster for the booster reads 533,341.8 N.
+- The booster has no tank until slice G, so the provider flames it out after the first tick (no propellant); the corpus thrust test therefore
+  reads the thruster before any step.
+
+**Tests and checks.**
+- Realism copy (`PERIAPSIS_RSS_CORPUS`, `PERIAPSIS_MODHOST_NATIVE=1`, private copy `C:\tmp\2332f-rsscopy`): `ExternalEngineStateTests` 2 of 2,
+  `RealFuelsFromDllTests` 2 of 2.
+- Quick tier (`dotnet test Periapsis.sln --filter "Tier!=Install&Tier!=Slow"`): Data 1073 of 1073, Sim 5537 of 5537, ModHost.Native 756 passed,
+  10 skipped, 0 failed (three `Passed!` lines).
+- Warnings: `dotnet build Periapsis.sln --no-incremental` 0 warnings, 0 errors; `godot/Periapsis.Godot.csproj --no-incremental` 0 warnings, 0 errors.
+- No stand-in was touched, so no modtest-copy Install class was run. No harness run is named for F1 or F2.
+
+**Not done (open).**
+- The fixture-DLL quick test the task doc names for F1 (a DLL subclass of `ModuleEngines`) is not written: no native fixture-DLL setup exists
+  to reuse. The realism-copy case covers the same path.
+- `IgnitionsLeft` is always null (no ignition count is read). `MinThrustKn` is carried but the sim has no minimum-thrust field.
+- The editor's stager and the part-info paths still name only the stock modules (`PartStagingEligibility.StageActionModuleNames` and
+  `EngineModuleNames` there; `DemoFreePlaySession.PartInfo`, `PlaneType`, `Landing`, `DebrisBurn`, `Contracts`). A DLL engine is therefore not
+  auto-staged in the editor and is not listed in part info. These files were outside F1/F2's list; left for a follow-up.
+- The per-step thruster refresh costs one `BuildThruster` a step for a craft that holds a candidate part. Not measured (no harness run).
+- Found in slice E1: `RealFuelsFromDllTests` names the craft part `solidBooster.v2`, but the stock part is `solidBooster_v2`; the craft loads with
+  no booster, so E1's pad flight flew an empty craft. Not changed here.
+- The `ActionCatalogue` cache is per definition and its engine-action answer now depends on the provider; a catalogue read with no provider keeps it.
+
 ## Fixes
 
 Slice 0 and slice A: see Outcome above.

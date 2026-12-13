@@ -4,6 +4,7 @@ using System.Collections.Concurrent;
 
 using Periapsis.Data.Config;
 using Periapsis.Data.Parts;
+using Periapsis.Sim.World;
 
 namespace Periapsis.Sim.Craft;
 
@@ -124,7 +125,78 @@ public static class EngineModes
         if (!TryReadMultiMode(definition, out var mm) || mm is null)
             return DemoEngineModule.ParseAllStockEngines(definition, firstOnly: true);
 
-        var engines = DemoEngineModule.ParseAllStockEngines(definition);
+        return SelectMultiMode(definition, DemoEngineModule.ParseAllStockEngines(definition));
+    }
+
+    /// <summary>
+    /// Plan 2332 (F2): the part's modes of a part instance, where a provider supplies engine modules (<see cref="EngineModuleNames.HasSuppliedEngineCandidate"/>):
+    /// the stock engines and the supplied ones in file order, then the same mode choice as <see cref="ListModes"/>. Not cached: the supplied state is
+    /// the flight's. A definition without a candidate, or no provider, is <see cref="ListModes"/>.
+    /// </summary>
+    public static IReadOnlyList<StockEngineSpec> ListModesFor(PartDefinition definition, string partInstanceId)
+    {
+        Guard.ThrowIfNull(definition);
+        if (ExternalModules.Provider is null || !EngineModuleNames.HasSuppliedEngineCandidate(definition))
+            return ListModes(definition);
+
+        var stock = DemoEngineModule.ParseAllStockEngines(definition);
+        var engines = new List<StockEngineSpec>();
+        var moduleIndex = -1;
+        var stockIndex = 0;
+        foreach (var child in definition.SourceNode.Nodes)
+        {
+            if (!string.Equals(child.Name, "MODULE", StringComparison.Ordinal))
+                continue;
+            moduleIndex++;
+            var names = child.GetValues("name");
+            if (names.Count == 0)
+                continue;
+            var name = names[0].Trim();
+            if (EngineModuleNames.IsStock(name))
+            {
+                if (stockIndex < stock.Count)
+                    engines.Add(stock[stockIndex]);
+                stockIndex++;
+            }
+            else if (name.StartsWith(EngineModuleNames.FamilyPrefix, StringComparison.Ordinal)
+                     && ExternalModules.EngineStateOf(partInstanceId, moduleIndex) is { } state)
+            {
+                engines.Add(DllEngineSpec(child, state));
+            }
+        }
+
+        if (!TryReadMultiMode(definition, out var mm) || mm is null)
+            return engines.Count == 0 ? engines : new[] { engines[0] };
+        return SelectMultiMode(definition, engines);
+    }
+
+    /// <summary>
+    /// Plan 2332 (F2): the engine a supplied module runs as, from its provider state: thrust (kN, zero while flamed out), the vacuum and sea-level specific
+    /// impulses (the atmosphere curve's first and last keys), the propellants, the module's engine ID and type. Its thrust vector is the module's own key.
+    /// </summary>
+    internal static StockEngineSpec DllEngineSpec(Periapsis.Data.Config.ConfigNode module, ExternalEngineState state)
+    {
+        var vac = 0.0;
+        var sea = 0.0;
+        if (state.IspKeys.Count > 0)
+        {
+            var keys = state.IspKeys.OrderBy(k => k.Time).ToList();
+            vac = keys[0].Isp;
+            sea = keys[^1].Isp;
+        }
+        if (sea <= 0)
+            sea = vac;
+        var tvtn = module.GetValues("thrustVectorTransformName") is { Count: > 0 } tv && tv[0].Trim().Length > 0 ? tv[0].Trim() : null;
+        return new StockEngineSpec(
+            state.FlameOut ? 0.0 : state.MaxThrustKn, vac, sea, tvtn, state.Propellants, state.EngineType,
+            EngineId: state.EngineId);
+    }
+
+    /// <summary>The mode choice of a multi-mode part over its engines in file order (plan 092): the primary and secondary by engineID, else file order.</summary>
+    private static IReadOnlyList<StockEngineSpec> SelectMultiMode(PartDefinition definition, IReadOnlyList<StockEngineSpec> engines)
+    {
+        if (!TryReadMultiMode(definition, out var mm) || mm is null)
+            return engines.Count == 0 ? engines : new[] { engines[0] };
         if (engines.Count == 0)
             return engines;
 
@@ -138,6 +210,19 @@ public static class EngineModes
             return engines.Count > 2 ? new[] { engines[0], engines[1] } : engines;
         }
         return new[] { primary, secondary };
+    }
+
+    /// <summary>Plan 2332 (F2): the engine spec of the selected mode of a part instance (see <see cref="ListModesFor"/>); false when it has none.</summary>
+    public static bool TryPickFor(PartDefinition definition, string partInstanceId, bool runningSecondary, out StockEngineSpec? spec)
+    {
+        var modes = ListModesFor(definition, partInstanceId);
+        if (modes.Count == 0)
+        {
+            spec = null;
+            return false;
+        }
+        spec = runningSecondary && modes.Count >= 2 ? modes[1] : modes[0];
+        return true;
     }
 
     /// <summary>

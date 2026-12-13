@@ -308,7 +308,7 @@ public static class CraftDeployStates
                     continue;
                 var moduleName = names[0].Trim();
 
-                if (moduleName is not ("ModuleEngines" or "ModuleEnginesFX"))
+                if (!EngineModuleNames.IsEngine(moduleName)) // plan 2332 (F2): and a supplied engine-family module
                     continue;
 
                 var pctValues = node.GetValues("thrustPercentage");

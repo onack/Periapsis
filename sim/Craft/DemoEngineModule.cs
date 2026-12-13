@@ -210,6 +210,16 @@ public static class DemoEngineModule
     }
 
     /// <summary>
+    /// Plan 2332 (F2): the engine of the selected mode of a flight part: a stock engine as <see cref="TryParseStockEngine(PartDefinition, bool, out StockEngineSpec?)"/>
+    /// gives it, else an engine-family module a provider supplies, read from its state (<see cref="EngineModes.TryPickFor"/>).
+    /// </summary>
+    public static bool TryParseEngine(PartDefinition definition, string partInstanceId, bool runningSecondary, out StockEngineSpec? spec)
+    {
+        Guard.ThrowIfNull(definition);
+        return EngineModes.TryPickFor(definition, partInstanceId, runningSecondary, out spec);
+    }
+
+    /// <summary>
     /// Every stock engine module of a part in file order (plan 092), or only the first when
     /// <paramref name="firstOnly"/> (the cheap path for parts without modes). Parsing is the same either way.
     /// </summary>
