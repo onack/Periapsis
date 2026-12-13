@@ -127,6 +127,12 @@ public static class StockBodyConfigGenerator
     /// <summary>Plan 602: config key holding a body's eight time-warp altitude limits (metres, space separated). A data literal shared with <c>BodyCatalogueConfig</c>.</summary>
     public const string WarpAltitudeLimitsKey = "warpAltitudeLimits";
 
+    /// <summary>Plan 2332 (slice H): a planet pack body's space centre, geodetic latitude in degrees (written by <c>KopernicusBodies</c>, read by <c>BodyCatalogueConfig</c>).</summary>
+    public const string SpaceCentreLatitudeKey = "spaceCentreLatitude";
+
+    /// <summary>Plan 2332 (slice H): a planet pack body's space centre, geodetic longitude in degrees (see <see cref="SpaceCentreLatitudeKey"/>).</summary>
+    public const string SpaceCentreLongitudeKey = "spaceCentreLongitude";
+
     private static IReadOnlyDictionary<string, double[]> LoadWarpLimits(string? kspDataDirectory)
     {
         var empty = new Dictionary<string, double[]>(StringComparer.Ordinal);

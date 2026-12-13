@@ -1,0 +1,90 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Onack and the Periapsis contributors
+using System;
+using System.Linq;
+using Periapsis.Data.Scene;
+using Periapsis.ModHost.Native.Bodies;
+using Periapsis.Sim.Bodies;
+using Periapsis.Sim.Frames;
+using Periapsis.Sim.Math;
+using Periapsis.Sim.Presentation;
+using Xunit;
+
+namespace Periapsis.ModHost.Native.Tests;
+
+/// <summary>
+/// Plan 2332 (slice H): the realism set's space centre is the launch pad. The planet pack's <c>SpaceCenter</c> (Cape Canaveral, 28.608389 N,
+/// -80.604333 E on the real Earth) is the place the sim puts the pad, not the install's stock pad; the pad stands on the set's terrain.
+/// </summary>
+[Trait("Tier", "Install")]
+[Collection("NativeWorld")]
+public sealed class RssLaunchSiteTests
+{
+    private const double CapeLatitudeDegrees = 28.608389;
+    private const double CapeLongitudeDegrees = -80.604333;
+
+    private static BodyRecord Home() =>
+        RssBodySystemTests.Catalogue().Bodies.Values.Single(b => b.Name == "Kerbin");
+
+    /// <summary>The set's elevation sampler (its planet pack's height maps, read through the installed body sources).</summary>
+    private static BodyElevationSampler Sampler()
+    {
+        NativeBodySources.Install();
+        var root = RssCorpus.Root() ?? throw new InvalidOperationException("no realism corpus (" + RssCorpus.Variable + ")");
+        var catalogue = BodyElevationCatalog.Load(root);
+        return catalogue?.Sampler ?? throw new InvalidOperationException("no elevation catalogue for the realism set");
+    }
+
+    /// <summary>The pad is at the set's space centre: its place is the config's to within 0.01 degree of arc, the pad's direction is the config's.</summary>
+    [RssCorpusFact]
+    public void The_pad_stands_at_the_sets_space_centre_within_a_hundredth_of_a_degree()
+    {
+        var home = Home();
+        var (lat, lon) = DemoFreePlaySession.PadGeodetic(home);
+        Assert.True(Math.Abs(lat - CapeLatitudeDegrees) < 0.01, $"pad latitude {lat}");
+        Assert.True(Math.Abs(lon - CapeLongitudeDegrees) < 0.01, $"pad longitude {lon}");
+
+        var pad = DemoFreePlaySession.ResolvePadBodyFixedPosition(home, Sampler());
+        var configured = BodyFixedFrame.ToCartesian(CapeLatitudeDegrees * Math.PI / 180.0, CapeLongitudeDegrees * Math.PI / 180.0, 1.0);
+        var angle = Math.Acos(Math.Clamp(Vec3.Dot(pad.Normalized, configured), -1.0, 1.0));
+        Assert.True(angle < 0.01 * Math.PI / 180.0, $"pad is {angle * 180.0 / Math.PI:G6} degrees from the configured place");
+    }
+
+    /// <summary>
+    /// The pad stands on the set's ground: the ground under it is the set's terrain (not the datum), and the pad's deck is the install's height above
+    /// it (within 1 m).
+    /// </summary>
+    [RssCorpusFact]
+    public void The_pad_is_on_the_sets_terrain_at_the_height_above_it_the_install_gives()
+    {
+        var home = Home();
+        var sampler = Sampler();
+        Assert.True(sampler.HasTerrain(home.Id), "the set's home body has no terrain");
+        var pad = DemoFreePlaySession.ResolvePadBodyFixedPosition(home, sampler);
+        var (latitude, elevationLongitude, _) = BodyFixedFrame.ToElevationSpherical(pad.Normalized);
+        var ground = SurfaceQuery.GroundRadius(home, sampler, latitude, elevationLongitude);
+        var altitude = pad.Magnitude - ground;
+        Assert.True(Math.Abs(altitude - DemoFreePlaySession.StockPadHeightAbovePlateauMetres) < 1.0, $"pad {altitude:F3} m above the ground");
+        Assert.True(Math.Abs(ground - home.EquatorialRadius!.Value) > 0.5, "the ground under the pad is the datum, not the set's terrain");
+    }
+
+    /// <summary>
+    /// The runway turns with the pad: its threshold lies from the pad as far as the install's runway lies from the stock pad (about 19 km on the stock
+    /// body), to 1 %, so the site is one piece about the body's centre.
+    /// </summary>
+    [RssCorpusFact]
+    public void The_runway_keeps_its_distance_from_the_pad_as_the_site_turns()
+    {
+        var home = Home();
+        var sampler = Sampler();
+        var radius = home.EquatorialRadius!.Value;
+        var pad = DemoFreePlaySession.ResolvePadBodyFixedPosition(home, sampler);
+        var runway = DemoFreePlaySession.ResolveRunwayBodyFixedPosition(home, sampler);
+        var arc = Math.Acos(Math.Clamp(Vec3.Dot(pad.Normalized, runway.Normalized), -1.0, 1.0)) * radius;
+
+        var stockPad = BodyFixedFrame.ToCartesian(DemoFreePlaySession.StockPadLatitudeDegrees * Math.PI / 180.0, DemoFreePlaySession.StockPadLongitudeDegrees * Math.PI / 180.0, 1.0);
+        var stockRunway = BodyFixedFrame.ToCartesian(DemoFreePlaySession.StockRunwayLatitudeDegrees * Math.PI / 180.0, DemoFreePlaySession.StockRunwayLongitudeDegrees * Math.PI / 180.0, 1.0);
+        var stockArc = Math.Acos(Math.Clamp(Vec3.Dot(stockPad, stockRunway), -1.0, 1.0)) * radius;
+        Assert.True(Math.Abs(arc / stockArc - 1.0) < 0.01, $"runway {arc:F0} m from the pad, the stock site has {stockArc:F0} m");
+    }
+}

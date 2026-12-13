@@ -192,6 +192,46 @@ The RealFuels ullage module and the fuel-tank module still mute on those, so the
 
 Test skip: `RealFuelsFromDllTests` uses slice 0's `[RssCorpusFact]` (switched over at the merge).
 
+## Outcome: slices C and H (branch `2332c-rss-bodies-launch-site`, not pushed)
+
+**Slice C (the real bodies read whole).** `KopernicusBodies.Apply` drops the stock bodies the system node leaves out (15: Mun, Minmus, Duna, Ike, Eve,
+Moho, Dres, Jool, Laythe, Vall, Tylo, Bop, Pol, Eeloo, Gilly) instead of keeping them; the only exception is the stock home body `Kerbin`, kept when
+the system does not write it (`KopernicusBodies.HomeBodyName`). The planned count of 35 is 33 (Outcome of A). Name decision: the catalogue keeps the
+internal name `Kerbin` (the stock data refers to it) and shows `Earth` through `displayName` from the planet pack's `Properties`; `cbNameLater` is not
+used for the save or the catalogue name. Tests `RssBodySystemTests` (4 facts): 33 bodies, no stock-only name; home body radius 6,371,000 m within 1 km,
+`mu` within 0.1 % of 3.986e14, shown as Earth; Moon orbits Earth at 3.84e8 m (1 %), Earth orbits the Sun at 1.496e11 m (1 %), Neptune at 4.5e12 m (5 %).
+Before the change the catalogue held 48 bodies (33 + 15 kept stock).
+
+**Slice H (launch site).** The sim's pad was fixed at the stock geodetic place. Now `BodyRecord.SpaceCentre` (keys `spaceCentreLatitude` and
+`spaceCentreLongitude`, written by `KopernicusBodies` from the body's `SpaceCenter` node) and `DemoFreePlaySession.PadGeodetic(body)` give the pad:
+Cape Canaveral, 28.608389 N, -80.604333 E on the realism set; the stock body keeps the stock constants. `ResolvePadBodyFixedPosition`, the site flatten
+(`CreateSpaceCentreSiteFlatten` takes the place), the new-game sun time and the harness sun time use it. The runway threshold and far end turn with the
+pad (`TurnToPad`, a rotation about the body's centre, identity on the stock body), so the site keeps its shape. `RssLaunchSiteTests` (3 facts): pad
+within 0.01 degree of the configured place; pad on the set's terrain at the install's height above it (1 m); runway distance from the pad equal to the
+stock site's to 1 %.
+Not done: the stock surface sites that the set does not have (KSC2, the island airfield, the mobile pads) are still placed at their stock positions on
+the realism Earth; the set's `LaunchSites.cfg` sites are not read (the sim has no such list).
+
+**Tests and checks.**
+- RSS copy (`PERIAPSIS_RSS_CORPUS` = `PERIAPSIS_KSP_INSTALL` = private copy, `PERIAPSIS_MODHOST_NATIVE=1`): `RssBodySystemTests` 4 of 4 and
+  `RssLaunchSiteTests` 3 of 3 pass (7 of 7 after the fixes below; the first run had 1 failure, the 48-body count, fixed by the drop rule).
+- Quick tier (`dotnet test Periapsis.sln --filter "Tier!=Install&Tier!=Slow"`): Data 1073 of 1073, Sim 5530 of 5530, ModHost.Native 754 passed,
+  10 skipped, 0 failed (three `Passed!` lines), run before the last xUnit2029 fix.
+- Warnings: `dotnet build Periapsis.sln --no-incremental` showed 1 warning (xUnit2029, `Assert.Empty` in `RssBodySystemTests`), fixed by
+  `Assert.DoesNotContain`; the rebuild after the fix was not repeated. `godot/Periapsis.Godot.csproj --no-incremental`: 0 warnings, 0 errors.
+- Harness `pad-idle` on the realism set (25 mod folders, `-sun-elevation 60`, a one-part pod craft `mk1pod.v2_100`): altitude 6.615 m at the start and
+  6.602 m at the end (no drift). The log: `33 bodies from the system node, 31 new`, `15 stock bodies ... dropped`, `KSC site flatten registered ...
+  geodetic 28,608389, -80,604333`. Picture: `C:\tmp\w2332c-run\pad\out\harness-pad-idle.png` (outside the repo). Sun is up and the pad is lit.
+  **Open, seen in that picture:** Kopernicus shows its "not able to load the custom planetary system" warning dialog (an exception in the planet
+  pack's runtime, slice D's area, not handled here), and the radar readout says 7 m while the sea-level readout says 1,006 m; the Cape is about 3 m
+  above sea level. Not explained yet; the planet surface warnings also list the RSS height maps of Ceres, Moon, Callisto, Europa and Ganymede as not read.
+- Full modhost Install tier on the modtest copy (`Tier=Install`, `PERIAPSIS_MOD_CORPUS` = modtest copy, `PERIAPSIS_RSS_CORPUS` = RSS copy):
+  **not completed.** The run stalled at about 23 minutes of test time (log frozen at 20:31) with its test host at about 19.6 GB working set, and it
+  had one failure in view: `ProceduralPartsFromDllTests.Placed_decoupler_sits_on_its_parent_node_with_no_offset` ("the hand's node is still the
+  config's"). Not investigated; not known to relate to this change. The stop was denied by the permission check, so the process still runs.
+- Not verified: `-harness loading` (planet pack load time, longest frame, working set), a flying launch with a craft, the ground height under the pad
+  (the test asserts it is not the datum only), and a second screenshot with the sun at a different elevation.
+
 ## Fixes
 
 Slice 0 and slice A: see Outcome above.

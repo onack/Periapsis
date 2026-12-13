@@ -87,7 +87,7 @@ public sealed partial class DemoFreePlaySession
             if (b.EquatorialRadius is not > 0)
                 return false;
             spawn = ResolveRunwayBodyFixedPosition(b, elevationSampler);
-            nose = ResolveRunwayNoseBodyFixed(spawn);
+            nose = ResolveRunwayNoseBodyFixed(spawn, b);
             return true;
         }
         return false;

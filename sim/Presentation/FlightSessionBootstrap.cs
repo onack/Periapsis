@@ -138,7 +138,8 @@ public static class FlightSessionBootstrap
             {
                 // The convention conversion this needs is subtle enough that it lives in tested sim code — see
                 // CreateSpaceCentreSiteFlatten for the geodetic-vs-elevation-map longitude trap it exists to avoid.
-                var flatten = DemoFreePlaySession.CreateSpaceCentreSiteFlatten(bodyId, kscRadius);
+                var pad = DemoFreePlaySession.PadGeodetic(kscBody);
+                var flatten = DemoFreePlaySession.CreateSpaceCentreSiteFlatten(bodyId, kscRadius, pad);
                 sampler.AddSiteFlatten(flatten);
                 // Plan 256: procedural relief on top of the elevation map. Registered with the flatten so it never exists
                 // without the site that keeps it off the pad.
@@ -168,8 +169,8 @@ public static class FlightSessionBootstrap
                          + $"drop={flatten.RenderDropMetres:F2} "
                          + $"elevLat={flatten.LatitudeRadians * 180.0 / System.Math.PI:F6} "
                          + $"elevLon={flatten.LongitudeRadians * 180.0 / System.Math.PI:F6} "
-                         + $"(geodetic {DemoFreePlaySession.StockPadLatitudeDegrees:F6}, "
-                         + $"{DemoFreePlaySession.StockPadLongitudeDegrees:F6})");
+                         + $"(geodetic {pad.LatitudeDegrees:F6}, "
+                         + $"{pad.LongitudeDegrees:F6})");
             }
         }
 
@@ -211,7 +212,7 @@ public static class FlightSessionBootstrap
                 // Position and height are measured constants keyed to the pad (see
                 // DemoFreePlaySession.StockRunwayLatitudeDegrees); the site is a flat plane laid tangent at the pad.
                 runwaySpawn = DemoFreePlaySession.ResolveRunwayBodyFixedPosition(bodyForRunway, sampler);
-                runwayNose = DemoFreePlaySession.ResolveRunwayNoseBodyFixed(runwaySpawn.Value);
+                runwayNose = DemoFreePlaySession.ResolveRunwayNoseBodyFixed(runwaySpawn.Value, bodyForRunway);
                 // Plan 417: a game whose pad and runway are not at the top level starts on the strip those levels have.
                 if (request.RunwayMarkers is { } markers)
                 {
@@ -401,10 +402,11 @@ public static class FlightSessionBootstrap
         try
         {
             var bodies = BodyCatalogueConfig.Parse(bodiesConfigText).ToList();
+            var (padLatitude, padLongitude) = DemoFreePlaySession.PadGeodetic(bodies.FirstOrDefault(b => b.Id == bodyId));
             var ut = SiteDaylight.NextUtWithSunElevation(
                 bodies, bodyId,
-                DemoFreePlaySession.StockPadLatitudeDegrees * System.Math.PI / 180.0,
-                DemoFreePlaySession.StockPadLongitudeDegrees * System.Math.PI / 180.0,
+                padLatitude * System.Math.PI / 180.0,
+                padLongitude * System.Math.PI / 180.0,
                 fromUt: 0, elevationDegrees, rising: true);
             log.Info($"[Periapsis] Harness start at UT={ut:F0} (sun {elevationDegrees:F0} deg above the pad horizon)");
             return ut;

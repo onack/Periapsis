@@ -52,6 +52,12 @@ public readonly record struct BodyRecord(
     public double[]? WarpAltitudeLimits { get; init; }
 
     /// <summary>
+    /// Plan 2332 (slice H): the body's space centre, geodetic latitude and longitude in degrees, when its catalogue entry gives one (a planet pack's
+    /// <c>SpaceCenter</c> node). Null for the stock home body, whose pad is the install's own (<c>DemoFreePlaySession.StockPadLatitudeDegrees</c>).
+    /// </summary>
+    public (double LatitudeDegrees, double LongitudeDegrees)? SpaceCentre { get; init; }
+
+    /// <summary>
     /// Visual atmosphere parameters (plan 240, docs/16 §9). Present only for a body that has both an atmosphere
     /// shell in the install and an <see cref="AtmosphereTopAltitude"/>. Null for every other body, including the star.
     /// </summary>

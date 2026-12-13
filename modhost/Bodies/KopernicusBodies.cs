@@ -24,6 +24,9 @@ public sealed class KopernicusBodies : IBodySystemSource
     /// <summary>The system node's name (a data literal the loader must match).</summary>
     public const string SystemNodeName = "Kopernicus";
 
+    /// <summary>The stock home body's internal name (a data literal: the stock data refers to it). The realism set renames it Earth for the player (<c>displayName</c>).</summary>
+    public const string HomeBodyName = "Kerbin";
+
     private const double StandardGravity = 9.80665;
     private const double GravitationalConstant = 6.67408e-11;
 
@@ -204,6 +207,8 @@ public sealed class KopernicusBodies : IBodySystemSource
         foreach (var b in bodies)
             ApplyAtmosphere(b, warnings);
         foreach (var b in bodies)
+            ApplySpaceCentre(b, warnings);
+        foreach (var b in bodies)
             ApplyDerived(b, byName);
 
         var output = new ConfigFile();
@@ -216,13 +221,23 @@ public sealed class KopernicusBodies : IBodySystemSource
             output.Add(b.Node);
             written.Add(b.Name);
         }
-        // A stock body the system leaves out: the body-config mod would drop it; it is kept here (and said), so a patch the engine got wrong cannot take the home body away [H].
+        // A stock body the system leaves out is dropped, as the body-config mod drops it: the realism set deletes its stock bodies on purpose (plan 2332
+        // slice C; keeping them left 15 stock bodies beside the 33 real ones). The stock home body is the one exception, kept only when the system does not
+        // write it, so a patch the engine got wrong cannot take the home body away [H].
+        var dropped = new List<string>();
         foreach (var (name, node) in stockByName)
             if (!written.Contains(name))
             {
-                output.Add(Clone(node));
-                warnings.Add($"[Periapsis] planet pack: stock body '{name}' is not in the system node; kept");
+                if (name == HomeBodyName)
+                {
+                    output.Add(Clone(node));
+                    warnings.Add($"[Periapsis] planet pack: stock home body '{name}' is not in the system node; kept");
+                }
+                else
+                    dropped.Add(name);
             }
+        if (dropped.Count > 0)
+            infos.Add($"[Periapsis] planet pack: {dropped.Count} stock bodies the system leaves out are dropped ({string.Join(", ", dropped)})");
         infos.Add($"[Periapsis] planet pack: {bodies.Count} bodies from the system node, {added.Count} new ({string.Join(", ", added)})");
         return output;
     }
@@ -373,6 +388,24 @@ public sealed class KopernicusBodies : IBodySystemSource
             Set(node, StockBodyConfigGenerator.AtmWavelengthGKey, F(wave[1]));
             Set(node, StockBodyConfigGenerator.AtmWavelengthBKey, F(wave[2]));
         }
+    }
+
+    /// <summary>
+    /// Plan 2332 (slice H): the body's <c>SpaceCenter</c> node (Kopernicus's space centre place: <c>latitude</c>, <c>longitude</c>, degrees) becomes the
+    /// catalogue's space centre, where the sim puts the pad. The node's other keys (the site decal, the reorientation) are not read.
+    /// </summary>
+    private static void ApplySpaceCentre(BodyBuild b, ICollection<string> warnings)
+    {
+        var s = b.Config.Nodes.FirstOrDefault(n => n.Name == "SpaceCenter");
+        if (s is null)
+            return;
+        if (Double(s, "latitude") is double lat && Double(s, "longitude") is double lon && lat >= -90 && lat <= 90)
+        {
+            Set(b.Node, StockBodyConfigGenerator.SpaceCentreLatitudeKey, F(lat));
+            Set(b.Node, StockBodyConfigGenerator.SpaceCentreLongitudeKey, F(lon));
+        }
+        else
+            warnings.Add($"[Periapsis] planet pack: body '{b.Name}' SpaceCenter has no latitude and longitude in range, the stock pad is kept");
     }
 
     private static void ApplyDerived(BodyBuild b, IReadOnlyDictionary<string, BodyBuild> byName)

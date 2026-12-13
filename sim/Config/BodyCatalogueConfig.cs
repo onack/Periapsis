@@ -250,12 +250,19 @@ public static class BodyCatalogueConfig
                 throw new InvalidOperationException($"BODY id={id}: mapColour must be three numbers.");
         }
 
+        // Plan 2332 (slice H): the space centre's geodetic place (keys written by the planet pack's SpaceCenter node, see StockBodyConfigGenerator.SpaceCentreLatitudeKey).
+        (double, double)? spaceCentre = null;
+        if (TryGetDouble(node, Periapsis.Data.Scene.StockBodyConfigGenerator.SpaceCentreLatitudeKey, out var spaceLat)
+            && TryGetDouble(node, Periapsis.Data.Scene.StockBodyConfigGenerator.SpaceCentreLongitudeKey, out var spaceLon))
+            spaceCentre = (spaceLat, spaceLon);
+
         var record = new BodyRecord(id, mu, soi, parentId, radius, ephemeris, rotPeriod, rotPhase)
         {
             Name = name,
             DisplayName = TryGetRaw(node, "displayName", out var displayName) ? displayName : null,
             MapColour = mapColour,
             WarpAltitudeLimits = warpLimits,
+            SpaceCentre = spaceCentre,
             AtmosphereTopAltitude = atmosphereTop,
             AtmosphereVisual = atmosphereVisual,
         };

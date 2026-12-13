@@ -74,12 +74,46 @@ public sealed partial class DemoFreePlaySession
     /// The UT of the first time at or after UT 0 that the sun stands <see cref="NewGameSunElevationDegrees"/> above the
     /// stock pad's horizon and rising.
     /// </summary>
-    public static double ComputeNewGameUniversalTime(IReadOnlyList<BodyRecord> bodies, int bodyId) =>
-        SiteDaylight.NextUtWithSunElevation(
+    public static double ComputeNewGameUniversalTime(IReadOnlyList<BodyRecord> bodies, int bodyId)
+    {
+        var (latitude, longitude) = PadGeodetic(bodies.FirstOrDefault(b => b.Id == bodyId));
+        return SiteDaylight.NextUtWithSunElevation(
             bodies, bodyId,
-            StockPadLatitudeDegrees * System.Math.PI / 180.0,
-            StockPadLongitudeDegrees * System.Math.PI / 180.0,
+            latitude * System.Math.PI / 180.0,
+            longitude * System.Math.PI / 180.0,
             fromUt: 0, NewGameSunElevationDegrees, rising: true);
+    }
+
+    /// <summary>
+    /// Plan 2332 (slice H): the pad's geodetic place on a body, in degrees: the body's own space centre when its catalogue entry gives one (a planet pack's
+    /// <c>SpaceCenter</c>, the realism set's Cape Canaveral on Earth), else the install's stock pad. A null body gets the stock pad.
+    /// </summary>
+    public static (double LatitudeDegrees, double LongitudeDegrees) PadGeodetic(BodyRecord? body) =>
+        body?.SpaceCentre ?? (StockPadLatitudeDegrees, StockPadLongitudeDegrees);
+
+    /// <summary>
+    /// Plan 2332 (slice H): a body-fixed point of the stock space centre's site (the runway's places, measured against the stock pad) turned to the body's pad:
+    /// the site moves as one piece about the body's centre, so its offsets from the pad are kept. The identity on a body whose pad is the stock one.
+    /// </summary>
+    public static Vec3 TurnToPad(BodyRecord? body, Vec3 stockSitePoint)
+    {
+        var (latitude, longitude) = PadGeodetic(body);
+        if (latitude == StockPadLatitudeDegrees && longitude == StockPadLongitudeDegrees)
+            return stockSitePoint;
+        var from = BodyFixedFrame.ToCartesian(StockPadLatitudeDegrees * System.Math.PI / 180.0, StockPadLongitudeDegrees * System.Math.PI / 180.0, 1.0);
+        var to = BodyFixedFrame.ToCartesian(latitude * System.Math.PI / 180.0, longitude * System.Math.PI / 180.0, 1.0);
+        // Rodrigues' rotation taking the stock pad's direction onto the body's pad direction, about their cross product.
+        var axisRaw = Vec3.Cross(from, to);
+        var sine = axisRaw.Magnitude;
+        var cosine = Vec3.Dot(from, to);
+        if (sine < 1e-12)
+            throw new ArgumentException("TurnToPad: the body's pad is at the stock pad's antipode; no turn is defined.", nameof(body));
+        var axis = axisRaw / sine;
+        var angle = System.Math.Atan2(sine, cosine);
+        var c = System.Math.Cos(angle);
+        var s = System.Math.Sin(angle);
+        return stockSitePoint * c + Vec3.Cross(axis, stockSitePoint) * s + axis * (Vec3.Dot(axis, stockSitePoint) * (1.0 - c));
+    }
 
     /// <summary>
     /// Environment variable naming the reference-install root, used only as a fallback when a host
@@ -221,16 +255,18 @@ public sealed partial class DemoFreePlaySession
     /// </para>
     /// </summary>
     public static BodyElevationSampler.SiteFlatten CreateSpaceCentreSiteFlatten(
-        int bodyId, double bodyRadiusMetres)
+        int bodyId, double bodyRadiusMetres, (double LatitudeDegrees, double LongitudeDegrees)? site = null)
     {
         if (bodyRadiusMetres <= 0)
             throw new ArgumentException(
                 "CreateSpaceCentreSiteFlatten requires a positive body radius.",
                 nameof(bodyRadiusMetres));
 
+        // Plan 2332 (slice H): the body's own pad when the caller names it (PadGeodetic), else the stock pad.
+        var (padLatitude, padLongitude) = site ?? (StockPadLatitudeDegrees, StockPadLongitudeDegrees);
         var direction = BodyFixedFrame.ToCartesian(
-            StockPadLatitudeDegrees * System.Math.PI / 180.0,
-            StockPadLongitudeDegrees * System.Math.PI / 180.0,
+            padLatitude * System.Math.PI / 180.0,
+            padLongitude * System.Math.PI / 180.0,
             1.0);
         var (latitude, longitude, _) = BodyFixedFrame.ToElevationSpherical(direction);
 
@@ -2897,9 +2933,11 @@ Periapsis.Sim.Diagnostics.FrameProfiler.Lap("hud.manoeuvre", ref lapH);
                 "ResolvePadBodyFixedPosition requires BodyRecord.EquatorialRadius > 0.",
                 nameof(body));
 
-        var lat = StockPadLatitudeDegrees * System.Math.PI / 180.0;
-        var lon = StockPadLongitudeDegrees * System.Math.PI / 180.0;
-        // Place at stock geodetic (lat, lon). Sample height with the mesh/UV
+        // Plan 2332 (slice H): the body's own space centre (PadGeodetic), the stock pad on the stock home body.
+        var (padLatitude, padLongitude) = PadGeodetic(body);
+        var lat = padLatitude * System.Math.PI / 180.0;
+        var lon = padLongitude * System.Math.PI / 180.0;
+        // Place at the pad's geodetic (lat, lon). Sample height with the mesh/UV
         // longitude so the deck sits on the painted plateau, not a texel 90° away.
         var dir = BodyFixedFrame.ToCartesian(lat, lon, 1.0);
         var (elat, elon, _) = BodyFixedFrame.ToElevationSpherical(dir);
@@ -2993,10 +3031,11 @@ Periapsis.Sim.Diagnostics.FrameProfiler.Lap("hud.manoeuvre", ref lapH);
         BodyElevationSampler? elevationSampler = null)
     {
         var padRadius = ResolvePadBodyFixedPosition(body, elevationSampler).Magnitude;
-        return RunwayPoint(
+        // Plan 2332 (slice H): the runway is part of the space centre's site, so it turns with the pad (TurnToPad).
+        return TurnToPad(body, RunwayPoint(
             StockRunwayLatitudeDegrees,
             StockRunwayLongitudeDegrees,
-            padRadius - StockRunwayDropBelowPadMetres + RunwaySpawnClearanceMetres);
+            padRadius - StockRunwayDropBelowPadMetres + RunwaySpawnClearanceMetres));
     }
 
     /// <summary>
@@ -3004,12 +3043,15 @@ Periapsis.Sim.Diagnostics.FrameProfiler.Lap("hud.manoeuvre", ref lapH);
     /// end. Both endpoints are measured (see <see cref="StockRunwayLatitudeDegrees"/>), so this
     /// needs no compass convention — it is simply the direction from one to the other, levelled.
     /// </summary>
-    public static Vec3 ResolveRunwayNoseBodyFixed(Vec3 runwayBodyFixedPosition)
+    public static Vec3 ResolveRunwayNoseBodyFixed(Vec3 runwayBodyFixedPosition, BodyRecord? body = null)
     {
+        // Plan 2332 (slice H): the far end turns with the pad as the threshold does (TurnToPad); a null body is the stock site.
         var farEnd = RunwayPoint(
             StockRunwayFarEndLatitudeDegrees,
             StockRunwayFarEndLongitudeDegrees,
             runwayBodyFixedPosition.Magnitude);
+        if (body is not null)
+            farEnd = TurnToPad(body, farEnd);
 
         var along = farEnd - runwayBodyFixedPosition;
         var radialOut = runwayBodyFixedPosition.Normalized;
