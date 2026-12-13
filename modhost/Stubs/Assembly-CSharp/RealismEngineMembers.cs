@@ -227,16 +227,6 @@ public partial class Vessel
     public FlightInputCallback OnPreAutopilotUpdate;
 }
 
-public partial class DragCubeList
-{
-    /// <summary>Resets every cube's weight to its default (1) [P].</summary>
-    public void ResetCubeWeights()
-    {
-        foreach (var c in Cubes)
-            c.Weight = 1f;
-    }
-}
-
 public partial class ConfigNode
 {
     /// <summary>
