@@ -114,9 +114,14 @@ Not measured on a player's path: how much of the menu's read-ahead (config datab
 - TAC's death path for an unloaded craft is not identified: its `ConsumeResources` runs for the unloaded record (gated by the processing setting), and
   the crew did not die in 70,000 s. Whether the original kills the crew of a craft out of range is unknown (owner list, plan 2318).
 
-### Unloaded craft: no life-support processing in the space centre or the tracking station (plan 2318) - [reported]
-- `ClockStepOutsideFlight` (plan 2080) skips the whole external step in those scenes, so TAC does not run for an unloaded craft while time passes there.
-  Not investigated beyond that gate.
+### Unloaded craft: the mod's scenario save throws in the tracking station's step (plan 2322) - [verified]
+- Measured: a crewed craft beyond the load range, the station entered from flight, 600 s at 1,000x in 1 s steps (plan 2322's test). The station
+  step ran the mods' scenario and the craft's supplies dropped at the mods' rates (food 0.0101816 of 0.0101562 expected, water 0.00672963 of 0.00671285).
+  On leaving the station back to the flight, `UnloadedResources` (BackgroundResources' scenario) logs two `NullReferenceException`s from
+  `InterestedVessel.Save` inside `SaveLiveScenarios`. Without any station step there is no such exception, so the step leaves a record the save
+  cannot write. Not read: the mod's field that is null (its source is not in this repo). The scenario node is then not saved for that scene change.
+- Not separated: the drop comes from the station step's scene tick and also from the unloaded mirror alone (a run with either one left out dropped the
+  same amount to 0.2 %), so the test does not show which one the mod uses. The loaded craft in the station are not stepped (no flight step there).
 
 ## P3 — cosmetic, rare, or waiting on the owner
 

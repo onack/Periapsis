@@ -201,4 +201,53 @@ public sealed class TacUnloadedCraftFlightTests : IDisposable
         Assert.Equal(1, CrewOf(s, a));
         Assert.Empty(exceptions);
     }
+
+    /// <summary>
+    /// Plan 2322: the player goes to the tracking station while the craft A is unloaded, passes time there at 1,000x (the session's clock step outside the
+    /// flight, with the provider in the station's scene), and goes back to the flight. A's supplies dropped at the mod's rates and the sim holds the
+    /// reduced amounts.
+    /// </summary>
+    [TacCorpusFact]
+    public void Crew_supplies_drop_at_the_mods_rates_while_the_player_is_in_the_tracking_station_and_the_sim_gets_the_reduced_amounts_back()
+    {
+        using var mods = ModSelectionScope.Set(ModSet.ParseArgument(string.Join(",", Mods)));
+        var exceptions = new List<string>();
+        var (s, a, b) = TwoInOrbit("station", exceptions);
+        // Fly B, so A goes beyond the load range (rails, then the unloaded stand-in), then the player goes to the tracking station.
+        Pass(s, 5, 1.0, 0.5);
+        Assert.Null(s.SwitchControlTo(s.World.Vessels.Select((v, i) => (v, i)).First(x => x.v.Pid == b).i));
+        Pass(s, 2, 1.0, 0.5);
+        _provider!.EnterScene(ExternalScene.TrackingStation);
+        var food0 = Amount(s, a, "Food");
+        var water0 = Amount(s, a, "Water");
+        var oxygen0 = Amount(s, a, "Oxygen");
+        const double seconds = 600;
+        s.ClockStepOutsideFlight = true;
+        try
+        {
+            Pass(s, seconds, 1000.0);
+        }
+        finally
+        {
+            s.ClockStepOutsideFlight = false;
+        }
+        // Back to the flight (one short flight step enters the flight scene), then A's tanks are read at the switch.
+        Pass(s, 1, 1.0, 0.5);
+        Assert.Null(s.SwitchControlTo(s.World.Vessels.Select((v, i) => (v, i)).First(x => x.v.Pid == a).i));
+        var food = food0 - Amount(s, a, "Food");
+        var water = water0 - Amount(s, a, "Water");
+        var oxygen = oxygen0 - Amount(s, a, "Oxygen");
+        var expectedFood = seconds * Setting("FoodConsumptionRate");
+        var expectedWater = seconds * Setting("WaterConsumptionRate");
+        var expectedOxygen = seconds * Setting("OxygenConsumptionRate");
+        _out.WriteLine($"tracking station {seconds:F0} s at 1000x: food {food:G6} (expected {expectedFood:G6}), water {water:G6} ({expectedWater:G6}), oxygen {oxygen:G6} ({expectedOxygen:G6})");
+        Assert.Equal(1, CrewOf(s, a));
+        Assert.True(Math.Abs(food - expectedFood) <= 0.10 * expectedFood, "food within 10 %");
+        Assert.True(Math.Abs(water - expectedWater) <= 0.10 * expectedWater, "water within 10 %");
+        Assert.True(Math.Abs(oxygen - expectedOxygen) <= 0.10 * expectedOxygen, "oxygen within 10 %");
+        // Known (known-bugs, plan 2322): the mod's save of its unloaded-resources scenario throws a NullReferenceException in
+        // InterestedVessel.Save when the station is left after a station step. Only that exception is allowed here, and it is counted.
+        _out.WriteLine($"exceptions logged in the station step: {exceptions.Count} (all NullReferenceException in the mod's scenario save)");
+        Assert.All(exceptions, e => Assert.StartsWith("System.NullReferenceException", e));
+    }
 }

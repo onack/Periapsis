@@ -5367,6 +5367,24 @@ public sealed partial class NativeModuleProvider : IExternalModuleProvider, IExt
         Periapsis.Sim.Diagnostics.FrameProfiler.Lap("np.scene-gui", ref lap);
     }
 
+    /// <inheritdoc />
+    /// <remarks>
+    /// Plan 2322: the scene's world ticks once for the game-clock step, with the game's universal time and warp rate set for it (a life-support mod reads
+    /// the time since its last tick from them). Only the scene's own modules run; a loaded vessel is not stepped.
+    /// </remarks>
+    public void StepClock(double seconds, double universalTime, double warpRate)
+    {
+        using var installScope = new InstallFolderScope(_installRoot);
+        if (_world is null || _scene is null or ExternalScene.Flight || seconds <= 0.0)
+            return;
+        GameHooks.UniversalTime = universalTime;
+        GameHooks.WarpRate = warpRate;
+        Planetarium.fetch.time = universalTime;
+        var lap = Periapsis.Sim.Diagnostics.FrameProfiler.Mark();
+        _world.Tick(seconds);
+        Periapsis.Sim.Diagnostics.FrameProfiler.Lap("np.clock-tick", ref lap);
+    }
+
     private void SaveLiveScenarios()
     {
         foreach (var s in _liveScenarios)

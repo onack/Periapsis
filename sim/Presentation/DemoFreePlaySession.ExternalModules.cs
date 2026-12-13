@@ -846,11 +846,25 @@ public sealed partial class DemoFreePlaySession
         {
             _externalAero = null;
             _externalPartLoad = null;
+            // Plan 2322: the craft beyond the load range keep their life support on the game clock while the space centre or the station passes time.
+            provider.HoldWorkingFolder(() => TickClockOutsideFlight(provider, seconds, warpRate));
             return;
         }
         // Plan 1932: the whole step runs with the provider's working folder held (its calls nest in one folder change, not two per call).
         using (Periapsis.Sim.Diagnostics.FrameProfiler.Begin("ext.whole-step"))
             provider.HoldWorkingFolder(() => TickExternalModulesHeld(provider, seconds, warpRate));
+    }
+
+    /// <summary>
+    /// Plan 2322: a clock step of the space centre or the station. The unloaded craft are mirrored as in a flight step, the provider's scene ticks on the
+    /// game clock, and the changes the tick made to the craft's tanks are read back at once (a mirror after the tick finds them), so the sim holds the
+    /// reduced amounts when the player goes back to a craft. The loaded craft are not stepped here (no flight).
+    /// </summary>
+    private void TickClockOutsideFlight(IExternalModuleProvider provider, double seconds, double warpRate)
+    {
+        MirrorUnloadedExternal(provider, seconds);
+        provider.StepClock(seconds, UniversalTime, warpRate);
+        MirrorUnloadedExternal(provider, 0.0, force: true);
     }
 
     private void TickExternalModulesHeld(IExternalModuleProvider provider, double seconds, double warpRate)
@@ -1183,7 +1197,7 @@ public sealed partial class DemoFreePlaySession
     /// Plan 1614: every craft beyond the load range, with each part's definition and its external modules' saved state, handed to the provider as an unloaded
     /// vessel (once per <see cref="ExternalUnloadedPeriodSeconds"/>, and at once when which vessels are loaded changes).
     /// </summary>
-    private void MirrorUnloadedExternal(IExternalModuleProvider provider, double seconds)
+    private void MirrorUnloadedExternal(IExternalModuleProvider provider, double seconds, bool force = false)
     {
         if (_partCatalogueByName is null)
             return;
@@ -1191,7 +1205,7 @@ public sealed partial class DemoFreePlaySession
         var loaded = LoadedExternalVessels();
         var signature = string.Join(",", loaded.Select(ExternalVesselKey));
         _externalUnloadedClock += seconds;
-        if (_externalUnloadedClock < ExternalUnloadedPeriodSeconds && signature == _externalUnloadedSignature)
+        if (!force && _externalUnloadedClock < ExternalUnloadedPeriodSeconds && signature == _externalUnloadedSignature)
             return;
         _externalUnloadedClock = 0;
         _externalUnloadedSignature = signature;

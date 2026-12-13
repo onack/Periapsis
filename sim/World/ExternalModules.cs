@@ -967,6 +967,16 @@ public interface IExternalModuleProvider
     {
     }
 
+    /// <summary>
+    /// Plan 2322: one clock step taken outside the flight (the space centre's or the station's warp), on the game clock: the provider ticks its scene's
+    /// modules (scenario modules and addons) for <paramref name="seconds"/> at <paramref name="universalTime"/> and <paramref name="warpRate"/>, so a mod that
+    /// uses what an unloaded craft holds (life support, background resources) carries on as it does in flight. No loaded vessel is stepped: it is not a
+    /// flight step. Default: ignored.
+    /// </summary>
+    void StepClock(double seconds, double universalTime, double warpRate)
+    {
+    }
+
     /// <summary>Plan 1620: the provider's game-level modules (scenario modules) as save text (a file of <c>SCENARIO</c> nodes), or null when it keeps none. Default: null.</summary>
     string? SaveScenarios() => null;
 
