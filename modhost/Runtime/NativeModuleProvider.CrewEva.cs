@@ -77,6 +77,10 @@ public sealed partial class NativeModuleProvider
             RefreshResourcePartSet(kerbal.vessel); // plan 2320: TAC's FillEvaSuit reads the suit's vessel set
             if (origin is not null)
                 GameEvents.onCrewOnEva.Fire(new GameEvents.FromToAction<Part, Part>(origin, kerbal));
+            // Plan 2321: the original hands control to the person's vessel once that vessel exists, and TAC registers the vessel on that switch (its
+            // onVesselCreate gate refuses the EVA type). The switch the session announces before the move finds no stand-in yet, so it is fired here.
+            if (origin?.vessel is { } leftVessel && kerbal.vessel is { } evaVessel)
+                GameEvents.onVesselSwitching.Fire(leftVessel, evaVessel);
         }
         foreach (var name in _evaOut.Keys.ToList())
         {

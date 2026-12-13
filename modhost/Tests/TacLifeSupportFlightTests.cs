@@ -101,7 +101,7 @@ public sealed class TacLifeSupportFlightTests : IDisposable
     }
 
     /// <summary>The craft on the pad, with the mod's provider and the flight's exceptions collected.</summary>
-    private static (NativeModuleProvider Provider, DemoFreePlaySession Session, List<string> Exceptions) Fly()
+    internal static (NativeModuleProvider Provider, DemoFreePlaySession Session, List<string> Exceptions) Fly()
     {
         var (provider, exceptions) = Provide();
         var root = DMagicFromDllTests.ModRoot()!;

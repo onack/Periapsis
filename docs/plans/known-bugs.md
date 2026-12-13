@@ -146,14 +146,6 @@ not in a flight. Not measured on resume (plans 2254, 2257): a link in a save wri
 2257 (its rigid rest is the centre-to-centre distance), a rope between two parts with no rest given (it still measures between the
 centres), and a link to a part of a vessel beyond the 2.5 km load range.
 
-### TAC Life Support: a kerbal's EVA suit does not drain, return or kill (plans 2317, 2320) - [reported]
-
-On going EVA the suit is filled and the craft loses exactly what the suit gains (Food, Water, Oxygen, ElectricCharge). Still open: the suit's
-supplies do not drain while the kerbal is out (no change over 600 s at 1x). TAC's `OnCrewOnEva` removes the craft's `knownVessels` record and
-the person's `knownCrew` record (`RemoveVesselTracking`), and no record is made for the EVA vessel: TAC's `ValidVslType` excludes vessel type EVA,
-and `FillEvaSuit` builds a `VesselInfo` without storing it. So boarding finds no EVA record (`EmptyEvaSuit` logs "Cannot find Vessel Info") and
-the supplies are not returned. The EVA death rule is not run. Not found yet: the path TAC uses to register the EVA vessel and its person.
-
 ### The behavioural observation queue is unrun - [reported]
 
 `docs/observations/QUEUE.md` is entirely unrun (`docs/00-project-plan.md` §6 and §8), and it has grown (`Q-01-craft-root`,

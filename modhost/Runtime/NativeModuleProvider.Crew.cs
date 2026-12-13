@@ -83,11 +83,21 @@ public sealed partial class NativeModuleProvider
     /// stand-in part is the kerbal, <see cref="ApplyEvaState"/>). A person in a part with no stand-in is put in the craft's first stand-in part, so the
     /// craft's crew count is the sim's.
     /// </summary>
-    private void MirrorLoadedCrew(ExternalVesselState v)
+    private void MirrorLoadedCrew(ExternalVesselState v, Vessel vessel)
     {
         var key = v.VesselKey;
         if (v.Eva is not null)
         {
+            // Plan 2321: a person outside sits in their kerbal part (ApplyEvaState), and a mod that kills them (TAC, when the suit runs out) takes them off that
+            // part's crew or makes them Dead or Missing: that is the loss, reported as a craft's is, so the sim takes the person off the vessel. Only a person
+            // already announced outside is checked (the step that puts them in the kerbal part has not run the check yet).
+            var outside = v.Eva.CrewName;
+            if (_evaOut.ContainsKey(outside))
+            {
+                var seated = vessel.GetVesselCrew().FirstOrDefault(c => string.Equals(c.name, outside, StringComparison.Ordinal));
+                if (seated is null || seated.rosterStatus is ProtoCrewMember.RosterStatus.Dead or ProtoCrewMember.RosterStatus.Missing)
+                    ReportCrewLoss(key, outside);
+            }
             _crewWritten.Remove(key);
             return;
         }

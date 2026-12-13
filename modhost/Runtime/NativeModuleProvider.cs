@@ -2482,7 +2482,7 @@ public sealed partial class NativeModuleProvider : IExternalModuleProvider, IExt
         {
             var vessel = _world.VesselForLoaded(v.VesselKey, v.VesselName); // plan 2318: a craft in range takes over its unloaded stand-in
             _world.Mirror(vessel, ToView(v), v.Active);
-            MirrorLoadedCrew(v); // plan 2311 (slice B): the craft's people into its stand-in parts
+            MirrorLoadedCrew(v, vessel); // plan 2311 (slice B): the craft's people into its stand-in parts
             // Plan 2119: a person's stand-in vessel is an EVA vessel and its kerbal part carries the crew record and the walking state (KIS tests both).
             vessel.isEVA = v.Eva is not null;
             if (v.Eva is { } evaState)
@@ -2701,6 +2701,13 @@ public sealed partial class NativeModuleProvider : IExternalModuleProvider, IExt
                         res.amount += r.Amount;
                         res.maxAmount += r.Max;
                     }
+            // Plan 2321: the sim keeps no tank for a suit's supplies, so the EVA vessel's totals are the amounts its kerbal part holds (after the writes above).
+            // Without this TAC read every supply of a person outside as empty, and the suit neither drained nor killed.
+            if (v.Eva is not null)
+                foreach (var p in _parts)
+                    if (p.VesselKey == v.VesselKey && p.Host.Part.name == KerbalPartName)
+                        foreach (var res in p.Host.Part.Resources)
+                            totals[res.resourceName] = (res.amount, res.maxAmount);
             Periapsis.Sim.Diagnostics.FrameProfiler.Lap("np.v.resources", ref lap);
             // Plan 1614: our thermal model's temperature is what the part reads (interior and skin alike [H]: the stand-in keeps one node).
             foreach (var p in _parts)
