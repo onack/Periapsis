@@ -255,6 +255,7 @@ public static class VesselPartCollision
     /// radius and the boxes' own reach (centre distance plus half-diagonal), because the bounding-sphere radius is
     /// measured from part origins and does not cover a wide part.
     /// </summary>
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveOptimization)] // plan 2326: the pair loop of a debris press, from the first call
     public static VesselPartContact? DeepestContact(
         in PhysicsState a,
         in PhysicsState b,
@@ -269,15 +270,19 @@ public static class VesselPartCollision
         if (delta.Magnitude >= System.Math.Max(radiusA, Reach(boxesA)) + System.Math.Max(radiusB, Reach(boxesB)))
             return null;
 
+        // Plan 2326: index loops. A foreach over the IReadOnlyList boxed a new enumerator for every box of A (601 a call on a 600-part craft,
+        // about 30 KiB of the 211 KiB a frame the stage-press debris search allocated); the order of the pairs, and so the result, is the same.
         VesselPartContact? best = null;
-        foreach (var pa in boxesA)
+        for (var ia = 0; ia < boxesA.Count; ia++)
         {
+            var pa = boxesA[ia];
             if (skipA is not null && skipA.Contains(pa.PartInstanceId))
                 continue;
             var boxA = pa.Box.Translated(a.Position);
             var reachA = boxA.HalfDiagonal;
-            foreach (var pb in boxesB)
+            for (var ib = 0; ib < boxesB.Count; ib++)
             {
+                var pb = boxesB[ib];
                 if (skipB is not null && skipB.Contains(pb.PartInstanceId))
                     continue;
                 var boxB = pb.Box.Translated(b.Position);

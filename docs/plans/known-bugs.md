@@ -28,10 +28,11 @@ None open.
 
 ## P2 — slow or wrong, met often
 
-### Stage press with a 600-part craft: press frames of 38 to 69 ms (plans 2306, 2307) - [verified]
+### Stage press with a 600-part craft: press frames of 20 to 130 ms (plans 2306, 2307, 2326) - [verified]
 
-In `-harness launch` with `PERIAPSIS_LAUNCH_STAGE_EVERY=2` (601 parts, stock install), each stage press is followed by frames of 38 to 69 ms
-wall, of which `session-step` is 12 to 31 ms. `pw.nearby` (`DemoFreePlaySession.MaintainNearbyPhysics`, the debris and neighbour vessels at
+In `-harness launch` with `PERIAPSIS_LAUNCH_STAGE_EVERY=2` (601 parts, stock install), each stage press is followed by frames of 20 to 130 ms
+wall (plan 2326, 12 runs; the spread between identical builds is as large as the values), of which `session-step` is 12 to 50 ms and `pose-nodes`
+2 to 48 ms. `pw.nearby` (`DemoFreePlaySession.MaintainNearbyPhysics`, the debris and neighbour vessels at
 full precision) is now 6 to 17 ms in those frames (plan 2307's Outcome has the runs). Still open, in `pw.nearby`: each debris piece's aero
 sampling every tick (`nb.step-debris`, `db.integrate`, about 2 ms a frame) and the box-pair search of each piece against the primary
 (`VesselPartCollision.DeepestContact`, about 0.2 ms a pair). Keep the debris physics exact. The rest of the press frame is `pose-nodes`: the handover `Settle` (2 to 8 ms, the engine's subtree moves; a `Reparent` call is no cheaper), the visibility apply of a part whose shroud changes at a decoupler press (4 to 5 ms, `PartVisibility.ApplyObjects`' name walks of the model), the debris pieces' posing in `others-update` (5 to 17 ms a press), and the per-part posing of every frame. The debris pieces' nodes are not built in the press frame: they take their parts from the handover stash (plan 2309). Plans 2308 and 2309 have the numbers and the next steps.
