@@ -136,6 +136,7 @@ public sealed class OtherVesselNodes
                 var capturedKey = key;
                 entry = new Entry { Nodes = new VesselNodes(_parent, _shared) };
                 entry.Nodes.Root.Name = "OtherVessel";
+                entry.Nodes.SettlesHandoversInUpdate = false; // Plan 2329: Update settles once after every piece took its parts
                 var holder = entry;
                 entry.Nodes.ThrottleProvider = () => ThrottleOf?.Invoke(holder.Index) ?? 0.0;
                 entry.Nodes.CrewRole = () => CrewRole?.Invoke(holder.Index);
@@ -150,6 +151,10 @@ public sealed class OtherVesselNodes
             entry.Nodes.Update(vessel, deltaSeconds);
             drawn.Add((index, entry.Nodes));
         }
+        // Plan 2329: every piece has taken its parts from the stashes of this frame, so the stashes are settled once here (not in each piece's update, which moved every untaken
+        // holder out and the next piece moved its parts back in). Any piece shares the flight's handover store.
+        if (drawn.Count > 0)
+            drawn[0].Item2.SettleHandovers();
 
         // The entries not seen this frame (a few, most frames none): found without a LINQ chain and a list.
         if (_entries.Count > drawn.Count)

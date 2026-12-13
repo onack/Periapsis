@@ -530,6 +530,19 @@ public sealed class VesselNodes
     }
 
     /// <summary>
+    /// Plan 2329: true (the default) settles the handed-over stashes in <see cref="Update"/>. A vessel whose <see cref="Update"/> runs before other takers of the same stashes sets it
+    /// false (<see cref="OtherVesselNodes"/> does for its pieces, the stashes are settled once after the last of them took its parts, through <see cref="SettleHandovers"/>): a
+    /// settle that moves a stash's untaken holders out and a taker that moves them back in the same frame is two engine moves per handed-over holder for nothing.
+    /// </summary>
+    public bool SettlesHandoversInUpdate { get; set; } = true;
+
+    /// <summary>
+    /// Plan 2329: settles the stashes of the flight and hides the handed-over nodes nobody took (the same work <see cref="Update"/> does when <see cref="SettlesHandoversInUpdate"/>
+    /// is true). Call it once, after every taker of the frame has taken its parts; a stash already settled is not touched again.
+    /// </summary>
+    public void SettleHandovers() => HideUnclaimedHandovers();
+
+    /// <summary>
     /// Hides the handed-over nodes nobody took in this frame, so they are not drawn (a stash is left visible until then: switching a big tree's visibility twice for nothing costs more than
     /// the hand-over; a taker moves it back within the frame). The primary vessel's update, last in the frame, calls this.
     /// </summary>
@@ -1140,7 +1153,8 @@ public sealed class VesselNodes
         var rebuilt = _rebuiltPending;
         _rebuiltPending = false;
         ExpireHandovers();
-        HideUnclaimedHandovers();
+        if (SettlesHandoversInUpdate)
+            HideUnclaimedHandovers();
         Periapsis.Sim.Diagnostics.FrameProfiler.Lap("vn.handovers", ref lap);
 
         var rootTransform = new Transform3D(

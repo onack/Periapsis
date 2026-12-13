@@ -1,6 +1,6 @@
 # Plan 2329: stage press, what in pose-nodes scales with the press
 
-**Branch:** `2329-press-pose-nodes`. **Status:** investigation done, plan written, not implemented. **Follows:** plans 391, 401, 468, 474, 476, 618, 1487, 1538, 2306, 2307, 2308, 2309, 2326. Task doc: `docs/plans/2329-press-pose-nodes-task.md`.
+**Branch:** `2329-press-pose-nodes`. **Status:** slice A implemented and measured on branch `2329a-settle-once` (Outcome below); slice B not started. **Fixes:** known-bugs "Stage press with a 600-part craft": the handover `Settle` text (slice A). **Follows:** plans 391, 401, 468, 474, 476, 618, 1487, 1538, 2306, 2307, 2308, 2309, 2326. Task doc: `docs/plans/2329-press-pose-nodes-task.md`.
 
 ## Goal
 
@@ -107,3 +107,30 @@ Holders settled per press: 112 / 112 / 88 / 3 / 124 / 0 before, 34 / 34 / 0 / 3 
 1. A flying variant of the press measurement (clamp-held pad burn or a longer stage interval), so a real ascent's presses are measured.
 2. The GC pauses in press frames (an `=alloc` run of the press frames).
 3. `rb.take.holder`: the one necessary move per handed-over holder; only a different node layout removes it (see the table above).
+
+## Outcome
+
+### Slice A (settle the handover stashes once, after every taker)
+
+Branch `2329a-settle-once` (worktree `C:\tmp\w2329a`), baseline detached at `a7d8e523` (`C:\tmp\w2329ab`, the same code as `origin/main` `a636f3f0`). Both built with `dotnet build godot/Periapsis.Godot.csproj --no-incremental`: 0 warnings, 0 errors.
+
+Change: `VesselNodes.SettlesHandoversInUpdate` (default true) gates the `HideUnclaimedHandovers` call in `Update`; `VesselNodes.SettleHandovers()` runs it. `OtherVesselNodes` sets the flag false on each piece it creates and, after its per-piece loop, calls `SettleHandovers()` once on the first drawn piece (the handover store is shared). The primary's `Update` still settles (no-op for a settled stash).
+
+Quick tier: three `Passed!` lines (ModHost.Native 754 passed, Data 1067, Sim 5530).
+
+Timing: `-harness launch -site pad -craft <601 parts>`, `PERIAPSIS_LAUNCH_STAGE_EVERY=2 PERIAPSIS_FRAME_PROF=1 PERIAPSIS_HITCH_MS=20 PERIAPSIS_QUALITY=0`, `--audio-driver Dummy`, vsync off through `-game-settings`, no `--max-fps`, one launch at a time, runs alternated base, branch, three pairs. `vn.handovers` (ms) per press frame, from `profilePresses`:
+
+| Pair | Build | 152 | 212 | 272 | 332 | 392 | 452 | Sum |
+|---|---|---|---|---|---|---|---|---|
+| 1 | base | 3.03 | 3.98 | 3.47 | 0.50 | 7.07 | 0.01 | 18.06 |
+| 1 | branch | 0.01 | 0.00 | 0.02 | 0.03 | 0.01 | 0.02 | 0.07 |
+| 2 | base | 5.11 | 2.34 | 2.96 | 0.67 | 14.35 | 0.02 | 25.45 |
+| 2 | branch | 0.03 | 0.04 | 0.03 | 0.02 | 0.06 | 0.03 | 0.21 |
+| 3 | base | 2.08 | 3.88 | 4.25 | 0.60 | 6.90 | 0.02 | 17.73 |
+| 3 | branch | 0.02 | 0.01 | 0.02 | 0.01 | 0.02 | 0.01 | 0.09 |
+
+The sum falls by 99 % or more in all three pairs, and every press falls. The press-frame `pose-nodes` did not separate the two builds: per press it ranged 2.9 to 39.2 ms in the baseline and 3.4 to 30.4 ms on the branch, with the spread between identical builds as large as any difference. As in the plan, judge the slice by its own scope. `vl.shrink` is not touched by slice A.
+
+End state: all six runs identical: `altitudeEndMetres` 10.1477, `utEndPhysics` 11689.9401, `partCount` 0, `frames` 900. The picture is the "Craft destroyed" report (0 of 601 parts, impact at 27.1 m/s) in every run, base and branch alike; `harness-launch.png` is not byte-identical even between two baseline runs (SHA-256 differs in all six), so the comparison was visual (base1 and br1 read side by side: the same). Note: this end state is not the one the plan recorded (7.67 m, 25 parts, UT 11703.3068 s); the baseline here already gives the crash, so this is an environment or build difference that slice A does not cause and this run did not investigate.
+
+Not verified: `-harness staging` and `-harness vessels` were not run; the temporary settled-holder count (34 / 34 / 0 / 0 expected) was not taken. Not run: the flying variant of the press.
