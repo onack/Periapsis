@@ -329,18 +329,12 @@ public partial class Part : MonoBehaviour, Periapsis.ModHost.Native.Engine.IPeri
     public Animation[] FindModelAnimators() => ModelRoot.gameObject.GetComponentsInChildren<Animation>();
 
     /// <summary>
-    /// The first object named <paramref name="childName"/> in the part's model. An object below the model root comes before the root itself: Procedural
-    /// Fairings' side model has a mesh object named "model" under the root of the same name, and the mod asks for that mesh by the name (it took the empty
-    /// root and its reshape threw a null reference) [P: the mod finds the mesh in the original]. The root answers only when nothing below it has the name.
+    /// The first object named <paramref name="childName"/> in the part's model, the model root itself first. Plan 2337: plan 2333 put objects below the
+    /// root first, and KAS broke: its parts (TJ1 from a mesh key, the winch from MODEL blocks) have a mesh object named "model" below the root, KAS asks
+    /// for "model" meaning the root, and its pipe and cable lookups from the mesh object threw (20 of 48 KAS tests). KAS working in the original on both
+    /// layouts is the evidence that the root answers first [P]. The fairing side's mesh lookup goes through <see cref="FindModelComponent{T}(string)"/>.
     /// </summary>
-    public Transform FindModelTransform(string childName)
-    {
-        var root = ModelRoot;
-        for (var i = 0; i < root.childCount; i++)
-            if (FindDeep(root.GetChild(i), childName) is { } hit)
-                return hit;
-        return root.name == childName ? root : null;
-    }
+    public Transform FindModelTransform(string childName) => FindDeep(ModelRoot, childName);
 
     /// <summary>
     /// Plan 2119 (slice 7): the first part below this one (its children, and theirs when <paramref name="recursive"/>) whose part name is
@@ -375,7 +369,23 @@ public partial class Part : MonoBehaviour, Periapsis.ModHost.Native.Engine.IPeri
 
     public T FindModelComponent<T>() where T : Component => ModelRoot.gameObject.GetComponentInChildren<T>();
 
-    public T FindModelComponent<T>(string childName) where T : Component => FindModelTransform(childName)?.GetComponent<T>();
+    /// <summary>
+    /// The component <typeparamref name="T"/> of the first object named <paramref name="childName"/> in the part's model that has one, the root first.
+    /// Plan 2337: Procedural Fairings' side asks for its mesh this way under the name "model", which the empty model root also has; plan 2333 had found
+    /// that mesh by putting objects below the root first in <see cref="FindModelTransform"/> [H: that the mod asks through this member; its tests
+    /// need a corpus holding the mod].
+    /// </summary>
+    public T FindModelComponent<T>(string childName) where T : Component => FindNamedWith<T>(ModelRoot, childName);
+
+    private static T FindNamedWith<T>(Transform t, string n) where T : Component
+    {
+        if (t.name == n && t.GetComponent<T>() is { } c && c != null)
+            return c;
+        for (var i = 0; i < t.childCount; i++)
+            if (FindNamedWith<T>(t.GetChild(i), n) is { } hit && hit != null)
+                return hit;
+        return null;
+    }
 
     /// <summary>Plan 1630: a list on a part (Near Future Electrical, ReStock: modsigs `List`1&lt;!!0&gt;`); the internal model and prop keep the
     /// array form RasterPropMonitor references. No corpus DLL references the array form on a part.</summary>
