@@ -36,11 +36,6 @@ full precision) is now 6 to 17 ms in those frames (plan 2307's Outcome has the r
 sampling every tick (`nb.step-debris`, `db.integrate`, about 2 ms a frame) and the box-pair search of each piece against the primary
 (`VesselPartCollision.DeepestContact`, about 0.2 ms a pair). Keep the debris physics exact. The rest of the press frame is `pose-nodes`: the handover `Settle` (2 to 8 ms, the engine's subtree moves; a `Reparent` call is no cheaper), the visibility apply of a part whose shroud changes at a decoupler press (4 to 5 ms, `PartVisibility.ApplyObjects`' name walks of the model), the debris pieces' posing in `others-update` (5 to 17 ms a press), and the per-part posing of every frame. The debris pieces' nodes are not built in the press frame: they take their parts from the handover stash (plan 2309). Plans 2308 and 2309 have the numbers and the next steps.
 
-### First explosion: one frame of 65 to 110 ms (plan 2306) - [verified]
-
-The first `DestructionEffects.Spawn` in a session spends 60 to 75 ms in the first `new CpuParticles3D` (`Particles()`); later spawns cost about
-1 ms. Not the picture (the smoke picture is now read at scene build), and a throw-away particle node at scene build did not move it. Open: the cause.
-
 ### Entering the space centre with mods: one frame of about 3 to 6 s (plans 2098, 2099, 2253, 2258, 2260, 2281, 2283, 2291) - [verified]
 
 After plan 2253 the hub frame of a modded resume is 2.9 to 5.1 s (was 6.2 to 10 s); what is left is the native host's space-centre

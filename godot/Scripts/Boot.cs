@@ -240,6 +240,10 @@ public partial class Boot : Node3D
     private RcsPuffNodes? _rcsPuffs;
     private DestructionEffects? _destruction;
     private bool _fxExploded;
+
+    /// <summary>Plan 2327 harness: the scenario second PERIAPSIS_FX_EXPLODE fires at (default 2). A later second puts the first explosion past the 150-frame warm-up.</summary>
+    private static double FxExplodeAtSeconds() =>
+        double.TryParse(System.Environment.GetEnvironmentVariable("PERIAPSIS_FX_EXPLODE_AT"), NumberStyles.Float, CultureInfo.InvariantCulture, out var at) ? at : 2.0;
     private Map.MapCheck? _mapCheck;
     private LandingCheck? _landingCheck; // plan 386
     private Map.ManoeuvreCheck? _manoeuvreCheck;
@@ -2860,7 +2864,7 @@ public partial class Boot : Node3D
             _rcsPuffs.Update(_vessel.Root, _session.LastRcsThrusters, _session.LastRcsTranslationFiringThrusters, _session.LastRcsTorqueFiringThrusters, paused ? 0.0 : realDelta);
         Periapsis.Sim.Diagnostics.FrameProfiler.Lap("fx.rcs-puffs", ref rcsLap);
         // Plan 480 harness: PERIAPSIS_FX_EXPLODE="mass:fuel:reach:lateral;..." queues those destructions (kg, kg, m, m to the side of the craft) two scenario seconds in.
-        if (!_fxExploded && _harness is not null && _harness.SimSeconds >= 2.0 && System.Environment.GetEnvironmentVariable("PERIAPSIS_FX_EXPLODE") is { Length: > 0 } explode)
+        if (!_fxExploded && _harness is not null && _harness.SimSeconds >= FxExplodeAtSeconds() && System.Environment.GetEnvironmentVariable("PERIAPSIS_FX_EXPLODE") is { Length: > 0 } explode)
         {
             _fxExploded = true;
             foreach (var item in explode.Split(';', StringSplitOptions.RemoveEmptyEntries))

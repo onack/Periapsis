@@ -33,6 +33,7 @@ public sealed class DestructionEffects
     private Texture2D? _smoke;
     private bool _smokeTried;
     private int _variant;
+    private readonly List<CpuParticles3D> _warm = new();
 
     public DestructionEffects(Action<string> log) => _log = log;
 
@@ -58,6 +59,26 @@ public sealed class DestructionEffects
         parent.AddChild(_container);
         SoftTexture();
         SmokeTexture();
+        WarmParticleVariants();
+    }
+
+    /// <summary>
+    /// Plan 2327: the first mesh a particle node takes builds the shader variant of its material on the calling thread (about 65 to 80 ms each for the
+    /// additive fire and the mixed smoke), so the first explosion of a session stalled one frame and a later one did not. The two variants are built here,
+    /// at scene build, by one fire and one smoke node that are never drawn. The nodes are kept: freed at once, the first explosion paid the same 65 to 80 ms
+    /// again (measured), so the variant does not outlive its nodes' materials. A fade tween is made here too (see below).
+    /// </summary>
+    private void WarmParticleVariants()
+    {
+        _warm.Add(MakeFire(1f, 1f));
+        _warm.Add(MakeSmoke(1f, 1f, Vector3.Up));
+        // The flash's fade: the first CreateTween and TweenProperty of a session JIT their types on the frame of the first explosion (4 to 6 ms). A tween
+        // on a light that is never shown, killed at once, pays that here.
+        var probe = new OmniLight3D();
+        var tween = _container.CreateTween();
+        tween.TweenProperty(probe, "light_energy", 0f, 0.5f);
+        tween.Kill();
+        probe.Free();
     }
 
     /// <summary>One frame: drains the session's destructions and draws them; ages and frees the live effects.</summary>
