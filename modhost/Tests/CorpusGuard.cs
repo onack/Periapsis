@@ -32,27 +32,47 @@ internal static class CorpusGuard
 {
     private static readonly string[] WritableNames = { "PluginData", "log", "logs", "Settings" };
     private static Dictionary<string, (long Size, DateTime Written)>? _before;
+    private static List<string> _roots = new();
     private static readonly object Gate = new();
+
+    /// <summary>
+    /// The corpus roots the guard watches: the modtest copy (<c>PERIAPSIS_MOD_CORPUS</c>) and the realism copy (<c>PERIAPSIS_RSS_CORPUS</c>, plan 2332), each when set.
+    /// </summary>
+    internal static List<string> Roots()
+    {
+        var roots = new List<string>();
+        if (DMagicFromDllTests.ModRoot() is { } mod)
+            roots.Add(mod);
+        if (RssCorpus.Root() is { } rss)
+            roots.Add(rss);
+        return roots;
+    }
 
     [ModuleInitializer]
     internal static void Snapshot()
     {
-        if (DMagicFromDllTests.ModRoot() is { } root)
-        {
-            _before = TakeTree(root);
-            // Plan 1912: a test run's mod writes go to the run's own overlay (a folder of this run's temp root), never the corpus.
-            Periapsis.ModHost.Native.Game.ModWriteOverlay.RootOverride ??= Path.Combine(CorpusCopy.RunRoot, "overlay");
-        }
+        _roots = Roots();
+        if (_roots.Count == 0)
+            return;
+        _before = new Dictionary<string, (long Size, DateTime Written)>(StringComparer.OrdinalIgnoreCase);
+        foreach (var root in _roots)
+            foreach (var (k, v) in TakeTree(root))
+                _before[k] = v;
+        // Plan 1912: a test run's mod writes go to the run's own overlay (a folder of this run's temp root), never the corpus.
+        Periapsis.ModHost.Native.Game.ModWriteOverlay.RootOverride ??= Path.Combine(CorpusCopy.RunRoot, "overlay");
     }
 
     /// <summary>What differs from the load-time snapshot (empty without a corpus).</summary>
     public static List<string> Changes()
     {
-        if (_before is null || DMagicFromDllTests.ModRoot() is not { } root)
+        if (_before is null || _roots.Count == 0)
             return new List<string>();
         lock (Gate)
         {
-            var now = TakeTree(root);
+            var now = new Dictionary<string, (long, DateTime)>(StringComparer.OrdinalIgnoreCase);
+            foreach (var root in _roots)
+                foreach (var (k, v) in TakeTree(root))
+                    now[k] = v;
             var changes = new List<string>();
             foreach (var (k, v) in now)
                 if (!_before.TryGetValue(k, out var was))

@@ -131,6 +131,27 @@ RealPlume/SmokeScreen visuals, AJE jets.
 Exact files, changes and checks are in `2332-rss-ro-native-task.md`. Every slice is small enough for one implementer, touches its own files, and
 is tested against a **private** copy of `C:\tmp\ksp-rss-copy`.
 
+## Outcome: slices 0 and A (branch `2332a-rss-corpus-file-order`, not pushed)
+
+**Slice 0.** `modhost/Tests/RssCorpus.cs` (`PERIAPSIS_RSS_CORPUS`, `RssCorpusFact`/`RssCorpusTheory`, `RssCorpus.ModFolders()` without `Squad`/`SquadExpansion`);
+`CorpusGuard` snapshots and checks the realism root too; `RssCorpusLoadTests` (Install). With the variable unset both realism test classes report Skipped;
+with the realism copy set, `Realism_census_counts_the_realism_dlls` passes (the census table is in its output).
+
+**Slice A.** `ConfigDatabase.CompareRelativePaths`: at the first differing segment a file of the folder sorts before a subfolder; names ignore case.
+Tests: `tests/Periapsis.Data.Tests/ConfigFileOrderTests.cs` (5 facts, all pass); `modhost/Tests/RssBodySystemTests.cs` (passes on the realism copy).
+
+- **Bodies.** The patched system node holds **33** direct `Body` children, not 35. The plan's 35 counted every `Body` node of the cache; two are asteroid
+  spawn `Locations` (`Body { body = Sun }` and `Body { body = Kerbin }`) inside the asteroid nodes. The cache's system-level names are the same 33 the database
+  now holds. Kerbin (`name = Kerbin`, `cbNameLater = Earth`) is present. Before this change the same database had 0 bodies (finding 1, the game log; this
+  test was not run against the old order).
+- **Patch oracle, realism copy** (`PatchOracle669Tests`, `PERIAPSIS_MOD_CORPUS` = private realism copy): of the 640 cache parts, equal with values trimmed 349 before, **354 after**;
+  stock 343 of 628 -> 348 of 628; mod 6 of 12 unchanged; unequal 291 -> 286. Three oracle facts fail on this corpus before and after (they assert modtest numbers).
+- **Patch oracle, modtest copy:** of 1460 cache parts, equal 1185 before and **1185 after**; stock 402 of 490 and mod 783 of 970, both unchanged; unequal 275 both.
+- **Quick tier** (`dotnet test Periapsis.sln --filter "Tier!=Install&Tier!=Slow"`): Data 1073 of 1073 passed, Sim 5530 of 5530, ModHost.Native 754 passed, 10 skipped, 0 failed (three `Passed!` lines).
+- **Warnings:** `dotnet build Periapsis.sln --no-incremental`: 0 warnings, 0 errors. `dotnet build godot/Periapsis.Godot.csproj --no-incremental`: 0 warnings, 0 errors.
+- **Full modhost Install tier on the modtest copy** (`Tier=Install`, `PERIAPSIS_MOD_CORPUS` = `PERIAPSIS_KSP_INSTALL` = private copy, `PERIAPSIS_MODHOST_NATIVE=1`): **329 passed, 0 failed, 10 skipped of 339**, 43 min.
+- **Open:** the first full run failed 286 of 339 because the private modtest copy was emptied during the run (only `GameData/ModuleManager.4.2.3.dll`, the one file the process held, survived). Every failure was the corpus guard's "mod corpus was changed" message. The rerun on a fresh copy did not reproduce it. The deleting code was not identified; it is not in the changed files (the changes only read the corpus).
+
 ## Fixes
 
-None yet (plan only).
+Slice 0 and slice A: see Outcome above.

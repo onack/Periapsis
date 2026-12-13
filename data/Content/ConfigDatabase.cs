@@ -130,6 +130,30 @@ public sealed class ConfigDatabase
         return false;
     }
 
+    /// <summary>
+    /// Plan 2332 (slice A): the order the original's loader reads config files in. A folder's own files come before the files of its subfolders:
+    /// at the first segment where two paths differ, a file of this folder (the last segment) sorts before a folder (a segment with more after it);
+    /// two folders or two files compare by name, ordinal and ignoring case. Comparing whole paths as text put <c>/</c> (0x2F) before the letters, so
+    /// <c>RealSolarSystem/RSSKopernicus/Earth/Earth.cfg</c> ran before <c>RealSolarSystem/RSSKopernicusSettings.cfg</c>, and the settings file's
+    /// <c>!Body,* {}</c> deleted the 35 real bodies (plan 2332 finding 1; the original's <c>ModuleManager.ConfigCache</c> lists the folder's files first).
+    /// </summary>
+    internal static int CompareRelativePaths(string a, string b)
+    {
+        var x = a.Split('/');
+        var y = b.Split('/');
+        for (var i = 0; i < x.Length && i < y.Length; i++)
+        {
+            var xFile = i == x.Length - 1;
+            var yFile = i == y.Length - 1;
+            if (xFile != yFile)
+                return xFile ? -1 : 1;
+            var c = string.Compare(x[i], y[i], StringComparison.OrdinalIgnoreCase);
+            if (c != 0)
+                return c;
+        }
+        return x.Length.CompareTo(y.Length);
+    }
+
     /// <summary>Reads every <c>*.cfg</c> under <paramref name="root"/> (files parse in parallel; a failing file is recorded and does not stop the rest).</summary>
     /// <param name="root">The folder to read.</param>
     /// <param name="searchOption">Recursive by default.</param>
@@ -149,7 +173,7 @@ public sealed class ConfigDatabase
                     continue;
                 files.Add(new ConfigDbFile(relative, path));
             }
-            files.Sort((a, b) => string.Compare(a.RelativePath, b.RelativePath, StringComparison.OrdinalIgnoreCase));
+            files.Sort((a, b) => CompareRelativePaths(a.RelativePath, b.RelativePath));
             System.Threading.Tasks.Parallel.ForEach(files, file =>
             {
                 try
