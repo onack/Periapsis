@@ -120,7 +120,6 @@ Not measured on a player's path: how much of the menu's read-ahead (config datab
   to the flight (food 1.7e-5, one flight second), so the mod does not catch up by elapsed time when the craft is next seen.
 - With the scene tick left out (the unloaded mirror each step only), and separately with the mirror left out (the tick each step only), each still
   drops the same amount to 0.2 %. So the mod's drop follows the steps the host gives it; which of the mod's own calls takes it is not identified.
-- The loaded craft in the station are not stepped (no flight step there).
 
 ## P3 — cosmetic, rare, or waiting on the owner
 

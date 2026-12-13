@@ -247,4 +247,45 @@ public sealed class TacUnloadedCraftFlightTests : IDisposable
         Assert.True(Math.Abs(oxygen - expectedOxygen) <= 0.10 * expectedOxygen, "oxygen within 10 %");
         Assert.Empty(exceptions);
     }
+
+    /// <summary>
+    /// Plan 2323: the craft the player was flying (A, loaded, the primary) when the player goes to the tracking station. Its supplies use the mod's rates
+    /// on the game clock while the station passes time, as an unloaded craft's do (plan 2322), and the sim holds the reduced amounts on the return.
+    /// </summary>
+    [TacCorpusFact]
+    public void Crew_supplies_drop_at_the_mods_rates_while_the_loaded_craft_is_left_for_the_tracking_station()
+    {
+        using var mods = ModSelectionScope.Set(ModSet.ParseArgument(string.Join(",", Mods)));
+        var (provider, s, exceptions) = TacLifeSupportFlightTests.FlyInOrbit("station-loaded");
+        var a = s.World.Vessels[0].Pid!;
+        Pass(s, 2, 1.0, 0.5);
+        var food0 = Amount(s, a, "Food");
+        var water0 = Amount(s, a, "Water");
+        var oxygen0 = Amount(s, a, "Oxygen");
+        provider.EnterScene(ExternalScene.TrackingStation);
+        const double seconds = 600;
+        s.ClockStepOutsideFlight = true;
+        try
+        {
+            Pass(s, seconds, 1000.0);
+        }
+        finally
+        {
+            s.ClockStepOutsideFlight = false;
+        }
+        // Back to the flight: one short flight step enters the flight scene, then A's tanks are read.
+        Pass(s, 1, 1.0, 0.5);
+        var food = food0 - Amount(s, a, "Food");
+        var water = water0 - Amount(s, a, "Water");
+        var oxygen = oxygen0 - Amount(s, a, "Oxygen");
+        var expectedFood = seconds * Setting("FoodConsumptionRate");
+        var expectedWater = seconds * Setting("WaterConsumptionRate");
+        var expectedOxygen = seconds * Setting("OxygenConsumptionRate");
+        _out.WriteLine($"loaded craft, tracking station {seconds:F0} s at 1000x: food {food:G6} (expected {expectedFood:G6}), water {water:G6} ({expectedWater:G6}), oxygen {oxygen:G6} ({expectedOxygen:G6})");
+        Assert.Equal(1, CrewOf(s, a));
+        Assert.True(Math.Abs(food - expectedFood) <= 0.10 * expectedFood, "food within 10 %");
+        Assert.True(Math.Abs(water - expectedWater) <= 0.10 * expectedWater, "water within 10 %");
+        Assert.True(Math.Abs(oxygen - expectedOxygen) <= 0.10 * expectedOxygen, "oxygen within 10 %");
+        Assert.Empty(exceptions);
+    }
 }
