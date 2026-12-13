@@ -94,6 +94,14 @@ public sealed class B9PartSwitchFromDllTests : IDisposable
     [ModCorpusFact]
     public void Subtype_switch_on_a_part_with_several_switchers_saves_each_once() => SubtypeSwitch("B9_Aero_HL_Extension_A");
 
+    /// <summary>The cryogenic tank pack's hydrogen tank: its fuel switch (hydrogen and oxidiser, hydrogen, methane, methalox, oxidiser) and its finish switch.</summary>
+    [ModCorpusFact]
+    public void Subtype_switch_on_the_cryogenic_hydrogen_tank_reaches_the_dll()
+    {
+        if (Directory.Exists(Path.Combine(DMagicFromDllTests.ModRoot()!, "GameData", "CryoTanks")))
+            SubtypeSwitch("hydrogen-125-1");
+    }
+
     private void SubtypeSwitch(string Tank)
     {
         var root = DMagicFromDllTests.ModRoot()!;

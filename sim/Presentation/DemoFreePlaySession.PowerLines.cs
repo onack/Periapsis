@@ -50,15 +50,18 @@ public sealed partial class DemoFreePlaySession
         if (_generatorsByPartName is not null && _generatorsByPartName.TryGetValue(name, out var generator)
             && !generator.IsGroundFixture && generator.EcRatePerSecond > 0)
             lines.Add(new PartPowerLine("RTG", generator.EcRatePerSecond, false, ""));
-        if (_alternatorsByPartName is not null && _alternatorsByPartName.TryGetValue(name, out var alternator) && alternator.EcRatePerSecond > 0)
+        if (_alternatorsByPartName is not null && _alternatorsByPartName.TryGetValue(name, out var alternator) && System.Math.Abs(alternator.EcRatePerSecond) > 1e-12)
         {
             // The alternator follows its engine's thrust (plan 076 Block F); only the primary's engines are stepped live.
             var fraction = 0.0;
             if (vesselIndex == PrimaryVesselIndex
                 && EngineThrustFractions(entry).TryGetValue(partInstanceId, out var f))
                 fraction = System.Math.Clamp(f, 0.0, 1.0);
-            lines.Add(new PartPowerLine("Alternator", alternator.EcRatePerSecond * fraction, false,
-                Periapsis.Data.Localization.OwnText.Get("#PERI_l4_pl_note_upto", PartWindowModel.RateText(alternator.EcRatePerSecond))));
+            // A negative alternator rate is a draw while the engine burns.
+            var draws = alternator.EcRatePerSecond < 0;
+            var peak = System.Math.Abs(alternator.EcRatePerSecond);
+            lines.Add(new PartPowerLine("Alternator", peak * fraction, draws,
+                Periapsis.Data.Localization.OwnText.Get("#PERI_l4_pl_note_upto", PartWindowModel.RateText(peak))));
         }
         return lines;
     }

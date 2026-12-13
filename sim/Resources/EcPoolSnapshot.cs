@@ -321,7 +321,7 @@ public sealed class EcPoolSnapshot
             {
                 if (part.PartName is null || !alternatorDataByPartName.TryGetValue(part.PartName, out var alt))
                     continue;
-                if (alt.EcRatePerSecond > 0)
+                if (System.Math.Abs(alt.EcRatePerSecond) > 1e-12)
                     alternators.Add(new EcAlternator(part.PartInstanceId, alt.EcRatePerSecond));
             }
         }

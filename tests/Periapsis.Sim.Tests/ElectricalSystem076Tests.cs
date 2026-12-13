@@ -733,6 +733,34 @@ public class ElectricalSystem076Tests
     }
 
     [Fact]
+    public void Alternator_WithNegativeRate_DrawsInProportionToThrust()
+    {
+        // The nuclear thermal pack's reactor: a generator makes 2 EC/s all the time and the alternator's rate is -2, so at full thrust the
+        // engine takes all of it back. The control is the positive rate: the same engine then adds 2.
+        var parts = new List<CraftAssemblyPart> { MakePart("eng_1", "ntr") };
+        var inv = MakeInventory(MakeEcTank(50, 100));
+        var world = MakeSimpleWorld(sunId: 0, sunPos: new Vec3(0, 0, 1e10));
+        double After(double alternatorRate, double fraction)
+        {
+            var snapshot = ElectricalSystem.BuildSnapshot(
+                parts, inv,
+                new Dictionary<string, SolarPanelEntry>(),
+                new Dictionary<string, GeneratorEntry> { ["ntr"] = new GeneratorEntry(EcRatePerSecond: 2.0, IsGroundFixture: false) },
+                new Dictionary<string, CommandModuleEntry>(),
+                new Dictionary<string, ReactionWheelEcEntry>(),
+                alternatorDataByPartName: new Dictionary<string, AlternatorEntry> { ["ntr"] = new AlternatorEntry(EcRatePerSecond: alternatorRate) });
+            var result = ElectricalSystem.StepPool(snapshot, inv, Vec3.Zero, new PanelTrackingState(), 1.0, world, Vec3.Zero, 0,
+                engineThrustFractions: new Dictionary<string, double> { ["eng_1"] = fraction });
+            return result.Inventory.Tanks.Sum(t => t.Amount);
+        }
+
+        Assert.Equal(50.0, After(-2.0, 1.0), 9);  // generator 2, alternator -2: nothing net
+        Assert.Equal(51.0, After(-2.0, 0.5), 9);  // half thrust takes half
+        Assert.Equal(52.0, After(-2.0, 0.0), 9);  // not burning: the generator alone
+        Assert.Equal(54.0, After(2.0, 1.0), 9);   // control: a positive rate adds
+    }
+
+    [Fact]
     public void SasPlusActiveRadiator_DrawSumsCorrectly()
     {
         // Command module (10 EC/s) + SAS (0.03 EC/s) + active radiator (0.5 EC/s) = 10.53 EC/s.

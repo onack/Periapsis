@@ -77,7 +77,9 @@ public static class AlternatorData
             }
         }
 
-        if (!found || ecRate <= 0)
+        // A negative rate is a draw while the engine burns (the nuclear thermal pack's reactors: a generator makes charge all the time and
+        // the alternator takes it back at full thrust); only a zero sum is no alternator.
+        if (!found || Math.Abs(ecRate) < 1e-12)
             return false;
 
         entry = new AlternatorEntry(ecRate);
@@ -89,5 +91,5 @@ public static class AlternatorData
 /// Per-part alternator EC generation specification.
 /// </summary>
 public readonly record struct AlternatorEntry(
-    /// <summary>EC generated per second at full thrust (EC/sec).</summary>
+    /// <summary>EC generated per second at full thrust (EC/sec); negative when the alternator draws charge while its engine burns.</summary>
     double EcRatePerSecond);

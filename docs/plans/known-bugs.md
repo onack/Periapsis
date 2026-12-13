@@ -130,6 +130,20 @@ Not measured on a player's path: how much of the menu's read-ahead (config datab
 
 ## P3 — cosmetic, rare, or waiting on the owner
 
+### Nuclear thermal engines: heat glow not driven, plume and deploy bits unchecked (plan 2345) - [verified]
+
+- `FXModuleThrottleEffects` is inert (no stock part uses it), so the engines' two `ModuleColorChanger`s (`heatColor`, `throttleColor`) are not driven by
+  the throttle; 8 engines of `KerbalAtomics`, 11 of Near Future Launch Vehicles and 3 of Near Future Propulsion carry it.
+- A red-orange exhaust is drawn below the burning 1.25 m engine; whether it is the pack's own `MODEL_MULTI_PARTICLE` plume is not checked.
+- The `ModuleDeployableEngine` shrouds and `ModuleJettison` fairings of these engines, the core `ModuleActiveRadiator`, and the cryogenic module's
+  catch-up after a reload and sun-flux scaling are not measured.
+
+### `B9PartSwitchFromDllTests.Fuel_switch_starts_and_switches_from_the_dll` fails in its class run (plan 2345) - [verified]
+
+Run with the other tests of its class (`--filter FullyQualifiedName~B9PartSwitchFromDll`, without plan 2345's new case too) it fails: B9's
+`B9TankSettings` logs "The tank type LiquidFuel already exists" (and LFO, OX, LF, LFOX, Xenon) as exceptions, so tank definitions loaded by an
+earlier test of the process are loaded again. Not diagnosed whether the test or the host leaves the tank settings behind.
+
 ### Procedural Fairings: drag, shielding and the drag-time shape not measured (plan 2333)
 
 The sides' shape in the editor is applied to the drawn part when the provider's mesh changes (after a load or an edit the provider is told of);

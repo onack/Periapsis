@@ -528,13 +528,20 @@ public static class ElectricalSystem
 
         // b2. Engine alternators: rate × the engine's thrust fraction (0..1), linear in thrust % — measured
         // by the owner in the original (2026-10-07). Engines absent from the map are not burning: 0.
+        // A negative rate (an alternator that takes charge while its engine burns) is a draw, added at f.
+        double alternatorDraw = 0;
         if (engineThrustFractions is not null && engineThrustFractions.Count > 0)
         {
             var alts = snapshot.Alternators;
             for (var k = 0; k < alts.Count; k++)
             {
-                if (engineThrustFractions.TryGetValue(alts[k].PartInstanceId, out var f))
-                    constantGen += alts[k].MaxRate * System.Math.Clamp(f, 0.0, 1.0);
+                if (!engineThrustFractions.TryGetValue(alts[k].PartInstanceId, out var f))
+                    continue;
+                var rate = alts[k].MaxRate * System.Math.Clamp(f, 0.0, 1.0);
+                if (rate >= 0)
+                    constantGen += rate;
+                else
+                    alternatorDraw -= rate;
             }
         }
 
@@ -625,7 +632,7 @@ public static class ElectricalSystem
 
         // f. Total generation and draw rates.
         var totalGenerationRate = constantGen + variableGen;
-        var totalDrawRate = constantDraw + variableDraw;
+        var totalDrawRate = constantDraw + variableDraw + alternatorDraw;
 
         // g. Generation first: pool grows by generation (capped at capacity).
         var poolAfterGen = System.Math.Min(pool + totalGenerationRate * deltaTime, snapshot.TotalCapacity);
