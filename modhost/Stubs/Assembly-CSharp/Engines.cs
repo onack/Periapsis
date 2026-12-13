@@ -73,9 +73,20 @@ public partial class Propellant
 /// works out the throttle it runs at (the vessel's main throttle, the thrust limiter), the mass flow, the Isp at the vessel's pressure, the thrust, and
 /// what each propellant draws. A mod may rewrite <see cref="maxThrust"/>, <see cref="atmosphereCurve"/>, <see cref="maxFuelFlow"/> or a propellant's ratio
 /// between ticks (Near Future Propulsion's variable-Isp engine does): the next tick uses them.
+/// <para>
+/// Plan 2332 (slice D): the engine module is an <see cref="IModuleInfo"/> (the stock base class is; RealFuels' <c>ModuleEnginesRF</c> does not
+/// implement the panel members itself, so they come from here). Without them the subclass fails to load ("Method 'GetDrawModulePanelCallback' ...
+/// does not have an implementation") and Kopernicus's type scan fails with it.
+/// </para>
 /// </summary>
-public partial class ModuleEngines : PartModule, IEngineStatus
+public partial class ModuleEngines : PartModule, IEngineStatus, IModuleInfo
 {
+    /// <summary>The engine's part-information title (values [H]).</summary>
+    public virtual string GetModuleTitle() => "Engine";
+
+    /// <summary>The engine's part-information panel: none here (the host draws its own part information).</summary>
+    public virtual Callback<Rect> GetDrawModulePanelCallback() => null;
+
     [KSPField]
     public string engineID = "Engine"; // [H] default
 

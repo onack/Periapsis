@@ -2259,6 +2259,25 @@ public class UIPartActionItem : MonoBehaviour
 {
 }
 
+/// <summary>
+/// Plan 2332 (slice D): the part window's thermal readout. RealismOverhaul's type scan reads it (a type that does not load makes Kopernicus's
+/// <c>Assembly.GetTypes()</c> throw, and the planet set then does not load). Fields are the ones the realism set names (modsigs); the host draws no
+/// part window, so none is set. Base [H].
+/// </summary>
+public class UIPartActionThermalDisplay : UIPartActionItem
+{
+    public BasePAWGroup pawGroup;
+    public TMPro.TextMeshProUGUI txtConductionExternal;
+    public TMPro.TextMeshProUGUI txtConductionInternal;
+    public TMPro.TextMeshProUGUI txtGeneration;
+    public TMPro.TextMeshProUGUI txtRadiationExternal;
+    public TMPro.TextMeshProUGUI txtSkinThermalMass;
+    public TMPro.TextMeshProUGUI txtSkinToInternal;
+    public TMPro.TextMeshProUGUI txtTemperature;
+    public TMPro.TextMeshProUGUI txtTemperatureExternal;
+    public TMPro.TextMeshProUGUI txtThermalMass;
+}
+
 /// <summary>Plan 1629: one control of a part window (a mod's custom control derives from it).</summary>
 public class UIPartActionFieldItem : MonoBehaviour
 {

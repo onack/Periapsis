@@ -275,6 +275,65 @@ not the engine's. Stock craft are untouched (the scan is by definition, and no p
   no booster, so E1's pad flight flew an empty craft. Not changed here.
 - The `ActionCatalogue` cache is per definition and its engine-action answer now depends on the provider; a catalogue read with no provider keeps it.
 
+## Outcome: slice D (branch `2332d-planet-runtime`, not pushed; with the two symptoms of the slice C/H run)
+
+**The Kopernicus dialog: part of the cause is fixed, and the dialog is still shown.** Cause chain, measured in `-harness pad-idle` on the realism
+copy (`C:\tmp\2332d-run\pad1` before, `pad3` after; picture `C:\tmp\2332d-run\pad3\out\harness-pad-idle.png`):
+
+1. [C, log] Kopernicus's injector calls `Assembly.GetTypes()` on every mod DLL (`MaterialLoader.BuildRegistry`, `ConfigParser.GetModTypes`). The
+   first DLL types that failed were RealChute's implementer of `IModuleInfo`: `Method not found: 'Callback`1<Rect> IModuleInfo.GetDrawModulePanelCallback()'`.
+   The stand-in `IModuleInfo` was empty (a [H] comment: "no members declared"), so an explicit implementation had nothing to bind to. Fixed: the interface
+   declares `GetModuleTitle()` and `GetDrawModulePanelCallback()` (modsigs of RealChute, RealFuels, SolverEngines, FerramAerospaceResearch: `Final`
+   interface implementations; `GetInfo` is `PartModule`'s own virtual).
+2. [C, census] RealFuels' `ModuleEnginesRF` derives from the stock `ModuleEngines` stand-in, which did not implement `IModuleInfo` (the stock base does).
+   Fixed: `ModuleEngines : IModuleInfo` with the two members (`Engines.cs`).
+3. [C, log] `Could not load type 'UIPartActionThermalDisplay'` (RealismOverhaul, a part-window type it names). Fixed: stand-in class with the fields the
+   realism set names (`World.cs`, modsigs).
+4. [C, log] With the types loading, Kopernicus gets to the bodies and `Failed to load Body: Kerbin` (the set's Earth, the home body):
+   `NullReferenceException` in `MuParser.SetFromString` for a `BUILTIN/<name>` value (Earth's `mainTex = BUILTIN/RockyGround`, `nearGrassTexture =
+   BUILTIN/terrain_grass00_new`). The stand-ins answer the lookup with nothing: `GameDatabase.ExistsModel` is `default` (false,
+   `KopernicusBodyMembers.cs`), `Resources.Load` returns null (plan 1625), so `Value` is null and `Value.name = objName` throws. **Open:** the dialog
+   stays (the `KopernicusFail` window is in the JSON and the picture). See known-bugs (P1, "Kopernicus's home body fails in PostApply").
+
+**Numbers.** The census (`NativeLoadCensus`) before this slice showed `RealChute.dll` 92/93 and `RealismOverhaul.dll` 78/79 types loading (slice E1's
+table had RealFuels 116/116). After it, the test asserts 0 failing types for RealChute, RealFuels, SolverEngines, FerramAerospaceResearch and
+RealismOverhaul. `*.zRetooled.dll` (the burst mod's rewritten copies, slice J) load no types at all, and `Kopernicus.BurstPQS.dll` cannot find its
+`BurstPQS` assembly; both are outside this slice and the test does not cover them.
+
+**The altitude (1,006 m sea level, 7 m radar at the Cape pad): cause found, not fixed.** [P, code + numbers] `TryGetPrimaryAltitudes`:
+sea level is `|r| − R`, radar is `|r| − contact`, where contact is the elevation sampler's ground. The sampler's home map is the stock
+`kerbin_height_new` (`BodyElevationCatalog.HomeElevationMapName`, bound from the install's assets), not the set's Earth height map (by the pattern of
+the other bodies' warnings, `RSS-Textures/PluginData/EarthHeight.dds` [H]; the sampler has no planet-pack height map for the home body). The pad
+flatten (`CreateSpaceCentreSiteFlatten`, `pinned=natural`) takes the map's height at the Cape: about 999 m above R. The radar reads 7 m above the pad
+deck, which matches 1,006 − 999. The Cape is about 3 m above sea level. `RssLaunchSiteTests.The_pad_is_on_the_sets_terrain_at_the_height_above_it_the_install_gives`
+passes because its check only says the ground is not the datum. Fix (not in D): the home body's elevation from the planet pack's height map, with its
+scale and offset from the body's PQS node, and a pad test against the set's ground. Recorded in known-bugs (P2).
+
+**Tests and checks** (`PERIAPSIS_RSS_CORPUS` = `PERIAPSIS_KSP_INSTALL` = `C:\tmp\2332d-rsscopy`, `PERIAPSIS_MODHOST_NATIVE=1`):
+- New `modhost/Tests/KopernicusRuntimeTests.cs` (Install, `[RssCorpusFact]`): `Injector_read_dlls_load_every_type` (RealChute, RealFuels, SolverEngines,
+  FerramAerospaceResearch, RealismOverhaul load every type). Its first version failed on RealFuels (`1 of 116 types did not load: ... ModuleEnginesRF ...
+  does not have an implementation`) after the `IModuleInfo` change alone; the `ModuleEngines` change then fixed it. Before any change the harness log
+  carried RealChute's exception (cause 1).
+- The four realism classes (`KopernicusRuntimeTests`, `RssBodySystemTests`, `RssLaunchSiteTests`, `RssCorpusLoadTests`): 9 of 9 pass after the `ModuleEngines`
+  fix. The thermal display stand-in came after that run; the final `KopernicusRuntimeTests` passes 1 of 1, and the other three classes were not run again.
+- Quick tier (`dotnet test Periapsis.sln --filter "Tier!=Install&Tier!=Slow"`): Data 1073 of 1073, Sim 5538 of 5538, ModHost.Native 757 passed, 9 skipped,
+  0 failed (three `Passed!` lines).
+- Modtest copy (`C:\tmp\2332d-modcopy`, a private copy of `C:\tmp\ksp-modtest-copy`): the modhost Install classes whose names touch the parts the
+  stand-ins now cover (B9, Kas, Procedural, Restock, Engine, Fairing, Firespitter, Kopernicus, Harmony, Kis). **Not completed:** after about 15 min the run
+  had written no result line (its log showed skips only), and its test host's memory went up and down between 2 and 5 GB; it was not stopped
+  (stopping it needs the owner's go-ahead). The baseline on `origin/main` was not run. Open: the rerun of this filter, and the full modhost Install tier.
+- Harness `pad-idle` on the realism copy (`--max-fps 30 --audio-driver Dummy --log-file`, `-sun-elevation 60`, `-site pad`, a one-part pod `mk1pod.v2_100`,
+  low quality, fresh `-saves` and settings files): altitude 6.6024 m, the dialog present, the log lines above.
+- `dotnet build godot/Periapsis.Godot.csproj` 0 warnings, 0 errors (incremental, after the last source change). **Not run:** `--no-incremental` builds of the
+  sln and godot (the modtest run holds the test project's binaries).
+
+**Not done (open, and why):**
+- The Kopernicus dialog (cause 4): the built-in models the planet pack names are not in the install, so no stand-in answer is correct without a decision
+  on placeholders (the plan 1758 precedent for KAS's model is an empty object, logged once). Owner's call, or a follow-up slice.
+- The altitude (see above).
+- `-harness loading`, a flying launch and the second screenshot (the sun at another elevation): not run.
+- A stuck test host of 28.9 GB from another session (started 13 Dec 23:51) is on this machine; not mine, not touched.
+
 ## Fixes
 
 Slice 0 and slice A: see Outcome above.

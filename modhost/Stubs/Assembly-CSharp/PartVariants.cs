@@ -47,11 +47,21 @@ public enum ConstructionEventType
 }
 
 /// <summary>
-/// A module that adds a panel to the editor's part information (B9PartSwitch implements it). No members are declared [H]: the host draws its own part
-/// information, and an interface member a mod did not implement would stop its class from loading.
+/// A module that adds a panel to the editor's part information (B9PartSwitch, RealChute, RealFuels, SolverEngines implement it). The two members are
+/// the ones the realism set's implementers carry (modsigs: `GetModuleTitle` and `GetDrawModulePanelCallback` are `Final` interface implementations
+/// in RealChute, RealFuels, SolverEngines and FerramAerospaceResearch; `GetInfo` is `PartModule`'s own virtual). A class that implements the
+/// interface explicitly names the member it implements, so a member missing here stops the class from loading: Kopernicus's
+/// `Assembly.GetTypes()` threw `ReflectionTypeLoadException` ("Method not found: Callback`1 IModuleInfo.GetDrawModulePanelCallback()"), its
+/// injector stopped before it built the stock system prefab, and the planet set did not load (plan 2332 slice D).
+/// The host draws its own part information; the members are declared, not called.
 /// </summary>
 public interface IModuleInfo
 {
+    /// <summary>The title of the module's panel in the part information (values [H]).</summary>
+    string GetModuleTitle();
+
+    /// <summary>The panel a module draws in the part information (null: no panel). Signature from modsigs; the host does not draw it.</summary>
+    Callback<Rect> GetDrawModulePanelCallback();
 }
 
 /// <summary>Details sent with a module event (<see cref="BaseEventList.Send(string, BaseEventDetails)"/>): named values of any type.</summary>

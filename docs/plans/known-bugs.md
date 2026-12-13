@@ -24,9 +24,23 @@ player meets often; **P3** cosmetic, rare, or waiting on an owner check. Work P1
 
 ## P1 — breaks play
 
-None open.
+### Realism set: Kopernicus's home body fails in PostApply, so the planet pack shows its warning (plan 2332 slice D) - [verified]
+With the realism set the injector now reads every DLL's types (slice D: `IModuleInfo`, `ModuleEngines` and `UIPartActionThermalDisplay` stand-ins), then
+`Failed to load Body: Kerbin` (the set's Earth) and the `KopernicusFail` warning ("not able to load the custom planetary system"). The cause is a
+`NullReferenceException` in `Kopernicus.Configuration.Parsing.MuParser.SetFromString` for a `BUILTIN/<name>` value (Earth's `mainTex = BUILTIN/RockyGround`,
+`nearGrassTexture = BUILTIN/terrain_grass00_new`): the built-in model is not in the install's GameData, `GameDatabase.ExistsModel` is a stand-in that
+answers false (`KopernicusBodyMembers.cs`), and `Resources.Load` returns null (plan 1625). Fix: the built-in names Kopernicus asks for (or a placeholder,
+as plan 1758 does for KAS's model), decided with the owner; then check the dialog is gone in `-harness pad-idle` on the realism copy.
 
 ## P2 — slow or wrong, met often
+
+### Realism set: the home body's ground is Kerbin's elevation map, so the Cape pad reads 1,006 m sea level (plan 2332 slice D) - [P]
+The sea-level readout is |r| − R and the radar readout is |r| − ground (`DemoFreePlaySession.TryGetPrimaryAltitudes`). With the set the ground under the
+pad is about 999 m above the datum: the elevation sampler's home map is the stock `kerbin_height_new` (`BodyElevationCatalog.HomeElevationMapName`, bound
+from the install), not the set's Earth height map, and the pad flatten takes that natural height. The Cape is about 3 m above sea level, so the radar 7 m
+and sea level 1,006 m of the pad picture are both off by the same 999 m. Fix: the home body's elevation from the planet pack's own height map (its decoded
+scale and offset from the body's PQS node) and a pad check against the set's ground. `RssLaunchSiteTests.The_pad_is_on_the_sets_terrain...` passes on this
+because its ground check asserts only that the ground is not the datum.
 
 ### Stage press with a 600-part craft: press frames of 20 to 130 ms (plans 2306, 2307, 2326) - [verified]
 
