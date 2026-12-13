@@ -283,8 +283,8 @@ public sealed class TacEvaSuitFlightTests : IDisposable
 
     /// <summary>
     /// Plan 2328: a kerbal pushed beyond the 2.5 km load range (by the jetpack) and then through 150 game seconds of rails warp drains the suit at the mod's
-    /// rates. Before the fix the stand-in of a person beyond the load range was dropped and the suit stopped draining. The stretch stays under 100 km (the
-    /// stand-in is dropped somewhere beyond that: known-bugs).
+    /// rates. Before the fix the stand-in of a person beyond the load range was dropped and the suit stopped draining. The stretch stays above the ground
+    /// (plan 2331: a kerbal in a 100 km orbit that the push sends down hits the ground, the crash ends the person, see the crash test).
     /// </summary>
     [TacCorpusFact]
     public void Living_outside_beyond_the_load_range_under_rails_warp_drains_the_suit_at_the_mods_rates()
@@ -312,6 +312,77 @@ public sealed class TacEvaSuitFlightTests : IDisposable
             _out.WriteLine($"EVA beyond the load range, {seconds:F0} s at 1000x: {r} used {used:G6} (expected {expected:G6})");
             Assert.True(Math.Abs(used - expected) <= 0.10 * expected, $"{r} beyond the load range within 10 % of the mod's rate: used {used:G9}, expected {expected:G9}");
         }
+        Assert.Empty(exceptions);
+    }
+
+    /// <summary>
+    /// Plan 2331: a kerbal taken to 200 km from the craft under rails warp keeps draining at the mod's rates. The craft is in a 300 km orbit, so the push
+    /// (about 100 m/s, the jetpack's 25 s) leaves the kerbal's perigee above the atmosphere; in a 100 km orbit the same push puts the kerbal on the ground
+    /// under the craft, where it dies in the crash (see <see cref="The_kerbal_who_crashes_on_eva_loses_the_vessel_and_the_player_is_on_the_craft"/>).
+    /// </summary>
+    [TacCorpusFact]
+    public void Living_outside_at_200_km_under_rails_warp_drains_the_suit_at_the_mods_rates()
+    {
+        using var mods = ModSelectionScope.Set(ModSet.ParseArgument(string.Join(",", Mods)));
+        var (_, s, exceptions) = TacLifeSupportFlightTests.FlyInOrbit("eva-200km", 300_000);
+        GoOutside(s, out _);
+        var pushes = 0;
+        while (Separation(s) <= ExternalModules.LoadRangeMetres && pushes < 1500)
+        {
+            s.SetEvaInputOverride(new Periapsis.Sim.Physics.EvaInput(Up: 1.0), 5);
+            s.Step(1.0, 1.0);
+            pushes++;
+        }
+        var before = SuitResources.ToDictionary(r => r, r => KerbalPart()!.Resources[r]!.amount);
+        var t0 = s.UniversalTime;
+        var farthest = 0.0;
+        for (var i = 0; i < 600 && farthest < 200_000; i++)
+        {
+            s.Step(100.0, 1000.0);
+            farthest = Math.Max(farthest, Separation(s));
+            Assert.True(Enumerable.Range(0, s.World.Vessels.Count).Any(j => s.World.Vessels[j].Kind == VesselKind.Eva && s.World.Vessels[j].Crew is not null),
+                $"the kerbal is alive at {Separation(s):F0} m after {s.UniversalTime - t0:F0} game seconds");
+        }
+        var seconds = s.UniversalTime - t0;
+        _out.WriteLine($"EVA at 200 km: farthest {farthest:F0} m after {seconds:F0} s of rails warp at 1000x (load range {ExternalModules.LoadRangeMetres:F0} m)");
+        Assert.True(farthest >= 200_000, $"the kerbal reaches 200 km from the craft: {farthest:F0} m");
+        foreach (var r in new[] { "Food", "Water", "Oxygen" })
+        {
+            var used = before[r] - KerbalPart()!.Resources[r]!.amount;
+            var expected = seconds * TacRate(r switch { "Food" => "FoodConsumptionRate", "Water" => "WaterConsumptionRate", _ => "OxygenConsumptionRate" });
+            _out.WriteLine($"EVA at 200 km, {seconds:F0} s at 1000x: {r} used {used:G6} (expected {expected:G6})");
+            Assert.True(Math.Abs(used - expected) <= 0.10 * expected, $"{r} at 200 km within 10 % of the mod's rate: used {used:G9}, expected {expected:G9}");
+        }
+        Assert.Empty(exceptions);
+    }
+
+    /// <summary>
+    /// Plan 2331: a kerbal on EVA who hits the ground (the craft in a 100 km orbit, the push puts the perigee under the surface) is the only person aboard:
+    /// the sim loses them in the crash. The EVA vessel is then left listed with nobody aboard (known-bugs; removing it in the crash step breaks the base
+    /// suite's crash flag, see the plan). The separation read 100 km: the craft's altitude over the ground beneath the kerbal.
+    /// </summary>
+    [TacCorpusFact]
+    public void The_kerbal_who_crashes_on_eva_is_lost_to_the_sim()
+    {
+        using var mods = ModSelectionScope.Set(ModSet.ParseArgument(string.Join(",", Mods)));
+        var (_, s, exceptions) = TacLifeSupportFlightTests.FlyInOrbit("eva-crash");
+        GoOutside(s, out _);
+        var pushes = 0;
+        while (Separation(s) <= ExternalModules.LoadRangeMetres && pushes < 1500)
+        {
+            s.SetEvaInputOverride(new Periapsis.Sim.Physics.EvaInput(Up: 1.0), 5);
+            s.Step(1.0, 1.0);
+            pushes++;
+        }
+        var crashed = false;
+        for (var i = 0; i < 300 && !crashed; i++)
+        {
+            s.Step(30.0, 1000.0);
+            crashed = s.IsCrashed || Enumerable.Range(0, s.World.Vessels.Count).All(j => s.World.Vessels[j].Kind != VesselKind.Eva);
+        }
+        _out.WriteLine($"EVA crash: crashed {crashed}, vessels {string.Join(", ", s.World.Vessels.Select(v => v.Kind + "/" + (v.Crew is null ? "no crew" : "crew")))}, primary {s.PrimaryKind}");
+        Assert.True(crashed, "the kerbal reaches the ground within 9,000 game seconds of rails warp");
+        Assert.True(s.World.Vessels.Any(v => v.Kind == VesselKind.Craft), "the craft stays in the sim");
         Assert.Empty(exceptions);
     }
 

@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Reflection;
 using System.Text.RegularExpressions;
 using Periapsis.Data.Content;
+using Periapsis.Sim.Crew;
 using Periapsis.Sim.Presentation;
 using Periapsis.Sim.World;
 using Xunit.Abstractions;
@@ -108,7 +109,7 @@ public sealed class TacUnloadedCraftFlightTests : IDisposable
     /// The crewed craft A (the primary, in a circular 100 km orbit, one crew member seated) and the uncrewed craft B 90 degrees round the orbit.
     /// Both get a Pid. B is the one the player flies after the switch.
     /// </summary>
-    private (DemoFreePlaySession S, string A, string B) TwoInOrbit(string tag, List<string> exceptions)
+    private (DemoFreePlaySession S, string A, string B) TwoInOrbit(string tag, List<string> exceptions, CrewMember? person = null)
     {
         var provider = Provide(exceptions);
         SetUnloadedProcessing(provider, on: true);
@@ -119,6 +120,9 @@ public sealed class TacUnloadedCraftFlightTests : IDisposable
         var densities = data.Densities.OrThrow().Value ?? throw new InvalidOperationException("the install has resource densities");
         var s = FlightSessionBootstrap.Create(new FlightSessionRequest { InstallRoot = root, CraftPath = craft, Data = data, SpawnOnPad = true }).Session!;
         Assert.True(s.TrySpawnSingleCraftOrbital(craft, parts, densities), "craft A is put in orbit");
+        // Plan 2331: a test that needs its own person gives the roster that one person alone (TAC's records are per name for the whole process).
+        if (person is not null)
+            s.World.SetRoster(new CrewRoster(new[] { person }));
         s.CrewPrimaryFromRoster();
         var a = s.World.Vessels[0].Pid;
         Assert.False(string.IsNullOrEmpty(a));
@@ -316,6 +320,132 @@ public sealed class TacUnloadedCraftFlightTests : IDisposable
         Assert.True(Math.Abs(food - expectedFood) <= 0.10 * expectedFood, "food within 10 %");
         Assert.True(Math.Abs(water - expectedWater) <= 0.10 * expectedWater, "water within 10 %");
         Assert.True(Math.Abs(oxygen - expectedOxygen) <= 0.10 * expectedOxygen, "oxygen within 10 %");
+        Assert.Empty(exceptions);
+    }
+
+    /// <summary>The roster's record of a person as the sim holds it now: their role and their save type (the mod's hibernate changes one of them).</summary>
+    private (CrewRole? Role, string? SaveType) PersonRecord(DemoFreePlaySession s, string name)
+    {
+        var member = s.World.Roster.Find(name);
+        return (member?.Role, member?.SaveType);
+    }
+
+    /// <summary>The type the mods hold for a person ("Crew" or "Tourist"), from the provider's record of them.</summary>
+    private string? MindTypeOf(string name) => _provider!.CrewTypeOf(name);
+
+    /// <summary>Sets the sim tank of a resource on the vessel at <paramref name="index"/> to its maximum (the supplies return).</summary>
+    private static void RefillTank(DemoFreePlaySession s, int index, string resource)
+    {
+        var inv = s.World.Vessels[index].Inventory!;
+        s.World.ReplaceInventory(index, inv.WithTanks(inv.Tanks.Select(t => t.Definition.Name == resource ? t.WithAmount(t.MaxAmount) : t).ToArray()));
+    }
+
+    /// <summary>
+    /// Sets a resource of every flight part of the craft <paramref name="vesselKey"/> (the loaded stand-in parts, the ones the mod reads) to <paramref name="amount"/>
+    /// of its maximum: 0 empties it, 1 fills it. The sim's own tank is not what the mod reads for a loaded craft.
+    /// </summary>
+    private void SetStandInResource(string vesselKey, string resource, bool full)
+    {
+        foreach (var (vessel, _, part) in _provider!.FlightPartsOfVessels())
+            if (vessel == vesselKey && part.Resources[resource] is { } res)
+                res.amount = full ? res.maxAmount : 0;
+    }
+
+    /// <summary>
+    /// Plan 2331: a crewed craft A beyond the load range with no oxygen, the mod's setting at "Hibernate": the person becomes a Tourist (the roster's record) and,
+    /// when the oxygen comes back, is their own type again. The person is a name only this test uses, so the mod's records for it start empty. The setting is put
+    /// back in <c>finally</c>.
+    /// </summary>
+    [TacCorpusFact]
+    public void A_crewed_craft_beyond_the_load_range_with_no_oxygen_hibernates_the_person_and_returns_them_when_oxygen_returns()
+    {
+        using var mods = ModSelectionScope.Set(ModSet.ParseArgument(string.Join(",", Mods)));
+        var exceptions = new List<string>();
+        var person = new CrewMember("Hibernate Unloaded " + Guid.NewGuid().ToString("N")[..8], CrewRole.Engineer, CrewStatus.Available);
+        var (s, a, b) = TwoInOrbit("hib-unloaded", exceptions, person);
+        EmptyTank(s, 0, "Oxygen");
+        Pass(s, 5, 1.0, 0.5);
+        Assert.Null(s.SwitchControlTo(IndexOf(s, b)));
+        Pass(s, 2, 1.0, 0.5);
+
+        var (settings, hibernate, before) = HibernateSetting();
+        hibernate.SetValue(settings, "Hibernate");
+        try
+        {
+            var steps = 0;
+            while (MindTypeOf(person.Name) != "Tourist" && steps < 4000)
+            {
+                s.Step(30.0, 1000.0);
+                steps++;
+            }
+            _out.WriteLine($"unloaded craft, hibernate: after {steps} steps of 30 s the record is {PersonRecord(s, person.Name)}, aboard A {CrewOf(s, a)}");
+            Assert.Equal("Tourist", MindTypeOf(person.Name));
+
+            RefillTank(s, 0, "Oxygen");
+            // The mods see a refilled unloaded craft when it is loaded again (the mirror of a loaded craft reads its tanks each step).
+            Assert.Null(s.SwitchControlTo(IndexOf(s, a)));
+            steps = 0;
+            while (MindTypeOf(person.Name) != "Crew" && steps < 4000)
+            {
+                s.Step(30.0, 1000.0);
+                steps++;
+            }
+            _out.WriteLine($"unloaded craft, oxygen back: after {steps} steps of 30 s the record is {PersonRecord(s, person.Name)}");
+            Assert.Equal("Crew", MindTypeOf(person.Name));
+        }
+        finally
+        {
+            hibernate.SetValue(settings, before);
+        }
+        Assert.Equal(1, CrewOf(s, a));
+        Assert.Empty(exceptions);
+    }
+
+    /// <summary>
+    /// Plan 2331: the loaded craft (A is the primary, in range) with no oxygen: the oxygen is emptied in the sim's tank and in its stand-in parts (the parts the mod
+    /// reads), the setting at "Hibernate". The person becomes a Tourist and returns to their own type once the oxygen is back in both. Restored in <c>finally</c>.
+    /// </summary>
+    [TacCorpusFact]
+    public void A_crewed_loaded_craft_with_no_oxygen_hibernates_the_person_and_returns_them_when_oxygen_returns()
+    {
+        using var mods = ModSelectionScope.Set(ModSet.ParseArgument(string.Join(",", Mods)));
+        var exceptions = new List<string>();
+        var person = new CrewMember("Hibernate Loaded " + Guid.NewGuid().ToString("N")[..8], CrewRole.Engineer, CrewStatus.Available);
+        var (s, a, _) = TwoInOrbit("hib-loaded", exceptions, person);
+        EmptyTank(s, 0, "Oxygen");
+        SetStandInResource(a, "Oxygen", full: false);
+        Pass(s, 2, 1.0, 0.5);
+
+        var (settings, hibernate, before) = HibernateSetting();
+        hibernate.SetValue(settings, "Hibernate");
+        try
+        {
+            var steps = 0;
+            while (MindTypeOf(person.Name) != "Tourist" && steps < 4000)
+            {
+                SetStandInResource(a, "Oxygen", full: false);
+                s.Step(30.0, 1000.0);
+                steps++;
+            }
+            _out.WriteLine($"loaded craft, hibernate: after {steps} steps of 30 s the record is {PersonRecord(s, person.Name)}, aboard A {CrewOf(s, a)}");
+            Assert.Equal("Tourist", MindTypeOf(person.Name));
+
+            RefillTank(s, 0, "Oxygen");
+            SetStandInResource(a, "Oxygen", full: true);
+            steps = 0;
+            while (MindTypeOf(person.Name) != "Crew" && steps < 4000)
+            {
+                s.Step(30.0, 1000.0);
+                steps++;
+            }
+            _out.WriteLine($"loaded craft, oxygen back: after {steps} steps of 30 s the record is {PersonRecord(s, person.Name)}");
+            Assert.Equal("Crew", MindTypeOf(person.Name));
+        }
+        finally
+        {
+            hibernate.SetValue(settings, before);
+        }
+        Assert.Equal(1, CrewOf(s, a));
         Assert.Empty(exceptions);
     }
 

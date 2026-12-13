@@ -73,6 +73,12 @@ public sealed partial class NativeModuleProvider
         return record;
     }
 
+    /// <summary>
+    /// Plan 2331: the type ("Crew", "Tourist") the mods hold for a person in their record (the mods' view, not the sim roster's: the sim's roster does not
+    /// follow a mod's change of type), or null for a person no mod has a record of. For the harness and the tests.
+    /// </summary>
+    public string? CrewTypeOf(string name) => _crewRecords.TryGetValue(name, out var record) ? record.type.ToString() : null;
+
     /// <summary>Plan 2311: reports a person's loss from a loaded craft once (until the sim no longer lists them aboard).</summary>
     private void ReportCrewLoss(string vesselKey, string name)
     {

@@ -109,17 +109,22 @@ Not measured on a player's path: how much of the menu's read-ahead (config datab
 - With the scene tick left out (the unloaded mirror each step only), and separately with the mirror left out (the tick each step only), each still
   drops the same amount to 0.2 %. So the mod's drop follows the steps the host gives it; which of the mod's own calls takes it is not identified.
 
-### TAC: an EVA kerbal beyond about 100 km loses its suit stand-in under rails warp (plan 2328)
-- Measured: a kerbal jetpacks out to 2.5 km and then rails warp at 1,000x takes the separation to 100 km. The stand-in is kept loaded to about 100,064 m
-  (step 14), then the FlightGlobals EVA vessel is gone while the sim still lists the EVA vessel (sim 1, FlightGlobals EVA 0), so the suit stops
-  draining. No range check beyond `ExternalModules.LoadRangeMetres` was found in the sim (grep of `LoadRangeMetres`, `VesselLinks`, `CometRules`).
+### TAC: a supply that comes back to an unloaded craft is seen by the mods only once the craft is loaded (plan 2331)
+- Measured: an unloaded craft whose oxygen is refilled in the sim's tank stayed a Tourist for 4,000 steps of 30 s while it stayed unloaded. Loading
+  the craft again (one switch, one step) returned the person to Crew. So the mods do not read the unloaded craft's tanks back while it is unloaded.
+  Not identified which of the mod's calls reads them.
 
-### TAC: three cases from plan 2328 are not yet tested
-- Hibernate (the setting "Hibernate" on an unloaded craft: a Tourist, back when supplies return): the mod's records of the same roster name from an
-  earlier test made the count wrong in the class run, and a loaded craft's emptied tank does not reach its stand-in part. A fixture is needed that
-  clears the mod's records and empties the stand-in parts.
-- Food and water deaths on an unloaded craft: the craft dies of air toxicity first (CO2 at 80,000 s), so food and water cannot be reached without a
-  CO2 control in the fixture.
+### An EVA vessel stays listed with nobody aboard after its kerbal dies in a ground crash (plan 2331)
+- Measured: a kerbal on EVA who falls onto the ground (crash, `IsCrashed`) loses their crew (`LoseAllCrew`), and the EVA vessel stays in the sim with
+  `Crew` null. Removing it in the crash step clears `IsCrashed` for the rest of that step, and EvaRagdoll442 and EvaVesselHit454 read that flag after
+  the step. Open: the removal needs the crash flag to outlive the step, or the tests to read it from elsewhere.
+
+### TAC: a mod's change of a person's type does not reach the sim's roster (plan 2331)
+- Measured: with the setting at "Hibernate" the provider's record of the person becomes Tourist (`CrewTypeOf`), while the sim's roster keeps the role
+  and save type (Engineer, Crew). Nothing in the sim reads the mod's type back.
+
+### TAC: food and water deaths on an unloaded craft are not tested (plan 2328)
+- The craft dies of air toxicity first (CO2 at 80,000 s), so food and water cannot be reached without a CO2 control in the fixture.
 
 ## P3 — cosmetic, rare, or waiting on the owner
 
