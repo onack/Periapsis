@@ -26,6 +26,11 @@ An item that needs both games has two tags. Our own reading is given in the item
 - `[Original + mods: TAC Life Support]` Plan 2316: a lone pod with one crew member in a 100 km orbit, the Life Support Monitoring window open
   from the toolbar. Say whether the footer label "TAC Life Support v0.18.0" sits inside the window there (ours is drawn below its frame,
   over the navball). Our food, water and oxygen read 2d 05h 59m: that is in 6-hour days, about 18 h, which matches the tanks and the rates.
+- `[Original + mods: TAC Life Support]` Plan 2317: a pod with food, water, oxygen and power in a stable orbit with one crew member. Send the
+  kerbal on EVA and note the suit's Food, Water, Oxygen and ElectricCharge at once, then after 10 min and after the return. Does the craft give
+  up the same amounts the suit takes, and does the suit's use go down over time, and what happens to the kerbal when the suit runs out? Expected
+  from the mod's code: the suit holds the EVA default amounts taken from the craft, and the kerbal dies when a supply runs out past the mod's
+  time limit. Report the numbers and the time of death if any; the host's EVA supply is open in known-bugs (plan 2317).
 - `[Original + mods: TAC Life Support]` Plan 2314: a lone pod in a stable orbit (100 km) with one crew member and the power cut, from full
   charge. Does a loaded crew ever die from no power in the original, and if so how long after the charge runs out? Expected from the mod's code
   (TAC's no-power branch clamps `lastElectricity` to the current time on each call, so the death gap is one physics tick and the crew should not

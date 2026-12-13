@@ -31,6 +31,24 @@ public sealed partial class NativeModuleProvider
     }
 
     /// <summary>
+    /// Plan 2317: a person going out has the resources the kerbal prefab holds at that moment (TAC's life support fills the prefab at the space centre).
+    /// The stand-in part was made before that, so the missing ones are taken from the prefab here, as the original's part is instantiated from it.
+    /// </summary>
+    private static void CopyEvaSupplyResources(Part part)
+    {
+        if (PartLoader.getPartInfoByName(KerbalPartName)?.partPrefab is not { } prefab)
+            return;
+        foreach (var r in prefab.Resources)
+        {
+            if (part.Resources.Contains(r.resourceName))
+                continue;
+            var res = part.Resources.Ensure(r.resourceName, part);
+            res.maxAmount = r.maxAmount;
+            res.amount = r.amount;
+        }
+    }
+
+    /// <summary>
     /// Raises the EVA events of this step: a person who is now on EVA and has no kerbal part announced yet goes out (once the kerbal part exists); a
     /// person announced on EVA who is aboard a craft again boards it. Runs after the step's vessels are mirrored.
     /// </summary>
@@ -51,6 +69,7 @@ public sealed partial class NativeModuleProvider
                 continue; // the kerbal part is made by the next step; the event waits for it
             origins.TryGetValue(name, out var origin);
             _evaOut[name] = (kerbal, origin!);
+            CopyEvaSupplyResources(kerbal); // plan 2317: the supplies the prefab holds as the person goes out (the original instantiates the part there)
             if (origin is not null)
                 GameEvents.onCrewOnEva.Fire(new GameEvents.FromToAction<Part, Part>(origin, kerbal));
         }

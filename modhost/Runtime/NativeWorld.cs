@@ -1168,9 +1168,7 @@ public sealed class NativePartHost
         part.crossfeedPartSet = vessel.PeriapsisJoinCrossfeed(part); // plan 1639
         // Plan 1633: the part's prefab, as the original's loader made it once per part when the game loaded (B9PartSwitch keeps its subtypes there and
         // copies them in any other scene: measured, with no prefab its fuel switch had 0 subtypes and threw in OnStart).
-        var previousPrefab = part.partInfo.partPrefab;
         part.partInfo.partPrefab = PrefabOf(world, definition, resolve, clips, modelRoots, extraModules);
-        CarryPrefabResources(previousPrefab, part.partInfo.partPrefab, part); // plan 2317
         part.partInfo.iconPrefab ??= IconPrefabOf(modelRoots, definition.Name); // plan 1769: a mod's editor icon reads its model's meshes by name
         // Plan 1612: the part's saved form, as the flight-scene addons read it from the vessel's (refreshed from the modules' saves, RefreshSnapshot).
         part.protoPartSnapshot = new ProtoPartSnapshot { partName = definition.Name, flightID = flightId, pVesselRef = vessel.protoVessel };
@@ -1554,7 +1552,7 @@ public sealed class NativePartHost
     /// EVA supplies were missing and the mod dropped them. The new prefab and the stand-in each take the resources they lack from the previous prefab
     /// (a light prefab has none of its own, so only what a mod added moves). The original's EVA part is instantiated from the prefab the same way.
     /// </summary>
-    internal static void CarryPrefabResources(Part? previous, Part prefab, Part stand)
+    internal static void CarryPrefabResources(Part? previous, Part prefab, Part? stand)
     {
         if (previous is null || ReferenceEquals(previous, prefab) || previous.Resources is null)
             return;
@@ -1566,7 +1564,7 @@ public sealed class NativePartHost
                 pr.maxAmount = r.maxAmount;
                 pr.amount = r.amount;
             }
-            if (!stand.Resources.Contains(r.resourceName))
+            if (stand is not null && !stand.Resources.Contains(r.resourceName))
             {
                 var sr = stand.Resources.Ensure(r.resourceName, stand);
                 sr.maxAmount = r.maxAmount;
@@ -1671,7 +1669,11 @@ public sealed class NativePartHost
         // Plan 1908: the loader's list names a part with underscores where the config has dots (Fill); looked up by the dotted name, the part was
         // not found and was appended to the list the mods were walking (their enumeration threw "Collection was modified").
         if (PartLoader.getPartInfoByName(definition.Name.Replace('.', '_')) is { } known)
+        {
+            var replaced = known.partPrefab; // plan 2317: the light prefab a mod may have filled (TAC's supplies) keeps its resources
             known.partPrefab = part;
+            CarryPrefabResources(replaced, part, null);
+        }
         else
         {
             PartLoader.Instance.loadedParts.Add(part.partInfo);

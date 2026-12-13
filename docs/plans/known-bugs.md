@@ -146,6 +146,15 @@ not in a flight. Not measured on resume (plans 2254, 2257): a link in a save wri
 2257 (its rigid rest is the centre-to-centre distance), a rope between two parts with no rest given (it still measures between the
 centres), and a link to a part of a vessel beyond the 2.5 km load range.
 
+### TAC Life Support: a kerbal's EVA suit does not hold the supplies (plan 2317) - [reported]
+
+On going EVA the host makes the suit's life-support resources (the seven from the kerbal prefab, with their maxima) and TAC's `onCrewOnEva`
+runs, but the suit's amounts stay at zero. In one probe the craft lost exactly the suit's maxima (Food 0.366, Water 0.242, Oxygen 37.0,
+ElectricCharge 91.8), in another run it lost all its Food, so the transfer is not reliable in the host yet. The return on boarding is not
+verified: the sim refuses the boarding at the ladder ("moving too fast relative to the vessel"), so `onCrewBoardVessel` was not reached. The
+EVA death rule (what the suit does when its supplies run out) is not run. Not checked: whether a kerbal on EVA is a `knownCrew` record that the
+mod consumes against.
+
 ### The behavioural observation queue is unrun - [reported]
 
 `docs/observations/QUEUE.md` is entirely unrun (`docs/00-project-plan.md` §6 and §8), and it has grown (`Q-01-craft-root`,
