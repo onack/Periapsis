@@ -7,6 +7,7 @@ using Periapsis.ModHost.Native.Bodies;
 // The stand-in assembly's global ConfigNode would shadow the data layer's here (the using directives lose to it).
 using DataConfigNode = Periapsis.Data.Config.ConfigNode;
 using Periapsis.Sim.Config;
+using Periapsis.Testing;
 using Xunit.Abstractions;
 
 namespace Periapsis.ModHost.Native.Tests;
@@ -19,6 +20,9 @@ namespace Periapsis.ModHost.Native.Tests;
 [Collection("NativeWorld")]
 public sealed class PlanetPackTests
 {
+    /// <summary>The folders the corpus tests load (plan 2335): every <c>[ModFact]</c> on them names the same ones.</summary>
+    internal static readonly string[] Needs = { "OPM", "Kopernicus" };
+
     private readonly ITestOutputHelper _out;
 
     public PlanetPackTests(ITestOutputHelper output) => _out = output;
@@ -203,10 +207,10 @@ public sealed class PlanetPackTests
 
     /// <summary>The outer planets pack on the corpus: every body built, the orbits, one atmosphere and the moved stock body against the pack's configs.</summary>
     [Trait("Tier", "Install")]
-    [Fact]
+    [ModFact("OPM", "Kopernicus")]
     public void The_outer_planets_pack_builds_from_the_corpus()
     {
-        var corpus = Environment.GetEnvironmentVariable("PERIAPSIS_MOD_CORPUS");
+        var corpus = ModTier.Root(Needs);
         var dataDirectory = StockInstall.Root is { } install ? Path.Combine(install, "KSP_x64_Data") : null;
         if (corpus is null || dataDirectory is null || !Directory.Exists(Path.Combine(corpus, "GameData", "OPM")))
             return;
@@ -327,10 +331,10 @@ public sealed class PlanetPackTests
 
     /// <summary>Plan 1643: every new outer-planets body has a science block, and the first giant's matches its config.</summary>
     [Trait("Tier", "Install")]
-    [Fact]
+    [ModFact("OPM", "Kopernicus")]
     public void The_outer_planets_pack_science_values_from_the_corpus()
     {
-        var corpus = Environment.GetEnvironmentVariable("PERIAPSIS_MOD_CORPUS");
+        var corpus = ModTier.Root(Needs);
         var dataDirectory = StockInstall.Root is { } install ? Path.Combine(install, "KSP_x64_Data") : null;
         if (corpus is null || dataDirectory is null || !Directory.Exists(Path.Combine(corpus, "GameData", "OPM")))
             return;
@@ -358,10 +362,10 @@ public sealed class PlanetPackTests
     /// ids the same as the body catalogue's.
     /// </summary>
     [Trait("Tier", "Install")]
-    [Fact]
+    [ModFact("OPM", "Kopernicus")]
     public void The_outer_planets_pack_surfaces_from_the_corpus()
     {
-        var corpus = Environment.GetEnvironmentVariable("PERIAPSIS_MOD_CORPUS");
+        var corpus = ModTier.Root(Needs);
         var dataDirectory = StockInstall.Root is { } install ? Path.Combine(install, "KSP_x64_Data") : null;
         if (corpus is null || dataDirectory is null || !Directory.Exists(Path.Combine(corpus, "GameData", "OPM")))
             return;
@@ -484,10 +488,10 @@ public sealed class PlanetPackTests
     /// follows its ground (not the datum sphere), the sampler's height is the terrain's, and the biome lookup names one of its config's biomes.
     /// </summary>
     [Trait("Tier", "Install")]
-    [Fact]
+    [ModFact("OPM", "Kopernicus")]
     public void An_outer_moon_has_ground_and_biomes_through_the_elevation_catalogue()
     {
-        var corpus = Environment.GetEnvironmentVariable("PERIAPSIS_MOD_CORPUS");
+        var corpus = ModTier.Root(Needs);
         if (corpus is null || !File.Exists(Path.Combine(corpus, "KSP_x64_Data", "sharedassets9.assets")) || !Directory.Exists(Path.Combine(corpus, "GameData", "OPM")))
             return;
         NativeBodySources.Install();
@@ -520,10 +524,10 @@ public sealed class PlanetPackTests
     /// to the moon, which it then passes near the miss distance asked for.
     /// </summary>
     [Trait("Tier", "Install")]
-    [Fact]
+    [ModFact("OPM", "Kopernicus")]
     public void Flights_into_an_outer_planet_and_its_moon_are_handed_over()
     {
-        var corpus = Environment.GetEnvironmentVariable("PERIAPSIS_MOD_CORPUS");
+        var corpus = ModTier.Root(Needs);
         var dataDirectory = StockInstall.Root is { } install ? Path.Combine(install, "KSP_x64_Data") : null;
         if (corpus is null || dataDirectory is null || !Directory.Exists(Path.Combine(corpus, "GameData", "OPM")))
             return;
@@ -578,10 +582,10 @@ public sealed class PlanetPackTests
     /// rule draws water there. A dry moon keeps contact on its ground.
     /// </summary>
     [Trait("Tier", "Install")]
-    [Fact]
+    [ModFact("OPM", "Kopernicus")]
     public void The_sea_moon_of_the_outer_planets_pack_has_a_sea()
     {
-        var corpus = Environment.GetEnvironmentVariable("PERIAPSIS_MOD_CORPUS");
+        var corpus = ModTier.Root(Needs);
         if (corpus is null || !File.Exists(Path.Combine(corpus, "KSP_x64_Data", "sharedassets9.assets")) || !Directory.Exists(Path.Combine(corpus, "GameData", "OPM")))
             return;
         var catalogue = BodyElevationCatalog.Load(corpus, _out.WriteLine, _out.WriteLine);
@@ -615,10 +619,10 @@ public sealed class PlanetPackTests
     /// its semi-major axis range; a session with spawning on fills each group to its lower limit with rocks orbiting that body inside the range.
     /// </summary>
     [Trait("Tier", "Install")]
-    [Fact]
+    [ModFact("OPM", "Kopernicus")]
     public void The_outer_planets_pack_asteroid_groups_spawn_around_their_bodies()
     {
-        var corpus = Environment.GetEnvironmentVariable("PERIAPSIS_MOD_CORPUS");
+        var corpus = ModTier.Root(Needs);
         if (corpus is null || !File.Exists(Path.Combine(corpus, "KSP_x64_Data", "sharedassets9.assets")) || !Directory.Exists(Path.Combine(corpus, "GameData", "OPM")))
             return;
         var system = ConfigDatabase.ForInstall(corpus).TopLevel(KopernicusBodies.SystemNodeName).Select(n => n.Node).First();
@@ -655,10 +659,10 @@ public sealed class PlanetPackTests
     /// terrain comes from the pack's height map, falls, and comes to rest landed and not crashed with its lowest point on the sampled terrain.
     /// </summary>
     [Trait("Tier", "Install")]
-    [Fact]
+    [ModFact("OPM", "Kopernicus")]
     public void A_craft_dropped_on_an_outer_moon_lands_on_its_terrain()
     {
-        var corpus = Environment.GetEnvironmentVariable("PERIAPSIS_MOD_CORPUS");
+        var corpus = ModTier.Root(Needs);
         if (corpus is null || !File.Exists(Path.Combine(corpus, "KSP_x64_Data", "sharedassets9.assets")) || !Directory.Exists(Path.Combine(corpus, "GameData", "OPM")))
             return;
         var result = Periapsis.Sim.Presentation.FlightSessionBootstrap.Create(new Periapsis.Sim.Presentation.FlightSessionRequest { InstallRoot = corpus });

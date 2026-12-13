@@ -126,7 +126,7 @@ public sealed class KisGroundItemTests
         var catalogue = data.Parts.OrThrow().Value!;
         var baseDefinition = catalogue.TryGet("kis_concreteBase1", out var b) ? b! : throw new Exception("no kis_concreteBase1");
         var exceptions = new List<string>();
-        var provider = new NativeModuleProvider(CorpusCopy.Content, CorpusCopy.Folders(new[] { "KIS", "KAS" }, out var pluginRoot), pluginRoot)
+        var provider = new NativeModuleProvider(CorpusCopy.Content("KIS", "KAS"), CorpusCopy.Folders(new[] { "KIS", "KAS" }, out var pluginRoot), pluginRoot)
         {
             Log = (k, t) => { if (k == "Exception") exceptions.Add(string.Join(" | ", t.Split('\n').Select(l => l.Trim()).Where(l => l.Length > 0).Take(4))); },
         };
@@ -200,7 +200,7 @@ public sealed class KisGroundItemTests
         // A craft is saved by one session (the editor puts the item in) ...
         IReadOnlyList<Periapsis.Data.Config.ConfigNode>? kept;
         {
-            var first = new NativeModuleProvider(CorpusCopy.Content, CorpusCopy.Folders(new[] { "KIS", "KAS" }, out var pluginRoot), pluginRoot);
+            var first = new NativeModuleProvider(CorpusCopy.Content("KIS", "KAS"), CorpusCopy.Folders(new[] { "KIS", "KAS" }, out var pluginRoot), pluginRoot);
             ExternalModules.Provider = first;
             first.EnterScene(ExternalScene.Editor);
             ((IExternalModuleProvider)first).SupplyEditorCraft(new ExternalEditorCraft("T", false, new[] { new ExternalEditorCraftPart("e0", container, -1, null) }));
@@ -215,7 +215,7 @@ public sealed class KisGroundItemTests
         _out.WriteLine(craftText);
         // ... and flown by another (a fresh world: the item's part was never built there).
         var exceptions = new List<string>();
-        var provider = new NativeModuleProvider(CorpusCopy.Content, CorpusCopy.Folders(new[] { "KIS", "KAS" }, out var pluginRoot2), pluginRoot2)
+        var provider = new NativeModuleProvider(CorpusCopy.Content("KIS", "KAS"), CorpusCopy.Folders(new[] { "KIS", "KAS" }, out var pluginRoot2), pluginRoot2)
         {
             Log = (k, t) => { if (k == "Exception") exceptions.Add(string.Join(" | ", t.Split('\n').Select(l => l.Trim()).Where(l => l.Length > 0).Take(4))); },
         };

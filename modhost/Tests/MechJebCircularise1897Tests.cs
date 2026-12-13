@@ -5,6 +5,7 @@ using System.Reflection;
 using Periapsis.Sim.Presentation;
 using Periapsis.Sim.World;
 using UnityEngine;
+using Periapsis.Testing;
 using Xunit.Abstractions;
 
 namespace Periapsis.ModHost.Native.Tests;
@@ -17,6 +18,9 @@ namespace Periapsis.ModHost.Native.Tests;
 [Collection("NativeWorld")]
 public sealed class MechJebCircularise1897Tests : IDisposable
 {
+    /// <summary>The folders these tests load (plan 2335): every <c>[ModFact]</c> in this class names the same ones.</summary>
+    internal static readonly string[] Needs = { "000_Harmony", "000_ClickThroughBlocker", "001_ToolbarControl", "MechJeb2" };
+
     private const double KerbinRadius = 600000;
     private const double KerbinMu = 3.5316e12;
     private const double Ut = 11906;
@@ -55,7 +59,7 @@ public sealed class MechJebCircularise1897Tests : IDisposable
         Assert.True(Math.Abs(orbit.getRelativePositionAtUT(Ut).magnitude - rAp) < 1.0);
     }
 
-    [ModCorpusFact]
+    [ModFact("000_Harmony", "000_ClickThroughBlocker", "001_ToolbarControl", "MechJeb2")]
     public void MechJeb_circularise_at_the_ascent_apoapsis_is_the_vis_viva_burn()
     {
         var provider = CorpusCopy.Provider(new[] { "000_Harmony", "000_ClickThroughBlocker", "001_ToolbarControl", "MechJeb2" });

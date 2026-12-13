@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 Onack and the Periapsis contributors
 using System.Reflection;
+using Periapsis.Testing;
 using Xunit.Abstractions;
 
 namespace Periapsis.ModHost.Native.Tests;
@@ -15,6 +16,9 @@ namespace Periapsis.ModHost.Native.Tests;
 [Trait("Tier", "Install")]
 public sealed class ModAssemblyTypesTests
 {
+    /// <summary>The marker folder these tests (the whole modtest set) are pinned to (plan 2335): every <c>[ModFact]</c> in this class names the same one.</summary>
+    internal static readonly string[] Needs = { "DMagicOrbitalScience" };
+
     private readonly ITestOutputHelper _out;
 
     public ModAssemblyTypesTests(ITestOutputHelper o) => _out = o;
@@ -23,10 +27,10 @@ public sealed class ModAssemblyTypesTests
     private static string[] ModFolders(string gameData) =>
         Directory.GetDirectories(gameData).Select(Path.GetFileName).Where(f => f is not ("Squad" or "SquadExpansion")).Select(f => f!).OrderBy(f => f, StringComparer.OrdinalIgnoreCase).ToArray();
 
-    [ModCorpusFact]
+    [ModFact("DMagicOrbitalScience", Set = "modtest")]
     public void Every_loaded_assembly_returns_all_its_types()
     {
-        var gameData = Path.Combine(DMagicFromDllTests.ModRoot()!, "GameData");
+        var gameData = Path.Combine(ModTier.RootRequiredIn("modtest", Needs), "GameData");
         var loader = NativeModLoader.Load(gameData, ModFolders(gameData));
         var assemblies = loader.Assemblies.Concat(NativeModLoadContext.StandIns.Values).Distinct().ToList();
         var failing = new List<string>();

@@ -3,6 +3,7 @@
 using System.Text.RegularExpressions;
 using Periapsis.Sim.Presentation;
 using Periapsis.Sim.World;
+using Periapsis.Testing;
 
 namespace Periapsis.ModHost.Native.Tests;
 
@@ -14,16 +15,19 @@ namespace Periapsis.ModHost.Native.Tests;
 [Trait("Tier", "Install")]
 public sealed class FarFlightWindowTests : IDisposable
 {
+    /// <summary>The folders these tests load (plan 2335): every <c>[ModFact]</c> in this class names the same ones.</summary>
+    internal static readonly string[] Needs = { "FerramAerospaceResearch", "ModularFlightIntegrator", "KSPCommunityFixes", "ModuleManager.4.2.3.dll" };
+
     public FarFlightWindowTests() => GuiTestIsolation.Begin();
 
     public void Dispose() => ExternalModules.Provider = null;
 
-    [ModCorpusFact]
+    [ModFact("FerramAerospaceResearch", "ModularFlightIntegrator", "KSPCommunityFixes", "ModuleManager.4.2.3.dll")]
     public void The_flight_window_starts_closed_then_holds_its_rows_and_shows_the_Reynolds_number()
     {
         if (AppDomain.CurrentDomain.GetAssemblies().Any(a => (System.Runtime.Loader.AssemblyLoadContext.GetLoadContext(a)?.Name ?? "").StartsWith("modhost-", StringComparison.Ordinal)))
             return; // another test's mod contexts are in this process: run this one alone
-        var corpus = DMagicFromDllTests.ModRoot()!;
+        var corpus = ModTier.RootRequired(Needs);
         var folders = CorpusCopy.Folders(FerramAerospaceFromDllTests.Folders, out var pluginRoot);
         var exceptions = new List<string>();
         var provider = new NativeModuleProvider(corpus, folders, pluginRoot)

@@ -3,6 +3,7 @@
 using System.Reflection;
 using Periapsis.Sim.Presentation;
 using Periapsis.Sim.World;
+using Periapsis.Testing;
 using Xunit.Abstractions;
 
 namespace Periapsis.ModHost.Native.Tests;
@@ -16,6 +17,9 @@ namespace Periapsis.ModHost.Native.Tests;
 [Trait("Tier", "Install")]
 public sealed class ScansatFlightTests : IDisposable
 {
+    /// <summary>The folders these tests load (plan 2335): every <c>[ModFact]</c> in this class names the same ones.</summary>
+    internal static readonly string[] Needs = { "SCANsat" };
+
     private readonly ITestOutputHelper _out;
     private static BootstrapData? _data;
 
@@ -32,7 +36,7 @@ public sealed class ScansatFlightTests : IDisposable
     internal static (DemoFreePlaySession Session, NativeModuleProvider Provider, List<string> Exceptions) FlyInOrbit(string root, ref BootstrapData? data)
     {
         var exceptions = new List<string>();
-        var provider = new NativeModuleProvider(CorpusCopy.Content, CorpusCopy.Folders(new[] { "SCANsat" }, out var pluginRoot), pluginRoot)
+        var provider = new NativeModuleProvider(CorpusCopy.Content(Needs), CorpusCopy.Folders(new[] { "SCANsat" }, out var pluginRoot), pluginRoot)
         {
             Log = (k, t) =>
             {
@@ -121,10 +125,10 @@ public sealed class ScansatFlightTests : IDisposable
     /// setup threw in <c>SCANappLauncher.get_ZoomMap</c>. Checked: the body's material has a shader, no exception is caught by SCANsat, both windows open,
     /// and the strip's zoom getter answers (it is visible).
     /// </summary>
-    [ModCorpusFact]
+    [ModFact("SCANsat")]
     public void Toolbar_big_and_zoom_maps_open_in_a_flight_and_the_body_has_a_shader()
     {
-        var root = DMagicFromDllTests.ModRoot()!;
+        var root = ModTier.RootRequired(Needs);
         UnityEngine.Time.PeriapsisRealtime = () => Periapsis.ModHost.Native.Engine.EngineRuntime.Current.FrameCount * 0.02f;
         var (s, p, exceptions) = FlyInOrbit(root, ref _data);
         // The body's scaled renderer reads its colour map from the install root, which the provider sets to the plugin copy's parent (it holds only
@@ -170,10 +174,10 @@ public sealed class ScansatFlightTests : IDisposable
         Assert.Empty(exceptions);
     }
 
-    [ModCorpusFact]
+    [ModFact("SCANsat")]
     public void Radar_scanner_in_orbit_fills_coverage_and_its_windows_draw()
     {
-        var root = DMagicFromDllTests.ModRoot()!;
+        var root = ModTier.RootRequired(Needs);
         // The steps run faster than real time; SCANsat scans at most once a real second, so its clock is the frames at 50 a second.
         UnityEngine.Time.PeriapsisRealtime = () => Periapsis.ModHost.Native.Engine.EngineRuntime.Current.FrameCount * 0.02f;
         var (s, p, exceptions) = FlyInOrbit(root, ref _data);
@@ -279,10 +283,10 @@ public sealed class ScansatFlightTests : IDisposable
     /// Plan 1631: SCANsat's coverage survives a save and a load through the restricted binary-formatter stand-in (the .NET formatter stays off): scan in
     /// flight, save the scenario nodes, start a new flight with a new provider that loads them, and the coverage of every sensor type is the same.
     /// </summary>
-    [ModCorpusFact]
+    [ModFact("SCANsat")]
     public void Coverage_saved_and_loaded_through_the_restricted_formatter_is_equal()
     {
-        var root = DMagicFromDllTests.ModRoot()!;
+        var root = ModTier.RootRequired(Needs);
         UnityEngine.Time.PeriapsisRealtime = () => Periapsis.ModHost.Native.Engine.EngineRuntime.Current.FrameCount * 0.02f;
         Periapsis.ModHost.Native.Game.RestrictedBinaryFormat.Written.Clear();
         var (s, p, exceptions) = FlyInOrbit(root, ref _data);
@@ -350,10 +354,10 @@ public sealed class ScansatFlightTests : IDisposable
     /// Plan 1629: SCANsat's height reads go through the stand-in body's terrain system, which our terrain answers: its own elevation of a point equals our
     /// terrain height there, over a grid of the home body.
     /// </summary>
-    [ModCorpusFact]
+    [ModFact("SCANsat")]
     public void Scansat_reads_our_terrain_heights()
     {
-        var root = DMagicFromDllTests.ModRoot()!;
+        var root = ModTier.RootRequired(Needs);
         UnityEngine.Time.PeriapsisRealtime = () => Periapsis.ModHost.Native.Engine.EngineRuntime.Current.FrameCount * 0.02f;
         var (s, p, exceptions) = FlyInOrbit(root, ref _data);
         for (var i = 0; i < 10; i++)
@@ -389,10 +393,10 @@ public sealed class ScansatFlightTests : IDisposable
     /// Plan 1685: SCANsat's biome reads go through the stand-in body's biome map, which our biome map answers: its <c>getBiome</c> (an entry of the map's
     /// attributes, matched by reference) is never null over a grid of the home body and names our biome there, and the map lists the body's biomes.
     /// </summary>
-    [ModCorpusFact]
+    [ModFact("SCANsat")]
     public void Scansat_reads_our_biome_map()
     {
-        var root = DMagicFromDllTests.ModRoot()!;
+        var root = ModTier.RootRequired(Needs);
         UnityEngine.Time.PeriapsisRealtime = () => Periapsis.ModHost.Native.Engine.EngineRuntime.Current.FrameCount * 0.02f;
         var (s, p, exceptions) = FlyInOrbit(root, ref _data);
         for (var i = 0; i < 10; i++)

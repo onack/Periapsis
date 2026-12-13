@@ -21,6 +21,9 @@ namespace Periapsis.ModHost.Native.Tests;
 [Trait("Tier", "Install")]
 public sealed class TweakScaleSrbThrustTests
 {
+    /// <summary>The folders these tests load (plan 2335): every <c>[ModFact]</c> in this class names the same ones.</summary>
+    internal static readonly string[] Needs = { "TweakScale", "ModuleManager.4.2.3.dll" };
+
     private const string FleaName = "solidBooster_sm_v2";
     private const double StockSlider = 1.25;
 

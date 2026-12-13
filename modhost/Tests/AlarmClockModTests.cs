@@ -4,6 +4,7 @@ using System.Reflection;
 using Periapsis.Mod.AlarmClock;
 using Periapsis.Sim.Presentation;
 using Periapsis.Sim.World;
+using Periapsis.Testing;
 using Xunit.Abstractions;
 
 namespace Periapsis.ModHost.Native.Tests;
@@ -17,6 +18,9 @@ namespace Periapsis.ModHost.Native.Tests;
 [Trait("Tier", "Install")]
 public sealed class AlarmClockModTests : IDisposable
 {
+    /// <summary>The folders these tests load (plan 2335): every <c>[ModFact]</c> in this class names the same ones.</summary>
+    internal static readonly string[] Needs = { "000_Harmony", "000_ClickThroughBlocker", "001_ToolbarControl", "TriggerTech" };
+
     internal static readonly string[] Folders = { "000_Harmony", "000_ClickThroughBlocker", "001_ToolbarControl", "TriggerTech" };
 
     private readonly ITestOutputHelper _out;
@@ -57,7 +61,7 @@ public sealed class AlarmClockModTests : IDisposable
         Assert.Empty(exceptions);
     }
 
-    [ModCorpusFact]
+    [ModFact("000_Harmony", "000_ClickThroughBlocker", "001_ToolbarControl", "TriggerTech")]
     public void The_alarm_clock_runs_in_flight_and_its_window_opens()
     {
         var (provider, exceptions) = Provider();
@@ -91,7 +95,7 @@ public sealed class AlarmClockModTests : IDisposable
         return null;
     }
 
-    [ModCorpusFact]
+    [ModFact("000_Harmony", "000_ClickThroughBlocker", "001_ToolbarControl", "TriggerTech")]
     public void The_alarm_clock_runs_in_the_space_centre_and_its_window_opens()
     {
         var (provider, exceptions) = Provider();
@@ -126,7 +130,7 @@ public sealed class AlarmClockModTests : IDisposable
         alarm.GetType().GetField("Triggered", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)!.GetValue(alarm) is true;
 
     /// <summary>An alarm made through the mod's own API (the one other mods call) fires when the clock passes it under warp, and its scenario saves it.</summary>
-    [ModCorpusFact]
+    [ModFact("000_Harmony", "000_ClickThroughBlocker", "001_ToolbarControl", "TriggerTech")]
     public void An_alarm_fires_on_time_under_warp_and_is_saved()
     {
         var (provider, exceptions) = Provider();
@@ -213,7 +217,7 @@ public sealed class AlarmClockModTests : IDisposable
     }
 
     /// <summary>The stock alarm-clock disabler, with the alarm clock it hands the toolbar slot to, turns our own (stock-style) alarm clock off; without it ours stays on.</summary>
-    [ModCorpusFact(Skip = "Plan 1807 (owner decision): the disabler's addon is present but not started, so its patches never install and ours stays on. Open: the owner decides whether the disabler's effect must come back without its addon.")]
+    [ModFact("000_Harmony", "000_ClickThroughBlocker", "001_ToolbarControl", "TriggerTech", Skip = "Plan 1807 (owner decision): the disabler's addon is present but not started, so its patches never install and ours stays on. Open: the owner decides whether the disabler's effect must come back without its addon.")]
     public void The_stock_alarm_clock_disabler_turns_ours_off()
     {
         var (plain, _) = Provider();

@@ -3,6 +3,7 @@
 using Periapsis.Data.Content;
 using Periapsis.Sim.Presentation;
 using Periapsis.Sim.World;
+using Periapsis.Testing;
 using Xunit.Abstractions;
 
 namespace Periapsis.ModHost.Native.Tests;
@@ -17,6 +18,9 @@ namespace Periapsis.ModHost.Native.Tests;
 [Trait("Tier", "Install")]
 public sealed class NearFutureReactorTests : IDisposable
 {
+    /// <summary>The folders these tests load (plan 2335): every <c>[ModFact]</c> in this class names the same ones.</summary>
+    internal static readonly string[] Needs = { "NearFutureElectrical" };
+
     private readonly ITestOutputHelper _out;
     private int _exceptions;
     public NearFutureReactorTests(ITestOutputHelper o) => _out = o;
@@ -43,7 +47,7 @@ public sealed class NearFutureReactorTests : IDisposable
     /// <summary>A pod with <paramref name="parts"/> stacked under it, flown on the pad; returns the session and each part's id.</summary>
     internal static (DemoFreePlaySession Session, string[] Ids) Fly(NativeModuleProvider? provider, params string[] parts)
     {
-        var root = DMagicFromDllTests.ModRoot()!;
+        var root = ModTier.RootRequired(Needs);
         ExternalModules.Provider = provider;
         var dir = Path.Combine(Path.GetTempPath(), "periapsis-1615-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(dir);
@@ -83,7 +87,7 @@ public sealed class NearFutureReactorTests : IDisposable
         s.World.ReplaceInventory(0, inv.WithTanks(inv.Tanks.Select(t => t.Definition.Name == "ElectricCharge" ? t.WithAmount(0) : t).ToArray()));
     }
 
-    [ModCorpusFact]
+    [ModFact("NearFutureElectrical")]
     public void The_stand_in_converter_runs_the_stock_fuel_cell_like_the_native_port()
     {
         // ---- native port ----
@@ -119,7 +123,7 @@ public sealed class NearFutureReactorTests : IDisposable
         Assert.Equal(0, _exceptions);
     }
 
-    [ModCorpusFact]
+    [ModFact("NearFutureElectrical")]
     public void The_legacy_fission_reactor_runs_from_its_dll_burns_fuel_at_its_rate_and_warms_its_core()
     {
         var provider = Provider();

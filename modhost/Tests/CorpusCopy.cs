@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 Onack and the Periapsis contributors
 
+using Periapsis.Testing;
+
 namespace Periapsis.ModHost.Native.Tests;
 
 /// <summary>
@@ -80,14 +82,15 @@ internal static class CorpusCopy
     public static NativeModuleProvider Provider(IEnumerable<string> folders)
     {
         var list = folders.ToArray();
-        return new NativeModuleProvider(DMagicFromDllTests.ModRoot()!, list, Of(list));
+        return new NativeModuleProvider(ModTier.RootRequired(list), list, Of(list));
     }
 
-    /// <summary>The corpus root (the content side: parts, models, configs).</summary>
-    public static string Content => DMagicFromDllTests.ModRoot()!;
+    /// <summary>The corpus root that holds <paramref name="folders"/> (the content side: parts, models, configs). Plan 2335: the root is the
+    /// one the test's <c>[ModFact]</c> found for the same folders, never a fixed copy.</summary>
+    public static string Content(params string[] folders) => ModTier.RootRequired(folders);
 
     /// <summary>For a constructor call with an initializer: <paramref name="folders"/> as an array, and in <paramref name="pluginRoot"/> a fresh copy of
-    /// them (<c>new NativeModuleProvider(CorpusCopy.Content, CorpusCopy.Folders(x, out var pluginRoot), pluginRoot) { Log = ... }</c>).</summary>
+    /// them (<c>new NativeModuleProvider(CorpusCopy.Content(x), CorpusCopy.Folders(x, out var pluginRoot), pluginRoot) { Log = ... }</c>).</summary>
     public static string[] Folders(IEnumerable<string> folders, out string pluginRoot)
     {
         var list = folders.ToArray();
@@ -99,7 +102,7 @@ internal static class CorpusCopy
     /// <c>Physics.cfg</c>.</summary>
     public static string Of(params string[] folders)
     {
-        var corpusRoot = DMagicFromDllTests.ModRoot()!;
+        var corpusRoot = ModTier.RootRequired(folders);
         var corpus = Path.Combine(corpusRoot, "GameData");
         var root = Path.Combine(RunRoot, Guid.NewGuid().ToString("N")[..12]);
         Directory.CreateDirectory(Path.Combine(root, "GameData"));

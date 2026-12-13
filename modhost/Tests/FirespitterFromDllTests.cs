@@ -3,6 +3,7 @@
 using Periapsis.Data.Content;
 using Periapsis.Sim.Presentation;
 using Periapsis.Sim.World;
+using Periapsis.Testing;
 using Xunit.Abstractions;
 
 namespace Periapsis.ModHost.Native.Tests;
@@ -17,6 +18,9 @@ namespace Periapsis.ModHost.Native.Tests;
 [Trait("Tier", "Install")]
 public sealed class FirespitterFromDllTests : IDisposable
 {
+    /// <summary>The folders these tests load (plan 2335): every <c>[ModFact]</c> in this class names the same ones.</summary>
+    internal static readonly string[] Needs = { "Firespitter" };
+
     private readonly ITestOutputHelper _out;
     private static BootstrapData? _data;
 
@@ -26,12 +30,12 @@ public sealed class FirespitterFromDllTests : IDisposable
 
     private const string Engine = "FS_BiplaneEngine";
 
-    [ModCorpusFact]
+    [ModFact("Firespitter")]
     public void Biplane_engine_modules_run_from_the_dll_without_exceptions()
     {
-        var root = DMagicFromDllTests.ModRoot()!;
+        var root = ModTier.RootRequired(Needs);
         var exceptions = new List<string>();
-        var provider = new NativeModuleProvider(CorpusCopy.Content, CorpusCopy.Folders(new[] { "Firespitter" }, out var pluginRoot), pluginRoot)
+        var provider = new NativeModuleProvider(CorpusCopy.Content(Needs), CorpusCopy.Folders(new[] { "Firespitter" }, out var pluginRoot), pluginRoot)
         {
             Log = (k, t) =>
             {
@@ -101,12 +105,12 @@ public sealed class FirespitterFromDllTests : IDisposable
     /// Plan 1794: the biplane's engine thrust reaches the sim. FSengine pushes its craft through <c>Rigidbody.AddForceAtPosition</c> on its thrust transform
     /// (the stand-in body, taken after each step as a part load), so the craft speeds up at full throttle and burns its fuel.
     /// </summary>
-    [ModCorpusFact]
+    [ModFact("Firespitter")]
     public void Biplane_engine_thrust_accelerates_the_craft_and_burns_fuel()
     {
-        var root = DMagicFromDllTests.ModRoot()!;
+        var root = ModTier.RootRequired(Needs);
         var exceptions = new List<string>();
-        var provider = new NativeModuleProvider(CorpusCopy.Content, CorpusCopy.Folders(new[] { "Firespitter" }, out var pluginRoot), pluginRoot)
+        var provider = new NativeModuleProvider(CorpusCopy.Content(Needs), CorpusCopy.Folders(new[] { "Firespitter" }, out var pluginRoot), pluginRoot)
         {
             Log = (k, t) =>
             {

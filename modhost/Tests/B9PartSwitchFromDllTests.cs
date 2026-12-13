@@ -3,6 +3,7 @@
 using Periapsis.Sim.Craft;
 using Periapsis.Sim.Presentation;
 using Periapsis.Sim.World;
+using Periapsis.Testing;
 using Xunit.Abstractions;
 
 namespace Periapsis.ModHost.Native.Tests;
@@ -17,6 +18,9 @@ namespace Periapsis.ModHost.Native.Tests;
 [Trait("Tier", "Install")]
 public sealed class B9PartSwitchFromDllTests : IDisposable
 {
+    /// <summary>The folders these tests load (plan 2335): every <c>[ModFact]</c> in this class names the same ones.</summary>
+    internal static readonly string[] Needs = { "B9PartSwitch" };
+
     private readonly ITestOutputHelper _out;
     private static BootstrapData? _data;
 
@@ -26,12 +30,12 @@ public sealed class B9PartSwitchFromDllTests : IDisposable
 
     private const string Tank = "B9_Aero_HL_Extension_A";
 
-    [ModCorpusFact]
+    [ModFact("B9PartSwitch")]
     public void Fuel_switch_starts_and_switches_from_the_dll()
     {
-        var root = DMagicFromDllTests.ModRoot()!;
+        var root = ModTier.RootRequired(Needs);
         var exceptions = new List<string>();
-        var provider = new NativeModuleProvider(CorpusCopy.Content, CorpusCopy.Folders(new[] { "B9PartSwitch" }, out var pluginRoot), pluginRoot)
+        var provider = new NativeModuleProvider(CorpusCopy.Content(Needs), CorpusCopy.Folders(new[] { "B9PartSwitch" }, out var pluginRoot), pluginRoot)
         {
             Log = (k, t) =>
             {
@@ -87,26 +91,26 @@ public sealed class B9PartSwitchFromDllTests : IDisposable
     /// Plan 1634: B9PartSwitch's subtype switch in the editor reaches the DLL. Its subtype index field (the mod's own selector control) shows in the editor
     /// part window as a stepped slider over the subtypes; setting it runs the mod's change handler, and the craft keeps what the module saves.
     /// </summary>
-    [ModCorpusFact]
+    [ModFact("B9PartSwitch")]
     public void Subtype_switch_in_the_editor_reaches_the_dll() => SubtypeSwitch(Tank);
 
     /// <summary>Plan 1635: the harness part of plan 1634 (several switcher modules), whose saved craft listed <c>currentSubtype</c> twice.</summary>
-    [ModCorpusFact]
+    [ModFact("B9PartSwitch")]
     public void Subtype_switch_on_a_part_with_several_switchers_saves_each_once() => SubtypeSwitch("B9_Aero_HL_Extension_A");
 
     /// <summary>The cryogenic tank pack's hydrogen tank: its fuel switch (hydrogen and oxidiser, hydrogen, methane, methalox, oxidiser) and its finish switch.</summary>
-    [ModCorpusFact]
+    [ModFact("B9PartSwitch")]
     public void Subtype_switch_on_the_cryogenic_hydrogen_tank_reaches_the_dll()
     {
-        if (Directory.Exists(Path.Combine(DMagicFromDllTests.ModRoot()!, "GameData", "CryoTanks")))
+        if (Directory.Exists(Path.Combine(ModTier.RootRequired(Needs), "GameData", "CryoTanks")))
             SubtypeSwitch("hydrogen-125-1");
     }
 
     private void SubtypeSwitch(string Tank)
     {
-        var root = DMagicFromDllTests.ModRoot()!;
+        var root = ModTier.RootRequired(Needs);
         var exceptions = new List<string>();
-        var provider = new NativeModuleProvider(CorpusCopy.Content, CorpusCopy.Folders(new[] { "B9PartSwitch" }, out var pluginRoot), pluginRoot)
+        var provider = new NativeModuleProvider(CorpusCopy.Content(Needs), CorpusCopy.Folders(new[] { "B9PartSwitch" }, out var pluginRoot), pluginRoot)
         {
             Log = (k, t) =>
             {
@@ -148,27 +152,27 @@ public sealed class B9PartSwitchFromDllTests : IDisposable
         Assert.Empty(exceptions);
     }
 
-    [ModCorpusFact]
+    [ModFact("B9PartSwitch")]
     public void Subtypes_find_their_attach_nodes_on_every_editor_build() => SubtypeNodes("truss-octo-angled-01");
 
-    [ModCorpusFact]
+    [ModFact("B9PartSwitch")]
     public void Subtypes_find_their_attach_nodes_on_every_editor_build_crew() => SubtypeNodes("truss-octo-angled-crew-01");
 
     /// <summary>
     /// Plan 2172: attach nodes written as <c>NODE { name; transform }</c> blocks (a pod's <c>jet1</c>, a cluster mount's <c>Node_1</c>) are on the part B9
     /// initialises, under the name as written (the original stacks them as nodes of that id), so a subtype's <c>node = jet1</c> finds one.
     /// </summary>
-    [ModCorpusFact]
+    [ModFact("B9PartSwitch")]
     public void Subtypes_find_attach_nodes_written_as_node_blocks_pod() => NodeBlocks("command-mk4-1");
 
-    [ModCorpusFact]
+    [ModFact("B9PartSwitch")]
     public void Subtypes_find_attach_nodes_written_as_node_blocks_mount() => NodeBlocks("nflv-cluster-mount-lower-75-2");
 
     private void NodeBlocks(string partName)
     {
-        var root = DMagicFromDllTests.ModRoot()!;
+        var root = ModTier.RootRequired(Needs);
         var errors = new List<string>();
-        var provider = new NativeModuleProvider(CorpusCopy.Content, CorpusCopy.Folders(new[] { "B9PartSwitch" }, out var pluginRoot), pluginRoot)
+        var provider = new NativeModuleProvider(CorpusCopy.Content(Needs), CorpusCopy.Folders(new[] { "B9PartSwitch" }, out var pluginRoot), pluginRoot)
         {
             Log = (k, t) => errors.Add(k + ": " + t.Split('\n')[0]),
         };
@@ -190,9 +194,9 @@ public sealed class B9PartSwitchFromDllTests : IDisposable
     /// </summary>
     private void SubtypeNodes(string partName)
     {
-        var root = DMagicFromDllTests.ModRoot()!;
+        var root = ModTier.RootRequired(Needs);
         var errors = new List<string>();
-        var provider = new NativeModuleProvider(CorpusCopy.Content, CorpusCopy.Folders(new[] { "B9PartSwitch" }, out var pluginRoot), pluginRoot)
+        var provider = new NativeModuleProvider(CorpusCopy.Content(Needs), CorpusCopy.Folders(new[] { "B9PartSwitch" }, out var pluginRoot), pluginRoot)
         {
             Log = (k, t) => errors.Add(k + ": " + t.Split('\n')[0]),
         };

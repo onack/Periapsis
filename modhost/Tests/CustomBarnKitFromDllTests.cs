@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 Onack and the Periapsis contributors
 using Periapsis.Sim.World;
+using Periapsis.Testing;
 using Xunit.Abstractions;
 
 namespace Periapsis.ModHost.Native.Tests;
@@ -13,13 +14,16 @@ namespace Periapsis.ModHost.Native.Tests;
 [Trait("Tier", "Install")]
 public sealed class CustomBarnKitFromDllTests : IDisposable
 {
+    /// <summary>The folders these tests load (plan 2335): every <c>[ModFact]</c> in this class names the same ones.</summary>
+    internal static readonly string[] Needs = { "ModuleManager.4.2.3.dll", "CustomBarnKit" };
+
     private readonly ITestOutputHelper _out;
 
     public CustomBarnKitFromDllTests(ITestOutputHelper o) => _out = o;
 
     public void Dispose() => ExternalModules.Provider = null;
 
-    [ModCorpusFact]
+    [ModFact("ModuleManager.4.2.3.dll", "CustomBarnKit")]
     public void The_space_centre_runs_the_mods_own_career_variables()
     {
         var exceptions = new List<string>();
@@ -50,7 +54,7 @@ public sealed class CustomBarnKitFromDllTests : IDisposable
     /// levels; VAB and SPH 56000 / 225000 / 845000, pad and runway and astronauts and mission 19000 / 75000 / 282000, tracking and administration
     /// 38000 / 150000 / 563000, research 113000 / 451000 / 1690000). The career reads them back.
     /// </summary>
-    [ModCorpusFact]
+    [ModFact("ModuleManager.4.2.3.dll", "CustomBarnKit")]
     public void The_space_centre_buildings_take_the_mods_prices()
     {
         var provider = CorpusCopy.Provider(new[] { "ModuleManager.4.2.3.dll", "CustomBarnKit" });
@@ -81,7 +85,7 @@ public sealed class CustomBarnKitFromDllTests : IDisposable
     /// Plan 2160: the limits the mod's career-variables subclass answers per level (default.cfg: part count 30 / 255 / none, craft mass 18 / 140 / none, pad size
     /// 15 x 20 x 15 and 28 x 36 x 28 then none, crew 5 / 12 / none, active contracts 2 / 7 / none) come back as limit rows; a stat the mod does not override is not listed.
     /// </summary>
-    [ModCorpusFact]
+    [ModFact("ModuleManager.4.2.3.dll", "CustomBarnKit")]
     public void The_mods_limits_come_back_as_rows()
     {
         var provider = CorpusCopy.Provider(new[] { "ModuleManager.4.2.3.dll", "CustomBarnKit" });
@@ -113,7 +117,7 @@ public sealed class CustomBarnKitFromDllTests : IDisposable
     /// Plan 2160, through the career's rules, with the axis order of plan 2179: the mod's runway at level 1 is width 15, length 20, height 15 (its vector
     /// 15, 20, 15 read as x, y, z), the same as the stock table. An 18 m craft is allowed by the mod's rows; a 21 m one is refused.
     /// </summary>
-    [ModCorpusFact]
+    [ModFact("ModuleManager.4.2.3.dll", "CustomBarnKit")]
     public void The_career_allows_an_18m_runway_craft_and_refuses_a_21m_one_with_the_mods_rows()
     {
         var provider = CorpusCopy.Provider(new[] { "ModuleManager.4.2.3.dll", "CustomBarnKit" });

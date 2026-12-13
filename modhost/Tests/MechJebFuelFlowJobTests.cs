@@ -6,6 +6,7 @@ using System.Reflection;
 using System.Threading.Tasks;
 using Periapsis.Sim.Presentation;
 using Periapsis.Sim.World;
+using Periapsis.Testing;
 using Xunit.Abstractions;
 
 namespace Periapsis.ModHost.Native.Tests;
@@ -22,6 +23,9 @@ namespace Periapsis.ModHost.Native.Tests;
 [Trait("Tier", "Install")]
 public sealed class MechJebFuelFlowJobTests : IDisposable
 {
+    /// <summary>The folders these tests load (plan 2335): every <c>[ModFact]</c> in this class names the same ones.</summary>
+    internal static readonly string[] Needs = { "000_Harmony", "000_ClickThroughBlocker", "001_ToolbarControl", "MechJeb2" };
+
     private const BindingFlags Any = BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
     private const int Runs = 20;
 
@@ -36,10 +40,10 @@ public sealed class MechJebFuelFlowJobTests : IDisposable
     /// <summary>One measured job: its wall time, the status it ended in, the exception (if any) and the size of its result.</summary>
     private sealed record JobRun(double Milliseconds, string Status, string? Error, int Stages, int Parts);
 
-    [ModCorpusFact]
+    [ModFact("000_Harmony", "000_ClickThroughBlocker", "001_ToolbarControl", "MechJeb2")]
     public void Vacuum_fuel_flow_job_of_the_kerbal_x_flight_completes_with_a_result()
     {
-        var root = DMagicFromDllTests.ModRoot()!;
+        var root = ModTier.RootRequired(Needs);
         var provider = CorpusCopy.Provider(MechJebFolders);
         Assert.True(provider.SuppliesModule("MechJebCore"));
         ExternalModules.Provider = provider;

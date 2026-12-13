@@ -3,6 +3,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
+using Periapsis.Testing;
 using Xunit;
 
 namespace Periapsis.ModHost.Native.Tests;
@@ -16,6 +17,9 @@ namespace Periapsis.ModHost.Native.Tests;
 [Collection("NativeWorld")]
 public sealed class UniLinqStandInTests
 {
+    /// <summary>The marker folder these tests (the whole modtest set) are pinned to (plan 2335): every <c>[ModFact]</c> in this class names the same one.</summary>
+    internal static readonly string[] Needs = { "DMagicOrbitalScience" };
+
     private static MethodInfo PublicStatic(string name) =>
         typeof(UniLinq.Enumerable).GetMethods(BindingFlags.Public | BindingFlags.Static).Single(m => m.Name == name);
 
@@ -76,10 +80,10 @@ public sealed class UniLinqStandInTests
     /// signatures, as <c>modsigs</c> does) lists no <c>Assembly-CSharp!UniLinq.</c> member as missing. Before plan 2017 it listed three (Reverse and
     /// Concat from KSPBurst, All from KSPCommunityFixes).
     /// </summary>
-    [ModCorpusFact]
+    [ModFact("DMagicOrbitalScience", Set = "modtest")]
     public void Every_UniLinq_member_the_corpus_binds_is_on_the_stand_in()
     {
-        var gameData = Path.Combine(DMagicFromDllTests.ModRoot()!, "GameData");
+        var gameData = Path.Combine(ModTier.RootRequiredIn("modtest", Needs), "GameData");
         _ = NativeLoadCensus.Run(gameData, out var missing);
         var unresolved = missing.Where(m => m.Member.StartsWith("Assembly-CSharp!UniLinq.", StringComparison.Ordinal))
             .Select(m => $"{m.Member} ({string.Join(", ", m.Dlls)})").ToList();

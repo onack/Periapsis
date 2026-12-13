@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 Onack and the Periapsis contributors
 using Periapsis.Sim.World;
+using Periapsis.Testing;
 using Xunit.Abstractions;
 
 namespace Periapsis.ModHost.Native.Tests;
@@ -15,6 +16,9 @@ namespace Periapsis.ModHost.Native.Tests;
 [Trait("Tier", "Install")]
 public sealed class ContractConfiguratorTests : IDisposable
 {
+    /// <summary>The folders these tests load (plan 2335): every <c>[ModFact]</c> in this class names the same ones.</summary>
+    internal static readonly string[] Needs = { "000_Harmony", "ContractConfigurator", "SCANsat" };
+
     private readonly ITestOutputHelper _out;
 
     public ContractConfiguratorTests(ITestOutputHelper o) => _out = o;
@@ -46,13 +50,13 @@ public sealed class ContractConfiguratorTests : IDisposable
             Contracts.Contract.PeriapsisMade.Clear();
     }
 
-    [ModCorpusFact]
+    [ModFact("000_Harmony", "ContractConfigurator", "SCANsat")]
     public void Contract_types_load_and_contracts_are_offered_in_the_space_centre()
     {
         ForgetContracts();
         var exceptions = new List<string>();
         var located = new List<string>();
-        var p = new NativeModuleProvider(CorpusCopy.Content, CorpusCopy.Folders(new[] { "000_Harmony", "ContractConfigurator", "SCANsat" }, out var pluginRoot), pluginRoot)
+        var p = new NativeModuleProvider(CorpusCopy.Content(Needs), CorpusCopy.Folders(new[] { "000_Harmony", "ContractConfigurator", "SCANsat" }, out var pluginRoot), pluginRoot)
         {
             Log = (k, t) =>
             {

@@ -3,6 +3,7 @@
 using Periapsis.Sim.Math;
 using Periapsis.Sim.Presentation;
 using Periapsis.Sim.World;
+using Periapsis.Testing;
 using Xunit.Abstractions;
 
 namespace Periapsis.ModHost.Native.Tests;
@@ -15,6 +16,9 @@ namespace Periapsis.ModHost.Native.Tests;
 [Trait("Tier", "Install")]
 public sealed class FerramAerospaceFromDllTests : IDisposable
 {
+    /// <summary>The folders these tests load (plan 2335): every <c>[ModFact]</c> in this class names the same ones.</summary>
+    internal static readonly string[] Needs = { "FerramAerospaceResearch", "ModularFlightIntegrator", "KSPCommunityFixes", "ModuleManager.4.2.3.dll" };
+
     private readonly ITestOutputHelper _out;
 
     public FerramAerospaceFromDllTests(ITestOutputHelper o) => _out = o;
@@ -63,7 +67,7 @@ public sealed class FerramAerospaceFromDllTests : IDisposable
     /// Plan 1652: the settings button opens the settings window in the space centre and a second press closes it; the editor's button opens the editor
     /// analysis window. Plan 1648 recorded no window: the menu's "once" addons were started twice, so the mod's toggle ran twice per press.
     /// </summary>
-    [ModCorpusFact]
+    [ModFact("FerramAerospaceResearch", "ModularFlightIntegrator", "KSPCommunityFixes", "ModuleManager.4.2.3.dll")]
     public void The_settings_and_editor_windows_open_from_their_buttons()
     {
         // As in the test below: another test's mod context in the process (the census) aborts the mod's settings load, and its button never comes up
@@ -73,7 +77,7 @@ public sealed class FerramAerospaceFromDllTests : IDisposable
             _out.WriteLine("other mod contexts are loaded in this process; run this test alone");
             return;
         }
-        var corpus = DMagicFromDllTests.ModRoot()!;
+        var corpus = ModTier.RootRequired(Needs);
         var provider = new NativeModuleProvider(corpus, Folders, PluginRootCopy(corpus));
         provider.Log = (k, t) => { if (k == "Exception") _out.WriteLine("[exception] " + string.Join(" | ", t.Split('\n').Take(6))); };
         ModBundleTests.SupplyBodies(provider);
@@ -120,11 +124,11 @@ public sealed class FerramAerospaceFromDllTests : IDisposable
         Assert.Contains(provider.GuiWindows(), w => w.Owner.Contains("EditorGUI", StringComparison.Ordinal) && w.Elements.Count > 0);
     }
 
-    [ModCorpusFact]
+    [ModFact("FerramAerospaceResearch", "ModularFlightIntegrator", "KSPCommunityFixes", "ModuleManager.4.2.3.dll")]
     public void The_aerodynamics_mod_and_its_dependencies_run_the_menu_space_centre_editor_and_tracking_station()
     {
         var exceptions = new List<string>();
-        var corpus = DMagicFromDllTests.ModRoot()!;
+        var corpus = ModTier.RootRequired(Needs);
         var provider = new NativeModuleProvider(corpus, Folders, PluginRootCopy(corpus));
         provider.Log = (k, t) =>
         {
@@ -180,10 +184,10 @@ public sealed class FerramAerospaceFromDllTests : IDisposable
     /// Plan 2008: the standard set in the player's load order (no saved order: the default rules) loads FAR last. Its assemblies are the last the native
     /// host loads, so the barrier runs FAR's post-load reload after every other mod's load work (the 2006 race's window; see the plan's race section).
     /// </summary>
-    [ModCorpusFact]
+    [ModFact("FerramAerospaceResearch", "ModularFlightIntegrator", "KSPCommunityFixes", "ModuleManager.4.2.3.dll")]
     public void Ferram_aerospace_loads_last_in_the_default_load_order()
     {
-        var corpus = DMagicFromDllTests.ModRoot()!;
+        var corpus = ModTier.RootRequired(Needs);
         var ordered = NativeModuleProvider.OrderFolders(corpus, Folders);
         _out.WriteLine("order: " + string.Join(", ", ordered));
         Assert.Equal("FerramAerospaceResearch", ordered[^1]);
@@ -196,10 +200,10 @@ public sealed class FerramAerospaceFromDllTests : IDisposable
     /// Plan 1659: the stock Kerbal X on the pad with the mod's flight side in the layer gets through its first frames (plan 1652: a flight never did, one
     /// core busy and memory growing). The session runs on a worker so a hang fails the test with the step it stalled in instead of stopping the run.
     /// </summary>
-    [ModCorpusFact]
+    [ModFact("FerramAerospaceResearch", "ModularFlightIntegrator", "KSPCommunityFixes", "ModuleManager.4.2.3.dll")]
     public void A_flight_with_the_mod_in_the_layer_gets_through_its_first_frames()
     {
-        var corpus = DMagicFromDllTests.ModRoot()!;
+        var corpus = ModTier.RootRequired(Needs);
         var exceptions = new List<string>();
         var provider = new NativeModuleProvider(corpus, Folders, PluginRootCopy(corpus))
         {
@@ -244,7 +248,7 @@ public sealed class FerramAerospaceFromDllTests : IDisposable
     /// Nothing the mod computes is applied to our flight (the stand-in bodies take no force); this measures the model, it does not fly it. Plan 1673: at AoA
     /// 0, 5 and 10 degrees, with the voxel (body) sections' forces (the stand-in integrator's airflow step), and ours checked against plan 355's reference.
     /// </summary>
-    [ModCorpusFact]
+    [ModFact("FerramAerospaceResearch", "ModularFlightIntegrator", "KSPCommunityFixes", "ModuleManager.4.2.3.dll")]
     public void The_mod_voxelises_a_plane_and_computes_its_lift_and_drag()
     {
         // As the window test above: another test's mod context in the process (the census) breaks the mod's load [C: this test failed only in the
@@ -254,7 +258,7 @@ public sealed class FerramAerospaceFromDllTests : IDisposable
             _out.WriteLine("other mod contexts are loaded in this process; run this test alone");
             return;
         }
-        var corpus = DMagicFromDllTests.ModRoot()!;
+        var corpus = ModTier.RootRequired(Needs);
         var exceptions = new List<string>();
         var provider = new NativeModuleProvider(corpus, Folders, PluginRootCopy(corpus))
         {
@@ -390,7 +394,7 @@ public sealed class FerramAerospaceFromDllTests : IDisposable
     /// Plan 1673: the editor analysis steps over a craft in the editor without an exception (plan 1665's harness logged a null reference in its
     /// <c>FixedUpdate</c> once the editor had part meshes).
     /// </summary>
-    [ModCorpusFact]
+    [ModFact("FerramAerospaceResearch", "ModularFlightIntegrator", "KSPCommunityFixes", "ModuleManager.4.2.3.dll")]
     public void The_editor_analysis_steps_over_an_editor_craft_without_an_exception()
     {
         if (AppDomain.CurrentDomain.GetAssemblies().Any(a => (System.Runtime.Loader.AssemblyLoadContext.GetLoadContext(a)?.Name ?? "").StartsWith("modhost-", StringComparison.Ordinal)))
@@ -398,7 +402,7 @@ public sealed class FerramAerospaceFromDllTests : IDisposable
             _out.WriteLine("other mod contexts are loaded in this process; run this test alone");
             return;
         }
-        var corpus = DMagicFromDllTests.ModRoot()!;
+        var corpus = ModTier.RootRequired(Needs);
         var exceptions = new List<string>();
         var voxelUpdates = 0;
         var provider = new NativeModuleProvider(corpus, Folders, PluginRootCopy(corpus))
@@ -468,7 +472,7 @@ public sealed class FerramAerospaceFromDllTests : IDisposable
     /// 5 degrees, stability assist on, full throttle, 10 s; then the same release with the hook off (our aerodynamics). Every step of the first flight
     /// takes the mod's load; the mod's lower lift (about a quarter of ours, the comparison test above) shows as a faster sink.
     /// </summary>
-    [ModCorpusFact]
+    [ModFact("FerramAerospaceResearch", "ModularFlightIntegrator", "KSPCommunityFixes", "ModuleManager.4.2.3.dll")]
     public void With_the_hook_on_the_plane_flies_on_the_mods_forces()
     {
         if (AppDomain.CurrentDomain.GetAssemblies().Any(a => (System.Runtime.Loader.AssemblyLoadContext.GetLoadContext(a)?.Name ?? "").StartsWith("modhost-", StringComparison.Ordinal)))
@@ -476,7 +480,7 @@ public sealed class FerramAerospaceFromDllTests : IDisposable
             _out.WriteLine("other mod contexts are loaded in this process; run this test alone");
             return;
         }
-        var corpus = DMagicFromDllTests.ModRoot()!;
+        var corpus = ModTier.RootRequired(Needs);
         var exceptions = new List<string>();
         var provider = new NativeModuleProvider(corpus, Folders, PluginRootCopy(corpus))
         {
@@ -565,7 +569,7 @@ public sealed class FerramAerospaceFromDllTests : IDisposable
     /// is given full stick one way and then the other; the mod's torque (the load's, about the centre of mass, turned into the control frame) must change on
     /// that axis in the direction our command asks for, and by more than on the other two.
     /// </summary>
-    [ModCorpusFact]
+    [ModFact("FerramAerospaceResearch", "ModularFlightIntegrator", "KSPCommunityFixes", "ModuleManager.4.2.3.dll")]
     public void The_stick_deflects_the_mods_control_surfaces_the_way_ours_turn()
     {
         if (AppDomain.CurrentDomain.GetAssemblies().Any(a => (System.Runtime.Loader.AssemblyLoadContext.GetLoadContext(a)?.Name ?? "").StartsWith("modhost-", StringComparison.Ordinal)))
@@ -573,7 +577,7 @@ public sealed class FerramAerospaceFromDllTests : IDisposable
             _out.WriteLine("other mod contexts are loaded in this process; run this test alone");
             return;
         }
-        var corpus = DMagicFromDllTests.ModRoot()!;
+        var corpus = ModTier.RootRequired(Needs);
         var exceptions = new List<string>();
         var provider = new NativeModuleProvider(corpus, Folders, PluginRootCopy(corpus))
         {
@@ -660,7 +664,7 @@ public sealed class FerramAerospaceFromDllTests : IDisposable
     /// (pitch from the climb rate and the height error, roll from the bank) and the throttle (from the airspeed) for 20 s; it must stay within 100 m of
     /// 1,000 m and 30 m/s of 200 m/s after the first 5 s, wings within 10 degrees of level, and every step must fly on the mod's load.
     /// </summary>
-    [ModCorpusFact]
+    [ModFact("FerramAerospaceResearch", "ModularFlightIntegrator", "KSPCommunityFixes", "ModuleManager.4.2.3.dll")]
     public void With_the_hook_on_a_pilot_holds_the_plane_level_on_the_mods_forces()
     {
         if (AppDomain.CurrentDomain.GetAssemblies().Any(a => (System.Runtime.Loader.AssemblyLoadContext.GetLoadContext(a)?.Name ?? "").StartsWith("modhost-", StringComparison.Ordinal)))
@@ -668,7 +672,7 @@ public sealed class FerramAerospaceFromDllTests : IDisposable
             _out.WriteLine("other mod contexts are loaded in this process; run this test alone");
             return;
         }
-        var corpus = DMagicFromDllTests.ModRoot()!;
+        var corpus = ModTier.RootRequired(Needs);
         var exceptions = new List<string>();
         var provider = new NativeModuleProvider(corpus, Folders, PluginRootCopy(corpus))
         {
@@ -767,12 +771,12 @@ public sealed class FerramAerospaceFromDllTests : IDisposable
     /// not by ours; that authority is the size of the torque change the mod's surfaces make (measured as plan 1681's sign test does: full command each way,
     /// held); and the player's stick reaches the mod's input state. Prints our surfaces' authority beside the mod's.
     /// </summary>
-    [ModCorpusFact]
+    [ModFact("FerramAerospaceResearch", "ModularFlightIntegrator", "KSPCommunityFixes", "ModuleManager.4.2.3.dll")]
     public void The_assist_flies_by_the_mods_surface_authority_and_the_stick_reaches_the_input_state()
     {
         if (OtherModContextsLoaded())
             return;
-        var corpus = DMagicFromDllTests.ModRoot()!;
+        var corpus = ModTier.RootRequired(Needs);
         var (provider, exceptions) = NewProvider(corpus);
         ExternalModules.Provider = provider;
         Vec3 ours = default, flown = default, modAt = default;
@@ -864,12 +868,12 @@ public sealed class FerramAerospaceFromDllTests : IDisposable
     /// until the heading has turned 90 degrees, rolls back to level and flies on for 15 s. Held: every step on the mod's load, the bank reached 30 within 6
     /// degrees, the heading turned 90 within 15, the height stayed within 150 m of 1,000 m, and over the last 10 s the wings were within 5 degrees of level.
     /// </summary>
-    [ModCorpusFact]
+    [ModFact("FerramAerospaceResearch", "ModularFlightIntegrator", "KSPCommunityFixes", "ModuleManager.4.2.3.dll")]
     public void With_the_hook_on_a_pilot_turns_the_plane_90_degrees_and_back_to_level_on_the_mods_forces()
     {
         if (OtherModContextsLoaded())
             return;
-        var corpus = DMagicFromDllTests.ModRoot()!;
+        var corpus = ModTier.RootRequired(Needs);
         var (provider, exceptions) = NewProvider(corpus);
         ExternalModules.Provider = provider;
         var lines = new List<string>();
@@ -929,12 +933,12 @@ public sealed class FerramAerospaceFromDllTests : IDisposable
     /// <see cref="NativeModuleProvider.ReportSurfaceAuthority"/> off (our authority, the command a tick late, as before the plan). Prints the nose's angle from
     /// the release attitude each second; the mod-authority run must settle (stay under 1 degree from the release attitude) sooner, within 12 s, and peak lower.
     /// </summary>
-    [ModCorpusFact]
+    [ModFact("FerramAerospaceResearch", "ModularFlightIntegrator", "KSPCommunityFixes", "ModuleManager.4.2.3.dll")]
     public void With_the_mods_authority_the_assist_holds_the_attitude_hands_off_sooner()
     {
         if (OtherModContextsLoaded())
             return;
-        var corpus = DMagicFromDllTests.ModRoot()!;
+        var corpus = ModTier.RootRequired(Needs);
         var (provider, exceptions) = NewProvider(corpus);
         ExternalModules.Provider = provider;
         var settle = new double[2];

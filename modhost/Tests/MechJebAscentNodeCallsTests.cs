@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Reflection;
 using Periapsis.Sim.Presentation;
 using Periapsis.Sim.World;
+using Periapsis.Testing;
 using Xunit.Abstractions;
 
 namespace Periapsis.ModHost.Native.Tests;
@@ -16,13 +17,16 @@ namespace Periapsis.ModHost.Native.Tests;
 [Collection("NativeWorld")]
 public sealed class MechJebAscentNodeCallsTests : IDisposable
 {
+    /// <summary>The folders these tests load (plan 2335): every <c>[ModFact]</c> in this class names the same ones.</summary>
+    internal static readonly string[] Needs = { "000_Harmony", "000_ClickThroughBlocker", "001_ToolbarControl", "MechJeb2" };
+
     private readonly ITestOutputHelper _out;
 
     public MechJebAscentNodeCallsTests(ITestOutputHelper o) => _out = o;
 
     public void Dispose() => ExternalModules.Provider = null;
 
-    [ModCorpusFact]
+    [ModFact("000_Harmony", "000_ClickThroughBlocker", "001_ToolbarControl", "MechJeb2")]
     public void Ascent_and_node_classes_call_these_manoeuvre_members()
     {
         var provider = CorpusCopy.Provider(new[] { "000_Harmony", "000_ClickThroughBlocker", "001_ToolbarControl", "MechJeb2" });
@@ -93,7 +97,7 @@ public sealed class MechJebAscentNodeCallsTests : IDisposable
     };
 
     /// <summary>Plan 1906: the full IL of MechJeb's node chain (<see cref="DumpedMethods"/>), one instruction a line, with each token resolved.</summary>
-    [ModCorpusFact]
+    [ModFact("000_Harmony", "000_ClickThroughBlocker", "001_ToolbarControl", "MechJeb2")]
     public void Drive_circularisation_burn_il_with_operands()
     {
         var provider = CorpusCopy.Provider(new[] { "000_Harmony", "000_ClickThroughBlocker", "001_ToolbarControl", "MechJeb2" });

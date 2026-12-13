@@ -68,7 +68,7 @@ public sealed class KisCarryClickTests
         var releaseKeys = (gAtRelease ?? gHeld) ? new[] { "G" } : Array.Empty<string>();
         var itemName = partName.Replace('.', '_');
         var exceptions = new List<string>();
-        var provider = new NativeModuleProvider(CorpusCopy.Content, CorpusCopy.Folders(new[] { "KIS", "KAS" }, out var pluginRoot), pluginRoot)
+        var provider = new NativeModuleProvider(CorpusCopy.Content("KIS", "KAS"), CorpusCopy.Folders(new[] { "KIS", "KAS" }, out var pluginRoot), pluginRoot)
         {
             Log = (k, t) => { if (k == "Exception") exceptions.Add(string.Join(" | ", t.Split('\n').Select(l => l.Trim()).Where(l => l.Length > 0).Take(4))); },
         };

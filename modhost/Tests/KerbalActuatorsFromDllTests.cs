@@ -2,6 +2,7 @@
 // Copyright 2026 Onack and the Periapsis contributors
 using Periapsis.Sim.Presentation;
 using Periapsis.Sim.World;
+using Periapsis.Testing;
 using Xunit.Abstractions;
 
 namespace Periapsis.ModHost.Native.Tests;
@@ -15,6 +16,9 @@ namespace Periapsis.ModHost.Native.Tests;
 [Trait("Tier", "Install")]
 public sealed class KerbalActuatorsFromDllTests : IDisposable
 {
+    /// <summary>The folders these tests load (plan 2335): every <c>[ModFact]</c> in this class names the same ones.</summary>
+    internal static readonly string[] Needs = { "WildBlueIndustries" };
+
     private readonly ITestOutputHelper _out;
     private static BootstrapData? _data;
 
@@ -32,12 +36,12 @@ public sealed class KerbalActuatorsFromDllTests : IDisposable
     private static bool Shown(UnityEngine.Transform t) =>
         t.gameObject.activeInHierarchy && (t.GetComponent<UnityEngine.Renderer>() is not { } r || r.enabled);
 
-    [ModCorpusFact]
+    [ModFact("WildBlueIndustries")]
     public void Turboprop_propeller_spins_with_the_engine_from_the_dll()
     {
-        var root = DMagicFromDllTests.ModRoot()!;
+        var root = ModTier.RootRequired(Needs);
         var exceptions = new List<string>();
-        var provider = new NativeModuleProvider(CorpusCopy.Content, CorpusCopy.Folders(new[] { "WildBlueIndustries" }, out var pluginRoot), pluginRoot)
+        var provider = new NativeModuleProvider(CorpusCopy.Content(Needs), CorpusCopy.Folders(new[] { "WildBlueIndustries" }, out var pluginRoot), pluginRoot)
         {
             Log = (k, t) =>
             {

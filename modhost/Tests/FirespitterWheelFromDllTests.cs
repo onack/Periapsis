@@ -4,6 +4,7 @@ using Periapsis.Data.Content;
 using Periapsis.Data.Parts;
 using Periapsis.Sim.Presentation;
 using Periapsis.Sim.World;
+using Periapsis.Testing;
 
 namespace Periapsis.ModHost.Native.Tests;
 
@@ -15,13 +16,16 @@ namespace Periapsis.ModHost.Native.Tests;
 [Trait("Tier", "Install")]
 public sealed class FirespitterWheelFromDllTests : IDisposable
 {
+    /// <summary>The folders these tests load (plan 2335): every <c>[ModFact]</c> in this class names the same ones.</summary>
+    internal static readonly string[] Needs = { "Firespitter" };
+
     public void Dispose() => ExternalModules.Provider = null;
 
-    [ModCorpusFact]
+    [ModFact("Firespitter")]
     public void Biplane_gear_wheel_collider_gives_its_wheel_spec()
     {
-        var root = DMagicFromDllTests.ModRoot()!;
-        var provider = new NativeModuleProvider(CorpusCopy.Content, CorpusCopy.Folders(new[] { "Firespitter" }, out var pluginRoot), pluginRoot);
+        var root = ModTier.RootRequired(Needs);
+        var provider = new NativeModuleProvider(CorpusCopy.Content(Needs), CorpusCopy.Folders(new[] { "Firespitter" }, out var pluginRoot), pluginRoot);
         ExternalModules.Provider = provider; // plan 2255: the wheel hook reads the provider in use, as the head sets it (NativeModuleProvider.cs)
         using var _mods = ModSelectionScope.Set(ModSet.ParseArgument("Firespitter"));
         var data = BootstrapData.Fresh(root, parallel: false);

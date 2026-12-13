@@ -3,6 +3,7 @@
 using System.Reflection;
 using Periapsis.Sim.Presentation;
 using Periapsis.Sim.World;
+using Periapsis.Testing;
 using Xunit.Abstractions;
 
 namespace Periapsis.ModHost.Native.Tests;
@@ -19,6 +20,9 @@ namespace Periapsis.ModHost.Native.Tests;
 [Trait("Tier", "Install")]
 public sealed class ModSetRoundTripTests : IDisposable
 {
+    /// <summary>The marker folder these tests (the whole modtest set) are pinned to (plan 2335): every <c>[ModFact]</c> in this class names the same one.</summary>
+    internal static readonly string[] Needs = { "DMagicOrbitalScience" };
+
     private readonly ITestOutputHelper _out;
     private static BootstrapData? _data;
 
@@ -56,7 +60,7 @@ public sealed class ModSetRoundTripTests : IDisposable
     private (NativeModuleProvider P, List<string> Exceptions) Provider()
     {
         var exceptions = new List<string>();
-        var p = new NativeModuleProvider(CorpusCopy.Content, CorpusCopy.Folders(ModSetEditorTests.Folders, out var pluginRoot), pluginRoot)
+        var p = new NativeModuleProvider(CorpusCopy.Content(ModSetEditorTests.Folders), CorpusCopy.Folders(ModSetEditorTests.Folders, out var pluginRoot), pluginRoot)
         {
             Log = (k, t) =>
             {
@@ -88,10 +92,10 @@ public sealed class ModSetRoundTripTests : IDisposable
             s.DbsReady, contract?.Id, contract is null ? "" : string.Join(",", contract.Parameters.Select(x => x.Title + "=" + x.State)));
     }
 
-    [ModCorpusFact]
+    [ModFact("DMagicOrbitalScience", Set = "modtest")]
     public void A_career_with_all_sixteen_mods_survives_save_and_resume()
     {
-        var root = DMagicFromDllTests.ModRoot()!;
+        var root = ModTier.RootRequiredIn("modtest", Needs);
         UnityEngine.Time.PeriapsisRealtime = () => 100f + Periapsis.ModHost.Native.Engine.EngineRuntime.Current.FrameCount * 0.02f;
         var craft = Craft();
         _data = InstallDataCache.For(root);

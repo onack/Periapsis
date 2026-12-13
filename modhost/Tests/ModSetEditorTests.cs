@@ -2,6 +2,7 @@
 // Copyright 2026 Onack and the Periapsis contributors
 using Periapsis.Sim.Presentation;
 using Periapsis.Sim.World;
+using Periapsis.Testing;
 using Xunit.Abstractions;
 
 namespace Periapsis.ModHost.Native.Tests;
@@ -14,6 +15,13 @@ namespace Periapsis.ModHost.Native.Tests;
 [Trait("Tier", "Install")]
 public sealed class ModSetEditorTests : IDisposable
 {
+    /// <summary>The folders these tests load (plan 2335): every <c>[ModFact]</c> in this class names the same ones (the sixteen of <see cref="Folders"/>).</summary>
+    internal static readonly string[] Needs =
+    {
+        "000_Harmony", "B9AnimationModules", "B9PartSwitch", "B9_Aerospace", "ReStock", "ReStockPlus", "NearFutureProps", "CommunityResourcePack", "JSI",
+        "ContractConfigurator", "SCANsat", "Firespitter", "DMagicOrbitalScience", "SmokeScreen", "DynamicBatteryStorage", "SystemHeat",
+    };
+
     private readonly ITestOutputHelper _out;
 
     public ModSetEditorTests(ITestOutputHelper o) => _out = o;
@@ -26,10 +34,10 @@ public sealed class ModSetEditorTests : IDisposable
         "ContractConfigurator", "SCANsat", "Firespitter", "DMagicOrbitalScience", "SmokeScreen", "DynamicBatteryStorage", "SystemHeat",
     };
 
-    [ModCorpusFact]
+    [ModFact("000_Harmony", "B9AnimationModules", "B9PartSwitch", "B9_Aerospace", "ReStock", "ReStockPlus", "NearFutureProps", "CommunityResourcePack", "JSI", "ContractConfigurator", "SCANsat", "Firespitter", "DMagicOrbitalScience", "SmokeScreen", "DynamicBatteryStorage", "SystemHeat")]
     public void Every_part_of_the_sixteen_mods_goes_through_the_editor_ship()
     {
-        var root = DMagicFromDllTests.ModRoot()!;
+        var root = ModTier.RootRequired(Needs);
         var p = CorpusCopy.Provider(Folders);
         IExternalModuleProvider provider = p;
         p.SupplySceneBodies(new[]
@@ -78,10 +86,10 @@ public sealed class ModSetEditorTests : IDisposable
     /// Plan 1653: with the mods in a copy of their own (a plugin root without the stock folders), ReStock's asset blacklist finds its stock urls through
     /// the install's GameData, so it logs no "No files found matching url" lines (184 a run before).
     /// </summary>
-    [ModCorpusFact]
+    [ModFact("000_Harmony", "B9AnimationModules", "B9PartSwitch", "B9_Aerospace", "ReStock", "ReStockPlus", "NearFutureProps", "CommunityResourcePack", "JSI", "ContractConfigurator", "SCANsat", "Firespitter", "DMagicOrbitalScience", "SmokeScreen", "DynamicBatteryStorage", "SystemHeat")]
     public void The_stock_folders_are_in_the_database_root_for_a_separate_plugin_root()
     {
-        var root = DMagicFromDllTests.ModRoot()!;
+        var root = ModTier.RootRequired(Needs);
         var folders = new[] { "000_Harmony", "ReStock" };
         var p = CorpusCopy.Provider(folders);
         var lines = new List<string>();

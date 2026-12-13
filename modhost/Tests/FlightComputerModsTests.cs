@@ -2,6 +2,7 @@
 // Copyright 2026 Onack and the Periapsis contributors
 using Periapsis.Sim.Presentation;
 using Periapsis.Sim.World;
+using Periapsis.Testing;
 using Xunit.Abstractions;
 
 namespace Periapsis.ModHost.Native.Tests;
@@ -16,6 +17,9 @@ namespace Periapsis.ModHost.Native.Tests;
 [Trait("Tier", "Install")]
 public sealed class FlightComputerModsTests : IDisposable
 {
+    /// <summary>The folders these tests load (plan 2335): every <c>[ModFact]</c> in this class names the same ones.</summary>
+    internal static readonly string[] Needs = { "000_Harmony", "000_ClickThroughBlocker", "001_ToolbarControl", "MechJeb2", "KerbalEngineer" };
+
     internal static readonly string[] Folders = { "000_Harmony", "000_ClickThroughBlocker", "001_ToolbarControl", "MechJeb2", "KerbalEngineer" };
 
     private readonly ITestOutputHelper _out;
@@ -61,7 +65,7 @@ public sealed class FlightComputerModsTests : IDisposable
         Assert.Empty(exceptions);
     }
 
-    [ModCorpusFact]
+    [ModFact("000_Harmony", "000_ClickThroughBlocker", "001_ToolbarControl", "MechJeb2", "KerbalEngineer")]
     public void The_pod_modules_run_in_flight_and_their_toolbar_buttons_open_windows()
     {
         var (provider, exceptions) = Provider();
@@ -120,13 +124,13 @@ public sealed class FlightComputerModsTests : IDisposable
     /// A flight launched from the editor (the player's path): the editor's craft and its autopilot core go with the editor, the flight's core makes its
     /// own toolbar button, and its menu opens and draws (the editor's name cache was destroyed after the flight's cores woke, and the menu threw).
     /// </summary>
-    [ModCorpusFact]
+    [ModFact("000_Harmony", "000_ClickThroughBlocker", "001_ToolbarControl", "MechJeb2", "KerbalEngineer")]
     public void After_the_editor_the_flight_autopilot_menu_opens()
     {
         var (provider, exceptions) = Provider();
         ExternalModules.Provider = provider;
         provider.EnterScene(ExternalScene.Editor);
-        var catalogue = (_data = InstallDataCache.For(DMagicFromDllTests.ModRoot()!, r => BootstrapData.Fresh(r, parallel: false))).Parts.OrThrow().Value!;
+        var catalogue = (_data = InstallDataCache.For(ModTier.RootRequired(Needs), r => BootstrapData.Fresh(r, parallel: false))).Parts.OrThrow().Value!;
         Assert.True(catalogue.TryGet("mk1pod_v2", out var pod));
         ((IExternalModuleProvider)provider).SupplyEditorCraft(new ExternalEditorCraft("Test Ship", false, new[] { new ExternalEditorCraftPart("e0", pod!, -1, null) }));
         for (var i = 0; i < 15; i++)
@@ -157,7 +161,7 @@ public sealed class FlightComputerModsTests : IDisposable
     /// Plan 1653: the flight engineer's simulation of the stock Kerbal X in the editor splits it into stages at its decouplers (before, one stage of
     /// all 73 parts: the stand-in ship had no attachment nodes, stages or decoupler modules). Its delta-v, once nonzero, must be within 10 % of ours.
     /// </summary>
-    [ModCorpusFact]
+    [ModFact("000_Harmony", "000_ClickThroughBlocker", "001_ToolbarControl", "MechJeb2", "KerbalEngineer")]
     public void The_flight_engineer_stages_the_craft_like_our_staging()
     {
         var (provider, exceptions) = Provider();
@@ -168,7 +172,7 @@ public sealed class FlightComputerModsTests : IDisposable
             new ExternalBody("Homeworld", "Star", 600000, 3.5316e12, 21549.425, true, 70000, 13599840256, 0, 0, 0, 0, 3.14, 0, (13599840256, 0, 0)) { Home = true },
         });
         provider.EnterScene(ExternalScene.Editor);
-        var root = DMagicFromDllTests.ModRoot()!;
+        var root = ModTier.RootRequired(Needs);
         var catalogue = (_data = InstallDataCache.For(root, r => BootstrapData.Fresh(r, parallel: false))).Parts.OrThrow().Value!;
         var doc = Periapsis.Data.Craft.CraftDocument.Parse(Periapsis.Data.Config.ConfigParser.ParseFile(Path.Combine(root, "Ships", "VAB", "Kerbal X.craft")).File!);
         var load = Assert.IsType<Periapsis.Sim.Craft.EditorAssemblyDraftCraftLoader.LoadResult.Success>(Periapsis.Sim.Craft.EditorAssemblyDraftCraftLoader.Load(doc, catalogue));
@@ -303,7 +307,7 @@ public sealed class FlightComputerModsTests : IDisposable
         return string.Join("; ", lines);
     }
 
-    [ModCorpusFact]
+    [ModFact("000_Harmony", "000_ClickThroughBlocker", "001_ToolbarControl", "MechJeb2", "KerbalEngineer")]
     public void The_flight_engineer_draws_its_build_overlay_in_the_editor()
     {
         var (provider, exceptions) = Provider();
@@ -314,7 +318,7 @@ public sealed class FlightComputerModsTests : IDisposable
             new ExternalBody("Homeworld", "Star", 600000, 3.5316e12, 21549.425, true, 70000, 13599840256, 0, 0, 0, 0, 3.14, 0, (13599840256, 0, 0)) { Home = true },
         });
         provider.EnterScene(ExternalScene.Editor);
-        var catalogue = (_data = InstallDataCache.For(DMagicFromDllTests.ModRoot()!, r => BootstrapData.Fresh(r, parallel: false))).Parts.OrThrow().Value!;
+        var catalogue = (_data = InstallDataCache.For(ModTier.RootRequired(Needs), r => BootstrapData.Fresh(r, parallel: false))).Parts.OrThrow().Value!;
         var parts = new List<ExternalEditorCraftPart>();
         foreach (var name in new[] { "mk1pod_v2", "fuelTankSmallFlat", "liquidEngine" })
             if (catalogue.TryGet(name, out var d))

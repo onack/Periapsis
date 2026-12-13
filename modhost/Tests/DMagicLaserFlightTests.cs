@@ -4,6 +4,7 @@ using Periapsis.Sim.Craft;
 using Periapsis.Sim.Presentation;
 using Periapsis.Sim.World;
 using Xunit.Abstractions;
+using Periapsis.Testing;
 using SimWorld = Periapsis.Sim.World.World;
 
 namespace Periapsis.ModHost.Native.Tests;
@@ -18,6 +19,9 @@ namespace Periapsis.ModHost.Native.Tests;
 [Trait("Tier", "Install")]
 public sealed class DMagicLaserFlightTests : IDisposable
 {
+    /// <summary>The folders these tests load (plan 2335): every <c>[ModFact]</c> in this class names the same ones.</summary>
+    internal static readonly string[] Needs = { "DMagicOrbitalScience" };
+
     private const string Part = "dmsurfacelaser";
     private readonly ITestOutputHelper _out;
     private BootstrapData? _data;
@@ -34,7 +38,7 @@ public sealed class DMagicLaserFlightTests : IDisposable
 
     private (DemoFreePlaySession Session, string PartId) Fly(NativeModuleProvider provider)
     {
-        var root = DMagicFromDllTests.ModRoot()!;
+        var root = ModTier.RootRequired(Needs);
         ExternalModules.Provider = provider;
         var dir = Path.Combine(CorpusCopy.RunRoot, "periapsis-1706-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(dir);
@@ -49,7 +53,7 @@ public sealed class DMagicLaserFlightTests : IDisposable
         return (s, s.World.Vessels[0].AssemblyParts!.First(p => p.PartName == Part).PartInstanceId);
     }
 
-    [ModCorpusFact]
+    [ModFact("DMagicOrbitalScience")]
     public void Surface_laser_systems_check_opens_the_part_and_collect_files_the_result_after_the_clip()
     {
         var provider = CorpusCopy.Provider(new[] { "DMagicOrbitalScience" });
@@ -79,7 +83,7 @@ public sealed class DMagicLaserFlightTests : IDisposable
         Assert.NotNull(filed);
     }
 
-    [ModCorpusFact]
+    [ModFact("DMagicOrbitalScience")]
     public void Opened_laser_stays_open_after_save_and_load()
     {
         // Plan 1709: the one-way latch is saved with the part's state; a part recreated from that save is open without its clip playing again.

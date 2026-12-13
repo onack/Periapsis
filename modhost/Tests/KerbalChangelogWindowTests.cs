@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 Onack and the Periapsis contributors
 using Periapsis.Sim.World;
+using Periapsis.Testing;
 using Xunit.Abstractions;
 
 namespace Periapsis.ModHost.Native.Tests;
@@ -13,6 +14,9 @@ namespace Periapsis.ModHost.Native.Tests;
 [Trait("Tier", "Install")]
 public sealed class KerbalChangelogWindowTests : IDisposable
 {
+    /// <summary>The folders these tests load (plan 2335): every <c>[ModFact]</c> in this class names the same ones.</summary>
+    internal static readonly string[] Needs = { "KerbalChangelog" };
+
     private readonly ITestOutputHelper _out;
 
     // Plan 2032: the window's text is laid out with the engine's default skin, not one a mod in an earlier test wrote into.
@@ -24,7 +28,7 @@ public sealed class KerbalChangelogWindowTests : IDisposable
 
     public void Dispose() => ExternalModules.Provider = null;
 
-    [ModCorpusFact]
+    [ModFact("KerbalChangelog")]
     public void The_changelog_window_fills_its_rectangle_with_wrapped_text_and_the_wheel_scrolls_the_text()
     {
         var exceptions = new List<string>();
@@ -32,7 +36,7 @@ public sealed class KerbalChangelogWindowTests : IDisposable
         // lists every version as seen and no window would open, so the copy leaves that player-written file out: the test starts as a first run.
         var folders = CorpusCopy.Folders(new[] { "KerbalChangelog" }, out var pluginRoot);
         File.Delete(Path.Combine(pluginRoot, "GameData", "KerbalChangelog", "KerbalChangelogSettings.cfg"));
-        var provider = new NativeModuleProvider(pluginRoot, folders, pluginRoot) { StockDataInstallRoot = CorpusCopy.Content }; // the config database is the copy's, the bodies are the corpus's
+        var provider = new NativeModuleProvider(pluginRoot, folders, pluginRoot) { StockDataInstallRoot = CorpusCopy.Content(Needs) }; // the config database is the copy's, the bodies are the corpus's
         provider.Log = (k, t) =>
         {
             if (k == "Exception")

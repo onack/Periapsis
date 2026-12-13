@@ -3,6 +3,7 @@
 using Periapsis.Data.Parts;
 using Periapsis.Sim.Presentation;
 using Periapsis.Sim.World;
+using Periapsis.Testing;
 using Xunit.Abstractions;
 
 namespace Periapsis.ModHost.Native.Tests;
@@ -17,6 +18,9 @@ namespace Periapsis.ModHost.Native.Tests;
 [Trait("Tier", "Install")]
 public sealed class NuclearThermalEngineFromDllTests : IDisposable
 {
+    /// <summary>The folders these tests load (plan 2335): every <c>[ModFact]</c> in this class names the same ones.</summary>
+    internal static readonly string[] Needs = { "KerbalAtomics", "CryoTanks", "B9PartSwitch", "DeployableEngines" };
+
     private readonly ITestOutputHelper _out;
 
     public NuclearThermalEngineFromDllTests(ITestOutputHelper o) => _out = o;
@@ -28,7 +32,7 @@ public sealed class NuclearThermalEngineFromDllTests : IDisposable
     /// <summary>The hydrogen density of the resource pack, kg per unit.</summary>
     private const double HydrogenKgPerUnit = 0.07085;
 
-    private static bool HasPacks() => DMagicFromDllTests.ModRoot() is { } root
+    private static bool HasPacks() => ModTier.Root(Needs) is { } root
         && Directory.Exists(Path.Combine(root, "GameData", "KerbalAtomics")) && Directory.Exists(Path.Combine(root, "GameData", "CryoTanks"));
 
     /// <summary>The tank in its default subtype (hydrogen and oxidiser).</summary>
@@ -44,9 +48,9 @@ public sealed class NuclearThermalEngineFromDllTests : IDisposable
 
     private (DemoFreePlaySession Session, NativeModuleProvider Provider, List<string> Exceptions) Fly(string craftText, params string[] mods)
     {
-        var root = DMagicFromDllTests.ModRoot()!;
+        var root = ModTier.RootRequired(Needs);
         var exceptions = new List<string>();
-        var provider = new NativeModuleProvider(CorpusCopy.Content, CorpusCopy.Folders(mods, out var pluginRoot), pluginRoot)
+        var provider = new NativeModuleProvider(CorpusCopy.Content(mods), CorpusCopy.Folders(mods, out var pluginRoot), pluginRoot)
         {
             Log = (k, t) => { if (k == "Exception") exceptions.Add(t.Split('\n')[0]); },
         };
@@ -75,12 +79,12 @@ public sealed class NuclearThermalEngineFromDllTests : IDisposable
             _out.WriteLine("  EXC " + e);
     }
 
-    [ModCorpusFact]
+    [ModFact("KerbalAtomics", "CryoTanks", "B9PartSwitch", "DeployableEngines")]
     public void Every_part_of_the_packs_loads_and_only_dll_or_effect_modules_are_left_to_others()
     {
         if (!HasPacks())
             return;
-        var cat = InstallDataCache.For(DMagicFromDllTests.ModRoot()!).Parts.Value!;
+        var cat = InstallDataCache.For(ModTier.RootRequired(Needs)).Parts.Value!;
         var parts = cat.ByName.Values.Where(p => p.SourceNode.SourceFile is { } f && (f.StartsWith("KerbalAtomics/", StringComparison.Ordinal) || f.StartsWith("CryoTanks/", StringComparison.Ordinal))).ToList();
         // Modules a host DLL of the mod set runs (TweakScale, the aerodynamics mod, the boil-off DLL, the deployable engines), and the throttle-effects
         // driver of the heat glow (a stock class no stock part uses; inert here, the glow is not driven).
@@ -98,7 +102,7 @@ public sealed class NuclearThermalEngineFromDllTests : IDisposable
         Assert.Equal("LqdHydrogen", engine.Nodes.First(n => n.Name == "PROPELLANT").GetValues("name")[0]);
     }
 
-    [ModCorpusFact]
+    [ModFact("KerbalAtomics", "CryoTanks", "B9PartSwitch", "DeployableEngines")]
     public void The_hydrogen_tank_is_cooled_by_the_reactor_charge_and_boils_off_at_its_config_rate_without_it()
     {
         if (!HasPacks())
@@ -137,7 +141,7 @@ public sealed class NuclearThermalEngineFromDllTests : IDisposable
         Assert.Empty(exceptions);
     }
 
-    [ModCorpusFact]
+    [ModFact("KerbalAtomics", "CryoTanks", "B9PartSwitch", "DeployableEngines")]
     public void Without_the_boil_off_dll_the_hydrogen_does_not_boil_off()
     {
         if (!HasPacks())
@@ -150,7 +154,7 @@ public sealed class NuclearThermalEngineFromDllTests : IDisposable
         Assert.Equal(h, Amount(s, "LqdHydrogen"), 9);
     }
 
-    [ModCorpusFact]
+    [ModFact("KerbalAtomics", "CryoTanks", "B9PartSwitch", "DeployableEngines")]
     public void The_engine_burns_hydrogen_at_its_config_flow_and_isp_and_the_alternator_takes_back_the_reactor_charge()
     {
         if (!HasPacks())
@@ -185,7 +189,7 @@ public sealed class NuclearThermalEngineFromDllTests : IDisposable
         Assert.InRange(burnCharge - idleCharge, -2.2, -1.8);
     }
 
-    [ModCorpusFact]
+    [ModFact("KerbalAtomics", "CryoTanks", "B9PartSwitch", "DeployableEngines")]
     public void The_oxidiser_augmented_mode_gives_its_own_thrust_and_draws_both_propellants()
     {
         if (!HasPacks())

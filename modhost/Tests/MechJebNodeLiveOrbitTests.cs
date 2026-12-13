@@ -5,6 +5,7 @@ using System.Reflection;
 using Periapsis.Sim.Presentation;
 using Periapsis.Sim.World;
 using UnityEngine;
+using Periapsis.Testing;
 using Xunit.Abstractions;
 
 namespace Periapsis.ModHost.Native.Tests;
@@ -16,6 +17,9 @@ namespace Periapsis.ModHost.Native.Tests;
 [Collection("NativeWorld")]
 public sealed class MechJebNodeLiveOrbitTests : IDisposable
 {
+    /// <summary>The folders these tests load (plan 2335): every <c>[ModFact]</c> in this class names the same ones.</summary>
+    internal static readonly string[] Needs = { "000_Harmony", "000_ClickThroughBlocker", "001_ToolbarControl", "MechJeb2" };
+
     private const double KerbinRadius = 600000;
     private const double KerbinMu = 3.5316e12;
     private const double NodeUt = 11946.15;
@@ -40,7 +44,7 @@ public sealed class MechJebNodeLiveOrbitTests : IDisposable
         return orbit;
     }
 
-    [ModCorpusFact]
+    [ModFact("000_Harmony", "000_ClickThroughBlocker", "001_ToolbarControl", "MechJeb2")]
     public void MechJeb_circularise_on_the_live_ascent_orbit_is_the_vis_viva_burn()
     {
         var provider = CorpusCopy.Provider(new[] { "000_Harmony", "000_ClickThroughBlocker", "001_ToolbarControl", "MechJeb2" });
@@ -63,7 +67,7 @@ public sealed class MechJebNodeLiveOrbitTests : IDisposable
     /// The node's delta-v is the circularisation and an inclination change together (MechJeb's DriveCircularizationBurn calls both). The live
     /// node state (the probe's r and v at UT 11946.15): the inclination change that would make 931.15 m/s with the 713.5 m/s circularisation.
     /// </summary>
-    [ModCorpusFact]
+    [ModFact("000_Harmony", "000_ClickThroughBlocker", "001_ToolbarControl", "MechJeb2")]
     public void Live_node_state_gives_the_circularisation_and_an_inclination_change()
     {
         var provider = CorpusCopy.Provider(new[] { "000_Harmony", "000_ClickThroughBlocker", "001_ToolbarControl", "MechJeb2" });
@@ -93,7 +97,7 @@ public sealed class MechJebNodeLiveOrbitTests : IDisposable
     /// Plan 1906: DriveCircularizationBurn's call chain on the live state, as its IL has it: inc = DeltaVToChangeInclination(orbit, UT, incl);
     /// circ = DeltaVToCircularize(PerturbedOrbit(orbit, UT, inc), UT); the node is PlaceManeuverNode(vessel, orbit, inc + circ, UT).
     /// </summary>
-    [ModCorpusFact]
+    [ModFact("000_Harmony", "000_ClickThroughBlocker", "001_ToolbarControl", "MechJeb2")]
     public void Drive_circularisation_chain_on_the_live_state()
     {
         var provider = CorpusCopy.Provider(new[] { "000_Harmony", "000_ClickThroughBlocker", "001_ToolbarControl", "MechJeb2" });

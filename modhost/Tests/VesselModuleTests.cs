@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 Onack and the Periapsis contributors
 using Periapsis.Sim.World;
+using Periapsis.Testing;
 using Xunit.Abstractions;
 
 namespace Periapsis.ModHost.Native.Tests;
@@ -14,17 +15,20 @@ namespace Periapsis.ModHost.Native.Tests;
 [Trait("Tier", "Install")]
 public sealed class VesselModuleTests : IDisposable
 {
+    /// <summary>The folders these tests load (plan 2335): every <c>[ModFact]</c> in this class names the same ones.</summary>
+    internal static readonly string[] Needs = { "CommunityCategoryKit", "DynamicBatteryStorage", "NearFutureElectrical" };
+
     private readonly ITestOutputHelper _out;
 
     public VesselModuleTests(ITestOutputHelper o) => _out = o;
 
     public void Dispose() => ExternalModules.Provider = null;
 
-    [ModCorpusFact]
+    [ModFact("CommunityCategoryKit", "DynamicBatteryStorage", "NearFutureElectrical")]
     public void Dynamic_Battery_Storage_vessel_data_is_built_in_flight()
     {
         var exceptions = new List<string>();
-        var p = new NativeModuleProvider(CorpusCopy.Content, CorpusCopy.Folders(new[] { "DynamicBatteryStorage", "NearFutureElectrical" }, out var pluginRoot), pluginRoot)
+        var p = new NativeModuleProvider(CorpusCopy.Content(Needs), CorpusCopy.Folders(new[] { "DynamicBatteryStorage", "NearFutureElectrical" }, out var pluginRoot), pluginRoot)
         {
             Log = (k, t) => { if (k is "Exception") exceptions.Add(t.Split('\n')[0]); },
         };
@@ -61,11 +65,11 @@ public sealed class VesselModuleTests : IDisposable
     /// Plan 1625: with only Dynamic Battery Storage (no part of the craft has a DLL module) the flight still steps the vessel whole: every part is in the
     /// stand-in vessel with its own resources, the vessel module builds its data from them, and its saved node goes into the vessel's save.
     /// </summary>
-    [ModCorpusFact]
+    [ModFact("CommunityCategoryKit", "DynamicBatteryStorage", "NearFutureElectrical")]
     public void A_vessel_without_dll_parts_is_stepped_whole_and_its_modules_saved()
     {
         var exceptions = new List<string>();
-        var p = new NativeModuleProvider(CorpusCopy.Content, CorpusCopy.Folders(new[] { "DynamicBatteryStorage" }, out var pluginRoot), pluginRoot)
+        var p = new NativeModuleProvider(CorpusCopy.Content(Needs), CorpusCopy.Folders(new[] { "DynamicBatteryStorage" }, out var pluginRoot), pluginRoot)
         {
             Log = (k, t) => { if (k is "Exception") exceptions.Add(t.Split('\n')[0]); },
         };
@@ -97,7 +101,7 @@ public sealed class VesselModuleTests : IDisposable
         GC.KeepAlive(s);
     }
 
-    [ModCorpusFact]
+    [ModFact("CommunityCategoryKit", "DynamicBatteryStorage", "NearFutureElectrical")]
     public void The_game_state_reaches_the_mods()
     {
         var p = CorpusCopy.Provider(new[] { "DynamicBatteryStorage" });
@@ -110,10 +114,10 @@ public sealed class VesselModuleTests : IDisposable
         Assert.False(MapView.MapIsEnabled);
     }
 
-    [ModCorpusFact]
+    [ModFact("CommunityCategoryKit", "DynamicBatteryStorage", "NearFutureElectrical")]
     public void The_editor_scene_lists_the_bodies_and_their_air()
     {
-        var root = DMagicFromDllTests.ModRoot()!;
+        var root = ModTier.RootRequired(Needs);
         var p = CorpusCopy.Provider(new[] { "DynamicBatteryStorage" });
         var text = Periapsis.Sim.Presentation.BootstrapData.Fresh(root, parallel: false).Bodies.OrThrow().Value!.ConfigText;
         var catalogue = Periapsis.Sim.Config.BodyCatalogueConfig.Parse(text);

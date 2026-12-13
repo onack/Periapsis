@@ -9,16 +9,16 @@ Every slice: work in your own worktree under `C:\tmp`, build with `dotnet build 
 
 ## Slice 1 — shared `ModCorpora` (lands first)
 
-- [ ] New `tests/Shared/ModCorpora.cs` (licence header): `ModCorpora.Sets` (list of `(Name, Variable)`: `modtest`/`PERIAPSIS_MOD_CORPUS`,
+- [x] New `tests/Shared/ModCorpora.cs` (licence header): `ModCorpora.Sets` (list of `(Name, Variable)`: `modtest`/`PERIAPSIS_MOD_CORPUS`,
   `rss`/`PERIAPSIS_RSS_CORPUS`), `ModCorpora.Present()`; `ModTier` moved here from `tests/Periapsis.Data.Tests/InstallTier.cs`, extended:
   looks through the present sets in order, then the reference install; optional `set` argument pins one set; a folder entry counts if it is
   a directory **or a file** in `GameData`. `ModFactAttribute`/`ModTheoryAttribute` moved here, with a `Set` property.
-- [ ] Skip text exactly: `mod-skip: missing GameData/<a>, GameData/<b> in every set (modtest: present|unset, rss: present|unset)`, listing
+- [x] Skip text exactly: `mod-skip: missing GameData/<a>, GameData/<b> in every set (modtest: present|unset, rss: present|unset)`, listing
   the folders missing from the set that lacks the fewest.
-- [ ] Link the file into `tests/Periapsis.Data.Tests`, `tests/Periapsis.Sim.Tests`, `modhost/Tests` csproj files
+- [x] Link the file into `tests/Periapsis.Data.Tests`, `tests/Periapsis.Sim.Tests`, `modhost/Tests` csproj files
   (`<Compile Include="..\..\tests\Shared\ModCorpora.cs" Link="Shared\ModCorpora.cs" />`, path relative to each csproj). Keep the namespace
   `Periapsis.Testing` so the 17 existing `ModFact` users compile unchanged.
-- [ ] Install-free tests `ModCorporaTests` (Data tests): scratch `GameData` trees under `TestTemp.Root`; folder present → root found; file
+- [x] Install-free tests `ModCorporaTests` (Data tests): scratch `GameData` trees under `TestTemp.Root`; folder present → root found; file
   entry counts; pinned set ignores the other set; skip text names exactly the missing folder. Restore every environment variable they set
   (`[Collection(SerialCollection.Name)]` in Sim; in Data use a scope that restores in `Dispose`).
 - **Check:** quick tier; `dotnet test tests/Periapsis.Data.Tests --filter ModCorporaTests`; existing `ModFact` classes still discovered (run
@@ -26,9 +26,9 @@ Every slice: work in your own worktree under `C:\tmp`, build with `dotnet build 
 
 ## Slice 2 — `CorpusGuard` and `RssCorpus` on the sets
 
-- [ ] `modhost/Tests/CorpusGuard.cs`: `Roots()` = every present set's root from `ModCorpora`. `CorpusUnchangedTests` facts become
+- [x] `modhost/Tests/CorpusGuard.cs`: `Roots()` = every present set's root from `ModCorpora`. `CorpusUnchangedTests` facts become
   `[ModFact]` with no folders (any present set).
-- [ ] `modhost/Tests/RssCorpus.cs`: `Root()` = `ModTier.Root(Set: "rss", "RealSolarSystem", "RealismOverhaul")`; delete
+- [x] `modhost/Tests/RssCorpus.cs`: `Root()` = `ModTier.Root(Set: "rss", "RealSolarSystem", "RealismOverhaul")`; delete
   `RssCorpusFact`/`RssCorpusTheory`; `RssBodySystemTests`, `RssCorpusLoadTests` use `[ModFact("RealSolarSystem", "RealismOverhaul", Set = "rss")]`.
 - **Check:** `--filter "FullyQualifiedName~RssCorpusLoadTests|FullyQualifiedName~CorpusUnchangedTests"` with both variables set: passes;
   with `PERIAPSIS_RSS_CORPUS` unset: the RSS ones report Skipped with `mod-skip: missing GameData/RealSolarSystem`.
@@ -39,16 +39,16 @@ For each class: add `internal static readonly string[] Needs = { ... };`, replac
 `[ModFact(<same literals>)]` (or `[ModTheory]`), replace `ModRoot()!`/`XxxFromDllTests.ModRoot()` reads with
 `ModTier.RootRequired(Needs)`. Delete the per-mod attribute class when its last user is gone. Do not change test bodies otherwise.
 
-- [ ] **Slice 3:** KAS, KIS (`KasCorpusFact`, `KisCorpusFact`: `KasFromDllTests*.cs`, `Kis*Tests.cs`, `KerbalFigureStandInTests.cs`).
-- [ ] **Slice 4:** TAC, TweakScale, KSPE, KPBS, Procedural Parts, Procedural Fairings, Hangar Extender, Oracle (`TacCorpusFact`,
+- [x] **Slice 3:** KAS, KIS (`KasCorpusFact`, `KisCorpusFact`: `KasFromDllTests*.cs`, `Kis*Tests.cs`, `KerbalFigureStandInTests.cs`).
+- [x] **Slice 4:** TAC, TweakScale, KSPE, KPBS, Procedural Parts, Procedural Fairings, Hangar Extender, Oracle (`TacCorpusFact`,
   `TweakScaleCorpusFact`, `KspeHierarchyTests.CorpusFact`, `KpbsCorpusFact`, `ProceduralPartsCorpusFact`, `ProceduralFairingsCorpusFact`,
   `HangarExtenderCorpusFact`, `OracleFact` → `ModFact(Set = "modtest")` for `PatchOracle669Tests`).
-- [ ] **Slice 5:** `ModCorpusFact` users A to F (AlarmClock … FlightHook in the table).
-- [ ] **Slice 6:** `ModCorpusFact` users G to Z (KerbalActuators … WheelColliderPrewarm). The census classes (`ModLoadCensusTests`,
+- [x] **Slice 5:** `ModCorpusFact` users A to F (AlarmClock … FlightHook in the table).
+- [x] **Slice 6:** `ModCorpusFact` users G to Z (KerbalActuators … WheelColliderPrewarm). The census classes (`ModLoadCensusTests`,
   `ModAssemblyTypesTests`, `ModScenarioTests`, `ModSetRoundTripTests`, `BundleTextureTests`, `RestrictedBinaryFormatTests`,
   `StandInGetTypesTests`) pin `Set = "modtest"` with folders `DMagicOrbitalScience` (the marker the old gate used). Then delete
   `ModCorpusFactAttribute` and `DMagicFromDllTests.ModRoot()`.
-- [ ] **Slice 7:** the silent passes: `EveOverlayTests` (`BoulderCo`), `PlanetPackTests` (`OPM`, `Kopernicus`), `TweakScaleSrbThrustTests`
+- [x] **Slice 7:** the silent passes: `EveOverlayTests` (`BoulderCo`), `PlanetPackTests` (`OPM`, `Kopernicus`), `TweakScaleSrbThrustTests`
   (`TweakScale`) from `[Fact]` + early return to `[ModFact]`; classes tagged `[Trait("Tier", "Install")]` if not already.
 - **Check per slice:** build; quick tier; `--filter` on the slice's classes with `PERIAPSIS_MOD_CORPUS` set: same pass count as on
   `origin/main` (run it there first in a second worktree and report both); with the variable unset: every one Skipped with a `mod-skip:`

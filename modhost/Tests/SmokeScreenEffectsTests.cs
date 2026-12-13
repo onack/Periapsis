@@ -3,6 +3,7 @@
 using System.Reflection;
 using Periapsis.Sim.Presentation;
 using Periapsis.Sim.World;
+using Periapsis.Testing;
 using Xunit.Abstractions;
 
 namespace Periapsis.ModHost.Native.Tests;
@@ -17,6 +18,9 @@ namespace Periapsis.ModHost.Native.Tests;
 [Trait("Tier", "Install")]
 public sealed class SmokeScreenEffectsTests : IDisposable
 {
+    /// <summary>The folders these tests load (plan 2335): every <c>[ModFact]</c> in this class names the same ones.</summary>
+    internal static readonly string[] Needs = { "B9AnimationModules", "SmokeScreen", "B9_Aerospace", "Firespitter" };
+
     private readonly ITestOutputHelper _out;
     private readonly List<string> _folders = new();
     private static BootstrapData? _data;
@@ -35,12 +39,12 @@ public sealed class SmokeScreenEffectsTests : IDisposable
     private static object? Field(object o, string name) =>
         o.GetType().GetField(name, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)?.GetValue(o);
 
-    [ModCorpusFact]
+    [ModFact("B9AnimationModules", "SmokeScreen", "B9_Aerospace", "Firespitter")]
     public void Engine_effect_events_reach_smokescreen_and_set_its_emission()
     {
-        var root = DMagicFromDllTests.ModRoot()!;
+        var root = ModTier.RootRequired(Needs);
         var exceptions = new List<string>();
-        var provider = new NativeModuleProvider(CorpusCopy.Content, CorpusCopy.Folders(new[] { "B9AnimationModules", "SmokeScreen" }, out var pluginRoot), pluginRoot)
+        var provider = new NativeModuleProvider(CorpusCopy.Content(Needs), CorpusCopy.Folders(new[] { "B9AnimationModules", "SmokeScreen" }, out var pluginRoot), pluginRoot)
         {
             Log = (k, t) =>
             {
@@ -130,14 +134,14 @@ public sealed class SmokeScreenEffectsTests : IDisposable
     /// builds it, burns on the tank's propellant, and its plume reaches the head as particles. The plan-1687 sweep surface-mounted it on a probe core, and a
     /// surface mount takes no fuel from another part, so it never lit.
     /// </summary>
-    [ModCorpusFact]
+    [ModFact("B9AnimationModules", "SmokeScreen", "B9_Aerospace", "Firespitter")]
     public void Stack_fed_vs1_engine_burns_and_its_plume_reaches_the_head()
     {
-        var root = DMagicFromDllTests.ModRoot()!;
+        var root = ModTier.RootRequired(Needs);
         var exceptions = new List<string>();
         // The VS1 is a mod part through Firespitter's VTOL rotator (FSVTOLrotator): a part with no DLL module is not a stand-in vessel, so its
         // SmokeScreen effects never start. The sweep's craft carries the same folders.
-        var provider = new NativeModuleProvider(CorpusCopy.Content, CorpusCopy.Folders(new[] { "B9AnimationModules", "SmokeScreen", "B9_Aerospace", "Firespitter" }, out var pluginRoot), pluginRoot)
+        var provider = new NativeModuleProvider(CorpusCopy.Content(Needs), CorpusCopy.Folders(new[] { "B9AnimationModules", "SmokeScreen", "B9_Aerospace", "Firespitter" }, out var pluginRoot), pluginRoot)
         {
             Log = (k, t) =>
             {

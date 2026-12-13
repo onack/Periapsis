@@ -4,6 +4,7 @@ using Periapsis.Data.Config;
 using Periapsis.Sim.Craft;
 using Periapsis.Sim.Presentation;
 using Periapsis.Sim.World;
+using Periapsis.Testing;
 using Xunit.Abstractions;
 
 namespace Periapsis.ModHost.Native.Tests;
@@ -16,6 +17,9 @@ namespace Periapsis.ModHost.Native.Tests;
 [Trait("Tier", "Install")]
 public sealed class EditorDllActionTests : IDisposable
 {
+    /// <summary>The folders these tests load (plan 2335): every <c>[ModFact]</c> in this class names the same ones.</summary>
+    internal static readonly string[] Needs = { "DMagicOrbitalScience", "NearFutureElectrical" };
+
     private const string Part = "dmmagBoom";
     private readonly ITestOutputHelper _out;
     private int _exceptions;
@@ -24,10 +28,10 @@ public sealed class EditorDllActionTests : IDisposable
 
     public void Dispose() => ExternalModules.Provider = null;
 
-    [ModCorpusFact]
+    [ModFact("DMagicOrbitalScience", "NearFutureElectrical")]
     public void A_dll_action_assigned_in_the_editor_is_saved_in_the_craft_and_fires_in_flight()
     {
-        var root = DMagicFromDllTests.ModRoot()!;
+        var root = ModTier.RootRequired(Needs);
         var data = InstallData.Read(root);
         var def = data.Parts.Value!.ByName[Part];
         var port = ActionCatalogue.For(def);
@@ -87,10 +91,10 @@ public sealed class EditorDllActionTests : IDisposable
     }
 
     /// <summary>Plan 1615 item 3: a DLL module's editor fields (<c>guiActiveEditor</c>) reach the editor's part window, read from the module after its editor start.</summary>
-    [ModCorpusFact]
+    [ModFact("DMagicOrbitalScience", "NearFutureElectrical")]
     public void Dll_editor_fields_are_the_editor_part_windows_lines()
     {
-        var root = DMagicFromDllTests.ModRoot()!;
+        var root = ModTier.RootRequired(Needs);
         var data = InstallData.Read(root);
         var provider = CorpusCopy.Provider(new[] { "NearFutureElectrical" });
         provider.Log = (k, t) =>
@@ -119,10 +123,10 @@ public sealed class EditorDllActionTests : IDisposable
     /// Plan 1616 item 3: a DLL module's editor control edited in the editor's part window reaches the DLL module (its own clamp), is kept in the draft, written
     /// into the craft file's MODULE node, read back by the editor, and the flight of that craft starts the DLL module with it.
     /// </summary>
-    [ModCorpusFact]
+    [ModFact("DMagicOrbitalScience", "NearFutureElectrical")]
     public void A_dll_field_edited_in_the_editor_is_saved_in_the_craft_and_restored_in_flight()
     {
-        var root = DMagicFromDllTests.ModRoot()!;
+        var root = ModTier.RootRequired(Needs);
         var data = InstallData.Read(root);
         var catalogue = data.Parts.Value!;
         var provider = CorpusCopy.Provider(new[] { "NearFutureElectrical" });

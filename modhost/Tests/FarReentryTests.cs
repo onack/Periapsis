@@ -5,6 +5,7 @@ using Periapsis.Sim.Math;
 using Periapsis.Sim.Physics;
 using Periapsis.Sim.Presentation;
 using Periapsis.Sim.World;
+using Periapsis.Testing;
 using Xunit.Abstractions;
 
 namespace Periapsis.ModHost.Native.Tests;
@@ -19,6 +20,9 @@ namespace Periapsis.ModHost.Native.Tests;
 [Trait("Tier", "Install")]
 public sealed class FarReentryTests : IDisposable
 {
+    /// <summary>The folders these tests load (plan 2335): every <c>[ModFact]</c> in this class names the same ones.</summary>
+    internal static readonly string[] Needs = { "FerramAerospaceResearch", "ModularFlightIntegrator", "KSPCommunityFixes", "ModuleManager.4.2.3.dll" };
+
     private readonly ITestOutputHelper _out;
 
     public FarReentryTests(ITestOutputHelper o) => _out = o;
@@ -36,19 +40,19 @@ public sealed class FarReentryTests : IDisposable
 
     private readonly record struct Result(double MaxAlphaLate, double MeanAlphaLate, double EndAlpha, double PeakGLoadSpeedKmps, bool Crashed, double Seconds);
 
-    [ModCorpusFact]
+    [ModFact("FerramAerospaceResearch", "ModularFlightIntegrator", "KSPCommunityFixes", "ModuleManager.4.2.3.dll")]
     public void No_mods_pod_shield() => Entry(Mode.NoMods, shield: true);
 
-    [ModCorpusFact]
+    [ModFact("FerramAerospaceResearch", "ModularFlightIntegrator", "KSPCommunityFixes", "ModuleManager.4.2.3.dll")]
     public void Far_loaded_our_aero_pod_shield() => Entry(Mode.FarLoadedOurAero, shield: true);
 
-    [ModCorpusFact]
+    [ModFact("FerramAerospaceResearch", "ModularFlightIntegrator", "KSPCommunityFixes", "ModuleManager.4.2.3.dll")]
     public void Far_aero_pod_shield() => Entry(Mode.FarAero, shield: true);
 
-    [ModCorpusFact]
+    [ModFact("FerramAerospaceResearch", "ModularFlightIntegrator", "KSPCommunityFixes", "ModuleManager.4.2.3.dll")]
     public void No_mods_pod_alone() => Entry(Mode.NoMods, shield: false);
 
-    [ModCorpusFact]
+    [ModFact("FerramAerospaceResearch", "ModularFlightIntegrator", "KSPCommunityFixes", "ModuleManager.4.2.3.dll")]
     public void Far_aero_pod_alone() => Entry(Mode.FarAero, shield: false);
 
     /// <summary>The craft file: the Mk1 pod with its stack node down and, when asked, the stock heat shield on it.</summary>
@@ -65,16 +69,16 @@ public sealed class FarReentryTests : IDisposable
             ? "\nPART\n{\n\tpart = HeatShield1_200\n\tpos = 0,14.573,0\n\trot = 0,0,0,1\n\tlink = mk1pod.v2_100\n\tattN = top,mk1pod.v2_100_0|0.022|0\n}\n"
             : "");
 
-    [ModCorpusFact]
+    [ModFact("FerramAerospaceResearch", "ModularFlightIntegrator", "KSPCommunityFixes", "ModuleManager.4.2.3.dll")]
     public void No_mods_pod_chute_shield() => Entry(Mode.NoMods, shield: true, chute: true);
 
-    [ModCorpusFact]
+    [ModFact("FerramAerospaceResearch", "ModularFlightIntegrator", "KSPCommunityFixes", "ModuleManager.4.2.3.dll")]
     public void Far_aero_pod_chute_shield() => Entry(Mode.FarAero, shield: true, chute: true);
 
-    [ModCorpusFact]
+    [ModFact("FerramAerospaceResearch", "ModularFlightIntegrator", "KSPCommunityFixes", "ModuleManager.4.2.3.dll")]
     public void No_mods_pod_chute() => Entry(Mode.NoMods, shield: false, chute: true);
 
-    [ModCorpusFact]
+    [ModFact("FerramAerospaceResearch", "ModularFlightIntegrator", "KSPCommunityFixes", "ModuleManager.4.2.3.dll")]
     public void Far_aero_pod_chute() => Entry(Mode.FarAero, shield: false, chute: true);
 
     private void Entry(Mode mode, bool shield, bool chute = false)
@@ -127,7 +131,7 @@ public sealed class FarReentryTests : IDisposable
     {
         if (AppDomain.CurrentDomain.GetAssemblies().Any(a => (System.Runtime.Loader.AssemblyLoadContext.GetLoadContext(a)?.Name ?? "").StartsWith("modhost-", StringComparison.Ordinal)))
             return null;
-        var corpus = DMagicFromDllTests.ModRoot()!;
+        var corpus = ModTier.RootRequired(Needs);
         if (mode == Mode.NoMods)
         {
             ExternalModules.Provider = null;

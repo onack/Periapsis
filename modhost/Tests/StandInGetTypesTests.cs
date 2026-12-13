@@ -2,6 +2,7 @@
 // Copyright 2026 Onack and the Periapsis contributors
 using System.Reflection;
 using Xunit;
+using Periapsis.Testing;
 using Xunit.Abstractions;
 
 namespace Periapsis.ModHost.Native.Tests;
@@ -15,6 +16,9 @@ namespace Periapsis.ModHost.Native.Tests;
 [Collection("NativeWorld")]
 public sealed class StandInGetTypesTests
 {
+    /// <summary>The marker folder these tests (the whole modtest set) are pinned to (plan 2335): every <c>[ModFact]</c> in this class names the same one.</summary>
+    internal static readonly string[] Needs = { "DMagicOrbitalScience" };
+
     private readonly ITestOutputHelper _out;
 
     public StandInGetTypesTests(ITestOutputHelper output) => _out = output;
@@ -76,7 +80,7 @@ public sealed class StandInGetTypesTests
     /// <summary>The mod corpus's GameData: each folder but the stock two, and each DLL that sits in GameData itself, as the harness loads them.</summary>
     private static (string GameData, string[] Folders) CorpusFolders()
     {
-        var gameData = Path.Combine(DMagicFromDllTests.ModRoot()!, "GameData");
+        var gameData = Path.Combine(ModTier.RootRequiredIn("modtest", Needs), "GameData");
         var stock = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "Squad", "SquadExpansion" };
         var folders = Directory.GetDirectories(gameData).Select(Path.GetFileName).Where(n => !stock.Contains(n!)).Select(n => n!)
             .Concat(Directory.GetFiles(gameData, "*.dll").Select(Path.GetFileName).Select(n => n!)).ToArray();
@@ -91,7 +95,7 @@ public sealed class StandInGetTypesTests
     /// process (another copy of a mod, a stand-in a different corpus test built), so a full run failed on a type that its own loader never touched.
     /// </para>
     /// </summary>
-    [ModCorpusFact]
+    [ModFact("DMagicOrbitalScience", Set = "modtest")]
     [Trait("Tier", "Install")]
     public void Every_loaded_mod_assembly_lists_its_types_without_a_type_load_exception()
     {

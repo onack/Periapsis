@@ -4,6 +4,7 @@ using Periapsis.Sim.Math;
 using Periapsis.Sim.Physics;
 using Periapsis.Sim.Presentation;
 using Periapsis.Sim.World;
+using Periapsis.Testing;
 using Xunit.Abstractions;
 
 namespace Periapsis.ModHost.Native.Tests;
@@ -18,6 +19,9 @@ namespace Periapsis.ModHost.Native.Tests;
 [Trait("Tier", "Install")]
 public sealed class FarChuteAndLaunchTests : IDisposable
 {
+    /// <summary>The folders these tests load (plan 2335): every <c>[ModFact]</c> in this class names the same ones.</summary>
+    internal static readonly string[] Needs = { "FerramAerospaceResearch", "ModularFlightIntegrator", "KSPCommunityFixes", "ModuleManager.4.2.3.dll" };
+
     private readonly ITestOutputHelper _out;
 
     public FarChuteAndLaunchTests(ITestOutputHelper o) => _out = o;
@@ -31,22 +35,22 @@ public sealed class FarChuteAndLaunchTests : IDisposable
     /// <summary>How the craft is flown: no mods at all, the mods loaded but our aerodynamics, or the mods' aerodynamics.</summary>
     public enum Mode { NoMods, FarLoadedOurAero, FarAero }
 
-    [ModCorpusFact]
+    [ModFact("FerramAerospaceResearch", "ModularFlightIntegrator", "KSPCommunityFixes", "ModuleManager.4.2.3.dll")]
     public void No_mods_chute_descent() => ChuteDescent(Mode.NoMods);
 
-    [ModCorpusFact]
+    [ModFact("FerramAerospaceResearch", "ModularFlightIntegrator", "KSPCommunityFixes", "ModuleManager.4.2.3.dll")]
     public void Far_loaded_our_aero_chute_descent() => ChuteDescent(Mode.FarLoadedOurAero);
 
-    [ModCorpusFact]
+    [ModFact("FerramAerospaceResearch", "ModularFlightIntegrator", "KSPCommunityFixes", "ModuleManager.4.2.3.dll")]
     public void Far_aero_chute_descent() => ChuteDescent(Mode.FarAero);
 
-    [ModCorpusFact]
+    [ModFact("FerramAerospaceResearch", "ModularFlightIntegrator", "KSPCommunityFixes", "ModuleManager.4.2.3.dll")]
     public void No_mods_sas_launch() => SasLaunch(Mode.NoMods);
 
-    [ModCorpusFact]
+    [ModFact("FerramAerospaceResearch", "ModularFlightIntegrator", "KSPCommunityFixes", "ModuleManager.4.2.3.dll")]
     public void Far_loaded_our_aero_sas_launch() => SasLaunch(Mode.FarLoadedOurAero);
 
-    [ModCorpusFact]
+    [ModFact("FerramAerospaceResearch", "ModularFlightIntegrator", "KSPCommunityFixes", "ModuleManager.4.2.3.dll")]
     public void Far_aero_sas_launch() => SasLaunch(Mode.FarAero);
 
     /// <summary>
@@ -201,10 +205,10 @@ public sealed class FarChuteAndLaunchTests : IDisposable
 
     private static string Fmt(Vec3 v) => $"[{v.X:F1} {v.Y:F1} {v.Z:F1}]";
 
-    [ModCorpusFact]
+    [ModFact("FerramAerospaceResearch", "ModularFlightIntegrator", "KSPCommunityFixes", "ModuleManager.4.2.3.dll")]
     public void Mk1_no_mods_sas_launch() => Mk1Launch(Mode.NoMods);
 
-    [ModCorpusFact]
+    [ModFact("FerramAerospaceResearch", "ModularFlightIntegrator", "KSPCommunityFixes", "ModuleManager.4.2.3.dll")]
     public void Mk1_far_aero_sas_launch() => Mk1Launch(Mode.FarAero);
 
     /// <summary>
@@ -213,7 +217,7 @@ public sealed class FarChuteAndLaunchTests : IDisposable
     /// plus lift) beside FAR's own load on the craft (<see cref="ExternalAeroLoad.ForceBody"/>), and the difference. A packed canopy is FAR's alone, so the
     /// two must agree: each sample within 1 % of FAR's axial load (plan 2062 measured -430 N of the canopy's own drag on top of FAR's load at 23 s).
     /// </summary>
-    [ModCorpusFact]
+    [ModFact("FerramAerospaceResearch", "ModularFlightIntegrator", "KSPCommunityFixes", "ModuleManager.4.2.3.dll")]
     public void Far_packed_chute_ascent_axial_drag()
     {
         var craft = Environment.GetEnvironmentVariable("PERIAPSIS_2066_CRAFT") ?? Environment.GetEnvironmentVariable("PERIAPSIS_2061_CRAFT");
@@ -262,7 +266,7 @@ public sealed class FarChuteAndLaunchTests : IDisposable
     {
         if (AppDomain.CurrentDomain.GetAssemblies().Any(a => (System.Runtime.Loader.AssemblyLoadContext.GetLoadContext(a)?.Name ?? "").StartsWith("modhost-", StringComparison.Ordinal)))
             return null; // run alone (other tests' mod contexts in the process)
-        var corpus = DMagicFromDllTests.ModRoot()!;
+        var corpus = ModTier.RootRequired(Needs);
         if (mode == Mode.NoMods)
         {
             ExternalModules.Provider = null;

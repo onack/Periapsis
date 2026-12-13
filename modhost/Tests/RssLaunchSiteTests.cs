@@ -36,7 +36,7 @@ public sealed class RssLaunchSiteTests
     }
 
     /// <summary>The pad is at the set's space centre: its place is the config's to within 0.01 degree of arc, the pad's direction is the config's.</summary>
-    [RssCorpusFact]
+    [ModFact("RealSolarSystem", "RealismOverhaul", Set = "rss")]
     public void The_pad_stands_at_the_sets_space_centre_within_a_hundredth_of_a_degree()
     {
         var home = Home();
@@ -54,7 +54,7 @@ public sealed class RssLaunchSiteTests
     /// The pad stands on the set's ground: the ground under it is the set's own height map (the pad under 50 m above sea level, as the Cape is), and the
     /// pad's deck is the install's height above it (within 1 m). No site flatten is registered here: this is the natural ground (plan 2341 raises the site).
     /// </summary>
-    [RssCorpusFact]
+    [ModFact("RealSolarSystem", "RealismOverhaul", Set = "rss")]
     public void The_pad_is_on_the_sets_terrain_at_the_height_above_it_the_install_gives()
     {
         var home = Home();
@@ -101,7 +101,7 @@ public sealed class RssLaunchSiteTests
     /// The runway turns with the pad: its threshold lies from the pad as far as the install's runway lies from the stock pad (about 19 km on the stock
     /// body), to 1 %, so the site is one piece about the body's centre.
     /// </summary>
-    [RssCorpusFact]
+    [ModFact("RealSolarSystem", "RealismOverhaul", Set = "rss")]
     public void The_runway_keeps_its_distance_from_the_pad_as_the_site_turns()
     {
         var home = Home();

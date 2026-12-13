@@ -2,6 +2,7 @@
 // Copyright 2026 Onack and the Periapsis contributors
 using System.Text;
 using Periapsis.ModHost.Native.Game;
+using Periapsis.Testing;
 
 namespace Periapsis.ModHost.Native.Tests;
 
@@ -12,6 +13,9 @@ namespace Periapsis.ModHost.Native.Tests;
 [Collection("NativeWorld")]
 public sealed class RestrictedBinaryFormatTests
 {
+    /// <summary>The marker folder these tests (the whole modtest set) are pinned to (plan 2335): every <c>[ModFact]</c> in this class names the same one.</summary>
+    internal static readonly string[] Needs = { "DMagicOrbitalScience" };
+
     private static object RoundTrip(object value)
     {
         using var ms = new MemoryStream();
@@ -93,11 +97,11 @@ public sealed class RestrictedBinaryFormatTests
     /// UnityEngine module names and the Assembly location calls at the stand-in as well. So a DLL can carry several redirected references; each rewritten
     /// DLL must carry at least one (the count of 1 this test used to pin is stale since plan 1635).
     /// </summary>
-    [ModCorpusFact]
+    [ModFact("DMagicOrbitalScience", Set = "modtest")]
     [Trait("Tier", "Install")]
     public void Known_rewrites_are_among_the_corpus_rewrites()
     {
-        var gameData = Path.Combine(DMagicFromDllTests.ModRoot()!, "GameData");
+        var gameData = Path.Combine(ModTier.RootRequiredIn("modtest", Needs), "GameData");
         var dlls = Directory.GetFiles(gameData, "*.dll", SearchOption.AllDirectories);
         var rewritten = dlls.Select(d => (Name: Path.GetFileName(d), Bytes: ModAssemblyRewriter.Rewrite(d, out var n), Count: n)).Where(r => r.Bytes is not null).ToList();
         Assert.True(dlls.Length >= 27, "corpus DLLs: " + dlls.Length);

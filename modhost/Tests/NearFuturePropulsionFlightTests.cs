@@ -3,6 +3,7 @@
 using Periapsis.Sim.Physics;
 using Periapsis.Sim.Presentation;
 using Periapsis.Sim.World;
+using Periapsis.Testing;
 using Xunit.Abstractions;
 
 namespace Periapsis.ModHost.Native.Tests;
@@ -17,6 +18,9 @@ namespace Periapsis.ModHost.Native.Tests;
 [Trait("Tier", "Install")]
 public sealed class NearFuturePropulsionFlightTests : IDisposable
 {
+    /// <summary>The folders these tests load (plan 2335): every <c>[ModFact]</c> in this class names the same ones.</summary>
+    internal static readonly string[] Needs = { "NearFuturePropulsion" };
+
     private readonly ITestOutputHelper _out;
 
     public NearFuturePropulsionFlightTests(ITestOutputHelper o) => _out = o;
@@ -26,7 +30,7 @@ public sealed class NearFuturePropulsionFlightTests : IDisposable
 
     private static DemoFreePlaySession Fly(NativeModuleProvider? provider)
     {
-        var root = DMagicFromDllTests.ModRoot()!;
+        var root = ModTier.RootRequired(Needs);
         ExternalModules.Provider = provider;
         var dir = Path.Combine(CorpusCopy.RunRoot, "periapsis-1622-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(dir);
@@ -47,12 +51,12 @@ public sealed class NearFuturePropulsionFlightTests : IDisposable
     private static double Argon(DemoFreePlaySession s) =>
         s.World.Vessels[0].Inventory!.Tanks.Where(t => t.Definition.Name == "ArgonGas").Sum(t => t.Amount);
 
-    [ModCorpusFact]
+    [ModFact("NearFuturePropulsion")]
     public void A_dll_engine_is_lit_by_our_staging_and_the_propellant_burns_once()
     {
         const int steps = 3;
         var exceptions = new List<string>();
-        var provider = new NativeModuleProvider(CorpusCopy.Content, CorpusCopy.Folders(new[] { "NearFuturePropulsion" }, out var pluginRoot), pluginRoot)
+        var provider = new NativeModuleProvider(CorpusCopy.Content(Needs), CorpusCopy.Folders(new[] { "NearFuturePropulsion" }, out var pluginRoot), pluginRoot)
         {
             Log = (k, t) => { if (k == "Exception") exceptions.Add(t.Split('\n')[0]); },
         };

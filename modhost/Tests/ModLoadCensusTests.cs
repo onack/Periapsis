@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 Onack and the Periapsis contributors
+using Periapsis.Testing;
 using Xunit.Abstractions;
 
 namespace Periapsis.ModHost.Native.Tests;
@@ -13,6 +14,9 @@ namespace Periapsis.ModHost.Native.Tests;
 [Trait("Tier", "Install")]
 public sealed class ModLoadCensusTests
 {
+    /// <summary>The marker folder these tests (the whole modtest set) are pinned to (plan 2335): every <c>[ModFact]</c> in this class names the same one.</summary>
+    internal static readonly string[] Needs = { "DMagicOrbitalScience" };
+
     private readonly ITestOutputHelper _out;
 
     public ModLoadCensusTests(ITestOutputHelper o) => _out = o;
@@ -27,10 +31,10 @@ public sealed class ModLoadCensusTests
         "ToolbarControl.dll", "ClickThroughBlocker.dll", "StockAlarmClockDisabler.dll",
     };
 
-    [ModCorpusFact]
+    [ModFact("DMagicOrbitalScience", Set = "modtest")]
     public void Every_corpus_dll_is_counted_with_its_denominators()
     {
-        var gameData = Path.Combine(DMagicFromDllTests.ModRoot()!, "GameData");
+        var gameData = Path.Combine(ModTier.RootRequiredIn("modtest", Needs), "GameData");
         var rows = NativeLoadCensus.Run(gameData, out var missing);
         var text = NativeLoadCensus.Format(rows, missing, 60);
         _out.WriteLine(text);
@@ -82,10 +86,10 @@ public sealed class ModLoadCensusTests
     /// greedily: each pick is the member that would compile the most methods alone (the methods whose only missing member it is), then the most methods it
     /// appears in. Harmony's members are left out (no Harmony patching in this plan). Rows go to <c>PERIAPSIS_GAPS_OUT</c> when set, and to the test output.
     /// </summary>
-    [ModCorpusFact]
+    [ModFact("DMagicOrbitalScience", Set = "modtest")]
     public void Kspcf_stand_in_gaps_ranked_per_method()
     {
-        var gameData = Path.Combine(DMagicFromDllTests.ModRoot()!, "GameData");
+        var gameData = Path.Combine(ModTier.RootRequiredIn("modtest", Needs), "GameData");
         var dll = Directory.GetFiles(gameData, "KSPCommunityFixes.dll", SearchOption.AllDirectories).Single();
         var gaps = NativeLoadCensus.MethodGaps(dll, out var methods);
         var pending = gaps.Select(g => new HashSet<string>(g.Missing.Where(r => r.Assembly != "0Harmony").Select(r => r.Key), StringComparer.Ordinal))
@@ -124,10 +128,10 @@ public sealed class ModLoadCensusTests
     /// Plan 1634: the two blind spots of plan 1633. A call into a core-library type made on a stand-in value (B9PartSwitch enumerates a part module's
     /// event list as a <c>List</c>) is a base-type reference, and a member's static flag is part of the reference.
     /// </summary>
-    [ModCorpusFact]
+    [ModFact("DMagicOrbitalScience", Set = "modtest")]
     public void Census_sees_base_type_uses_and_the_static_flag()
     {
-        var gameData = Path.Combine(DMagicFromDllTests.ModRoot()!, "GameData");
+        var gameData = Path.Combine(ModTier.RootRequiredIn("modtest", Needs), "GameData");
         var b9 = Directory.GetFiles(gameData, "B9PartSwitch.dll", SearchOption.AllDirectories).Single();
         var refs = NativeLoadCensus.StandInReferences(b9, out _, out _, out _);
         foreach (var r in refs.Where(r => r.BaseOf is not null))
@@ -140,10 +144,10 @@ public sealed class ModLoadCensusTests
     /// Plan 1887: the stand-in members that Kopernicus' own methods are blocked by, per method (<see cref="NativeLoadCensus.MethodGaps"/>). One row per
     /// blocked method and missing member; the rows go to <c>PERIAPSIS_BODY_GAPS_OUT</c> when set, and to the test output. Harmony members are left out.
     /// </summary>
-    [ModCorpusFact]
+    [ModFact("DMagicOrbitalScience", Set = "modtest")]
     public void Kopernicus_body_path_gaps_per_method()
     {
-        var gameData = Path.Combine(DMagicFromDllTests.ModRoot()!, "GameData");
+        var gameData = Path.Combine(ModTier.RootRequiredIn("modtest", Needs), "GameData");
         var dll = Directory.GetFiles(gameData, "Kopernicus.dll", SearchOption.AllDirectories).Single();
         var gaps = NativeLoadCensus.MethodGaps(dll, out var methods);
         var lines = new List<string> { $"SUMMARY\tmethods\t{methods}\tblocked\t{gaps.Count(g => g.Missing.Any(r => r.Assembly != "0Harmony"))}" };

@@ -2,6 +2,7 @@
 // Copyright 2026 Onack and the Periapsis contributors
 using Periapsis.Sim.Presentation;
 using Periapsis.Sim.World;
+using Periapsis.Testing;
 using Xunit.Abstractions;
 
 namespace Periapsis.ModHost.Native.Tests;
@@ -15,6 +16,9 @@ namespace Periapsis.ModHost.Native.Tests;
 [Trait("Tier", "Install")]
 public sealed class B9JetEngineTests : IDisposable
 {
+    /// <summary>The folders these tests load (plan 2335): every <c>[ModFact]</c> in this class names the same ones.</summary>
+    internal static readonly string[] Needs = { "B9AnimationModules", "SmokeScreen" };
+
     private readonly ITestOutputHelper _out;
     private static BootstrapData? _data;
 
@@ -28,9 +32,9 @@ public sealed class B9JetEngineTests : IDisposable
 
     private Run Fly(bool wet)
     {
-        var root = DMagicFromDllTests.ModRoot()!;
+        var root = ModTier.RootRequired(Needs);
         var exceptions = new List<string>();
-        var provider = new NativeModuleProvider(CorpusCopy.Content, CorpusCopy.Folders(new[] { "B9AnimationModules", "SmokeScreen" }, out var pluginRoot), pluginRoot)
+        var provider = new NativeModuleProvider(CorpusCopy.Content(Needs), CorpusCopy.Folders(new[] { "B9AnimationModules", "SmokeScreen" }, out var pluginRoot), pluginRoot)
         {
             Log = (k, t) =>
             {
@@ -77,7 +81,7 @@ public sealed class B9JetEngineTests : IDisposable
         return run;
     }
 
-    [ModCorpusFact]
+    [ModFact("B9AnimationModules", "SmokeScreen")]
     public void F119_clips_are_found_and_the_wet_mode_plays_its_heat_clip_and_its_flame()
     {
         var dry = Fly(wet: false);

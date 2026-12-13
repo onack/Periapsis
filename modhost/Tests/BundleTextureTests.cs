@@ -2,6 +2,7 @@
 // Copyright 2026 Onack and the Periapsis contributors
 using Periapsis.ModHost.Native.Bundles;
 using Periapsis.Sim.World;
+using Periapsis.Testing;
 using Xunit.Abstractions;
 
 namespace Periapsis.ModHost.Native.Tests;
@@ -81,14 +82,17 @@ public sealed class BundleTextureDecodeTests
 [Trait("Tier", "Install")]
 public sealed class BundleTextureCorpusTests
 {
+    /// <summary>The marker folder these tests (the whole modtest set) are pinned to (plan 2335): every <c>[ModFact]</c> in this class names the same one.</summary>
+    internal static readonly string[] Needs = { "DMagicOrbitalScience" };
+
     private readonly ITestOutputHelper _out;
 
     public BundleTextureCorpusTests(ITestOutputHelper o) => _out = o;
 
-    [ModCorpusFact]
+    [ModFact("DMagicOrbitalScience", Set = "modtest")]
     public void Every_mod_bundle_texture_is_counted_by_format()
     {
-        var gameData = Path.Combine(DMagicFromDllTests.ModRoot()!, "GameData");
+        var gameData = Path.Combine(ModTier.RootRequiredIn("modtest", Needs), "GameData");
         var files = Directory.GetFiles(gameData, "*", SearchOption.AllDirectories)
             .Where(f => Path.GetExtension(f).ToLowerInvariant() is ".dat" or ".ksp" or ".assetbundle" or ".bundle")
             .Where(f => !f.Replace('\\', '/').Contains("/GameData/Squad", StringComparison.OrdinalIgnoreCase)) // the game's own and its expansions
@@ -150,7 +154,7 @@ public sealed class BundleTextureCorpusTests
                 Assert.True(ok == all, $"format {fmt}: {ok} of {all}");
     }
 
-    [ModCorpusFact]
+    [ModFact("DMagicOrbitalScience", Set = "modtest")]
     public void Dynamic_battery_storage_window_images_have_pixels()
     {
         ExternalTextures.Clear();

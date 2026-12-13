@@ -3,6 +3,7 @@
 using System;
 using Periapsis.Sim.World;
 using Unity.Burst;
+using Periapsis.Testing;
 using Xunit;
 
 namespace Periapsis.ModHost.Native.Tests;
@@ -42,9 +43,12 @@ public sealed class BurstStandInTests
 [Trait("Tier", "Install")]
 public sealed class KspBurstToolchainTests : IDisposable
 {
+    /// <summary>The folders these tests load (plan 2335): every <c>[ModFact]</c> in this class names the same ones.</summary>
+    internal static readonly string[] Needs = { "000_KSPBurst" };
+
     public void Dispose() => ExternalModules.Provider = null;
 
-    [ModCorpusFact]
+    [ModFact("000_KSPBurst")]
     public void KspBurst_loads_but_its_addon_is_not_started_and_nothing_is_logged_or_written()
     {
         var problems = new List<string>();

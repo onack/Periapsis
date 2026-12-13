@@ -37,7 +37,7 @@ public sealed class KisEditorContainerTests : IDisposable
         };
 
     private static NativeModuleProvider NewProvider(List<string> exceptions) =>
-        new(CorpusCopy.Content, CorpusCopy.Folders(new[] { "KIS", "KAS" }, out var pluginRoot), pluginRoot)
+        new(CorpusCopy.Content("KIS", "KAS"), CorpusCopy.Folders(new[] { "KIS", "KAS" }, out var pluginRoot), pluginRoot)
         {
             Log = (k, t) => { if (k is "Exception") exceptions.Add(string.Join(" | ", t.Split('\n').Take(3).Select(l => l.Trim()))); },
         };

@@ -3,6 +3,7 @@
 using Periapsis.Sim.Frames;
 using Periapsis.Sim.Presentation;
 using Periapsis.Sim.World;
+using Periapsis.Testing;
 using Xunit.Abstractions;
 
 namespace Periapsis.ModHost.Native.Tests;
@@ -17,6 +18,9 @@ namespace Periapsis.ModHost.Native.Tests;
 [Trait("Tier", "Install")]
 public sealed class DMagicSeismicTests : IDisposable
 {
+    /// <summary>The folders these tests load (plan 2335): every <c>[ModFact]</c> in this class names the same ones.</summary>
+    internal static readonly string[] Needs = { "DMagicOrbitalScience" };
+
     private readonly ITestOutputHelper _out;
     private int _exceptions;
 
@@ -44,7 +48,7 @@ public sealed class DMagicSeismicTests : IDisposable
     /// <summary>One part alone as a craft on the pad; the session and the part's id.</summary>
     private static (DemoFreePlaySession Session, string Id) Fly(NativeModuleProvider? provider, string part, double settleSeconds = 2)
     {
-        var root = DMagicFromDllTests.ModRoot()!;
+        var root = ModTier.RootRequired(Needs);
         ExternalModules.Provider = provider;
         var dir = Path.Combine(CorpusCopy.RunRoot, "periapsis-1615-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(dir);
@@ -136,7 +140,7 @@ public sealed class DMagicSeismicTests : IDisposable
     /// </summary>
     private const double HammerScoreAlone = 0.400, HammerScoreWithPod = 0.578;
 
-    [ModCorpusFact]
+    [ModFact("DMagicOrbitalScience")]
     public void The_seismic_hammer_alone_loads_arms_and_scores_from_its_dll()
     {
         var provider = Provider();
@@ -150,7 +154,7 @@ public sealed class DMagicSeismicTests : IDisposable
         Assert.Equal(0, _exceptions);
     }
 
-    [ModCorpusFact]
+    [ModFact("DMagicOrbitalScience")]
     public void An_armed_pod_100_m_away_pairs_with_the_hammer_from_their_dll()
     {
         const double metres = 100;

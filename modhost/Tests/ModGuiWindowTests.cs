@@ -2,6 +2,7 @@
 // Copyright 2026 Onack and the Periapsis contributors
 using Periapsis.Sim.Presentation;
 using Periapsis.Sim.World;
+using Periapsis.Testing;
 using Xunit.Abstractions;
 
 namespace Periapsis.ModHost.Native.Tests;
@@ -14,6 +15,9 @@ namespace Periapsis.ModHost.Native.Tests;
 [Trait("Tier", "Install")]
 public sealed class ModGuiWindowTests : IDisposable
 {
+    /// <summary>The folders these tests load (plan 2335): every <c>[ModFact]</c> in this class names the same ones.</summary>
+    internal static readonly string[] Needs = { "NearFutureElectrical" };
+
     private readonly ITestOutputHelper _out;
 
     public ModGuiWindowTests(ITestOutputHelper o) => _out = o;
@@ -33,7 +37,7 @@ public sealed class ModGuiWindowTests : IDisposable
             _out.WriteLine($"  {e.Kind,-10} {e.X,6:F0} {e.Y,6:F0} {e.Width,5:F0}x{e.Height,-4:F0} '{e.Text}' v={e.Value:G4} [{e.Min:G4},{e.Max:G4}] key={e.Key} style={e.Style} tex={e.TextureName} clip={e.ClipIndex}");
     }
 
-    [ModCorpusFact]
+    [ModFact("NearFutureElectrical")]
     public void The_reactor_control_window_is_drawn_from_its_dll_and_answers_input()
     {
         var exceptions = new List<string>();
@@ -94,7 +98,7 @@ public sealed class ModGuiWindowTests : IDisposable
     /// Plan 1619: a text field takes typing with a cursor. The reactor's settings button opens its popup (a rename field and icon choices); a click focuses
     /// the field with the cursor at its end, then keys edit it as the head does (<see cref="ExternalGuiTextEdit"/>) and the mod keeps the result.
     /// </summary>
-    [ModCorpusFact]
+    [ModFact("NearFutureElectrical")]
     public void The_reactor_rename_field_takes_typing_with_a_cursor()
     {
         var exceptions = new List<string>();

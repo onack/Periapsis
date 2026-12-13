@@ -3,6 +3,7 @@
 using Periapsis.Sim.Presentation;
 using Periapsis.Sim.World;
 using Xunit.Abstractions;
+using Periapsis.Testing;
 using SimWorld = Periapsis.Sim.World.World;
 
 namespace Periapsis.ModHost.Native.Tests;
@@ -16,6 +17,9 @@ namespace Periapsis.ModHost.Native.Tests;
 [Trait("Tier", "Install")]
 public sealed class FlightHookTests : IDisposable
 {
+    /// <summary>The folders these tests load (plan 2335): every <c>[ModFact]</c> in this class names the same ones.</summary>
+    internal static readonly string[] Needs = { "DMagicOrbitalScience" };
+
     private readonly ITestOutputHelper _out;
 
     public FlightHookTests(ITestOutputHelper output) => _out = output;
@@ -34,7 +38,7 @@ public sealed class FlightHookTests : IDisposable
 
     private (DemoFreePlaySession Session, string PartId) Fly(string part, bool onPad, NativeModuleProvider? provider)
     {
-        var root = DMagicFromDllTests.ModRoot()!;
+        var root = ModTier.RootRequired(Needs);
         ExternalModules.Provider = provider;
         var dir = Path.Combine(CorpusCopy.RunRoot, "periapsis-1611-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(dir);
@@ -65,7 +69,7 @@ public sealed class FlightHookTests : IDisposable
         return p;
     }
 
-    [ModCorpusFact]
+    [ModFact("DMagicOrbitalScience")]
     public void Magnetometer_from_its_dll_runs_in_a_flight_session_and_its_result_is_the_sessions()
     {
         // Plan 1976: the native port no longer carries the magnetometer (plan 1728 dropped the DMagic port), so there is no port result to compare with;
@@ -120,7 +124,7 @@ public sealed class FlightHookTests : IDisposable
         Assert.Equal(0, _exceptions);
     }
 
-    [ModCorpusFact]
+    [ModFact("DMagicOrbitalScience")]
     public void Recon_scope_from_its_dll_keeps_its_own_situation_rule()
     {
         // Plan 1976: the port no longer carries the recon scope (plan 1728), so the reference is the DLL's own rule and the values plan 1613 measured.

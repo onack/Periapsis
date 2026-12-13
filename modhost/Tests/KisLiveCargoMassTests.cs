@@ -35,7 +35,7 @@ public sealed class KisLiveCargoMassTests
         // The craft is saved by one session (the editor puts the item in) ...
         IReadOnlyList<Periapsis.Data.Config.ConfigNode>? kept;
         {
-            var first = new NativeModuleProvider(CorpusCopy.Content, CorpusCopy.Folders(new[] { "KIS", "KAS" }, out var pluginRoot), pluginRoot);
+            var first = new NativeModuleProvider(CorpusCopy.Content("KIS", "KAS"), CorpusCopy.Folders(new[] { "KIS", "KAS" }, out var pluginRoot), pluginRoot);
             ExternalModules.Provider = first;
             first.EnterScene(ExternalScene.Editor);
             ((IExternalModuleProvider)first).SupplyEditorCraft(new ExternalEditorCraft("T", false, new[] { new ExternalEditorCraftPart("e0", container, -1, null) }));
@@ -49,7 +49,7 @@ public sealed class KisLiveCargoMassTests
             + "PART\n{\n\tpart = cargoContainer_101\n\tpos = 0,-1.2,0\n\trot = 0,0,0,1\n\tistg = 0\n" + modules + "}\n\n";
         // ... and flown by another.
         var exceptions = new List<string>();
-        var provider = new NativeModuleProvider(CorpusCopy.Content, CorpusCopy.Folders(new[] { "KIS", "KAS" }, out var pluginRoot2), pluginRoot2)
+        var provider = new NativeModuleProvider(CorpusCopy.Content("KIS", "KAS"), CorpusCopy.Folders(new[] { "KIS", "KAS" }, out var pluginRoot2), pluginRoot2)
         {
             Log = (k, t) => { if (k == "Exception") exceptions.Add(string.Join(" | ", t.Split('\n').Select(l => l.Trim()).Where(l => l.Length > 0).Take(4))); },
         };

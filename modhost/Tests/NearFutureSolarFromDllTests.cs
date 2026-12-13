@@ -2,6 +2,7 @@
 // Copyright 2026 Onack and the Periapsis contributors
 using Periapsis.Sim.Presentation;
 using Periapsis.Sim.World;
+using Periapsis.Testing;
 using Xunit.Abstractions;
 
 namespace Periapsis.ModHost.Native.Tests;
@@ -14,6 +15,9 @@ namespace Periapsis.ModHost.Native.Tests;
 [Trait("Tier", "Install")]
 public sealed class NearFutureSolarFromDllTests : IDisposable
 {
+    /// <summary>The folders these tests load (plan 2335): every <c>[ModFact]</c> in this class names the same ones.</summary>
+    internal static readonly string[] Needs = { "NearFutureSolar" };
+
     private readonly ITestOutputHelper _out;
 
     public NearFutureSolarFromDllTests(ITestOutputHelper o) => _out = o;
@@ -24,7 +28,7 @@ public sealed class NearFutureSolarFromDllTests : IDisposable
 
     private static (DemoFreePlaySession Session, string PanelId) Fly(NativeModuleProvider? provider, double sunElevation)
     {
-        var root = DMagicFromDllTests.ModRoot()!;
+        var root = ModTier.RootRequired(Needs);
         ExternalModules.Provider = provider;
         var dir = Path.Combine(CorpusCopy.RunRoot, "periapsis-1617-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(dir);
@@ -59,7 +63,7 @@ public sealed class NearFutureSolarFromDllTests : IDisposable
         return Charge(s) - before;
     }
 
-    [ModCorpusFact]
+    [ModFact("NearFutureSolar")]
     public void The_curved_solar_panel_runs_from_its_dll_and_makes_charge_in_sunlight()
     {
         const double seconds = 1; // the pod holds 50 charge: ten seconds at up to 30 a second filled it

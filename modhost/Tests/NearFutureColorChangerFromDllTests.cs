@@ -4,6 +4,7 @@ using System.Reflection;
 using Periapsis.Data.Parts;
 using Periapsis.Sim.Presentation;
 using Periapsis.Sim.World;
+using Periapsis.Testing;
 using Xunit.Abstractions;
 
 namespace Periapsis.ModHost.Native.Tests;
@@ -18,6 +19,9 @@ namespace Periapsis.ModHost.Native.Tests;
 [Trait("Tier", "Install")]
 public sealed class NearFutureColorChangerFromDllTests : IDisposable
 {
+    /// <summary>The folders these tests load (plan 2335): every <c>[ModFact]</c> in this class names the same ones.</summary>
+    internal static readonly string[] Needs = { "NearFutureSpacecraft" };
+
     private readonly ITestOutputHelper _out;
 
     public NearFutureColorChangerFromDllTests(ITestOutputHelper o) => _out = o;
@@ -26,11 +30,11 @@ public sealed class NearFutureColorChangerFromDllTests : IDisposable
 
     private const string Pod = "command-25-1";
 
-    [ModCorpusFact]
+    [ModFact("NearFutureSpacecraft")]
     public void The_cabin_light_fade_runs_from_its_dll_like_the_port()
     {
         var exceptions = new List<string>();
-        var provider = new NativeModuleProvider(CorpusCopy.Content, CorpusCopy.Folders(new[] { "NearFutureSpacecraft" }, out var pluginRoot), pluginRoot)
+        var provider = new NativeModuleProvider(CorpusCopy.Content(Needs), CorpusCopy.Folders(new[] { "NearFutureSpacecraft" }, out var pluginRoot), pluginRoot)
         {
             Log = (k, t) => { if (k == "Exception") exceptions.Add(t.Split('\n')[0]); },
         };

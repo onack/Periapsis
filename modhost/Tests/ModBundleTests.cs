@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 Onack and the Periapsis contributors
 using Periapsis.ModHost.Native.Bundles;
+using Periapsis.Testing;
 using Xunit.Abstractions;
 
 namespace Periapsis.ModHost.Native.Tests;
@@ -12,6 +13,9 @@ namespace Periapsis.ModHost.Native.Tests;
 [Trait("Tier", "Install")]
 public sealed class ModBundleTests : IDisposable
 {
+    /// <summary>The folders these tests load (plan 2335): every <c>[ModFact]</c> in this class names the same ones.</summary>
+    internal static readonly string[] Needs = { "FerramAerospaceResearch", "DynamicBatteryStorage", "SystemHeat", "SCANsat" };
+
     public void Dispose() => Periapsis.Sim.World.ExternalModules.Provider = null;
 
     /// <summary>
@@ -28,7 +32,7 @@ public sealed class ModBundleTests : IDisposable
     internal static (NativeModuleProvider P, List<string> Exceptions) RunEditor(string folder, ITestOutputHelper output, int steps = 5)
     {
         var exceptions = new List<string>();
-        var p = new NativeModuleProvider(CorpusCopy.Content, CorpusCopy.Folders(new[] { folder }, out var pluginRoot), pluginRoot)
+        var p = new NativeModuleProvider(CorpusCopy.Content(folder), CorpusCopy.Folders(new[] { folder }, out var pluginRoot), pluginRoot)
         {
             Log = (k, t) =>
             {
@@ -58,21 +62,21 @@ public sealed class ModBundleTests : IDisposable
         return (p, exceptions);
     }
 
-    [ModCorpusFact]
+    [ModFact("FerramAerospaceResearch", "DynamicBatteryStorage", "SystemHeat", "SCANsat")]
     public void Dynamic_battery_storage_window_opens_from_its_bundle() => AssertWindow("DynamicBatteryStorage", holdsContent: true);
 
     /// <summary>
     /// Plan 1626: SystemHeat's root has a size fitter and no layout group. Plan 1628 measured it: the root is 200 x 0 and its panel, anchored at the
     /// root's top edge, grows upward by its own fitter over a vertical group; the window is the box around both, and it holds its rows.
     /// </summary>
-    [ModCorpusFact]
+    [ModFact("FerramAerospaceResearch", "DynamicBatteryStorage", "SystemHeat", "SCANsat")]
     public void System_heat_window_opens_from_its_bundle() => AssertWindow("SystemHeat", holdsContent: true);
 
     /// <summary>
     /// Docs 2026-ugui-panel-size: SystemHeat's window is its panel (200 wide, its rows and footer high), not the 1,580 x 1,181 box the root's zero-height
     /// rectangle made around it. The panel's laid-out height is its rows; the window is that height plus the title bar, and the lowest control sits in it.
     /// </summary>
-    [ModCorpusFact]
+    [ModFact("FerramAerospaceResearch", "DynamicBatteryStorage", "SystemHeat", "SCANsat")]
     public void System_heat_window_is_as_big_as_its_panel()
     {
         var (p, exceptions) = RunEditor("SystemHeat", _out);
@@ -94,11 +98,11 @@ public sealed class ModBundleTests : IDisposable
     /// Plan 2033: SystemHeat places its window by its toolbar button (<c>GetAnchorUR</c> in the editor). The head reports the button's rectangle; the window
     /// opens beside it (left of it, its top at the button's top), not at the top left and not off the screen.
     /// </summary>
-    [ModCorpusFact]
+    [ModFact("FerramAerospaceResearch", "DynamicBatteryStorage", "SystemHeat", "SCANsat")]
     public void System_heat_window_opens_beside_its_toolbar_button()
     {
         var exceptions = new List<string>();
-        var p = new NativeModuleProvider(CorpusCopy.Content, CorpusCopy.Folders(new[] { "SystemHeat" }, out var pluginRoot), pluginRoot)
+        var p = new NativeModuleProvider(CorpusCopy.Content("SystemHeat"), CorpusCopy.Folders(new[] { "SystemHeat" }, out var pluginRoot), pluginRoot)
         {
             Log = (k, t) =>
             {
@@ -149,11 +153,11 @@ public sealed class ModBundleTests : IDisposable
     /// Plan 1627: SCANsat starts from its main menu to the space centre with no exception (plan 1631: its coverage save too, through the restricted formatter),
     /// gives the toolbar a button, and the button opens a canvas window built from its prefab bundle with its controls.
     /// </summary>
-    [ModCorpusFact]
+    [ModFact("FerramAerospaceResearch", "DynamicBatteryStorage", "SystemHeat", "SCANsat")]
     public void Scansat_window_opens_from_its_toolbar_button()
     {
         var exceptions = new List<string>();
-        var p = new NativeModuleProvider(CorpusCopy.Content, CorpusCopy.Folders(new[] { "SCANsat" }, out var pluginRoot), pluginRoot)
+        var p = new NativeModuleProvider(CorpusCopy.Content("SCANsat"), CorpusCopy.Folders(new[] { "SCANsat" }, out var pluginRoot), pluginRoot)
         {
             Log = (k, t) => { if (k is "Exception") exceptions.Add(t.Split('\n')[0].Trim()); },
         };
@@ -206,7 +210,7 @@ public sealed class ModBundleTests : IDisposable
     /// Plan 1628: a mod's window opened in the editor is gone after the scene changes to the space centre (Dynamic Battery Storage closes its panel on
     /// the toolbar's unreadifying event, which now fires while its addon still lives).
     /// </summary>
-    [ModCorpusFact]
+    [ModFact("FerramAerospaceResearch", "DynamicBatteryStorage", "SystemHeat", "SCANsat")]
     public void Dynamic_battery_storage_window_closes_with_the_editor_scene()
     {
         var (p, exceptions) = RunEditor("DynamicBatteryStorage", _out);
@@ -233,9 +237,9 @@ public sealed class ModBundleTests : IDisposable
 
     public ModBundleTests(ITestOutputHelper o) => _out = o;
 
-    internal static string Bundle(string relative) => Path.Combine(DMagicFromDllTests.ModRoot()!, "GameData", relative);
+    internal static string Bundle(string relative) => Path.Combine(ModTier.RootRequired(Needs), "GameData", relative);
 
-    [ModCorpusFact]
+    [ModFact("FerramAerospaceResearch", "DynamicBatteryStorage", "SystemHeat", "SCANsat")]
     public void Both_mod_bundles_decode_every_object_exactly()
     {
         foreach (var rel in new[] { "DynamicBatteryStorage/UI/systemsmonitor.dat", "SystemHeat/UI/systemheatui.dat" })
@@ -254,10 +258,10 @@ public sealed class ModBundleTests : IDisposable
     }
 
     /// <summary>Plan 2152: the aerodynamics mod's compute shader (class 72) in its shader bundle is an asset by name, not a null and a "could not find asset" warning.</summary>
-    [ModCorpusFact]
+    [ModFact("FerramAerospaceResearch", "DynamicBatteryStorage", "SystemHeat", "SCANsat")]
     public void A_compute_shader_in_a_bundle_is_a_named_asset()
     {
-        var path = Path.Combine(DMagicFromDllTests.ModRoot()!, "GameData", "FerramAerospaceResearch", "Assets", "farshaders_windows.far");
+        var path = Path.Combine(ModTier.RootRequired(Needs), "GameData", "FerramAerospaceResearch", "Assets", "farshaders_windows.far");
         if (!File.Exists(path))
             return;
         var assets = new BundlePrefabs(BundleFile.Read(path)).Assets();

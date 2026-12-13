@@ -2,6 +2,7 @@
 // Copyright 2026 Onack and the Periapsis contributors
 using Periapsis.Sim.Presentation;
 using Periapsis.Sim.World;
+using Periapsis.Testing;
 using Xunit.Abstractions;
 
 namespace Periapsis.ModHost.Native.Tests;
@@ -15,6 +16,9 @@ namespace Periapsis.ModHost.Native.Tests;
 [Trait("Tier", "Install")]
 public sealed class NearFutureCapacitorTests : IDisposable
 {
+    /// <summary>The folders these tests load (plan 2335): every <c>[ModFact]</c> in this class names the same ones.</summary>
+    internal static readonly string[] Needs = { "NearFutureElectrical" };
+
     private const string Part = "capacitor-0625";
     private readonly ITestOutputHelper _out;
     private int _exceptions;
@@ -26,7 +30,7 @@ public sealed class NearFutureCapacitorTests : IDisposable
 
     private (DemoFreePlaySession Session, string PartId) Fly(NativeModuleProvider? provider, BootstrapData? own = null)
     {
-        var root = DMagicFromDllTests.ModRoot()!;
+        var root = ModTier.RootRequired(Needs);
         ExternalModules.Provider = provider;
         var dir = Path.Combine(CorpusCopy.RunRoot, "periapsis-1612nf-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(dir);
@@ -74,7 +78,7 @@ public sealed class NearFutureCapacitorTests : IDisposable
             inv.Tanks.Where(t => t.Definition.Name == "ElectricCharge").Sum(t => t.Amount));
     }
 
-    [ModCorpusFact]
+    [ModFact("NearFutureElectrical")]
     public void Capacitor_from_its_dll_charges_and_discharges_the_craft_charge()
     {
         var provider = CorpusCopy.Provider(new[] { "NearFutureElectrical" });
@@ -127,12 +131,12 @@ public sealed class NearFutureCapacitorTests : IDisposable
     /// Plan 1614: the capacitor's sliders and switches reach the part window (the model the Godot window draws), a slider edit lands in the DLL module's field,
     /// and the heat of a discharge (the DLL's <c>AddThermalFlux</c>) warms the part in our thermal model as the port's own heat does.
     /// </summary>
-    [ModCorpusFact]
+    [ModFact("NearFutureElectrical")]
     public void Capacitor_fields_edit_the_dll_and_its_discharge_heat_reaches_our_thermal_model()
     {
         // None of the mod's capacitors makes heat as shipped (DischargeGeneratesHeat absent, plan 1445): this test's own copy of the data turns it on at
         // 50 kW for the part, and the DLL reads that switch from the part's MODULE node.
-        var heatData = BootstrapData.Fresh(DMagicFromDllTests.ModRoot()!, parallel: false);
+        var heatData = BootstrapData.Fresh(ModTier.RootRequired(Needs), parallel: false);
         var module = heatData.Parts.Value!.ByName[Part].SourceNode.Nodes.First(x => x.Name == "MODULE" && x.GetValues("name").FirstOrDefault() == "DischargeCapacitor");
         module.Children.RemoveAll(c => c is Periapsis.Data.Config.ConfigPair p && p.Key is "DischargeGeneratesHeat" or "HeatRate");
         module.Add(new Periapsis.Data.Config.ConfigPair("DischargeGeneratesHeat", "True"));

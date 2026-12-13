@@ -3,6 +3,7 @@
 using System.Globalization;
 using Periapsis.Data.Content;
 using Periapsis.Sim.World;
+using Periapsis.Testing;
 using Xunit.Abstractions;
 
 namespace Periapsis.ModHost.Native.Tests;
@@ -16,6 +17,9 @@ namespace Periapsis.ModHost.Native.Tests;
 [Collection("NativeWorld")]
 public sealed class ModSettingsTests : IDisposable
 {
+    /// <summary>The folders these tests load (plan 2335): every <c>[ModFact]</c> in this class names the same ones.</summary>
+    internal static readonly string[] Needs = { "ModuleManager.4.2.3.dll", "CommunityResourcePack", "ThunderAerospace", "REPOSoftTech" };
+
     private const string FixturePage = "Periapsis.ModHost.TestMod.TestSettingsParams";
     private readonly ITestOutputHelper _out;
     private NativeModuleProvider? _provider;
@@ -136,7 +140,7 @@ public sealed class ModSettingsTests : IDisposable
         Assert.Equal("hello", Field(Page(p.SettingsPages(), FixturePage), "note").Value);
     }
 
-    [ModCorpusFact]
+    [ModFact("ModuleManager.4.2.3.dll", "CommunityResourcePack", "ThunderAerospace", "REPOSoftTech")]
     public void The_life_support_mods_three_settings_pages_are_listed_with_their_defaults()
     {
         using var mods = ModSelectionScope.Set(ModSet.ParseArgument("ModuleManager.4.2.3.dll,CommunityResourcePack,ThunderAerospace,REPOSoftTech"));
@@ -156,7 +160,7 @@ public sealed class ModSettingsTests : IDisposable
         // The page's "display" rates are the global per-second rates in the mod's own units: per 6 h (x 21600) for most, per minute (x 60) for the
         // EVA ones. They are floats, so they agree with 21600 or 60 times the global value to about 0.1 % (the CO2 default is 0.03 % off the
         // global value the mod itself holds, which is the mod's own rounding), not to 1e-9.
-        var cfgPath = Path.Combine(DMagicFromDllTests.ModRoot()!, "GameData", "ThunderAerospace", "TacLifeSupport", "LifeSupport.cfg");
+        var cfgPath = Path.Combine(ModTier.RootRequired(Needs), "GameData", "ThunderAerospace", "TacLifeSupport", "LifeSupport.cfg");
         var global = Periapsis.Data.Config.ConfigParser.Parse(File.ReadAllText(cfgPath)).File!.Nodes.First(n => n.Name == "TACLSGlobalSettings");
         var sec2 = Page(pages, "Tac.TAC_SettingsParms_Sec2");
         var ratios = new List<(string Id, double Ratio)>();

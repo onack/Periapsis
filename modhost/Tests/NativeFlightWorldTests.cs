@@ -5,6 +5,7 @@ using Periapsis.Sim.Frames;
 using Periapsis.Sim.Presentation;
 using Periapsis.Sim.World;
 using Xunit.Abstractions;
+using Periapsis.Testing;
 using SimWorld = Periapsis.Sim.World.World;
 
 namespace Periapsis.ModHost.Native.Tests;
@@ -18,6 +19,9 @@ namespace Periapsis.ModHost.Native.Tests;
 [Trait("Tier", "Install")]
 public sealed class NativeFlightWorldTests : IDisposable
 {
+    /// <summary>The folders these tests load (plan 2335): every <c>[ModFact]</c> in this class names the same ones.</summary>
+    internal static readonly string[] Needs = { "DMagicOrbitalScience" };
+
     private readonly ITestOutputHelper _out;
     private int _exceptions;
 
@@ -40,7 +44,7 @@ public sealed class NativeFlightWorldTests : IDisposable
 
     private (DemoFreePlaySession Session, string PartId) Fly(string part, NativeModuleProvider? provider)
     {
-        var root = DMagicFromDllTests.ModRoot()!;
+        var root = ModTier.RootRequired(Needs);
         ExternalModules.Provider = provider;
         var dir = Path.Combine(CorpusCopy.RunRoot, "periapsis-1612-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(dir);
@@ -60,7 +64,7 @@ public sealed class NativeFlightWorldTests : IDisposable
             s.Step(0.02, warp);
     }
 
-    [ModCorpusFact]
+    [ModFact("DMagicOrbitalScience")]
     public void The_stand_in_world_mirrors_clock_warp_place_bodies_and_runs_the_flight_addons()
     {
         var provider = Provider();
@@ -104,7 +108,7 @@ public sealed class NativeFlightWorldTests : IDisposable
         Assert.Equal(0, _exceptions);
     }
 
-    [ModCorpusFact]
+    [ModFact("DMagicOrbitalScience")]
     public void Dll_events_and_actions_replace_the_ports_duplicates_in_the_part_window_and_action_groups()
     {
         // Plan 1976: the port has no magnetometer since plan 1728, so without a provider the boom offers no toggle at all (the port's toggle it once
@@ -152,7 +156,7 @@ public sealed class NativeFlightWorldTests : IDisposable
         Assert.Equal(0, _exceptions);
     }
 
-    [ModCorpusFact]
+    [ModFact("DMagicOrbitalScience")]
     public void A_nearby_vessel_not_controlled_runs_its_dll_modules_is_saved_and_unloads()
     {
         var provider = Provider();
@@ -219,7 +223,7 @@ public sealed class NativeFlightWorldTests : IDisposable
     /// Plan 1614 item 5: switching control to a nearby craft and back keeps each craft's DLL module state (the boom deployed on the first stays deployed,
     /// the second's stays stowed), and each stand-in vessel stays the same object.
     /// </summary>
-    [ModCorpusFact]
+    [ModFact("DMagicOrbitalScience")]
     public void A_vessel_switch_keeps_each_stand_in_vessels_dll_state()
     {
         var provider = Provider();
@@ -260,7 +264,7 @@ public sealed class NativeFlightWorldTests : IDisposable
     /// Plan 1614 item 5: a craft beyond the load range shows as an unloaded stand-in vessel (<c>loaded</c> false) whose part snapshots hold its DLL modules
     /// (what DMagic's seismic handler reads; its own hammer and pod need renderer stand-ins not built yet), and it goes back to a loaded one when it comes into range.
     /// </summary>
-    [ModCorpusFact]
+    [ModFact("DMagicOrbitalScience")]
     public void A_craft_beyond_the_load_range_is_an_unloaded_vessel_with_its_dll_module_snapshots()
     {
         var provider = Provider();

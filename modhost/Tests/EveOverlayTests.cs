@@ -3,6 +3,7 @@
 using Periapsis.Data.Content;
 using Periapsis.Data.Scene;
 using Periapsis.ModHost.Native.Bodies;
+using Periapsis.Testing;
 using Xunit.Abstractions;
 
 namespace Periapsis.ModHost.Native.Tests;
@@ -14,6 +15,9 @@ namespace Periapsis.ModHost.Native.Tests;
 [Collection("NativeWorld")]
 public sealed class EveOverlayTests
 {
+    /// <summary>The folders these tests load (plan 2335): every <c>[ModFact]</c> in this class names the same ones.</summary>
+    internal static readonly string[] Needs = { "BoulderCo" };
+
     private readonly ITestOutputHelper _out;
 
     public EveOverlayTests(ITestOutputHelper o) => _out = o;
@@ -59,13 +63,13 @@ public sealed class EveOverlayTests
 
     private static string? CorpusGameData()
     {
-        var corpus = Environment.GetEnvironmentVariable("PERIAPSIS_MOD_CORPUS");
+        var corpus = ModTier.Root(Needs);
         return corpus is not null && Directory.Exists(Path.Combine(corpus, "GameData", "BoulderCo")) ? Path.Combine(corpus, "GameData") : null;
     }
 
     /// <summary>The stock config pack: 9 cloud layers on 5 bodies, night lights on the home body, 0 warnings.</summary>
     [Trait("Tier", "Install")]
-    [Fact]
+    [ModFact("BoulderCo")]
     public void The_stock_config_pack_gives_every_layer()
     {
         if (CorpusGameData() is not { } gameData)
@@ -119,7 +123,7 @@ public sealed class EveOverlayTests
     /// across or not, each flipped up-down or not), the step across the two seams against the step between neighbouring columns inside a half.
     /// </summary>
     [Trait("Tier", "Install")]
-    [Fact]
+    [ModFact("BoulderCo")]
     public void Two_half_layout_is_measured()
     {
         if (CorpusGameData() is not { } gameData)
@@ -174,7 +178,8 @@ public sealed class EveOverlayTests
     }
 
     /// <summary>Plan 1653: the baked home-body map has no seam: the step across the equator row is like the step between neighbouring rows.</summary>
-    [Fact]
+    [Trait("Tier", "Install")]
+    [ModFact("BoulderCo")]
     public void Two_half_bake_has_no_equator_seam()
     {
         if (CorpusGameData() is not { } gameData)
@@ -207,7 +212,8 @@ public sealed class EveOverlayTests
     /// symmetries of the square, the mean step between N's border texel and P's at the mapped place, against the same with P's border turned half a
     /// side along the perimeter (unrelated texels).
     /// </summary>
-    [Fact]
+    [Trait("Tier", "Install")]
+    [ModFact("BoulderCo")]
     public void Two_half_border_match_is_measured()
     {
         if (CorpusGameData() is not { } gameData)
@@ -300,7 +306,7 @@ public sealed class EveOverlayTests
     /// lie over the home body's land (elevation above the datum) for the chosen one, far more than for any other.
     /// </summary>
     [Trait("Tier", "Install")]
-    [Fact]
+    [ModFact("BoulderCo")]
     public void City_lights_orientation_is_measured()
     {
         if (CorpusGameData() is not { } gameData || StockInstall.Root is not { } install)
@@ -353,7 +359,7 @@ public sealed class EveOverlayTests
     /// equator, against the step between rows 1 degree apart at 30 degrees north inside one half.
     /// </summary>
     [Trait("Tier", "Install")]
-    [Fact]
+    [ModFact("BoulderCo")]
     public void Two_half_radial_map_is_measured()
     {
         if (CorpusGameData() is not { } gameData)

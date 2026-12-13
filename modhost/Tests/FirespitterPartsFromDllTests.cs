@@ -4,6 +4,7 @@ using System.Reflection;
 using Periapsis.Data.Content;
 using Periapsis.Sim.Presentation;
 using Periapsis.Sim.World;
+using Periapsis.Testing;
 using Xunit.Abstractions;
 
 namespace Periapsis.ModHost.Native.Tests;
@@ -16,6 +17,9 @@ namespace Periapsis.ModHost.Native.Tests;
 [Trait("Tier", "Install")]
 public sealed class FirespitterPartsFromDllTests : IDisposable
 {
+    /// <summary>The folders these tests load (plan 2335): every <c>[ModFact]</c> in this class names the same ones.</summary>
+    internal static readonly string[] Needs = { "Firespitter" };
+
     private readonly ITestOutputHelper _out;
     private static BootstrapData? _data;
 
@@ -30,12 +34,12 @@ public sealed class FirespitterPartsFromDllTests : IDisposable
     /// Plan 1810: the propeller spinner's engine is the part's FSengine (its engineID is "", not null: the serializer's rule), so its current RPM
     /// follows the engine's RPM (200 of 600 five seconds after the stage). The alternator takes charge into the vessel's battery (50 units, drained to 5).
     /// </summary>
-    [ModCorpusFact]
+    [ModFact("Firespitter")]
     public void Propeller_spins_and_alternator_charges_from_the_dll()
     {
-        var root = DMagicFromDllTests.ModRoot()!;
+        var root = ModTier.RootRequired(Needs);
         var exceptions = new List<string>();
-        var provider = new NativeModuleProvider(CorpusCopy.Content, CorpusCopy.Folders(new[] { "Firespitter" }, out var pluginRoot), pluginRoot)
+        var provider = new NativeModuleProvider(CorpusCopy.Content(Needs), CorpusCopy.Folders(new[] { "Firespitter" }, out var pluginRoot), pluginRoot)
         {
             Log = (k, t) => { if (k is "Exception") exceptions.Add(t.Split('\n')[0].Trim()); },
         };
@@ -81,12 +85,12 @@ public sealed class FirespitterPartsFromDllTests : IDisposable
     /// Plan 1810: a fighter tail gear's FSpartTurner steers from the vessel's wheel steer (the stock wheels' command, now passed to the mod's controls).
     /// With steering enabled, full input turns the gear's transform to -25 degrees and the reverse input to +25 degrees (the mod's steer multiplier 25).
     /// </summary>
-    [ModCorpusFact]
+    [ModFact("Firespitter")]
     public void Tail_gear_steers_from_the_wheel_steer_input()
     {
-        var root = DMagicFromDllTests.ModRoot()!;
+        var root = ModTier.RootRequired(Needs);
         var exceptions = new List<string>();
-        var provider = new NativeModuleProvider(CorpusCopy.Content, CorpusCopy.Folders(new[] { "Firespitter" }, out var pluginRoot), pluginRoot)
+        var provider = new NativeModuleProvider(CorpusCopy.Content(Needs), CorpusCopy.Folders(new[] { "Firespitter" }, out var pluginRoot), pluginRoot)
         {
             Log = (k, t) => { if (k is "Exception") exceptions.Add(t.Split('\n')[0].Trim()); },
         };

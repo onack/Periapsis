@@ -43,7 +43,7 @@ public sealed class RealFuelsFromDllTests
         "Assembly-CSharp!ModuleAnimateHeat", "Assembly-CSharp!ModuleAnimationSetter", "Assembly-CSharp!IAnalyticTemperatureModifier", "Assembly-CSharp!IAnalyticPreview",
     };
 
-    [RssCorpusFact]
+    [ModFact("RealSolarSystem", "RealismOverhaul", Set = "rss")]
     public void The_engine_fuel_and_event_stand_ins_are_all_present_in_the_census()
     {
         var root = RssRoot()!;
@@ -71,7 +71,7 @@ public sealed class RealFuelsFromDllTests
         Assert.Empty(engineFailures);
     }
 
-    [RssCorpusFact]
+    [ModFact("RealSolarSystem", "RealismOverhaul", Set = "rss")]
     public void The_overhaul_booster_engine_is_not_muted_in_its_first_30_frames_of_a_pad_flight()
     {
         var root = RssRoot()!;

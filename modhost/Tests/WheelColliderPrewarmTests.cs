@@ -4,6 +4,7 @@ using Periapsis.Data.Content;
 using Periapsis.Data.Parts;
 using Periapsis.Sim.Presentation;
 using Periapsis.Sim.World;
+using Periapsis.Testing;
 
 namespace Periapsis.ModHost.Native.Tests;
 
@@ -15,6 +16,9 @@ namespace Periapsis.ModHost.Native.Tests;
 [Trait("Tier", "Install")]
 public sealed class WheelColliderPrewarmTests : IDisposable
 {
+    /// <summary>The folders these tests load (plan 2335): every <c>[ModFact]</c> in this class names the same ones.</summary>
+    internal static readonly string[] Needs = { "Firespitter" };
+
     public void Dispose()
     {
         ExternalModules.Provider = null;
@@ -22,10 +26,10 @@ public sealed class WheelColliderPrewarmTests : IDisposable
         WheelPartData.ColliderWheelPrewarm = null;
     }
 
-    [ModCorpusFact]
+    [ModFact("Firespitter")]
     public void Prewarmed_wheel_specs_equal_the_sequential_ones()
     {
-        var root = DMagicFromDllTests.ModRoot()!;
+        var root = ModTier.RootRequired(Needs);
         using var _mods = ModSelectionScope.Set(ModSet.ParseArgument("Firespitter"));
         var parts = BootstrapData.Fresh(root, parallel: false).Parts.OrThrow().Value!.Parts;
 
@@ -43,7 +47,7 @@ public sealed class WheelColliderPrewarmTests : IDisposable
     /// <summary>The wheel data of <paramref name="parts"/> through a fresh provider, with or without the read-ahead.</summary>
     private static Dictionary<string, WheelSpec> WheelSpecsOf(IReadOnlyList<PartDefinition> parts, bool prewarm)
     {
-        var provider = new NativeModuleProvider(CorpusCopy.Content, CorpusCopy.Folders(new[] { "Firespitter" }, out var pluginRoot), pluginRoot);
+        var provider = new NativeModuleProvider(CorpusCopy.Content(Needs), CorpusCopy.Folders(new[] { "Firespitter" }, out var pluginRoot), pluginRoot);
         if (!prewarm)
             WheelPartData.ColliderWheelPrewarm = null;
         return new Dictionary<string, WheelSpec>(WheelPartData.BuildByPartName(parts), StringComparer.Ordinal);

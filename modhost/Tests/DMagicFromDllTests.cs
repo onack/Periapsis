@@ -5,20 +5,11 @@ using Periapsis.Data.Model;
 using Periapsis.Data.Parts;
 using Periapsis.Data.Science;
 using Periapsis.Sim.Presentation;
+using Periapsis.Testing;
 using UnityEngine;
 using Xunit.Abstractions;
 
 namespace Periapsis.ModHost.Native.Tests;
-
-/// <summary>A test that needs the modded copy (<c>PERIAPSIS_MOD_CORPUS</c>, an install root holding <c>GameData/DMagicOrbitalScience</c>); skipped without it.</summary>
-public sealed class ModCorpusFactAttribute : FactAttribute
-{
-    public ModCorpusFactAttribute()
-    {
-        if (DMagicFromDllTests.ModRoot() is null)
-            Skip = "no mod corpus; set PERIAPSIS_MOD_CORPUS to an install root with GameData/DMagicOrbitalScience";
-    }
-}
 
 /// <summary>
 /// Plan 1610 acceptance: the magnetometer boom's experiment (<c>dmmagBoom</c>, <c>DMModuleScienceAnimate</c>) run from DMagic's own DLL
@@ -28,19 +19,12 @@ public sealed class ModCorpusFactAttribute : FactAttribute
 [Trait("Tier", "Install")]
 public class DMagicFromDllTests
 {
+    /// <summary>The folders these tests load (plan 2335): every <c>[ModFact]</c> in this class names the same ones.</summary>
+    internal static readonly string[] Needs = { "DMagicOrbitalScience" };
+
     private readonly ITestOutputHelper _out;
 
     public DMagicFromDllTests(ITestOutputHelper output) => _out = output;
-
-    internal static string? ModRoot()
-    {
-        var root = Environment.GetEnvironmentVariable("PERIAPSIS_MOD_CORPUS");
-        // Plan 1759: a corpus of Kerbal Planetary Base Systems alone (a copy of the install with that mod) is a corpus too.
-        return root is not null && (Directory.Exists(Path.Combine(root, "GameData", "DMagicOrbitalScience", "Plugins"))
-            || Directory.Exists(Path.Combine(root, "GameData", "PlanetaryBaseInc", "BaseSystem", "Plugins"))
-            // Plan 1769: a corpus of Procedural Parts alone (a copy of the install with that mod and its dependencies) is a corpus too.
-            || Directory.Exists(Path.Combine(root, "GameData", "ProceduralParts", "Plugins"))) ? root : null;
-    }
 
     private const string Part = "dmmagBoom";
     private const string Module = "DMModuleScienceAnimate";
@@ -56,12 +40,12 @@ public class DMagicFromDllTests
             s.Step(0.02);
     }
 
-    [ModCorpusFact]
+    [ModFact("DMagicOrbitalScience")]
     public void Dmagic_magnetometer_from_its_own_dll_matches_its_config()
     {
         // Plan 1976: the native port no longer carries the magnetometer (plan 1728 dropped the DMagic port), so the reference is the mod's own
         // MODULE config (MagBoom.cfg) and the session's science subject, not a port result.
-        var root = ModRoot()!;
+        var root = ModTier.RootRequired(Needs);
         var gameData = Path.Combine(root, "GameData");
 
         // ---- the session's science subject, in a flight session on the pad ----

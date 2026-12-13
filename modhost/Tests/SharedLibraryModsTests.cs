@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 Onack and the Periapsis contributors
 using Periapsis.Sim.World;
+using Periapsis.Testing;
 using Xunit.Abstractions;
 
 namespace Periapsis.ModHost.Native.Tests;
@@ -13,6 +14,9 @@ namespace Periapsis.ModHost.Native.Tests;
 [Trait("Tier", "Install")]
 public sealed class SharedLibraryModsTests : IDisposable
 {
+    /// <summary>The folders these tests load (plan 2335): every <c>[ModFact]</c> in this class names the same ones.</summary>
+    internal static readonly string[] Needs = { "000_ClickThroughBlocker", "001_ToolbarControl" };
+
     private readonly ITestOutputHelper _out;
 
     public SharedLibraryModsTests(ITestOutputHelper o) => _out = o;
@@ -21,7 +25,7 @@ public sealed class SharedLibraryModsTests : IDisposable
 
     public static readonly string[] Folders = { "000_ClickThroughBlocker", "001_ToolbarControl" };
 
-    [ModCorpusFact]
+    [ModFact("000_ClickThroughBlocker", "001_ToolbarControl")]
     public void The_toolbar_wrapper_and_the_click_through_blocker_run_every_scene_without_an_exception()
     {
         var exceptions = new List<string>();

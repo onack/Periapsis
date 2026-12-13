@@ -2,6 +2,7 @@
 // Copyright 2026 Onack and the Periapsis contributors
 using Periapsis.Sim.Presentation;
 using Periapsis.Sim.World;
+using Periapsis.Testing;
 using Xunit.Abstractions;
 
 namespace Periapsis.ModHost.Native.Tests;
@@ -14,6 +15,9 @@ namespace Periapsis.ModHost.Native.Tests;
 [Trait("Tier", "Install")]
 public sealed class SystemHeatFromDllTests : IDisposable
 {
+    /// <summary>The folders these tests load (plan 2335): every <c>[ModFact]</c> in this class names the same ones.</summary>
+    internal static readonly string[] Needs = { "SystemHeat", "NearFutureElectrical" };
+
     private readonly ITestOutputHelper _out;
     private static BootstrapData? _data;
 
@@ -23,12 +27,12 @@ public sealed class SystemHeatFromDllTests : IDisposable
 
     private const string Engine = "nfe-reactor-0625-1";
 
-    [ModCorpusFact]
+    [ModFact("SystemHeat", "NearFutureElectrical")]
     public void Reactor_modules_run_from_the_dll()
     {
-        var root = DMagicFromDllTests.ModRoot()!;
+        var root = ModTier.RootRequired(Needs);
         var exceptions = new List<string>();
-        var provider = new NativeModuleProvider(CorpusCopy.Content, CorpusCopy.Folders(new[] { "SystemHeat", "NearFutureElectrical" }, out var pluginRoot), pluginRoot)
+        var provider = new NativeModuleProvider(CorpusCopy.Content(Needs), CorpusCopy.Folders(new[] { "SystemHeat", "NearFutureElectrical" }, out var pluginRoot), pluginRoot)
         {
             Log = (k, t) =>
             {

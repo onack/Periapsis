@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 Onack and the Periapsis contributors
 using Periapsis.Sim.World;
+using Periapsis.Testing;
 using Xunit.Abstractions;
 
 namespace Periapsis.ModHost.Native.Tests;
@@ -13,6 +14,9 @@ namespace Periapsis.ModHost.Native.Tests;
 [Trait("Tier", "Install")]
 public sealed class ModuleManagerLoaderTests : IDisposable
 {
+    /// <summary>The folders these tests load (plan 2335): every <c>[ModFact]</c> in this class names the same ones.</summary>
+    internal static readonly string[] Needs = { "ModuleManager.4.2.3.dll" };
+
     private readonly ITestOutputHelper _out;
 
     public ModuleManagerLoaderTests(ITestOutputHelper o) => _out = o;
@@ -52,7 +56,7 @@ public sealed class ModuleManagerLoaderTests : IDisposable
     /// thread. Plan 1631: the thread runs to its end with 0 patches and no exception (the database root keeps an empty GameData child, see
     /// <c>UrlDir.children</c>; our sim applies the patches itself).
     /// </summary>
-    [ModCorpusFact]
+    [ModFact("ModuleManager.4.2.3.dll")]
     public void Module_manager_starts_through_the_layer_and_its_patching_thread_ends_cleanly()
     {
         var exceptions = new List<string>();
@@ -62,8 +66,8 @@ public sealed class ModuleManagerLoaderTests : IDisposable
         TryDelete(root);
         var gameData = Path.Combine(root, "GameData");
         Directory.CreateDirectory(Path.Combine(gameData, "TestMod"));
-        File.Copy(Path.Combine(DMagicFromDllTests.ModRoot()!, "GameData", "ModuleManager.4.2.3.dll"), Path.Combine(gameData, "ModuleManager.4.2.3.dll"), overwrite: true);
-        File.Copy(Path.Combine(DMagicFromDllTests.ModRoot()!, "Physics.cfg"), Path.Combine(root, "Physics.cfg"), overwrite: true); // ModuleManager reads it (every install has one)
+        File.Copy(Path.Combine(ModTier.RootRequired(Needs), "GameData", "ModuleManager.4.2.3.dll"), Path.Combine(gameData, "ModuleManager.4.2.3.dll"), overwrite: true);
+        File.Copy(Path.Combine(ModTier.RootRequired(Needs), "Physics.cfg"), Path.Combine(root, "Physics.cfg"), overwrite: true); // ModuleManager reads it (every install has one)
         // ModuleManager reads the game assembly's file for its version (every install has it under KSP_x64_Data); the stand-in's own file takes its place.
         var managed = Path.Combine(root, "KSP_x64_Data", "Managed");
         Directory.CreateDirectory(managed);
@@ -72,7 +76,7 @@ public sealed class ModuleManagerLoaderTests : IDisposable
         var p = new NativeModuleProvider(root, new[] { "ModuleManager.4.2.3.dll" })
         {
             // Plan 1845: the stock system prefab is built from the install's sharedassets9.assets. This fake install has none, so the corpus install (read-only) stands in for it.
-            StockDataInstallRoot = DMagicFromDllTests.ModRoot(),
+            StockDataInstallRoot = ModTier.RootRequired(Needs),
             Log = (k, t) =>
             {
                 if (k is "Exception")

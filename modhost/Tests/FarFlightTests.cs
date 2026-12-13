@@ -4,6 +4,7 @@ using Periapsis.Sim.Math;
 using Periapsis.Sim.Physics;
 using Periapsis.Sim.Presentation;
 using Periapsis.Sim.World;
+using Periapsis.Testing;
 using Xunit.Abstractions;
 
 namespace Periapsis.ModHost.Native.Tests;
@@ -18,22 +19,25 @@ namespace Periapsis.ModHost.Native.Tests;
 [Trait("Tier", "Install")]
 public sealed class FarFlightTests : IDisposable
 {
+    /// <summary>The folders these tests load (plan 2335): every <c>[ModFact]</c> in this class names the same ones.</summary>
+    internal static readonly string[] Needs = { "FerramAerospaceResearch", "ModularFlightIntegrator", "KSPCommunityFixes", "ModuleManager.4.2.3.dll" };
+
     private readonly ITestOutputHelper _out;
 
     public FarFlightTests(ITestOutputHelper o) => _out = o;
 
     public void Dispose() => ExternalModules.Provider = null;
 
-    [ModCorpusFact]
+    [ModFact("FerramAerospaceResearch", "ModularFlightIntegrator", "KSPCommunityFixes", "ModuleManager.4.2.3.dll")]
     public void Far_level_flight_at_150_m_s() => Level(replaceAero: true);
 
-    [ModCorpusFact]
+    [ModFact("FerramAerospaceResearch", "ModularFlightIntegrator", "KSPCommunityFixes", "ModuleManager.4.2.3.dll")]
     public void Our_aero_level_flight_at_150_m_s() => Level(replaceAero: false);
 
-    [ModCorpusFact]
+    [ModFact("FerramAerospaceResearch", "ModularFlightIntegrator", "KSPCommunityFixes", "ModuleManager.4.2.3.dll")]
     public void Far_take_off_roll() => TakeOff(replaceAero: true);
 
-    [ModCorpusFact]
+    [ModFact("FerramAerospaceResearch", "ModularFlightIntegrator", "KSPCommunityFixes", "ModuleManager.4.2.3.dll")]
     public void Our_aero_take_off_roll() => TakeOff(replaceAero: false);
 
     private void Level(bool replaceAero)
@@ -68,10 +72,10 @@ public sealed class FarFlightTests : IDisposable
     /// <summary>Plan 1824: the altitude the climb is flown to (absolute, above the 1,000 m start); the hold band is 10 % of it either side.</summary>
     private const double ClimbTarget = 1_300.0;
 
-    [ModCorpusFact]
+    [ModFact("FerramAerospaceResearch", "ModularFlightIntegrator", "KSPCommunityFixes", "ModuleManager.4.2.3.dll")]
     public void Far_climb_then_hold_altitude() => ClimbHold(replaceAero: true);
 
-    [ModCorpusFact]
+    [ModFact("FerramAerospaceResearch", "ModularFlightIntegrator", "KSPCommunityFixes", "ModuleManager.4.2.3.dll")]
     public void Our_aero_climb_then_hold_altitude() => ClimbHold(replaceAero: false);
 
     /// <summary>
@@ -125,14 +129,14 @@ public sealed class FarFlightTests : IDisposable
         Assert.True(held.All(a => a >= lo && a <= hi), "the craft did not hold the 10 % band from 60 to 90 s");
     }
 
-    [ModCorpusFact] public void Taps_far_assist_3() => Taps(true, true, 3, 0.15, 0.5, false);
-    [ModCorpusFact] public void Taps_far_assist_6_alternating() => Taps(true, true, 6, 0.15, 0.4, true);
-    [ModCorpusFact] public void Taps_far_noassist_3() => Taps(true, false, 3, 0.15, 0.5, false);
-    [ModCorpusFact] public void Taps_ours_assist_3() => Taps(false, true, 3, 0.15, 0.5, false);
+    [ModFact("FerramAerospaceResearch", "ModularFlightIntegrator", "KSPCommunityFixes", "ModuleManager.4.2.3.dll")] public void Taps_far_assist_3() => Taps(true, true, 3, 0.15, 0.5, false);
+    [ModFact("FerramAerospaceResearch", "ModularFlightIntegrator", "KSPCommunityFixes", "ModuleManager.4.2.3.dll")] public void Taps_far_assist_6_alternating() => Taps(true, true, 6, 0.15, 0.4, true);
+    [ModFact("FerramAerospaceResearch", "ModularFlightIntegrator", "KSPCommunityFixes", "ModuleManager.4.2.3.dll")] public void Taps_far_noassist_3() => Taps(true, false, 3, 0.15, 0.5, false);
+    [ModFact("FerramAerospaceResearch", "ModularFlightIntegrator", "KSPCommunityFixes", "ModuleManager.4.2.3.dll")] public void Taps_ours_assist_3() => Taps(false, true, 3, 0.15, 0.5, false);
 
     /// <summary>Plan 2104: the stability assist's hold across the envelope (altitude x speed) under FAR or our aero: three taps, then hands off; and hands off alone.</summary>
-    [ModCorpusFact, Trait("Tier", "Slow")] public void Envelope_far_assist() => Envelope(true);
-    [ModCorpusFact, Trait("Tier", "Slow")] public void Envelope_ours_assist() => Envelope(false);
+    [ModFact("FerramAerospaceResearch", "ModularFlightIntegrator", "KSPCommunityFixes", "ModuleManager.4.2.3.dll"), Trait("Tier", "Slow")] public void Envelope_far_assist() => Envelope(true);
+    [ModFact("FerramAerospaceResearch", "ModularFlightIntegrator", "KSPCommunityFixes", "ModuleManager.4.2.3.dll"), Trait("Tier", "Slow")] public void Envelope_ours_assist() => Envelope(false);
 
     /// <summary>Plan 2104: the throttle that holds the envelope point's speed (the plane would otherwise drift up to 430 m/s and the point would not be the one named).</summary>
     private static double SpeedHold(DemoFreePlaySession s, double v) => Math.Clamp(0.5 + (v - Read(s).Speed) * 0.05, 0, 1);
@@ -231,7 +235,7 @@ public sealed class FarFlightTests : IDisposable
     /// Plan 2105 (owner): a second tap on the peak of an oscillation and the stresses become too much. At the high-q points a second same-direction tap 0.3 to 1.5 s after the
     /// first, against one tap on a settled plane. Reports the peak load factor, the joint stress and the pitch rate of each; the plane must not break.
     /// </summary>
-    [ModCorpusFact, Trait("Tier", "Slow")]
+    [ModFact("FerramAerospaceResearch", "ModularFlightIntegrator", "KSPCommunityFixes", "ModuleManager.4.2.3.dll"), Trait("Tier", "Slow")]
     public void Second_tap_at_the_peak_far()
     {
         var s = NewEnvelopeSession(true);
@@ -332,7 +336,7 @@ public sealed class FarFlightTests : IDisposable
     {
         if (AppDomain.CurrentDomain.GetAssemblies().Any(a => (System.Runtime.Loader.AssemblyLoadContext.GetLoadContext(a)?.Name ?? "").StartsWith("modhost-", StringComparison.Ordinal)))
             return null; // run alone (other tests' mod contexts in the process)
-        var corpus = DMagicFromDllTests.ModRoot()!;
+        var corpus = ModTier.RootRequired(Needs);
         var provider = new NativeModuleProvider(corpus, FerramAerospaceFromDllTests.Folders, FerramAerospaceFromDllTests.PluginRootCopy(corpus));
         ExternalModules.Provider = provider;
         ExternalModules.ReplaceAerodynamics = replaceAero;

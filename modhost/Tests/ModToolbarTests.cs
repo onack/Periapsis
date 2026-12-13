@@ -2,6 +2,7 @@
 // Copyright 2026 Onack and the Periapsis contributors
 using Periapsis.Sim.Presentation;
 using Periapsis.Sim.World;
+using Periapsis.Testing;
 using Xunit.Abstractions;
 
 namespace Periapsis.ModHost.Native.Tests;
@@ -15,6 +16,9 @@ namespace Periapsis.ModHost.Native.Tests;
 [Trait("Tier", "Install")]
 public sealed class ModToolbarTests : IDisposable
 {
+    /// <summary>The folders these tests load (plan 2335): every <c>[ModFact]</c> in this class names the same ones.</summary>
+    internal static readonly string[] Needs = { "NearFutureElectrical" };
+
     private readonly ITestOutputHelper _out;
 
     public ModToolbarTests(ITestOutputHelper o) => _out = o;
@@ -39,7 +43,7 @@ public sealed class ModToolbarTests : IDisposable
         return (provider, exceptions);
     }
 
-    [ModCorpusFact]
+    [ModFact("NearFutureElectrical")]
     public void The_capacitor_window_opens_and_closes_from_its_toolbar_button()
     {
         var (provider, exceptions) = Provider();
@@ -76,7 +80,7 @@ public sealed class ModToolbarTests : IDisposable
     /// <summary>
     /// Plan 1991: a toolbar press is delivered as an input, a mouse down and a mouse up pass, each with its Layout and Repaint, not as a bare frame pass.
     /// </summary>
-    [ModCorpusFact]
+    [ModFact("NearFutureElectrical")]
     public void A_toolbar_press_runs_a_mouse_down_and_a_mouse_up_input_pass()
     {
         var (provider, exceptions) = Provider();
@@ -95,7 +99,7 @@ public sealed class ModToolbarTests : IDisposable
         Assert.Empty(exceptions);
     }
 
-    [ModCorpusFact]
+    [ModFact("NearFutureElectrical")]
     public void The_reactor_window_shows_no_localisation_tags()
     {
         var (provider, exceptions) = Provider();

@@ -2,6 +2,7 @@
 // Copyright 2026 Onack and the Periapsis contributors
 using Periapsis.Sim.Presentation;
 using Periapsis.Sim.World;
+using Periapsis.Testing;
 using Xunit.Abstractions;
 
 namespace Periapsis.ModHost.Native.Tests;
@@ -14,6 +15,9 @@ namespace Periapsis.ModHost.Native.Tests;
 [Trait("Tier", "Install")]
 public sealed class EditorShipTests : IDisposable
 {
+    /// <summary>The folders these tests load (plan 2335): every <c>[ModFact]</c> in this class names the same ones.</summary>
+    internal static readonly string[] Needs = { "CommunityCategoryKit", "DynamicBatteryStorage", "NearFutureElectrical" };
+
     private readonly ITestOutputHelper _out;
     private static BootstrapData? _data;
 
@@ -22,16 +26,16 @@ public sealed class EditorShipTests : IDisposable
     public void Dispose() => ExternalModules.Provider = null;
 
     private static Periapsis.Data.Parts.PartCatalogue Catalogue() =>
-        (_data = InstallDataCache.For(DMagicFromDllTests.ModRoot()!, r => BootstrapData.Fresh(r, parallel: false))).Parts.OrThrow().Value!;
+        (_data = InstallDataCache.For(ModTier.RootRequired(Needs), r => BootstrapData.Fresh(r, parallel: false))).Parts.OrThrow().Value!;
 
     /// <summary>
     /// Plan 1961: the editor's ship parts do not outlive the editor. A craft built by <c>SupplyEditorCraft</c> with no scene start leaves the scene tracking
     /// empty; the flight's first part must still take the editor's parts away (their MechJeb core was dispatched OnGUI in flight).
     /// </summary>
-    [ModCorpusFact]
+    [ModFact("CommunityCategoryKit", "DynamicBatteryStorage", "NearFutureElectrical")]
     public void A_flight_part_takes_the_editor_ship_parts_away()
     {
-        var p = new NativeModuleProvider(CorpusCopy.Content, CorpusCopy.Folders(new[] { "DynamicBatteryStorage", "NearFutureElectrical" }, out var pluginRoot), pluginRoot);
+        var p = new NativeModuleProvider(CorpusCopy.Content(Needs), CorpusCopy.Folders(new[] { "DynamicBatteryStorage", "NearFutureElectrical" }, out var pluginRoot), pluginRoot);
         IExternalModuleProvider provider = p;
         p.EnterScene(ExternalScene.Editor);
         var catalogue = Catalogue();
@@ -55,11 +59,11 @@ public sealed class EditorShipTests : IDisposable
         made!.Dispose();
     }
 
-    [ModCorpusFact]
+    [ModFact("CommunityCategoryKit", "DynamicBatteryStorage", "NearFutureElectrical")]
     public void The_editor_ship_holds_the_editor_craft()
     {
         var exceptions = new List<string>();
-        var p = new NativeModuleProvider(CorpusCopy.Content, CorpusCopy.Folders(new[] { "DynamicBatteryStorage", "NearFutureElectrical" }, out var pluginRoot), pluginRoot)
+        var p = new NativeModuleProvider(CorpusCopy.Content(Needs), CorpusCopy.Folders(new[] { "DynamicBatteryStorage", "NearFutureElectrical" }, out var pluginRoot), pluginRoot)
         {
             Log = (k, t) => { if (k is "Exception") exceptions.Add(string.Join(" < ", t.Split('\n').Take(4).Select(l => l.Trim()))); },
         };
@@ -117,7 +121,7 @@ public sealed class EditorShipTests : IDisposable
         Assert.Empty(exceptions);
     }
 
-    [ModCorpusFact]
+    [ModFact("CommunityCategoryKit", "DynamicBatteryStorage", "NearFutureElectrical")]
     public void The_part_loader_lists_the_database_parts_and_the_facility_levels_are_ours()
     {
         var p = CorpusCopy.Provider(new[] { "DynamicBatteryStorage" });
@@ -146,7 +150,7 @@ public sealed class EditorShipTests : IDisposable
     /// exist with that type, and the part loader must fill it from the PART node: a part with a <c>tags</c> value holds it in lower case, and the
     /// filter's own tag (<c>cck-*</c>, from the mod's patches) is found in it the way the mod tests it.
     /// </summary>
-    [ModCorpusFact]
+    [ModFact("CommunityCategoryKit", "DynamicBatteryStorage", "NearFutureElectrical")]
     public void The_part_loader_fills_the_search_tags_a_mod_filter_reads()
     {
         var field = typeof(AvailablePart).GetField("tags");
@@ -173,7 +177,7 @@ public sealed class EditorShipTests : IDisposable
     /// (<c>GameEvents.onGUIEditorToolbarReady</c>). The scene start must fire the event over a function category the mod finds by its display name, and the
     /// provider must hand the head each filter with its picture, its name and the parts its own test accepts: before, no event fired and nothing reached the head.
     /// </summary>
-    [ModCorpusFact]
+    [ModFact("CommunityCategoryKit", "DynamicBatteryStorage", "NearFutureElectrical")]
     public void A_category_kit_filter_reaches_the_head_with_its_parts_and_picture()
     {
         var p = CorpusCopy.Provider(new[] { "CommunityCategoryKit" });
@@ -227,7 +231,7 @@ public sealed class EditorShipTests : IDisposable
     /// Plan 1626: the two scenes start and tick (Dynamic Battery Storage: no exception). Plan 1627: SCANsat too, from its start-up through all three scenes;
     /// plan 1631: its coverage save goes through the restricted binary-formatter stand-in, so no exception is left.
     /// </summary>
-    [ModCorpusFact]
+    [ModFact("CommunityCategoryKit", "DynamicBatteryStorage", "NearFutureElectrical", "SCANsat")]
     public void The_tracking_station_and_main_menu_scenes_start()
     {
         Scenes("DynamicBatteryStorage", assertClean: true);
@@ -237,7 +241,7 @@ public sealed class EditorShipTests : IDisposable
     private void Scenes(string folder, bool assertClean)
     {
         var exceptions = new List<string>();
-        var p = new NativeModuleProvider(CorpusCopy.Content, CorpusCopy.Folders(new[] { folder }, out var pluginRoot), pluginRoot)
+        var p = new NativeModuleProvider(CorpusCopy.Content(folder), CorpusCopy.Folders(new[] { folder }, out var pluginRoot), pluginRoot)
         {
             Log = (k, t) => { if (k is "Exception") exceptions.Add(string.Join(" < ", t.Split('\n').Take(3).Select(l => l.Trim()))); },
         };
@@ -266,7 +270,7 @@ public sealed class EditorShipTests : IDisposable
         ExternalModules.Provider = null;
     }
 
-    [ModCorpusFact]
+    [ModFact("CommunityCategoryKit", "DynamicBatteryStorage", "NearFutureElectrical")]
     public void An_unloaded_vessels_saved_parts_carry_their_resources()
     {
         var p = CorpusCopy.Provider(new[] { "DynamicBatteryStorage" });

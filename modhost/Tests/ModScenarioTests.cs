@@ -2,6 +2,7 @@
 // Copyright 2026 Onack and the Periapsis contributors
 using System.Reflection;
 using Periapsis.Sim.World;
+using Periapsis.Testing;
 using Xunit.Abstractions;
 
 namespace Periapsis.ModHost.Native.Tests;
@@ -17,6 +18,9 @@ namespace Periapsis.ModHost.Native.Tests;
 [Trait("Tier", "Install")]
 public sealed class ModScenarioTests : IDisposable
 {
+    /// <summary>The marker folder these tests (the whole modtest set) are pinned to (plan 2335): every <c>[ModFact]</c> in this class names the same one.</summary>
+    internal static readonly string[] Needs = { "DMagicOrbitalScience" };
+
     private readonly ITestOutputHelper _out;
 
     public ModScenarioTests(ITestOutputHelper o) => _out = o;
@@ -27,7 +31,7 @@ public sealed class ModScenarioTests : IDisposable
     {
         var exceptions = new List<string>();
         // Plan 1628: the line and the first two frames, so an exception names where it came from.
-        var p = new NativeModuleProvider(CorpusCopy.Content, CorpusCopy.Folders(folders, out var pluginRoot), pluginRoot)
+        var p = new NativeModuleProvider(CorpusCopy.Content(folders), CorpusCopy.Folders(folders, out var pluginRoot), pluginRoot)
         {
             Log = (k, t) =>
             {
@@ -43,7 +47,7 @@ public sealed class ModScenarioTests : IDisposable
     private static object? Call(object target, string method, params object[] args) =>
         target.GetType().GetMethod(method, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)!.Invoke(target, args);
 
-    [ModCorpusFact]
+    [ModFact("DMagicOrbitalScience", Set = "modtest")]
     public void DMagic_science_scenario_saves_and_loads_through_its_own_code()
     {
         var (p, exceptions) = Provider("DMagicOrbitalScience");
@@ -79,7 +83,7 @@ public sealed class ModScenarioTests : IDisposable
         Assert.Empty(exceptions2);
     }
 
-    [ModCorpusFact]
+    [ModFact("DMagicOrbitalScience", Set = "modtest")]
     public void From_the_space_centre_the_first_flight_step_enters_the_flight_scene()
     {
         var (p, exceptions) = Provider("NearFutureElectrical");
@@ -93,7 +97,7 @@ public sealed class ModScenarioTests : IDisposable
         GC.KeepAlive(s);
     }
 
-    [ModCorpusFact]
+    [ModFact("DMagicOrbitalScience", Set = "modtest")]
     public void Toolbar_buttons_of_the_space_centre_and_editor_scenes_are_counted()
     {
         foreach (var (folder, scene) in new[]
