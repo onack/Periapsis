@@ -1271,7 +1271,8 @@ public sealed partial class DemoFreePlaySession
     private void ApplyExternalCrewLosses(IExternalModuleProvider provider)
     {
         foreach (var loss in provider.TakeCrewLosses())
-            foreach (var i in LoadedExternalVessels())
+            // Plan 2318: a craft beyond the load range (unloaded) loses its people here too, from its own record in the sim.
+            for (var i = 0; i < World.Vessels.Count; i++)
                 if (ExternalVesselKey(i) == loss.VesselKey)
                 {
                     if (World.LoseCrewAboard(i, loss.Name))

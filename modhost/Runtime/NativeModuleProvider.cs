@@ -1437,10 +1437,12 @@ public sealed partial class NativeModuleProvider : IExternalModuleProvider, IExt
                 // part leaving must not drop it.
                 _world.BeginHoldEmpty(standIn);
                 RemoveBareParts(standIn, uv.VesselKey, new HashSet<string>(StringComparer.Ordinal));
+                // Plan 2318: the parts that carry a DLL module stay in the list after their bare siblings left, and the stand-in then kept its
+                // loaded object while a second one was made for the same craft (two vessels listed for one key). The craft is not in the load
+                // range any more, so none of its parts belongs to the stand-in: they are taken off it and their entries dropped.
+                EmptyStandIn(standIn, uv.VesselKey);
                 _world.EndHoldEmpty();
                 _world.KeepAsUnloaded(uv.VesselKey, standIn);
-                if (standIn.parts.Count > 0)
-                    _world.DropIfEmpty(standIn);
             }
             var signature =string.Join("\u0001", parts.Select(p => p.PartId + "\u0002" + p.SavedState)) + "\u0003" + uv.SavedVesselState;
             var v = _world.UnloadedVessel(uv.VesselKey, uv.VesselName, signature, out var changed);
@@ -2175,6 +2177,31 @@ public sealed partial class NativeModuleProvider : IExternalModuleProvider, IExt
     }
 
     /// <summary>Plan 1763: removes the plain stand-in parts of a vessel whose part ids are not in <paramref name="present"/> (the remove step of <see cref="MirrorBareParts"/>).</summary>
+    /// <summary>
+    /// Plan 2318: takes every part off a stand-in that becomes the unloaded stand-in of its craft: the flight parts of the key leave the flight part
+    /// tree and the stand-in's list (their objects are destroyed as the bare parts are), and the root is recomputed.
+    /// </summary>
+    private void EmptyStandIn(Vessel vessel, string vesselKey)
+    {
+        foreach (var entry in _flightParts.Where(e => e.Key.Vessel == vesselKey).ToList())
+        {
+            _flightParts.Remove(entry.Key);
+            var part = entry.Value.Part;
+            if (part == null)
+                continue;
+            vessel.parts.Remove(part);
+            _world!.Runtime.Guard(() => UnityEngine.Object.DestroyImmediate(part.gameObject));
+        }
+        foreach (var part in vessel.parts.ToList())
+        {
+            vessel.protoVessel.protoPartSnapshots.Remove(part.protoPartSnapshot);
+            _world!.Runtime.Guard(() => UnityEngine.Object.DestroyImmediate(part.gameObject));
+        }
+        vessel.parts.Clear();
+        vessel.PeriapsisRefreshRoot(); // plan 1642
+        _partsVersion++;
+    }
+
     private void RemoveBareParts(Vessel vessel, string vesselKey, ISet<string> present)
     {
         var removed = false;

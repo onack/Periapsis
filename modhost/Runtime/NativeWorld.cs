@@ -583,7 +583,8 @@ public sealed class NativeWorld
 
     public void KeepAsUnloaded(string key, Vessel v)
     {
-        if (v == null || v.parts.Count > 0 || v == Vessel)
+        // Plan 2318: the primary stand-in (the first craft claimed) goes unloaded too; the craft it was made for is one object across the change.
+        if (v == null || v.parts.Count > 0)
             return;
         _byKey.Remove(key);
         _unloaded[key] = (v, "");

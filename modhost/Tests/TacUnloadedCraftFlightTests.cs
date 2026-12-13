@@ -30,6 +30,9 @@ public sealed class TacUnloadedCraftFlightTests : IDisposable
     /// <summary>The mod's switch that governs processing of unloaded vessels (its "Unloaded Vessel Processing" setting, by label).</summary>
     private const string UnloadedProcessingLabel = "Unloaded Vessel Processing";
 
+    /// <summary>The field of that switch on the mod's settings pages (TAC's and BackgroundResources' both have it).</summary>
+    private const string UnloadedProcessingField = "backgroundresources";
+
     private readonly ITestOutputHelper _out;
     private NativeModuleProvider? _provider;
 
@@ -84,7 +87,7 @@ public sealed class TacUnloadedCraftFlightTests : IDisposable
     {
         var found = 0;
         foreach (var page in provider.SettingsPages())
-            foreach (var f in page.Fields.Where(f => f.Label == UnloadedProcessingLabel))
+            foreach (var f in page.Fields.Where(f => f.Label == UnloadedProcessingLabel || f.Id == UnloadedProcessingField))
             {
                 found++;
                 Assert.True(provider.SetSettingValue(page.Id, f.Id, on ? "True" : "False"));
@@ -103,8 +106,8 @@ public sealed class TacUnloadedCraftFlightTests : IDisposable
         var root = DMagicFromDllTests.ModRoot()!;
         var craft = WriteCraft(tag);
         var data = InstallData.Read(root);
-        var parts = data.Parts.OrThrow().Value;
-        var densities = data.Densities.OrThrow().Value;
+        var parts = data.Parts.OrThrow().Value ?? throw new InvalidOperationException("the install has a part catalogue");
+        var densities = data.Densities.OrThrow().Value ?? throw new InvalidOperationException("the install has resource densities");
         var s = FlightSessionBootstrap.Create(new FlightSessionRequest { InstallRoot = root, CraftPath = craft, Data = data, SpawnOnPad = true }).Session!;
         Assert.True(s.TrySpawnSingleCraftOrbital(craft, parts, densities), "craft A is put in orbit");
         s.CrewPrimaryFromRoster();
@@ -171,8 +174,8 @@ public sealed class TacUnloadedCraftFlightTests : IDisposable
         var root = DMagicFromDllTests.ModRoot()!;
         var craft = WriteCraft("unloaded-off");
         var data = InstallData.Read(root);
-        var parts = data.Parts.OrThrow().Value;
-        var densities = data.Densities.OrThrow().Value;
+        var parts = data.Parts.OrThrow().Value ?? throw new InvalidOperationException("the install has a part catalogue");
+        var densities = data.Densities.OrThrow().Value ?? throw new InvalidOperationException("the install has resource densities");
         var s = FlightSessionBootstrap.Create(new FlightSessionRequest { InstallRoot = root, CraftPath = craft, Data = data, SpawnOnPad = true }).Session!;
         Assert.True(s.TrySpawnSingleCraftOrbital(craft, parts, densities));
         s.CrewPrimaryFromRoster();

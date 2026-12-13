@@ -106,6 +106,18 @@ Owner's reading (2026-11-28, gaming PC, every test3 mod): 39 s to the space cent
 Not measured on a player's path: how much of the menu's read-ahead (config database 6.2 s, part catalogue 7.2 s, drag cubes
 10.9 s, part models 11.2 s) a player who does not wait at the menu pays.
 
+### Unloaded craft: its crew never dies when its supplies run out (plan 2318) - [verified]
+- Measured: a crewed pod beyond the load range, TAC's processing on, 70,000 s at 1,000x in 10 s steps. Food fell to 5.7e-5 of 1.10, water to 8.0e-5 of 1.00,
+  charge to 0.09 of 272. The crew member stayed aboard (one person), and the record in the proto part stayed `Assigned`, not `Dead` or `Missing`.
+- The sim is not told of a loss for an unloaded craft: `ApplyExternalCrewLosses` now visits every craft with the key, but the host reports losses only
+  from loaded stand-in parts (`CollectCrew`). Nothing in the host reads a death off a proto part.
+- TAC's death path for an unloaded craft is not identified: its `ConsumeResources` runs for the unloaded record (gated by the processing setting), and
+  the crew did not die in 70,000 s. Whether the original kills the crew of a craft out of range is unknown (owner list, plan 2318).
+
+### Unloaded craft: no life-support processing in the space centre or the tracking station (plan 2318) - [reported]
+- `ClockStepOutsideFlight` (plan 2080) skips the whole external step in those scenes, so TAC does not run for an unloaded craft while time passes there.
+  Not investigated beyond that gate.
+
 ## P3 — cosmetic, rare, or waiting on the owner
 
 ### SCANsat's scaled-space texture path may need the scaled-space layer (plans 2237, 2241, 2275) - [reported]

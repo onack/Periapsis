@@ -32,3 +32,5 @@ An item that needs both games has two tags. Our own reading is given in the item
   die while the craft stays loaded): no death. Please report the crew status at 1 h, 4 h and 12 h of game time at 1,000x, and say whether the
   craft was loaded (in physics) or on rails during that time.
 
+
+- `[Original + mods: TAC Life Support]` Plan 2318: a crewed pod in a 100 km orbit, and a second craft that the player flies (the first goes beyond the load range). After 10 min at 1,000x, read food, water, oxygen and charge of the first craft, with TAC's setting "Unloaded Vessel Processing" on and then off. Expected from the mod's rates: the first run drops by the rate times the time (food about 0.0102, water 0.0067, oxygen 1.03 per 600 s at the default settings), and the second run drops by nothing. Say whether the amounts match the original.
