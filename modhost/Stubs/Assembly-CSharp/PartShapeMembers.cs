@@ -20,6 +20,26 @@ public partial class AttachNode
 
 public partial class Part
 {
+    /// <summary>The part's joint breaking force and torque (Procedural Fairings writes them from its size; the stand-in keeps what is written).</summary>
+    public float breakingForce = 22f;
+
+    public float breakingTorque = 22f;
+
+    /// <summary>A mouse-down handler on the part (Procedural Fairings adds one to its sides); the stand-in keeps the list and never raises it [H].</summary>
+    public delegate void OnActionDelegate(Part p);
+
+    private readonly System.Collections.Generic.List<OnActionDelegate> _onMouseDown = new();
+
+    public void AddOnMouseDown(OnActionDelegate method) => _onMouseDown.Add(method);
+
+    public void RemoveOnMouseDown(OnActionDelegate method) => _onMouseDown.Remove(method);
+
+    /// <summary>
+    /// The nodes whose id starts with <paramref name="nodeId"/> (Procedural Fairings asks for its numbered <c>connect</c> nodes by the stem) [H: a prefix
+    /// match; the mod's numbered nodes are found by it].
+    /// </summary>
+    public AttachNode[] FindAttachNodes(string nodeId) => attachNodes.Where(n => n.id != null && n.id.StartsWith(nodeId, System.StringComparison.Ordinal)).ToArray();
+
     /// <summary>Whether the part is a symmetry copy of another (the engine sets it on the copies; the stand-in makes none [H]).</summary>
     public bool isClone;
 

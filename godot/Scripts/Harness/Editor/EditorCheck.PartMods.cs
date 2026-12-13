@@ -221,6 +221,12 @@ public sealed partial class EditorCheck
             AddProcPartsScript(); // plan 1865 (EditorCheck.ProceduralParts.cs)
             return;
         }
+        if (FlowCheckInput.Arg(OS.GetCmdlineUserArgs(), "-mods-fairings") is not null)
+        {
+            OpenAndWait(CraftFacility.Vab);
+            AddProcFairingsScript(); // EditorCheck.ProceduralFairings.cs
+            return;
+        }
         if (FlowCheckInput.Arg(OS.GetCmdlineUserArgs(), "-mods-window-sweep") is not null)
         {
             OpenAndWait(CraftFacility.Vab);

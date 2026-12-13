@@ -313,6 +313,9 @@ public sealed partial class NativeModuleProvider : IExternalModuleProvider, IExt
         // Plan 1838: a fairing's procedural module, which a mod's material pass finds on the part (ReStock's "No fairing module found on part!": the
         // stock fairing's module was never built beside the DLL modules). Its panels are the stand-in's own (none are built) and its deploy is an event.
         "ModuleProceduralFairing",
+        // A procedural fairing side reads its petal animation module (its Toggle event and deployPercent field) when it starts; without it the side's
+        // start ended in a null reference and the base's reshape could not move the side. Nothing animates through the stand-in.
+        "ModuleAnimateGeneric",
     };
 
     private Type? ResolveWithCompanions(string name) =>
@@ -797,11 +800,48 @@ public sealed partial class NativeModuleProvider : IExternalModuleProvider, IExt
                     names.Add(name);
         if (names.Count == 0)
             return null;
-        var part = host.Part;
+        return PartMeshes(host.Part, filter => names.Contains(filter.gameObject.name));
+    }
+
+    /// <summary>
+    /// The meshes a module rebuilt on a part of the editor's ship (a procedural fairing side shaped around its payload, which depends on the parts around
+    /// it, so the per-definition <see cref="PartScale"/> cannot give it): the model objects whose mesh changed since the model was built
+    /// (<see cref="ModelObjectVisibility.MeshReplaced"/>), in the part's frame. Null when none changed or the part is not in the ship.
+    /// </summary>
+    public IReadOnlyList<ExternalPartMesh>? EditorGeneratedMeshes(string partId)
+    {
+        using var installScope = new InstallFolderScope(_installRoot);
+        if (!_editorShipParts.TryGetValue(partId, out var part) || part == null)
+            return null;
+        return PartMeshes(part, filter => filter.gameObject.GetComponent<MeshRenderer>() is { } r && ModelObjectVisibility.MeshReplaced(r));
+    }
+
+    /// <summary>What the editor ship's part <paramref name="partId"/> saves now (<see cref="SavedEditorNodes"/>); null when the part is not in the ship.</summary>
+    public IReadOnlyList<DataNode>? EditorShipSavedNodes(string partId)
+    {
+        using var installScope = new InstallFolderScope(_installRoot);
+        if (!_editorShipParts.TryGetValue(partId, out var part) || part == null || _shipHosts.FirstOrDefault(h => h.Part == part) is not { } host)
+            return null;
+        return SavedEditorNodes(host);
+    }
+
+    /// <summary>The editor ship's part <paramref name="partId"/> where its modules left it, in the craft's frame (the pose <see cref="SupplyEditorCraft"/> set, as changed since).</summary>
+    public Periapsis.Sim.Math.Pose? EditorShipPartPose(string partId)
+    {
+        if (!_editorShipParts.TryGetValue(partId, out var part) || part == null)
+            return null;
+        var p = part.transform.localPosition;
+        var q = part.transform.localRotation;
+        return new Periapsis.Sim.Math.Pose(new Periapsis.Sim.Math.Vec3(p.x, p.y, p.z), new Periapsis.Sim.Math.Quat(q.x, q.y, q.z, q.w));
+    }
+
+    /// <summary>Plan 1868: the meshes of <paramref name="part"/>'s mesh objects that <paramref name="take"/> accepts, in the part's frame, with their texture.</summary>
+    private IReadOnlyList<ExternalPartMesh>? PartMeshes(Part part, Func<MeshFilter, bool> take)
+    {
         var meshes = new List<ExternalPartMesh>();
         foreach (var filter in part.gameObject.GetComponentsInChildren<MeshFilter>(true))
         {
-            if (!names.Contains(filter.gameObject.name) || filter.sharedMesh is not { } mesh || mesh.vertices is not { Length: > 0 } vertices || mesh.triangles is not { Length: > 0 } triangles)
+            if (!take(filter) || filter.sharedMesh is not { } mesh || mesh.vertices is not { Length: > 0 } vertices || mesh.triangles is not { Length: > 0 } triangles)
                 continue;
             var positions = new float[vertices.Length * 3];
             for (var i = 0; i < vertices.Length; i++)
@@ -1331,7 +1371,7 @@ public sealed partial class NativeModuleProvider : IExternalModuleProvider, IExt
                     if (typed is IConvertible number && typed is not bool && typed is not string)
                     {
                         var v = System.Convert.ToDouble(number, System.Globalization.CultureInfo.InvariantCulture);
-                        var text = typed is IFormattable x ? x.ToString(string.IsNullOrEmpty(f.guiFormat) ? null : f.guiFormat, System.Globalization.CultureInfo.InvariantCulture) + (f.guiUnits ?? "") : "";
+                        var text = typed is IFormattable x ? FieldFormat.Text(x, f.guiFormat) + (f.guiUnits ?? "") : "";
                         var (low, high, step) = FloatEditSliderOf(floatEdit);
                         // Plan 2188: an unlimited range (no finite maximum) also takes a typed number, which the slider's 20-unit stop does not limit.
                         list.Add((m, f, new ExternalField(index + ":f:" + f.name, m.moduleName, f.name, NativePart.Text(f.guiName), ExternalFieldKind.Slider, v, low, high, step, text,
@@ -1364,7 +1404,7 @@ public sealed partial class NativeModuleProvider : IExternalModuleProvider, IExt
                 else if (f.uiControlEditor is UI_FloatRange range && value is IConvertible number && value is not bool && value is not string)
                 {
                     var v = System.Convert.ToDouble(number, System.Globalization.CultureInfo.InvariantCulture);
-                    var text = value is IFormattable x ? x.ToString(string.IsNullOrEmpty(f.guiFormat) ? null : f.guiFormat, System.Globalization.CultureInfo.InvariantCulture) + (f.guiUnits ?? "") : "";
+                    var text = value is IFormattable x ? FieldFormat.Text(x, f.guiFormat) + (f.guiUnits ?? "") : "";
                     var (low, high, step) = SliderOf(range);
                     list.Add((m, f, new ExternalField(id, m.moduleName, f.name, label, ExternalFieldKind.Slider, v, low, high, step, text, StopsOf(range))));
                 }
@@ -1827,6 +1867,9 @@ public sealed partial class NativeModuleProvider : IExternalModuleProvider, IExt
     /// <summary>The stand-in parts of the editor's ship (for tests and the harness).</summary>
     public IReadOnlyList<NativePartHost> EditorShipParts => _shipHosts;
 
+    /// <summary>The flight stand-in parts with DLL modules: vessel key, part id, part; for tests.</summary>
+    internal IEnumerable<(string Vessel, string PartId, Part Part)> FlightParts() => _parts.Select(p => (p.VesselKey, p.PartId, p.Host.Part));
+
     /// <summary>
     /// Plan 1626: rebuilds <c>EditorLogic.fetch.ship</c> from the editor's craft: one stand-in part per craft part (its DLL modules and the stock stand-ins
     /// built in the editor state, loaded over by its kept MODULE nodes; its RESOURCE nodes at the editor's fill, plan 1627, else the config amount;
@@ -1903,6 +1946,13 @@ public sealed partial class NativeModuleProvider : IExternalModuleProvider, IExt
                 if (host is null)
                     continue;
                 var part = host.Part;
+                // The part stands where the craft has it (in the vessel's frame, as a flight part's stand-in is posed): a procedural fairing measures its
+                // payload from the parts' places, and every editor part stood at the origin.
+                if (p.AssemblyPose is { } at)
+                {
+                    part.transform.localPosition = new Vector3((float)at.Position.X, (float)at.Position.Y, (float)at.Position.Z);
+                    part.transform.localRotation = new Quaternion((float)at.Rotation.X, (float)at.Rotation.Y, (float)at.Rotation.Z, (float)at.Rotation.W);
+                }
                 // The editor's part has its loader entry too, as the flight's has (its cost is what KIS adds the contents' cost to).
                 if (KisLoaded() && PartLoader.getPartInfoByName(p.Definition.Name.Replace('.', '_')) is { } loaderEntry)
                     part.partInfo = loaderEntry;
@@ -2475,6 +2525,7 @@ public sealed partial class NativeModuleProvider : IExternalModuleProvider, IExt
             _world.MirrorBodies(active.Bodies, origin, ToWorld);
         Periapsis.Sim.Diagnostics.FrameProfiler.Lap("np.bodies", ref lap);
         RefreshKisPartMass();
+        RefreshModuleMass(); // plan 2333: a module mass the throwaway editor part could not give (a fairing side's shell)
         var personKitNow = new HashSet<string>(StringComparer.Ordinal);
         _personKitLive = personKitNow; // filled below; read by the flight between steps
         ForgetCrewOfCraftsNotIn(vessels); // plan 2311 (slice B)
@@ -6890,7 +6941,7 @@ public sealed partial class NativeModuleProvider : IExternalModuleProvider, IExt
                     {
                         object? value = null;
                         _world.Runtime.Guard(() => value = f.GetValue(m));
-                        list.Add((Text(f.guiName), value is IFormattable x ? x.ToString(string.IsNullOrEmpty(f.guiFormat) ? null : f.guiFormat, System.Globalization.CultureInfo.InvariantCulture) + (f.guiUnits ?? "") : value?.ToString() ?? ""));
+                        list.Add((Text(f.guiName), value is IFormattable x ? FieldFormat.Text(x, f.guiFormat) + (f.guiUnits ?? "") : value?.ToString() ?? ""));
                     }
             return list;
         }
@@ -6912,7 +6963,7 @@ public sealed partial class NativeModuleProvider : IExternalModuleProvider, IExt
                         _world.Runtime.Guard(() => value = f.GetValue(m));
                         var text = value is bool b
                             ? (f.uiControlEditor is UI_Toggle t && !string.IsNullOrEmpty(b ? t.enabledText : t.disabledText) ? Text(b ? t.enabledText : t.disabledText) : b ? "On" : "Off")
-                            : value is IFormattable x ? x.ToString(string.IsNullOrEmpty(f.guiFormat) ? null : f.guiFormat, System.Globalization.CultureInfo.InvariantCulture) + (f.guiUnits ?? "") : value?.ToString() ?? "";
+                            : value is IFormattable x ? FieldFormat.Text(x, f.guiFormat) + (f.guiUnits ?? "") : value?.ToString() ?? "";
                         list.Add((Text(f.guiName), text));
                     }
             return list;
@@ -6950,7 +7001,7 @@ public sealed partial class NativeModuleProvider : IExternalModuleProvider, IExt
                     else if (f.uiControlFlight is UI_FloatRange range && value is IConvertible number && value is not bool && value is not string)
                     {
                         var v = System.Convert.ToDouble(number, System.Globalization.CultureInfo.InvariantCulture);
-                        var text = value is IFormattable x ? x.ToString(string.IsNullOrEmpty(f.guiFormat) ? null : f.guiFormat, System.Globalization.CultureInfo.InvariantCulture) + (f.guiUnits ?? "") : "";
+                        var text = value is IFormattable x ? FieldFormat.Text(x, f.guiFormat) + (f.guiUnits ?? "") : "";
                         var (low, high, step) = SliderOf(range);
                     list.Add(new ExternalField(id, name, f.name, Text(f.guiName), ExternalFieldKind.Slider, v, low, high, step, text));
                     }

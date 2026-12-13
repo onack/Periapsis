@@ -75,6 +75,56 @@ public sealed partial class NativeModuleProvider
         }
     }
 
+    /// <summary>
+    /// Plan 2333: a part whose modules' mass in flight differs from what the sim built it with. The sim's build reads a part's module mass from a throwaway
+    /// editor part (<see cref="PartScale"/>), alone; a module whose mass depends on the parts around it (a procedural fairing side, shaped around its payload)
+    /// gives nothing there, and the side flew at its config's 0.1 kg. Every tenth step, each flight part with a mass modifier (other than a KIS container,
+    /// kept above) compares its modules' mass now with that throwaway's, and a difference goes to the flight as a mass change.
+    /// </summary>
+    private void RefreshModuleMass()
+    {
+        if (++_moduleMassTick % 10 != 1)
+            return;
+        if (_moduleMassPartsVersion != _partsVersion)
+        {
+            _moduleMassParts = _parts.Where(p => p.Host.Part != null && p.Host.Modules.Any(m => m.Module is IPartMassModifier) && KisInventoryOf(p) is null).ToList();
+            _moduleMassPartsVersion = _partsVersion;
+            var alive = _moduleMassParts.ToHashSet();
+            foreach (var gone in _moduleMassBaselineKg.Keys.Where(k => !alive.Contains(k)).ToList())
+            {
+                _moduleMassBaselineKg.Remove(gone);
+                _moduleMassReportedKg.Remove(gone);
+            }
+        }
+        foreach (var owner in _moduleMassParts)
+        {
+            var part = owner.Host.Part;
+            if (part == null)
+                continue;
+            if (!_moduleMassBaselineKg.TryGetValue(owner, out var baseline))
+            {
+                baseline = 0;
+                if (_flightParts.TryGetValue((owner.VesselKey, owner.PartId), out var flight) && PartScale(flight.Request.Definition, flight.Request.CraftModules) is { } scale)
+                    baseline = Periapsis.Sim.Units.MassUnits.TonnesToKg(scale.MassTonnes - (flight.Request.Definition.MassTonnes ?? part.prefabMass));
+                _moduleMassBaselineKg[owner] = baseline;
+            }
+            var modifierTonnes = 0f;
+            _world!.Runtime.Guard(() => modifierTonnes = part.GetModuleMass(part.prefabMass));
+            var delta = Periapsis.Sim.Units.MassUnits.TonnesToKg(modifierTonnes) - baseline;
+            if (System.Math.Abs(delta - _moduleMassReportedKg.GetValueOrDefault(owner)) > 1e-3)
+            {
+                _moduleMassReportedKg[owner] = delta;
+                _partMassChanges[(owner.VesselKey, owner.PartId)] = delta;
+            }
+        }
+    }
+
+    private int _moduleMassTick;
+    private int _moduleMassPartsVersion = -1;
+    private List<NativePart> _moduleMassParts = new();
+    private readonly Dictionary<NativePart, double> _moduleMassBaselineKg = new();
+    private readonly Dictionary<NativePart, double> _moduleMassReportedKg = new();
+
     /// <summary>The module mass (kg) of each KIS part when it was first seen, what the sim's build holds; the last change reported to the flight; the changes not yet taken.</summary>
     private readonly Dictionary<NativePart, double> _kisModuleBaselineKg = new();
     private readonly Dictionary<NativePart, double> _kisModuleReportedKg = new();

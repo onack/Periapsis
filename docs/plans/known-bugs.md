@@ -128,6 +128,16 @@ Not measured on a player's path: how much of the menu's read-ahead (config datab
 
 ## P3 — cosmetic, rare, or waiting on the owner
 
+### Procedural Fairings: drag, shielding and the drag-time shape not measured (plan 2333)
+
+The sides' shape in the editor is applied to the drawn part when the provider's mesh changes (after a load or an edit the provider is told of);
+it is not checked while a part is being dragged. The sides' drag in flight, the base's shielding of the payload (`KzFairingBaseShielding`, which FAR's
+patch removes anyway) and the drag cube the mod renders (`DragCubeSystem.RenderProceduralDragCube` returns an empty cube in the stand-in) are not
+measured. A base started by the raw loader with nothing attached throws IndexOutOfRange in the mod's `CreateAutoStruts`.
+A side the mod pushes off while it rests on the ground (staged on the pad) takes no push: the sim does not slide a resting piece, and a piece on rails
+under 50 m is not re-elementised. In the editor the craft as drawn keeps the poses it was loaded with until it is saved or launched (the mod moves a
+side to the base's connect node in the editor's ship; the draft takes that pose only then). The mod's ejection torque (`ejectionTorque`) is not checked.
+
 ### SCANsat's scaled-space texture path may need the scaled-space layer (plans 2237, 2241, 2275) - [reported]
 
 `CameraRaster` skips layer 10 (scaled space) for every world camera. Plan 2275 ran `scansat-flight` with the big map's Projection

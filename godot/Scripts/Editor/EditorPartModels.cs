@@ -244,6 +244,12 @@ public sealed class EditorPartModels
             if (material is not null)
                 built.SurfaceSetMaterial(0, material);
             // Named apart from the model's objects: a module's hidden-object list names those ("sides", "ends") and would hide the generated mesh too.
+            // A mesh drawn before for the same object (the editor ship's meshes are applied again when the provider takes the craft) is replaced, not doubled.
+            if (parent.GetNodeOrNull<MeshInstance3D>("generated " + g.Name) is { } earlier)
+            {
+                parent.RemoveChild(earlier);
+                earlier.QueueFree();
+            }
             parent.AddChild(new MeshInstance3D { Name = "generated " + g.Name, Mesh = built, Layers = layers });
         }
         // The config model's meshes the mod generated are the mod's to replace. Plan 2110: the others stay (the procedural SRB's bell is a model object the

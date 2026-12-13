@@ -90,6 +90,9 @@ public partial class PartModule : MonoBehaviour
     {
     }
 
+    /// <summary>Turns the module's staging on or off (Procedural Fairings turns its base's decoupler staging with the decoupler toggle).</summary>
+    public void SetStaging(bool newValue) => stagingEnabled = newValue;
+
     public virtual void OnLoad(ConfigNode node)
     {
     }
@@ -537,7 +540,7 @@ public partial class BaseField<TAttr> where TAttr : Attribute
 }
 
 /// <summary>A module's field with <c>[KSPField]</c>.</summary>
-public class BaseField : BaseField<KSPField>
+public partial class BaseField : BaseField<KSPField>
 {
     /// <summary>Plan 1627: the part-window group the field shows under (B9PartSwitch, SystemHeat); kept, our window does not group by it [H].</summary>
     public BasePAWGroup group = new BasePAWGroup();

@@ -953,6 +953,7 @@ public sealed partial class VesselEditor : Node
         {
             // Plan 393: a craft that came from a file (or was reopened by a revert) and still has its name is saved over that same file.
             // Only a file in the game's own Ships folder is written over: a craft that came from the install is never touched, a save makes a copy in the game's folder.
+            Periapsis.Sim.World.ExternalModules.KeepReshapedModuleStates(_draft); // a reshaped part's module state goes into the craft file
             var path = _savedPath is not null && string.Equals(shipName, _savedName, StringComparison.Ordinal) && IsInside(directory, _savedPath)
                 ? EditorCraftFiles.SaveTo(_draft, _catalogue, shipName, _savedPath)
                 : EditorCraftFiles.Save(_draft, _catalogue, shipName, directory);
@@ -1458,6 +1459,7 @@ public sealed partial class VesselEditor : Node
         _placement.Cancel();
         try
         {
+            Periapsis.Sim.World.ExternalModules.KeepReshapedModuleStates(_draft); // a reshaped part's module state goes into the craft file
             var path = EditorCraftFiles.WriteLaunch(_draft, _catalogue, directory, TypedShipName);
             GD.Print($"[Periapsis.Godot] editor launch file {path}");
             // The launched craft is what the building shows next time (plan 309; the Unity editor copies launch.craft the same way).

@@ -455,12 +455,33 @@ public partial class PhysicsGlobals
 
 public partial class DragCube
 {
-    public float[] Area { get; set; } = new float[6];
-    public float[] Drag { get; set; } = new float[6];
-    public float[] Depth { get; set; } = new float[6];
-    public float[] DragModifiers { get; set; } = { 1, 1, 1, 1, 1, 1 };
-    public Vector3 Center { get; set; }
-    public Vector3 Size { get; set; }
+    // The engine's fields (ROUtils' drag cube tool reads and writes them) with the properties over them.
+    public float[] area = new float[6];
+    public float[] drag = new float[6];
+    public float[] depth = new float[6];
+    public float[] dragModifiers = { 1, 1, 1, 1, 1, 1 };
+    public Vector3 center;
+    public Vector3 size;
+
+    public float[] Area { get => area; set => area = value; }
+    public float[] Drag { get => drag; set => drag = value; }
+    public float[] Depth { get => depth; set => depth = value; }
+    public float[] DragModifiers { get => dragModifiers; set => dragModifiers = value; }
+    public Vector3 Center { get => center; set => center = value; }
+    public Vector3 Size { get => size; set => size = value; }
+
+    /// <summary>The cube as the part config's <c>cube = </c> line writes it: name, then area, drag and depth per face, the centre and the size.</summary>
+    public string SaveToString()
+    {
+        var sb = new System.Text.StringBuilder(name ?? "");
+        for (var i = 0; i < 6; i++)
+            sb.Append(", ").Append(area[i].ToString("G6", System.Globalization.CultureInfo.InvariantCulture)).Append(',')
+                .Append(drag[i].ToString("G6", System.Globalization.CultureInfo.InvariantCulture)).Append(',')
+                .Append(depth[i].ToString("G6", System.Globalization.CultureInfo.InvariantCulture));
+        foreach (var v in new[] { center.x, center.y, center.z, size.x, size.y, size.z })
+            sb.Append(", ").Append(v.ToString("G6", System.Globalization.CultureInfo.InvariantCulture));
+        return sb.ToString();
+    }
 }
 
 public partial class DragCubeList
@@ -557,6 +578,33 @@ public class ModuleDecouplerBase : PartModule
             return part.attachNodes.Count > 0 ? part.attachNodes[0] : part.srfAttachNode;
         }
     }
+
+    /// <summary>
+    /// Fires the decoupler (a procedural fairing base decouples its top node when its sides are gone): the part on the explosive node comes off, through
+    /// <see cref="Part.decouple"/> (the child when it hangs below, the decoupler itself when the node holds its parent).
+    /// </summary>
+    [KSPEvent(guiActive = true, guiName = "Decouple")]
+    public virtual void Decouple()
+    {
+        if (isDecoupled || part == null)
+            return;
+        var other = ExplosiveNode?.attachedPart;
+        if (other == null)
+            return;
+        isDecoupled = true;
+        if (other.parent == part)
+            other.decouple();
+        else if (part.parent == other)
+            part.decouple();
+    }
+
+    /// <summary>The engine's action for the same (a fairing base reads it by name to show or hide it with its decoupler toggle).</summary>
+    [KSPAction("Decouple")]
+    public void DecoupleAction(KSPActionParam param) => Decouple();
+
+    /// <summary>The engine's staging toggle event (a fairing base reads it by name); turns the module's staging over.</summary>
+    [KSPEvent(guiActiveEditor = true, guiName = "Toggle Staging")]
+    public void ToggleStaging() => stagingEnabled = !stagingEnabled;
 }
 
 public class ModuleDecouple : ModuleDecouplerBase

@@ -144,7 +144,7 @@ public sealed partial class DemoFreePlaySession
             if (at < 0)
                 continue;
             var diff = want - old[at].ExternalMassKg;
-            if (System.Math.Abs(diff) < 1e-9)
+            if (System.Math.Abs(diff) < 1e-3) // plan 2333: under a gram is the same mass (a piece's part, seen again after a split, reports it anew)
                 continue;
             var fresh = new List<CraftAssemblyPart>(old);
             var mass = (old[at].MassKg ?? 0.0) + diff;
@@ -152,7 +152,15 @@ public sealed partial class DemoFreePlaySession
             PartListLineage.DerivedByMass(fresh, old);
             if (index != PrimaryVesselIndex)
             {
-                CommitPartChange(index, fresh, diff, null, null, null);
+                // Plan 2333: a piece flying in the bubble keeps its live state (the world's record of it is written only when it touches down; dropping the
+                // live state for that record put a piece just off the pad back on a stale trajectory); only its mass follows.
+                if (_unpacked.TryGetValue(index, out var live) && World.Vessels[index].LandedBodyFixed is null)
+                {
+                    World.ReplaceParts(index, fresh, diff);
+                    _unpacked[index] = live with { Mass = System.Math.Max(live.Mass + diff, 1e-3) };
+                }
+                else
+                    CommitPartChange(index, fresh, diff, null, null, null);
                 continue;
             }
             var dry = inv.DryMassKg + diff;

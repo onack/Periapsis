@@ -339,7 +339,13 @@ public partial class ModuleAnimateGeneric : PartModule
 
     public float Progress => animTime;
 
+    /// <summary>The engine's event and action (a fairing side reads the event by name to show or hide its petal toggle).</summary>
+    // Hidden until a module shows it: the stand-in animates nothing, and our own part window has its own animation control.
+    [KSPEvent(guiActive = false, guiActiveEditor = false, guiName = "Toggle")]
     public void Toggle() => animTime = animTime > 0.5f ? 0f : 1f;
+
+    [KSPAction("Toggle")]
+    public void ToggleAction(KSPActionParam param) => Toggle();
 }
 
 public partial class ModuleDeployablePart

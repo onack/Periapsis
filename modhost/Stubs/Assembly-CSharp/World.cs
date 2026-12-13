@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+﻿// SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 Onack and the Periapsis contributors
 using System;
 using System.Collections.Generic;
@@ -328,7 +328,19 @@ public partial class Part : MonoBehaviour, Periapsis.ModHost.Native.Engine.IPeri
 
     public Animation[] FindModelAnimators() => ModelRoot.gameObject.GetComponentsInChildren<Animation>();
 
-    public Transform FindModelTransform(string childName) => FindDeep(ModelRoot, childName);
+    /// <summary>
+    /// The first object named <paramref name="childName"/> in the part's model. An object below the model root comes before the root itself: Procedural
+    /// Fairings' side model has a mesh object named "model" under the root of the same name, and the mod asks for that mesh by the name (it took the empty
+    /// root and its reshape threw a null reference) [P: the mod finds the mesh in the original]. The root answers only when nothing below it has the name.
+    /// </summary>
+    public Transform FindModelTransform(string childName)
+    {
+        var root = ModelRoot;
+        for (var i = 0; i < root.childCount; i++)
+            if (FindDeep(root.GetChild(i), childName) is { } hit)
+                return hit;
+        return root.name == childName ? root : null;
+    }
 
     /// <summary>
     /// Plan 2119 (slice 7): the first part below this one (its children, and theirs when <paramref name="recursive"/>) whose part name is
@@ -581,13 +593,16 @@ public partial class DragCube
 
     public DragCube(string name) => Name = name ?? "";
 
-    public string Name { get; set; } = "";
+    /// <summary>The engine's field (ROUtils' drag cube tool reads it), with <see cref="Name"/> over it.</summary>
+    public string name = "";
+
+    public string Name { get => name; set => name = value ?? ""; }
 
     public float Weight { get; set; } = 1f;
 }
 
 /// <summary>Plan 1627: renders and loads parts' drag cubes in the original. Here a part's cubes come from our aero, so these do nothing [H].</summary>
-public class DragCubeSystem : MonoBehaviour
+public partial class DragCubeSystem : MonoBehaviour
 {
     private static DragCubeSystem _instance;
 
@@ -601,6 +616,9 @@ public class DragCubeSystem : MonoBehaviour
     {
         yield break;
     }
+
+    /// <summary>A cube rendered from the part's current shape (a procedural part's drag after a reshape); an empty cube, our aero computes its own [H].</summary>
+    public DragCube RenderProceduralDragCube(Part p) => new DragCube("");
 }
 
 /// <summary>A crew member aboard a part.</summary>
@@ -1596,7 +1614,7 @@ public partial class CelestialBody : MonoBehaviour, ITargetable
     /// mirrored into this field [H].</summary>
     public double initialRotation;
 
-    // Plan 1622: the atmosphere at an altitude, from the host (GameHooks.Atmosphere: pressure kPa, temperature K, density kg/m³, speed of sound m/s); with
+    // Plan 1622: the atmosphere at an altitude, from the host (GameHooks.Atmosphere: pressure kPa, temperature K, density kg/mÂ³, speed of sound m/s); with
     // no host answer it is vacuum at the background temperature [H: the editor scene does not supply our atmosphere model yet].
     private (double P, double T, double Rho, double C) Air(double altitude) =>
         Periapsis.ModHost.Native.Game.GameHooks.Atmosphere?.Invoke(name, altitude) ?? (0.0, PhysicsGlobals.SpaceTemperature, 0.0, 0.0);
@@ -1704,7 +1722,7 @@ public partial class CelestialBody : MonoBehaviour, ITargetable
     public CelestialBody referenceBody => orbit.referenceBody != null ? orbit.referenceBody : this;
 
     /// <summary>
-    /// Plan 1625: surface gravity in standard gravities (g0 = 9.80665 m/s²). Plan 1626: a field, as 3 corpus DLLs bind it (was a property); the host sets
+    /// Plan 1625: surface gravity in standard gravities (g0 = 9.80665 m/sÂ²). Plan 1626: a field, as 3 corpus DLLs bind it (was a property); the host sets
     /// it with the radius and gravitational parameter (<see cref="PeriapsisSetGravity"/>).
     /// </summary>
     public double GeeASL;
@@ -2171,7 +2189,7 @@ public partial class GameVariables : MonoBehaviour
 }
 
 /// <summary>Plan 1625: a part's action window (4 corpus DLLs name the type; none is shown here).</summary>
-public class UIPartActionWindow : MonoBehaviour
+public partial class UIPartActionWindow : MonoBehaviour
 {
     /// <summary>Plan 1634: a property, as Firespitter binds <c>get_part</c> (was a field).</summary>
     public Part part { get; set; }
@@ -2211,6 +2229,11 @@ public class UIPartActionController : MonoBehaviour
     public List<UIPartActionFieldItem> fieldPrefabs = new List<UIPartActionFieldItem>();
 
     public UIPartActionWindow GetItem(Part part, bool includeSymmetryCounterparts = false) => null;
+
+    /// <summary>Opens a part's window (a fairing mod reopens it after it changes a field); the head draws its own part window [H].</summary>
+    public void SpawnPartActionWindow(Part part)
+    {
+    }
 }
 
 /// <summary>

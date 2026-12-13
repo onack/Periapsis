@@ -210,6 +210,28 @@ public static class ExternalModules
     public static IReadOnlyList<ExternalControl> EditorEvents(string partId) => Provider?.EditorEvents(partId) ?? Array.Empty<ExternalControl>();
 
     /// <summary>Plan 2132: presses editor button <paramref name="id"/> of the craft's part <paramref name="partId"/>. Null when done, else why not.</summary>
+    /// <summary>
+    /// Before the craft is written (a save or a launch): a part whose modules reshaped it from the parts around it in the editor's ship (a procedural fairing
+    /// side: its mesh offset and shape) keeps what its modules save there, as the original's craft file does; the flight's modules read it back and do not
+    /// work it out again. Other parts keep their nodes as they are. Returns how many parts changed.
+    /// </summary>
+    public static int KeepReshapedModuleStates(Periapsis.Sim.Craft.EditorAssemblyDraft draft)
+    {
+        if (Provider is not { } provider)
+            return 0;
+        var changed = 0;
+        foreach (var entry in draft.Entries.ToList()) // setting kept modules replaces the entry
+            if (provider.EditorGeneratedMeshes(entry.EntryId) is { Count: > 0 } && provider.EditorShipSavedNodes(entry.EntryId) is { Count: > 0 } nodes)
+            {
+                draft.SetKeptModules(entry.EntryId, nodes);
+                // The modules may also have moved the part (a fairing side follows the base's connect node as the base resizes): the craft keeps that pose.
+                if (provider.EditorShipPartPose(entry.EntryId) is { } pose)
+                    draft.SetEntryPoses(new Dictionary<string, Periapsis.Sim.Math.Pose> { [entry.EntryId] = pose });
+                changed++;
+            }
+        return changed;
+    }
+
     public static string? EditorInvokeEvent(string partId, string id) => Provider is { } provider ? provider.EditorInvokeEvent(partId, id) : "no external module provider";
 
     /// <summary>Plan 2132: the craft's part whose inventory window the provider drew as (<paramref name="owner"/>, <paramref name="windowId"/>); null for any other window.</summary>
@@ -711,6 +733,21 @@ public interface IExternalModuleProvider
     int EditorHiddenVersion => 0;
 
     /// <summary>
+    /// The meshes the modules rebuilt on the editor craft's part <paramref name="partId"/> (its entry id) since its model was built, in the part's frame: a
+    /// shape that depends on the parts around it (a procedural fairing side around its payload). Read after <see cref="SupplyEditorCraft"/>. Default: none.
+    /// </summary>
+    IReadOnlyList<ExternalPartMesh>? EditorGeneratedMeshes(string partId) => null;
+
+    /// <summary>
+    /// The MODULE, RESOURCE and node nodes the editor craft's part <paramref name="partId"/> saves now (its modules' OnSave in the editor's ship, where
+    /// they see the parts around them). Default: none.
+    /// </summary>
+    IReadOnlyList<Periapsis.Data.Config.ConfigNode>? EditorShipSavedNodes(string partId) => null;
+
+    /// <summary>The pose of the editor craft's part <paramref name="partId"/> in the craft's frame as its modules left it in the editor's ship. Default: none.</summary>
+    Periapsis.Sim.Math.Pose? EditorShipPartPose(string partId) => null;
+
+    /// <summary>
     /// Plan 1788: the model objects of a part definition that its DLL modules hide before anything is placed (a placeholder a module turned into a depth mask), by
     /// object name: the part-list preview and a freshly built template hide them. Built once per definition. Default: none.
     /// </summary>
@@ -1187,6 +1224,12 @@ public sealed record ExternalEditorCraftPart(string PartId, PartDefinition Defin
 
     /// <summary>Plan 1653: for a fuel line, the <see cref="PartId"/> of the part it feeds; null otherwise.</summary>
     public string? FuelLineTargetId { get; init; }
+
+    /// <summary>
+    /// The part's pose in the craft's assembly frame, as a flight part's stand-in is posed. A mod that shapes a part from where the others are (a
+    /// procedural fairing scans its payload) reads it; every editor part stood at the origin before. Null where the craft was not built from a draft.
+    /// </summary>
+    public Periapsis.Sim.Math.Pose? AssemblyPose { get; init; }
 }
 
 /// <summary>Plan 1626: the craft being built in the editor, as external modules see it (<c>EditorLogic.ship</c>).</summary>
@@ -1224,6 +1267,7 @@ public sealed record ExternalEditorCraft(string Name, bool Hangar, IReadOnlyList
                 ParentNodeKey = e.ParentEntryId is not null && e.ParentNodeKey is not null && !Periapsis.Data.Parts.AttachmentNode.IsSurfaceKey(e.ParentNodeKey) ? e.ParentNodeKey : null,
                 ChildNodeKey = e.ParentEntryId is not null && e.ParentNodeKey is not null && e.ChildNodeKey is not null && !Periapsis.Data.Parts.AttachmentNode.IsSurfaceKey(e.ParentNodeKey) ? e.ChildNodeKey : null,
                 FuelLineTargetId = e.FuelLineTargetEntryId,
+                AssemblyPose = e.AssemblyPose,
             });
         }
         return new ExternalEditorCraft(name, draft.Facility == Periapsis.Data.Scene.EditorFacility.SPH, parts) { DefinitionOf = lookup };

@@ -189,4 +189,48 @@ public static class PartGeometryUtil
     /// <summary>Plan 1865 (KAS asks for a part's collider bounds when it places a link end): the host keeps no collider volumes for a model object, so
     /// the bounds are empty at the object's position [H: the real bounds are the colliders' union].</summary>
     public static Bounds GetColliderBounds(GameObject go) => new Bounds(go != null ? go.transform.position : Vector3.zero, Vector3.zero);
+
+    /// <summary>The bounds of the part's renderers in world space, one per renderer (a procedural fairing's shielding reads them).</summary>
+    public static Bounds[] GetRendererBounds(Part p)
+    {
+        if (p == null)
+            return System.Array.Empty<Bounds>();
+        var renderers = p.gameObject.GetComponentsInChildren<Renderer>(false);
+        var list = new List<Bounds>(renderers.Length);
+        foreach (var r in renderers)
+            list.Add(r.bounds);
+        return list.ToArray();
+    }
+
+    /// <summary>The union of <paramref name="bounds"/> in <paramref name="relativeTo"/>'s frame (each box's eight corners carried into it).</summary>
+    public static Bounds MergeBounds(Bounds[] bounds, Transform relativeTo)
+    {
+        var merged = new Bounds();
+        var first = true;
+        foreach (var b in bounds)
+            for (var i = 0; i < 8; i++)
+            {
+                var corner = b.center + Vector3.Scale(b.extents, new Vector3((i & 1) == 0 ? -1 : 1, (i & 2) == 0 ? -1 : 1, (i & 4) == 0 ? -1 : 1));
+                var local = relativeTo != null ? relativeTo.InverseTransformPoint(corner) : corner;
+                if (first)
+                {
+                    merged = new Bounds(local, Vector3.zero);
+                    first = false;
+                }
+                else
+                    merged.Encapsulate(local);
+            }
+        return merged;
+    }
+
+    /// <summary>The mean of the boxes' centres in <paramref name="relativeTo"/>'s frame.</summary>
+    public static Vector3 FindBoundsCentroid(Bounds[] bounds, Transform relativeTo)
+    {
+        if (bounds == null || bounds.Length == 0)
+            return Vector3.zero;
+        var sum = Vector3.zero;
+        foreach (var b in bounds)
+            sum += relativeTo != null ? relativeTo.InverseTransformPoint(b.center) : b.center;
+        return sum / bounds.Length;
+    }
 }

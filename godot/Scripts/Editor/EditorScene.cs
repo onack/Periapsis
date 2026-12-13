@@ -665,8 +665,14 @@ void fragment() {
     private void RefreshHiddenObjects()
     {
         for (var i = 0; i < _holders.Count && i < _entryIds.Count; i++)
+        {
             if (_holders[i].GetChildCount() > 0 && _holders[i].GetChild(0) is Node3D clone)
                 PartVisibility.ApplyModuleHiddenIfChanged(clone, HiddenObjectsOf(_entryIds[i]));
+            // A mesh a module rebuilt from the parts around it (a procedural fairing side shaped around its payload): only the craft the provider holds has
+            // it, so it is applied when the provider takes the craft, not from the per-definition part scale of the rebuild.
+            if (Periapsis.Sim.World.ExternalModules.Provider?.EditorGeneratedMeshes(_entryIds[i]) is { Count: > 0 } shipMeshes)
+                _models.ReplaceWithGeneratedMeshes(_holders[i], shipMeshes);
+        }
     }
 
     /// <summary>

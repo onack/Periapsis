@@ -955,6 +955,8 @@ public sealed partial class DemoFreePlaySession
         foreach (var (vesselIndex, view) in views)
             if (vesselIndex == PrimaryVesselIndex)
                 _externalPartLoad = provider.TakePartLoad(view.VesselKey);
+            else
+                ApplyExternalLoadToPiece(vesselIndex, provider.TakePartLoad(view.VesselKey), seconds);
         Periapsis.Sim.Diagnostics.FrameProfiler.Lap("ext.take-forces", ref lap);
         TakeExternalAutopilot(provider, views.FirstOrDefault(v => v.Index == PrimaryVesselIndex).View?.VesselKey); // plan 1680
         Periapsis.Sim.Diagnostics.FrameProfiler.Lap("ext.take-autopilot", ref lap);
@@ -1133,6 +1135,50 @@ public sealed partial class DemoFreePlaySession
             PartLoads = parts,
         };
     }
+
+    /// <summary>
+    /// Plan 2333: a hosted mod's force on a loaded vessel that is not the controlled one, flying free in the bubble (a fairing side the mod's decoupler
+    /// pushes off right after it leaves): its speed changes by the force over the external step, divided by its mass, along the force as its attitude
+    /// carries it. A piece that is not flying free (landed, on rails) takes no push. The force is the same assembly-frame load the controlled vessel flies with.
+    /// </summary>
+    private void ApplyExternalLoadToPiece(int index, ExternalPartLoad? load, double seconds)
+    {
+        if (load is not { } x || seconds <= 0 || index <= PrimaryVesselIndex || index >= World.Vessels.Count)
+            return;
+        var entry = World.Vessels[index];
+        if (entry.Kind != VesselKind.Craft || entry.LandedBodyFixed is not null)
+            return;
+        var bodyForce = Periapsis.Sim.Craft.CraftAssembly.AssemblyToBodyPosition(new Vec3(x.ForceAssembly.X, x.ForceAssembly.Y, x.ForceAssembly.Z));
+        var attitude = entry.Attitude ?? Quat.Identity;
+        // The piece's mass: its parts' (with what a mod's modules add, ExternalMassKg) or its inventory's, whichever holds more.
+        var partsKg = entry.AssemblyParts?.Sum(p => p.MassKg ?? 0.0) ?? 0.0;
+        if (_unpacked.TryGetValue(index, out var phys))
+        {
+            var mass = System.Math.Max(System.Math.Max(phys.Mass, partsKg), 1e-3);
+            _unpacked[index] = phys with { Velocity = phys.Velocity + attitude.Rotate(bodyForce) * (seconds / mass) };
+        }
+        else
+        {
+            // A piece on rails (in orbit the whole flight is): its state at its own time, the speed change, elements again.
+            var body = FindBody(World, entry.Vessel.DominantBodyId);
+            var railsMass = System.Math.Max(System.Math.Max(entry.Inventory?.TotalMassKg ?? 0.0, partsKg), 1e-3);
+            var state = PhysicsState.FromRails(entry.Vessel, body.Mu, railsMass);
+            // A piece at the ground (a side dropped on the pad) is not re-elementised: a state at the surface turned into elements and back is not exact,
+            // and the sim does not slide a resting piece anyway.
+            var ground = SurfaceRadiusUnder(state.Position, body, state.UniversalTime) ?? body.EquatorialRadius ?? 0.0;
+            if (state.Position.Magnitude - ground < PiecePushMinHeightMetres)
+                return;
+            state = state with { Velocity = state.Velocity + attitude.Rotate(bodyForce) * (seconds / railsMass) };
+            World.ReplaceVessel(index, state.ToRails(body.Mu, entry.Vessel.Name));
+        }
+        ExternalPiecePushes++;
+    }
+
+    /// <summary>Plan 2333: below this height above the ground a piece on rails takes no push from a mod's force [H].</summary>
+    private const double PiecePushMinHeightMetres = 50.0;
+
+    /// <summary>Plan 2333: how many times a hosted mod's force changed a free-flying piece's speed (<see cref="ApplyExternalLoadToPiece"/>).</summary>
+    public int ExternalPiecePushes { get; private set; }
 
     /// <summary>Plan 1794: the controlled vessel's load from the hosted mods' bodies after the last external step, or null.</summary>
     private ExternalPartLoad? _externalPartLoad;

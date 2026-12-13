@@ -1782,8 +1782,12 @@ public sealed class NativePartHost
         }
         if (min is not { } lo || max is not { } hi)
             return null;
+        // The stand-in box sits on an object of its own under the model, as a model file's collider does: Procedural Fairings' side releases the colliders
+        // it does not reuse by destroying their objects, and a box on the model root took the whole model with it (the side drew nothing after a reshape).
         var model = go.transform.Find("model")?.gameObject ?? go;
-        var box = model.AddComponent<BoxCollider>();
+        var holder = new GameObject("collider (stand-in box)");
+        holder.transform.SetParent(model.transform, false);
+        var box = holder.AddComponent<BoxCollider>(); // at the model's own frame, as the box on the model was
         box.center = (lo + hi) * 0.5f;
         box.size = hi - lo;
         return box;

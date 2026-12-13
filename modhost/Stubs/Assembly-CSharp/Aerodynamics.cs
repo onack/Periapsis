@@ -142,6 +142,14 @@ public interface IAirstreamShield
 /// <summary>Plan 1648: a module with several drag cubes it blends (a parachute).</summary>
 public interface IMultipleDragCube
 {
+    /// <summary>The engine's members of the interface (ROUtils' drag cube tool, which Procedural Fairings calls, asks a part's modules for them).</summary>
+    string[] GetDragCubeNames();
+
+    void AssumeDragCubePosition(string name);
+
+    bool UsesProceduralDragCubes();
+
+    bool IsMultipleCubesActive { get; }
 }
 
 // ITorqueProvider, FlightInputCallback, Part.rb, PhysicsSignificance and bodyLiftMultiplier are plan 1642's (FlightComputers.cs).
