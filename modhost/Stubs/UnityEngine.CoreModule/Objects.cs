@@ -192,6 +192,9 @@ namespace UnityEngine
             results.AddRange(GetComponentsInChildren<T>(includeInactive));
         }
 
+        /// <summary>Plan 2340: the list-filling overload without the inactive flag (the hangar extender).</summary>
+        public void GetComponentsInChildren<T>(List<T> results) => GetComponentsInChildren(false, results);
+
         /// <summary>Plan 1628: by type (SCANsat).</summary>
         public Component[] GetComponentsInChildren(Type type, bool includeInactive) =>
             Array.FindAll(GetComponentsInChildren<Component>(), c => type != null && type.IsInstanceOfType(c));

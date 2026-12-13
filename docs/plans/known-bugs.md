@@ -119,6 +119,10 @@ Not measured on a player's path: how much of the menu's read-ahead (config datab
   `Crew` null. Removing it in the crash step clears `IsCrashed` for the rest of that step, and EvaRagdoll442 and EvaVesselHit454 read that flag after
   the step. Open: the removal needs the crash flag to outlive the step, or the tests to read it from elsewhere.
 
+### Hangar Extender: the hotkey is untested; the building's figures scale with it (plan 2340)
+- The mod's hotkey (numpad `*`) reads `Event.current` in `Update`; whether the host's event reaches it there is not tested. The toolbar button works.
+- With the building shown, the extend press scales the room's ambient figures with the building (they hang from the room's root object); the original keeps its crew figures at normal size.
+
 ### TAC: a mod's change of a person's type does not reach the sim's roster (plan 2331)
 - Measured: with the setting at "Hibernate" the provider's record of the person becomes Tourist (`CrewTypeOf`), while the sim's roster keeps the role
   and save type (Engineer, Crew). Nothing in the sim reads the mod's type back.

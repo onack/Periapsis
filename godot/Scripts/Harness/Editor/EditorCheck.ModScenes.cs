@@ -862,4 +862,136 @@ public sealed partial class EditorCheck
         }
         return saa > 0 && sbb > 0 ? sab / System.Math.Sqrt(saa * sbb) : 0;
     }
+
+    /// <summary>
+    /// Plan 2340, <c>editor-part-mods -mods-editor-limits</c> (native layer on): the camera at its farthest in the assembly building, then, when the hangar
+    /// extender runs, its toolbar button pressed and the camera at its new farthest. With the mod the farthest distance, the hall the camera and the craft in
+    /// hand are held in and the camera's real distance grow by the mod's factor and the building is hidden; without it (the negative control, a run with the
+    /// mod not selected) the limits are the room's own. Pictures: <c>editor-limits-start.png</c>, <c>editor-limits-extended.png</c> (with the mod).
+    /// </summary>
+    private void AddEditorLimitsScript()
+    {
+        var report = new System.Collections.Generic.Dictionary<string, object?>();
+        _report["editorLimits"] = report;
+        double startMax = 0, startEffective = 0;
+        Vector3 startHall = Vector3.Zero;
+        var withMod = false;
+        // Plan 2340: -show-building turns the mod's own "hide the buildings" setting off, so the press scales the building instead; a craft gives the scale.
+        var showBuilding = FlowCheckInput.Arg(OS.GetCmdlineUserArgs(), "-show-building") is not null;
+        var prefix = showBuilding ? "editor-limits-shown" : "editor-limits";
+        report["showBuilding"] = showBuilding;
+        if (showBuilding)
+        {
+            Do(() =>
+            {
+                var provider = ExternalModules.Provider as Periapsis.ModHost.Native.NativeModuleProvider;
+                var page = provider?.SettingsPages().FirstOrDefault(p => p.Fields.Any(f => f.Id == "hideHangars"));
+                Check(page is not null && provider!.SetSettingValue(page.Id, "hideHangars", "False"), "the mod's hideHangars setting can be turned off");
+                Check(Editor.LoadFile(System.IO.Path.Combine(_installPath, "Ships", "VAB", "Kerbal X.craft")), "the Kerbal X must load into the editor");
+            });
+        }
+        Wait(1.0);
+        Do(() =>
+        {
+            var provider = ExternalModules.Provider as Periapsis.ModHost.Native.NativeModuleProvider;
+            Check(provider is not null, "the native mod layer must be on (PERIAPSIS_MODHOST_NATIVE=1)");
+            withMod = provider?.SceneAddons.Any(a => a.GetType().Name == "FSeditorExtender") == true;
+            report["modRunning"] = withMod;
+            var camera = Editor.Scene.Camera;
+            startMax = camera.DistanceLimits.Max;
+            startHall = Editor.Scene.HallBounds()?.Size ?? Vector3.Zero;
+            report["startLimits"] = Editor.EditorLimits.ToString();
+            report["startMaxDistance"] = startMax;
+            report["startHall"] = startHall.ToString();
+            Check(Editor.EditorLimits.CameraMaxDistance is > 0.999 and < 1.001 && !Editor.EditorLimits.ConstructionWidened && !Editor.EditorLimits.BuildingHidden,
+                "before any press the camera's farthest distance and the hall are the room's own: " + Editor.EditorLimits);
+            camera.PitchDegrees = 20;
+            camera.Distance = startMax;
+        });
+        Wait(0.5);
+        Do(() =>
+        {
+            startEffective = Editor.Scene.Camera.EffectiveDistance;
+            report["startEffectiveDistance"] = startEffective;
+            Shot(prefix + "-start.png");
+        });
+        Do(() =>
+        {
+            if (!withMod)
+            {
+                Check(ReferenceEquals(Editor.EditorLimits, ExternalEditorLimits.Identity), "without the mod the limits are unchanged: " + Editor.EditorLimits);
+                return;
+            }
+            var provider = (Periapsis.ModHost.Native.NativeModuleProvider)ExternalModules.Provider!;
+            var buttons = provider.ToolbarButtons();
+            report["buttons"] = buttons.Select(b => b.Key + " (" + b.Owner + ")").ToArray();
+            var key = buttons.FirstOrDefault(b => b.Owner.Contains("ToolbarControl", System.StringComparison.Ordinal))?.Key;
+            Check(key is not null, "the hangar extender's toolbar button is up");
+            if (key is not null)
+                provider.ToolbarPress(key);
+        });
+        Wait(1.0);
+        Do(() =>
+        {
+            if (!withMod)
+                return;
+            var limits = Editor.EditorLimits;
+            var camera = Editor.Scene.Camera;
+            var hall = Editor.Scene.HallBounds()?.Size ?? Vector3.Zero;
+            report["extendedLimits"] = limits.ToString();
+            report["extendedMaxDistance"] = camera.DistanceLimits.Max;
+            report["extendedHall"] = hall.ToString();
+            Check(limits.CameraMaxDistance > 4.99 && limits.CameraMaxDistance < 5.01, "the mod widened the camera's farthest distance by its factor 5: " + limits);
+            Check(System.Math.Abs(camera.DistanceLimits.Max - startMax * limits.CameraMaxDistance) < 1e-6, $"the camera's farthest distance follows: {startMax:F1} -> {camera.DistanceLimits.Max:F1} m");
+            Check(startHall.X > 0 && hall.X > startHall.X * 4.99 && hall.Y > startHall.Y * 4.99 && hall.Z > startHall.Z * 4.99,
+                $"the hall the craft in hand is held in grows by the factor: {startHall} -> {hall}");
+            if (showBuilding)
+            {
+                report["interiorBuildingScale"] = Editor.Interior.BuildingScale;
+                Check(!limits.BuildingHidden && Editor.Interior.HallVisible, "with hideHangars off the building stays drawn");
+                Check(limits.BuildingScale > 4.99 && limits.BuildingScale < 5.01 && System.Math.Abs(Editor.Interior.BuildingScale - limits.BuildingScale) < 1e-9,
+                    $"the building is drawn at the mod's scale: relayed {limits.BuildingScale}, drawn {Editor.Interior.BuildingScale}");
+            }
+            else
+            {
+                Check(limits.BuildingHidden, "the mod hid the building");
+            }
+            camera.Distance = camera.DistanceLimits.Max;
+        });
+        Wait(0.5);
+        Do(() =>
+        {
+            if (!withMod)
+                return;
+            var effective = Editor.Scene.Camera.EffectiveDistance;
+            report["extendedEffectiveDistance"] = effective;
+            Check(effective > startEffective * 2, $"the camera really stands farther out: {startEffective:F1} -> {effective:F1} m");
+            Shot(prefix + "-extended.png");
+        });
+        if (!showBuilding)
+            return;
+        // Nearer, so the craft beside the scaled building gives the scale (the room's own camera stopped at the walls 30 m out).
+        Do(() => Editor.Scene.Camera.Distance = 140);
+        Wait(0.5);
+        Do(() => Shot(prefix + "-extended-near.png"));
+        // The second press puts the building back to its own size.
+        Do(() =>
+        {
+            var provider = (Periapsis.ModHost.Native.NativeModuleProvider)ExternalModules.Provider!;
+            var key = provider.ToolbarButtons().FirstOrDefault(b => b.Owner.Contains("ToolbarControl", System.StringComparison.Ordinal))?.Key;
+            if (key is not null)
+                provider.ToolbarPress(key);
+        });
+        Wait(1.0);
+        Do(() =>
+        {
+            report["shrunkLimits"] = Editor.EditorLimits.ToString();
+            report["shrunkInteriorBuildingScale"] = Editor.Interior.BuildingScale;
+            Check(System.Math.Abs(Editor.Interior.BuildingScale - 1.0) < 1e-6, "the second press draws the building at its own size: " + Editor.Interior.BuildingScale);
+            Check(Editor.Scene.Camera.DistanceLimits.Max < startMax + 1e-6, "the camera's farthest distance is the room's again");
+            Editor.Scene.Camera.Distance = Editor.Scene.Camera.DistanceLimits.Max;
+        });
+        Wait(0.5);
+        Do(() => Shot(prefix + "-shrunk.png"));
+    }
 }

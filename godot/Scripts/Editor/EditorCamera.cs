@@ -87,6 +87,21 @@ public sealed partial class EditorCamera : Camera3D
         ClampTarget();
     }
 
+    /// <summary>
+    /// Plan 2340: the room's frame limits multiplied by a mod's factors (<see cref="Periapsis.Sim.World.ExternalEditorLimits"/>): the nearest and farthest
+    /// distance and the top of the target's height range (measured from its bottom). Factors of one give the frame's own limits. Pitch, distance and target
+    /// stay where the player left them, clamped to the new range.
+    /// </summary>
+    public void ScaleLimits(Periapsis.Data.Scene.EditorCameraFrame frame, double minFactor, double maxFactor, double heightFactor)
+    {
+        _minDistance = frame.MinDistance * minFactor;
+        _maxDistance = Math.Max(_minDistance, frame.MaxDistance * maxFactor);
+        _minHeight = frame.MinOrbitY;
+        _maxHeight = frame.MinOrbitY + (frame.MaxOrbitY - frame.MinOrbitY) * heightFactor;
+        Distance = _distance;
+        ClampTarget();
+    }
+
     /// <summary>How far inside the hall's walls, floor and ceiling the camera and its target stay (plan 556), in metres.</summary>
     public const double WallMargin = 0.35;
 

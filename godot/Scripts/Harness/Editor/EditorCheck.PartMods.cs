@@ -273,6 +273,12 @@ public sealed partial class EditorCheck
             AddCategoryFiltersScript(); // plan 2158 (EditorCheck.ModScenes.cs)
             return;
         }
+        if (FlowCheckInput.Arg(OS.GetCmdlineUserArgs(), "-mods-editor-limits") is not null)
+        {
+            OpenAndWait(CraftFacility.Vab);
+            AddEditorLimitsScript(); // plan 2340 (EditorCheck.ModScenes.cs)
+            return;
+        }
         if (FlowCheckInput.Arg(OS.GetCmdlineUserArgs(), "-mods-scene-toolbar") is not null)
         {
             OpenAndWait(CraftFacility.Vab);

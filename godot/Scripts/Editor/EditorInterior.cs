@@ -94,6 +94,68 @@ public sealed partial class EditorInterior : Node3D
     /// <summary>Every light drawn: the chosen authored ones, then the rig's.</summary>
     public IReadOnlyList<Light3D> Lights => _lights;
 
+    private bool _hallHidden;
+    private double _buildingScale = 1.0;
+    private Transform3D? _rootBase;
+    private readonly Dictionary<Light3D, (Transform3D Transform, double Range)> _lightBase = new();
+
+    /// <summary>
+    /// Plan 2340: the factor a mod scales the building by (the hangar extender with its building shown). The room's root object takes it on its own scale,
+    /// as the original scales that object, so the building grows about the root's pivot; the room's lights move out from that pivot and their ranges grow by
+    /// the same factor. One gives the room as built. Applied again when the room finishes building.
+    /// </summary>
+    public double BuildingScale
+    {
+        get => _buildingScale;
+        set
+        {
+            if (Math.Abs(value - _buildingScale) < 1e-9)
+                return;
+            _buildingScale = value;
+            ApplyBuildingScale();
+        }
+    }
+
+    private void ApplyBuildingScale()
+    {
+        if (_holder is null || _rootHolder is null || !IsReady)
+            return;
+        _rootBase ??= _rootHolder.Transform;
+        var s = (float)_buildingScale;
+        var root = _rootBase.Value;
+        _rootHolder.Transform = new Transform3D(root.Basis.Scaled(new Vector3(s, s, s)), root.Origin);
+        // The pivot in this node's frame (the lights' frame): the root object's origin through the holder.
+        var pivot = _holder.Transform * root.Origin;
+        foreach (var light in _lights)
+        {
+            if (!_lightBase.TryGetValue(light, out var kept))
+            {
+                kept = (light.Transform, light is OmniLight3D o ? o.OmniRange : light is SpotLight3D sp ? sp.SpotRange : 0.0);
+                _lightBase[light] = kept;
+            }
+            light.Transform = new Transform3D(kept.Transform.Basis, pivot + (kept.Transform.Origin - pivot) * s);
+            if (light is OmniLight3D omni)
+                omni.OmniRange = (float)(kept.Range * s);
+            else if (light is SpotLight3D spot)
+                spot.SpotRange = (float)(kept.Range * s);
+        }
+    }
+
+    /// <summary>
+    /// Plan 2340: false hides the room's model (a mod turned the building off, the hangar extender's widened view); its lights stay, so the craft is still
+    /// lit. Kept for a room that is still being built.
+    /// </summary>
+    public bool HallVisible
+    {
+        get => !_hallHidden;
+        set
+        {
+            _hallHidden = !value;
+            if (_holder is not null && _holder.IsInsideTree())
+                _holder.Visible = value;
+        }
+    }
+
     /// <summary>The key lights (plan 383): the lamps above the build that cast shadows at a graphics level above Off, in the order of <see cref="EditorLightRules.KeyLightIndices"/>, or the one synthetic light.</summary>
     public IReadOnlyList<Light3D> KeyLights => _keyLights;
 
@@ -189,6 +251,7 @@ public sealed partial class EditorInterior : Node3D
         if (Ambient is not null && _rootHolder is not null)
             _rootHolder.AddChild(Ambient);
         AddChild(_holder);
+        _holder.Visible = !_hallHidden;
         BuildWalls();
         // Plan 318: every authored positional light (up to the rule's cap) with its own type, colour, range and angle, and the build volume's key rig when they leave the craft dark.
         // The earlier four kept lights with a brightening (plan 276, the Unity editor's rule) left the hall dark; the clustered renderer takes them all.
@@ -235,6 +298,8 @@ public sealed partial class EditorInterior : Node3D
         }
         ApplyShadows(_shadowLevel);
         IsReady = true;
+        if (Math.Abs(_buildingScale - 1.0) > 1e-9)
+            ApplyBuildingScale();
         ReadySeconds = (Time.GetTicksMsec() - _startedMs) / 1000.0;
         _log($"[Periapsis.Godot] editor interior ready: {_facility} tier {_tier}, {Objects} objects, {_lights.Count} lights, floor {Plan.FloorHeight.ToString("F2", CultureInfo.InvariantCulture)} m (shifted to 0), "
             + $"assembly origin {Plan.AnchorY.ToString("F1", CultureInfo.InvariantCulture)} m up, {_textures?.Unavailable ?? 0} textures without a Godot loader, {ReadySeconds.ToString("F1", CultureInfo.InvariantCulture)} s");

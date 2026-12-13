@@ -796,11 +796,10 @@ public sealed partial class VesselEditor : Node
         _scene.UseInterior(_interior, plan, _draft);
         ApplyShadows();
         RefreshCentres();
+        _roomFrame = plan.Camera;
         if (plan.Camera is { } frame)
             _scene.Camera.FrameRoom(frame);
-        // Plan 556: the camera stays inside the walls: the shell's box (above the floor) where the room has one, else the hall's, and a sphere cast against the shell's triangles inside it.
-        _scene.Camera.Hall = CameraHall(_scene.HallBounds(), _interior.ShellBounds, _scene.GroundHeight);
-        _scene.Camera.UseWalls = _interior.WallTriangles > 0;
+        ApplyEditorLimits();
         FrameDraft();
         UpdateStatus();
     }
@@ -1994,6 +1993,7 @@ public sealed partial class VesselEditor : Node
         if (!Active)
             return;
         TickSubassemblyPreview();
+        PollEditorLimits();
         if (_lastNote.Length > 0)
         {
             _noteAge += delta;

@@ -17,6 +17,12 @@ namespace UnityEngine
     {
         /// <summary>Plan 1837: the scene's ambient light. Stored as set, so a mod reads back what it wrote; nothing is drawn from it here [H].</summary>
         public static Color ambientLight { get; set; }
+
+        /// <summary>Plan 2340: the fog's start and end distances (the hangar extender scales them). Stored as set; nothing is drawn from them [H: the values].</summary>
+        public static float fogStartDistance { get; set; } = 0f;
+
+        /// <summary>Plan 2340: see <see cref="fogStartDistance"/>.</summary>
+        public static float fogEndDistance { get; set; } = 300f;
     }
 
     /// <summary>Base of objects the engine tracks by reference (animation states). Equality is by reference [P] (script reference: TrackedReference).</summary>

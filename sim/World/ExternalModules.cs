@@ -748,6 +748,13 @@ public interface IExternalModuleProvider
     Periapsis.Sim.Math.Pose? EditorShipPartPose(string partId) => null;
 
     /// <summary>
+    /// Plan 2340: how far the loaded mods have widened the editor's limits (camera distance and height, build space, the building's scale and visibility)
+    /// as they stand now, in the editor scene; <see cref="ExternalEditorLimits.Identity"/> outside it or when nothing changed. Cheap: a head may read it
+    /// every frame. Default: unchanged.
+    /// </summary>
+    ExternalEditorLimits EditorLimits => ExternalEditorLimits.Identity;
+
+    /// <summary>
     /// Plan 1788: the model objects of a part definition that its DLL modules hide before anything is placed (a placeholder a module turned into a depth mask), by
     /// object name: the part-list preview and a freshly built template hide them. Built once per definition. Default: none.
     /// </summary>

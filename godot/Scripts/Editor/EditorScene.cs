@@ -957,8 +957,21 @@ void fragment() {
             return null;
         var min = new Vector3(-(float)(plan.RoomMax.X + plan.OffsetX), (float)(plan.RoomMin.Y + plan.OffsetY), (float)(plan.RoomMin.Z + plan.OffsetZ));
         var max = new Vector3(-(float)(plan.RoomMin.X + plan.OffsetX), (float)(plan.RoomMax.Y + plan.OffsetY), (float)(plan.RoomMax.Z + plan.OffsetZ));
+        // Plan 2340: a mod's widened build space scales the hall about its floor's centre (the floor stays where it is).
+        var scale = HallScale;
+        if (!scale.IsEqualApprox(Vector3.One))
+        {
+            var centreX = (min.X + max.X) * 0.5f;
+            var centreZ = (min.Z + max.Z) * 0.5f;
+            var half = (max - min) * 0.5f;
+            min = new Vector3(centreX - half.X * scale.X, min.Y, centreZ - half.Z * scale.Z);
+            max = new Vector3(centreX + half.X * scale.X, min.Y + half.Y * 2f * scale.Y, centreZ + half.Z * scale.Z);
+        }
         return new Aabb(min, max - min);
     }
+
+    /// <summary>Plan 2340: the factors a mod widened the build space by (across, up, along); one when no mod changed it. <see cref="HallBounds"/> applies them.</summary>
+    public Vector3 HallScale { get; set; } = Vector3.One;
 
     /// <summary>The Godot-world box round every ghost mesh (the part in hand with its branch), or null with no ghost.</summary>
     public Aabb? GhostBounds()

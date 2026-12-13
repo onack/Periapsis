@@ -5178,6 +5178,8 @@ public sealed partial class NativeModuleProvider : IExternalModuleProvider, IExt
             _sceneAddons.Clear();
             FlightAddons.Clear();
             DestroySceneObjects(world);
+            if (_scene == ExternalScene.Editor)
+                world.Runtime.Guard(() => DestroyEditorExtents(world)); // plan 2340: after the addons, which may restore them on their way out
             _spaceCentreKeptRoots.Clear(); // plan 2319: the space centre's tick is over
         }
     }
@@ -5258,6 +5260,9 @@ public sealed partial class NativeModuleProvider : IExternalModuleProvider, IExt
         // Plan 1622: the editor scene has its EditorLogic (its craft) before the scene's addons start.
         if (scene == ExternalScene.Editor && EditorLogic.fetch == null)
             world.Runtime.Guard(() => EditorLogic.fetch = new GameObject("EditorLogic").AddComponent<EditorLogic>());
+        // Plan 2340: the editor's limit objects (bounds, cameras, the building) exist before the scene's addons start, as the original's scene holds them.
+        if (scene == ExternalScene.Editor)
+            world.Runtime.Guard(() => MakeEditorExtents(world));
         // Plan 2315: a scenario's OnLoad runs after the scene's addons have started (below), not before: TacLifeSupport's OnLoad calls the
         // TACEditorFilter instance its SpaceCentre addon creates in Awake, and read null here (a new game's empty node reached that call).
         var pendingScenarios = new List<(ScenarioModule Module, StubNode Saved)>();
