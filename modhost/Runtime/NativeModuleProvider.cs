@@ -4957,6 +4957,13 @@ public sealed partial class NativeModuleProvider : IExternalModuleProvider, IExt
         GameHooks.Atmosphere = a is null ? null : (name, altitude) => a(name, altitude) is { } s ? (s.PressureKpa, s.TemperatureK, s.Density, s.SpeedOfSound) : null;
     }
 
+    /// <summary>
+    /// Plan 2319: the mod roots that existed before the space centre's tick (the flight's craft, made before the first step: a KAS tow bar's connector is
+    /// one of them). The original's space centre has no craft, so the space centre's end does not destroy them; the flight that follows keeps them.
+    /// Set by the tick, cleared at the space centre's end.
+    /// </summary>
+    private HashSet<UnityEngine.GameObject> _spaceCentreKeptRoots = new();
+
     /// <summary>The scene change; <paramref name="tick"/> false when the caller's own tick follows (the flight's first step enters the flight scene).</summary>
     /// <summary>
     /// Plan 1628: the scene's own objects go with it. In the original every object of a scene is destroyed on a scene change unless it (or its root) was
@@ -4975,6 +4982,8 @@ public sealed partial class NativeModuleProvider : IExternalModuleProvider, IExt
         foreach (var root in roots)
         {
             if (root.GetComponents<Component>().Any(c => c.GetType().Assembly == game))
+                continue;
+            if (_spaceCentreKeptRoots.Contains(root))
                 continue;
             if (root.GetComponentsInChildren<Component>(true).Any(c => mods.Contains(c.GetType().Assembly)))
                 world.Runtime.DestroyNow(root);
@@ -5004,8 +5013,8 @@ public sealed partial class NativeModuleProvider : IExternalModuleProvider, IExt
         LoadedLoader();
         var world = EnsureWorld(null, null);
         // Plan 2317: the original's game always passes the space centre before a flight, so the space centre's addons have run (TAC's SpaceCenterManager
-        // starts AddLifeSupport.run, which puts the EVA resources on the kerbal part). Only a mod set with TAC Life Support needs it.
-        if (scene == ExternalScene.Flight && (_scene is null || _scene == ExternalScene.MainMenu) && !_sceneEndedEarly && LoadedLoader().HasTacLifeSupport)
+        // starts AddLifeSupport.run, which puts the EVA resources on the kerbal part). Plan 2319: for every mod set, as in the original.
+        if (scene == ExternalScene.Flight && (_scene is null || _scene == ExternalScene.MainMenu) && !_sceneEndedEarly)
             EnterScene(ExternalScene.SpaceCentre, tick: true); // tick: the space centre's Start (TAC's SpaceCenterManager runs AddLifeSupport.run there)
         var next = GameSceneOf(scene);
         if (_sceneEndedEarly)
@@ -5094,6 +5103,7 @@ public sealed partial class NativeModuleProvider : IExternalModuleProvider, IExt
             _sceneAddons.Clear();
             FlightAddons.Clear();
             DestroySceneObjects(world);
+            _spaceCentreKeptRoots.Clear(); // plan 2319: the space centre's tick is over
         }
     }
 
@@ -5124,6 +5134,39 @@ public sealed partial class NativeModuleProvider : IExternalModuleProvider, IExt
             if (System.Reflection.CustomAttributeExtensions.GetCustomAttribute<KSPAddon>(behaviour.GetType(), false) is { once: true } && behaviour.gameObject is { } onceObject)
                 UnityEngine.Object.DontDestroyOnLoad(onceObject);
         }
+    }
+
+    /// <summary>
+    /// Plan 2319: the space centre's tick (its addons' Start) with the flight's craft out of it, as the original's space centre has no craft. The craft
+    /// made before the tick (its parts and their objects, and the vessels' loaded state) are hidden and unloaded for the tick and come back after it, so
+    /// no part module or vessel module runs or hears its vessel load in the space centre (the flight then announces the load itself). The roots that
+    /// exist now are kept at the space centre's end (<see cref="_spaceCentreKeptRoots"/>).
+    /// </summary>
+    private void TickSpaceCentreWithoutCraft(NativeWorld world)
+    {
+        _spaceCentreKeptRoots = new HashSet<UnityEngine.GameObject>(world.Runtime.Objects.Where(g => (bool)g && g.transform.parent == null));
+        var loadedVessels = new List<Vessel>();
+        var hidden = new List<UnityEngine.GameObject>();
+        foreach (var v in world.Vessels)
+        {
+            if (v is { loaded: true })
+            {
+                loadedVessels.Add(v);
+                v.loaded = false;
+            }
+            if (v?.gameObject is { activeSelf: true } vgo)
+                hidden.Add(vgo);
+            foreach (var p in v?.parts ?? new List<Part>())
+                if (p?.gameObject is { activeSelf: true } pgo)
+                    hidden.Add(pgo);
+        }
+        foreach (var g in hidden)
+            g.SetActive(false);
+        world.Tick(0.02); // their Start
+        foreach (var g in hidden)
+            g.SetActive(true);
+        foreach (var v in loadedVessels)
+            v.loaded = true;
     }
 
     private void StartScene(NativeWorld world, ExternalScene scene, GameScenes next, bool tick)
@@ -5204,7 +5247,10 @@ public sealed partial class NativeModuleProvider : IExternalModuleProvider, IExt
             world.Runtime.Guard(AlarmClockScenario.PeriapsisStartScene);
         if (!tick)
             return;
-        world.Tick(0.02); // their Start
+        if (scene == ExternalScene.SpaceCentre)
+            TickSpaceCentreWithoutCraft(world);
+        else
+            world.Tick(0.02); // their Start
         world.Runtime.Guard(() => GameEvents.onLevelWasLoaded.Fire(next));
         if (scene != ExternalScene.MainMenu)
             KSP.UI.Screens.ApplicationLauncher.MakeReady();

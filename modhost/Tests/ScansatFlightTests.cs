@@ -309,6 +309,9 @@ public sealed class ScansatFlightTests : IDisposable
 
         var (s2, p2, exceptions2) = FlyInOrbit(root, ref _data);
         p2.LoadScenarios(text);
+        // Plan 2319: the first flight's own scenario load (SCANcontroller.OnLoad reads the blob the space centre saved) already counted a read; the
+        // wait is for this session's flight, so the count starts at zero here.
+        Periapsis.ModHost.Native.Game.RestrictedBinaryFormat.ReadCount.Clear();
         var steps = 0;
         for (; steps < 300 && Periapsis.ModHost.Native.Game.RestrictedBinaryFormat.ReadCount.IsEmpty; steps++)
             s2.Step(0.02, 1.0);
