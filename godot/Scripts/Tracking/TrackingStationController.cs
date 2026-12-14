@@ -201,7 +201,7 @@ public sealed partial class TrackingStationController : Node
         var order = new List<(int, string, int)>();
         void Add(Periapsis.Sim.Bodies.BodyRecord body, int depth)
         {
-            order.Add((body.Id, body.DisplayName ?? body.Name ?? Txt.Get("#PERI_map_body_n", body.Id.ToString()), depth));
+            order.Add((body.Id, body.ShownName ?? Txt.Get("#PERI_map_body_n", body.Id.ToString()), depth));
             if (byParent.TryGetValue(body.Id, out var children))
             {
                 foreach (var child in children)

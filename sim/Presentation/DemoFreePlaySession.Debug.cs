@@ -27,7 +27,7 @@ public sealed partial class DemoFreePlaySession
     }
 
     /// <summary>The name a body is listed under in the debug window: its name, else its id.</summary>
-    public static string DebugBodyName(BodyRecord body) => string.IsNullOrWhiteSpace(body.Name) ? "Body " + body.Id : body.Name!;
+    public static string DebugBodyName(BodyRecord body) => string.IsNullOrWhiteSpace(body.ShownName) ? "Body " + body.Id : body.ShownName!;
 
     /// <summary>
     /// Puts the active craft into a circular, equatorial, prograde orbit round <paramref name="bodyId"/> at <paramref name="altitudeMetres"/> above its surface radius,

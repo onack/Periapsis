@@ -179,7 +179,7 @@ public sealed partial class EditorStagingColumn : Control
         foreach (var option in new[] { BodyChoice, ConditionChoice })
             option.AddThemeFontSizeOverride("font_size", UiTheme.PxI(UiTheme.FontCaption));
         foreach (var body in bodies)
-            BodyChoice.AddItem(body.Name);
+            BodyChoice.AddItem(body.ShownName ?? body.Name);
         foreach (var condition in EditorCondition.All)
             ConditionChoice.AddItem(condition.DisplayLabel);
         BodyChoice.Select(Math.Max(0, bodies.ToList().FindIndex(b => b == _staging.Body)));

@@ -82,7 +82,7 @@ public sealed partial class DemoFreePlaySession
         foreach (var body in World.Bodies)
         {
             if (body.Id == id)
-                return string.IsNullOrEmpty(body.Name) ? Periapsis.Data.Localization.OwnText.Get("#PERI_al_body", id.ToString(System.Globalization.CultureInfo.InvariantCulture)) : body.Name!;
+                return string.IsNullOrEmpty(body.ShownName) ? Periapsis.Data.Localization.OwnText.Get("#PERI_al_body", id.ToString(System.Globalization.CultureInfo.InvariantCulture)) : body.ShownName!;
         }
         return Periapsis.Data.Localization.OwnText.Get("#PERI_al_body", id.ToString(System.Globalization.CultureInfo.InvariantCulture));
     }

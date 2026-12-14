@@ -119,7 +119,7 @@ public sealed partial class MapView
 
     private void PlaceBodyName(Periapsis.Sim.Bodies.BodyRecord body, Node3D root, Color colour, bool pill)
     {
-        var name = body.DisplayName ?? body.Name ?? Periapsis.Data.Localization.OwnText.Get("#PERI_map_body_n", body.Id.ToString());
+        var name = body.ShownName ?? Periapsis.Data.Localization.OwnText.Get("#PERI_map_body_n", body.Id.ToString());
         var radiusPixels = BodyDiscPixels(root);
         var shift = 0f;
         // Plan 515: the name goes with the body's faded lines, and is not drawn where a nearer body's disc covers it.

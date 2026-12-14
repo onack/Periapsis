@@ -87,6 +87,9 @@ public readonly record struct BodyRecord(
     /// <summary>Plan 1645: the name a player reads (a planet pack's localised name), or null to show <see cref="Name"/>.</summary>
     public string? DisplayName { get; init; }
 
+    /// <summary>Plan 2351: the name every player-facing readout shows: <see cref="DisplayName"/> when set, else <see cref="Name"/>. Identity (saves, logs, node names) keeps <see cref="Name"/>.</summary>
+    public string? ShownName => string.IsNullOrWhiteSpace(DisplayName) ? Name : DisplayName;
+
     /// <summary>
     /// Rotation angle at the given universal time: θ(t) = θ₀ + 2π · t / T_rot.
     /// Returns 0 when rotation is not defined.

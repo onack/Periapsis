@@ -15,6 +15,9 @@ public sealed record EditorBodyChoice(string Name, double Mu, double RadiusMetre
 {
     private const double PaPerAtm = 101325.0;
 
+    /// <summary>Plan 2351: the name the player reads in the body chooser (the planet pack's display name); null shows <see cref="Name"/>.</summary>
+    public string? ShownName { get; init; }
+
     /// <summary>Surface gravity, m/s^2.</summary>
     public double SurfaceGravity => Mu / (RadiusMetres * RadiusMetres);
 
@@ -74,7 +77,7 @@ public sealed record EditorBodyChoice(string Name, double Mu, double RadiusMetre
             if (body.ParentId is null || body.EquatorialRadius is not double radius || radius <= 0)
                 continue;
             catalogue.Atmospheres.TryGetValue(body.Id, out var atm);
-            list.Add(new EditorBodyChoice(body.Name ?? ("BODY" + body.Id), body.Mu, radius, atm));
+            list.Add(new EditorBodyChoice(body.Name ?? ("BODY" + body.Id), body.Mu, radius, atm) { ShownName = body.ShownName });
         }
         return list;
     }

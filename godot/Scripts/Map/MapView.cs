@@ -1112,7 +1112,7 @@ public sealed partial class MapView : Node3D
         foreach (var body in world.Bodies)
         {
             if (body.Id == FocusBodyId)
-                return body.DisplayName ?? body.Name ?? Periapsis.Data.Localization.OwnText.Get("#PERI_map_body_n", body.Id.ToString());
+                return body.ShownName ?? Periapsis.Data.Localization.OwnText.Get("#PERI_map_body_n", body.Id.ToString());
         }
         return Periapsis.Data.Localization.OwnText.Get("#PERI_map_no_focus");
     }

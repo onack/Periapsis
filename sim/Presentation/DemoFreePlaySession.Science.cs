@@ -92,7 +92,7 @@ public sealed partial class DemoFreePlaySession
     {
         if (CurrentScienceSituation() is not { } situation || !TryGetPrimaryRelativeState(out _, out var body))
             return "no science subject";
-        var text = situation.Words() + ", " + (ScienceBiome()?.DisplayName ?? "no biome") + " (" + (body.Name ?? "?") + ")";
+        var text = situation.Words() + ", " + (ScienceBiome()?.DisplayName ?? "no biome") + " (" + (body.ShownName ?? "?") + ")";
         if (string.IsNullOrEmpty(experimentId) || ScienceExperiments?.Find(experimentId!) is not { } experiment)
             return text;
         var availability = ScienceSubjects.Availability(experiment, situation, (body.AtmosphereTopAltitude ?? 0.0) > 0);
