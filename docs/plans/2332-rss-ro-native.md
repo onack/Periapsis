@@ -990,6 +990,24 @@ Keep the `FlameOut` and status asserts on every step.
 - Still to run by the implementer: the quick tier, the modtest-copy runs listed in N2, and a relight check. Throttle to 0 for one step, then back to 1:
   the mod's `IgnitionUpdate` re-ignites; with `ignitions` 0 it refuses and the N drop path takes the part out. Add that as an assertion if cheap.
 
+## Outcome: slice N2 (branch `2332n2-flameout`, committed, not pushed; rebased onto `origin/main` bf3483cb)
+
+Done as written in N2 plus Amendment N2a (the sim rebuilds the thruster when a lit engine's reported flameout starts or clears).
+
+- Ullage test `A_liquid_engine_the_fuel_mod_flames_out_for_ullage_stays_out_and_gives_no_thrust`: step 1 applied 22,488 N (the previous thrust), steps 2 to 10
+  below 1 N, `FlameOut` true and status `Vapor in feed line` on every step. Passes.
+- Booster raw-flag test `The_overhaul_booster_keeps_its_raw_flameout_flag_...`: on its first burning step `finalThrust` reads 0 (the solver writes it a tick
+  later), so the test samples from 10 steps after first thrust: `flameout` true, `finalThrust` 91 to 93 N, `FlameOut` false, applied 364 kN.
+- Physics-warp test `The_overhaul_booster_burns_at_physics_warp_two_...`: passes (no flameout, thrust above 0.9 of the sea-level value over 200 steps).
+- Install tests, one class at a time, on private copies (`PERIAPSIS_MODHOST_NATIVE=1`, realism copy for the RSS classes, modtest copy for the rest):
+  `ExternalEngineStateTests` 10 of 10 (the seven existing and the three new); `RealFuelsFromDllTests` 2 of 2; `FlightComputerModsTests` 4 of 4;
+  `B9JetEngineTests` 1 of 1; `TweakScaleSrbThrustTests` 1 of 1; `EngineProbeTests` 11 of 11; `DeployableEnginesFromDllTests` 1 of 1.
+- Quick tier, whole solution (`Tier!=Install&Tier!=Slow`): three result lines, 0 failed: Data 1090 of 1090; ModHost.Native 765 passed, 10 skipped;
+  Sim 5557 of 5557.
+- `dotnet build Periapsis.sln --no-incremental`: 0 warnings, 0 errors. `godot/Periapsis.Godot.csproj --no-incremental`: 0 warnings, 0 errors.
+- Not measured here: the stock booster's `UnFlameout` path on a real relight (throttle to 0 then up, in Amendment N2a's last bullet). Left for the implementer's relight check
+  with the owner-test-list item (slice N2, `[Original + mods: realism set]`).
+
 ## Next slices, second batch (diagnosis 2026-12-14 on `origin/main` 416ec762, branch `2332-next-slices-2`, plan only)
 
 Items 4 and 7 of the ranked list. Read on the code and the shared realism copy's files (read only); no test was run for this diagnosis.
