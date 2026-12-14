@@ -19,6 +19,20 @@ public sealed partial class DemoFreePlaySession
     /// <summary>The local solar time at the stock pad now, "HH:MM" on a 24-hour clock.</summary>
     public string PadSolarTimeText => SiteDaylight.FormatSolarDayFraction(PadSolarDayFraction);
 
+    /// <summary>Plan 2349: the pad body's rotation period in seconds (sidereal; the solar day is within a fraction of a percent of it), or null when it does not rotate.</summary>
+    public double? PadRotationPeriodSeconds
+    {
+        get
+        {
+            foreach (var body in World.Bodies)
+            {
+                if (body.Id == PadBodyId)
+                    return body.RotationPeriod;
+            }
+            return null;
+        }
+    }
+
     /// <summary>
     /// Plan 786: whether the hub can run its clock on rails now. True when the session grants any on-rails rate (above the physics rates): a craft in orbit, even low,
     /// where the altitude limit only lowers the top step, or on the ground. False only for a craft in the air or otherwise barred from rails warp.

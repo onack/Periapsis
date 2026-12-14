@@ -1,6 +1,6 @@
 # Plan 2349: the hub check's sun-button bound uses the home body's day, not the stock one
 
-**Status:** diagnosed, awaiting implementation.
+**Status:** implemented, not committed to main (see Outcome).
 
 ## Problem
 
@@ -46,4 +46,8 @@ Check(passed > 0 && passed <= 21700.0, ...)
 
 ## Outcome
 
-(to be filled in)
+- Stock `-harness hub`: passed. `morningPassedSeconds` 21596.9, `morningDayBoundSeconds` 22626.9 (21549.4 x 1.05), `morningText` 07:59, no failures.
+- RSS `-harness hub` (`PERIAPSIS_MODHOST_NATIVE=1`, private copy of the RSS install, mods from `2332o-mods.txt`): the morning check passes. `morningPassedSeconds` 78194.0, `morningDayBoundSeconds` 90472.3 (86164 x 1.05), `morningText` 08:00, and no "sun button" failure.
+- The RSS hub run still fails later, on the same reason in both attempts: "launch refused before loading: Kerbal X ... Missing parts: liquidEngine2, liquidEngine2-2_v2". The pad pick, the flight hand-off and the runway picker then fail. That is not part of this plan.
+- A first RSS attempt ended with exit 127 after the same refusal and wrote no JSON; the rerun with a fresh folder exited 1 and wrote the JSON above.
+- Test: `The_sun_button_morning_is_within_one_day_of_a_24_hour_home_body` in `TimeOfDayLoad366Tests` (the hub-clock tests live there; no test class named for the hub clock exists). Quick tier: three `Passed!` lines. Build of `Periapsis.sln` and `godot/Periapsis.Godot.csproj`: 0 warnings.

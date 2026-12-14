@@ -222,7 +222,10 @@ public sealed partial class HubCheck : Node, IBootFlowCheck
                     _report["morningText"] = text;
                     _report["morningPassedSeconds"] = passed;
                     Check(flight.HubSkipTargetUt is null, "the sun button's warp must end");
-                    Check(passed > 0 && passed <= 21700.0, $"the sun button must pass less than a solar day of time, it passed {passed:F0} s");
+                    // Plan 2349: the bound is the pad body's own day (plus 5 %), not the stock 21600 s.
+                    var dayBound = (session.PadRotationPeriodSeconds ?? 21600.0) * 1.05;
+                    _report["morningDayBoundSeconds"] = dayBound;
+                    Check(passed > 0 && passed <= dayBound, $"the sun button must pass less than a solar day of time ({dayBound:F0} s), it passed {passed:F0} s");
                     Check(text is "08:00" or "07:59", $"after the sun button the local time must read 08:00, it reads {text}");
                     Check(flight.HubWarp == 1.0, "after the sun button the hub is back at 1x");
                     Shot("hub-morning.png");

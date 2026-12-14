@@ -98,6 +98,44 @@ public class TimeOfDayLoad366Tests
         Assert.True(ToSunAngleDegrees(second) < 1e-6);
     }
 
+    // Plan 2349: a 24 h home body (rotPeriod 86164). The sun button's morning is at most one of its own days away.
+    private const string Bodies24h = """
+        BODY
+        {
+            id = 1
+            mu = 1.1723328e18
+            radius = 261600000
+            soi = 1e15
+            parent = 0
+        }
+        BODY
+        {
+            id = 2
+            mu = 3.5316e12
+            radius = 600000
+            soi = 84159286
+            parent = 1
+            sma = 13599840256
+            ecc = 0.01
+            inc = 0.5
+            lpe = 10
+            lan = 20
+            mna = 3.14
+            epoch = 0
+            rotPeriod = 86164
+            rotPhase = 1.0
+        }
+        """;
+
+    [Fact]
+    public void The_sun_button_morning_is_within_one_day_of_a_24_hour_home_body()
+    {
+        var s = TestCraftHelper.CreateSession(spawnOnPad: true, bodyId: 2, bodiesConfigText: Bodies24h);
+        Assert.Equal(86164.0, s.PadRotationPeriodSeconds!.Value, 6);
+        var wait = s.NextPadMorningUniversalTime() - s.UniversalTime;
+        Assert.True(wait > 0.0 && wait <= 86164.0 * 1.05, $"the next morning is {wait} s away");
+    }
+
     [Fact]
     public void A_save_whose_craft_sits_on_rails_from_an_earlier_time_keeps_the_world_clock()
     {
