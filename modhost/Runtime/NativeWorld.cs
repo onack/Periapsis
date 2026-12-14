@@ -1216,6 +1216,7 @@ public sealed class NativePartHost
                     world.Runtime.LogSink?.Invoke(LogKind.Error, $"[1869] part '{definition.Name}': the prefab has {group.Count()} {group.Key.FullName} module(s), the instance {have}; the instance's module is missing (see the AddModules line above, or the resolver gave no class for its name)");
             }
         }
+        var savedModuleLoaded = false;
         for (var i = 0; i < modules.Count; i++)
         {
             var (m, _) = modules[i];
@@ -1239,9 +1240,14 @@ public sealed class NativePartHost
                         occurrence++;
                 var savedNode = saved.Where(s => s.name == "MODULE" &&s.GetValue("name") == name).Skip(occurrence).FirstOrDefault();
                 if (savedNode is not null)
+                {
+                    savedModuleLoaded = true;
                     world.Runtime.Guard(() => m.Load(savedNode));
+                }
             }
         }
+        if (part.Resources.Count == 0 && (!savedModuleLoaded || saved?.Any(s => s.name == "RESOURCE") == true))
+            AddPrefabResources(part, prefab, saved?.Where(s => s.name == "RESOURCE").ToList()); // plan 2332 slice G
         // Plan 1631: the part's EFFECTS node: the kinds a loaded mod defines (SmokeScreen's particle effects) become effect behaviours the part's effect
         // events reach (the stand-in engines raise them). Kept here, built on the first event (Part.PeriapsisDeferEffects: the scene's addons first).
         if (definition.SourceNode.Nodes.FirstOrDefault(n => n.Name == "EFFECTS") is { } effects && EffectTypes.Any)
@@ -1535,6 +1541,37 @@ public sealed class NativePartHost
             res.amount = System.Math.Min(NativeModuleProvider.Number(r, "amount"), res.maxAmount);
             if (saved?.FirstOrDefault(s => s.GetValue("name") == name) is { } kept && kept.GetValue("maxAmount") is { Length: > 0 }
                 && double.TryParse(kept.GetValue("maxAmount"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var maxAmount))
+            {
+                res.maxAmount = maxAmount;
+                res.amount = kept.GetValue("amount") is { Length: > 0 } a && double.TryParse(a, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var amount)
+                    ? System.Math.Min(amount, maxAmount) : maxAmount;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Plan 2332 slice G: an instance is a copy of its prefab (the engine's Instantiate), resources included. A resource a DLL module added to the prefab
+    /// while it loaded (RealFuels' <c>ModuleFuelTanks</c> makes its predefined tanks' resources in the loading scene: the overhaul booster's HTPB) is on
+    /// every instance in the original; the module's own start does not add it again (measured: the instance's tank list held HTPB, its part none).
+    /// The host also loads each instance module from its config node (plan 1633), which the original never does, and the tank module's load outside the
+    /// loading scene cleans the part's resources (<c>CleanResources</c>, measured). So the caller applies this after the modules' loads, only to a part
+    /// left with no resource at all, and only when no saved module node was loaded or the craft saved RESOURCE nodes (the original's craft loader adds
+    /// those after the modules) [P: narrow on purpose; a part the mods leave some resources keeps exactly those]. A saved RESOURCE node of a name gives
+    /// its capacity and amount.
+    /// </summary>
+    internal static void AddPrefabResources(Part part, Part? prefab, IReadOnlyList<StubNode>? saved)
+    {
+        if (prefab is null || ReferenceEquals(prefab, part) || prefab.Resources is null)
+            return;
+        foreach (var r in prefab.Resources)
+        {
+            if (part.Resources.Contains(r.resourceName))
+                continue;
+            var res = part.Resources.Ensure(r.resourceName, part);
+            res.maxAmount = r.maxAmount;
+            res.amount = r.amount;
+            if (saved?.FirstOrDefault(s => s.GetValue("name") == r.resourceName) is { } kept && kept.GetValue("maxAmount") is { Length: > 0 } maxText
+                && double.TryParse(maxText, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var maxAmount))
             {
                 res.maxAmount = maxAmount;
                 res.amount = kept.GetValue("amount") is { Length: > 0 } a && double.TryParse(a, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var amount)

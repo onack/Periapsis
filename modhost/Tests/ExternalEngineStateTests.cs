@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+﻿// SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 Onack and the Periapsis contributors
 using Periapsis.Data.Content;
 using Periapsis.Sim.Craft;
@@ -27,7 +27,7 @@ public sealed class ExternalEngineStateTests
     private const double CacheMaxThrustKn = 533.3418;
 
     /// <summary>Creates a pad session of the overhaul's booster on the realism set, with the native provider set; restores the provider after <paramref name="use"/>.</summary>
-    private void WithBoosterOnPad(Action<NativeModuleProvider, DemoFreePlaySession> use)
+    private void WithBoosterOnPad(Action<NativeModuleProvider, DemoFreePlaySession> use, string? craftText = null)
     {
         var root = RssRootOrThrow();
         NativeModuleProvider.ProtectHarnessInstall(root); // the mods' own writes go to the run's overlay, never into the corpus (plan 1920)
@@ -43,7 +43,7 @@ public sealed class ExternalEngineStateTests
             var dir = Path.Combine(CorpusCopy.RunRoot, "rss-engine-" + Guid.NewGuid().ToString("N")[..8]);
             Directory.CreateDirectory(dir);
             var craft = Path.Combine(dir, "booster.craft");
-            File.WriteAllText(craft, "ship = F1 Booster\nversion = periapsis-test\ntype = VAB\n\nPART\n{\n\tpart = solidBooster_v2\n\tpos = 0,0,0\n\trot = 0,0,0,1\n}\n");
+            File.WriteAllText(craft, craftText ?? "ship = F1 Booster\nversion = periapsis-test\ntype = VAB\n\nPART\n{\n\tpart = solidBooster_v2\n\tpos = 0,0,0\n\trot = 0,0,0,1\n}\n");
             var s = FlightSessionBootstrap.Create(new FlightSessionRequest { InstallRoot = root, CraftPath = craft, Data = InstallDataCache.For(root), SpawnOnPad = true }).Session!;
             // The session creates the parts' modules on its first steps (the provider holds none before), as in the E1 pad flight.
             for (var i = 0; i < 5; i++)
@@ -54,6 +54,75 @@ public sealed class ExternalEngineStateTests
         {
             ExternalModules.Provider = previousProvider;
         }
+    }
+
+    /// <summary>Slice G: the booster's propellant units in the session's primary inventory (the HTPB its tank module gave the part).</summary>
+    private static double Htpb(DemoFreePlaySession s) =>
+        s.PrimaryInventory?.Tanks.Where(t => t.Definition.Name == "HTPB").Sum(t => t.Amount) ?? 0.0;
+
+    /// <summary>
+    /// Slice G: a probe core on the booster. A lone booster has no command part, so the session holds its throttle at zero and refuses the stage press
+    /// (plan 727), as the original gives such a craft no control. The booster is in stage 0 (<c>istg</c>), so the first press lights it. Its instance id
+    /// stays <see cref="BoosterPartId"/>.
+    /// </summary>
+    private const string BurnCraft = "ship = G Booster\nversion = periapsis-test\ntype = VAB\n\n"
+        + "PART\n{\n\tpart = probeCoreHex.v2_100\n\tpos = 0,0.5,0\n\trot = 0,0,0,1\n\tlink = " + BoosterPartId + "\n\tattN = bottom," + BoosterPartId + "_0|0|0\n}\n\n"
+        + "PART\n{\n\tpart = " + BoosterPartId + "\n\tpos = 0,0,0\n\trot = 0,0,0,1\n\tistg = 0\n\tattN = top,probeCoreHex.v2_100_0|0|0\n}\n";
+
+    [RssCorpusFact]
+    public void The_overhaul_booster_burns_its_own_tank_at_533_kN_until_the_fuel_is_gone()
+    {
+        WithBoosterOnPad((provider, s) =>
+        {
+            var start = Htpb(s);
+            _out.WriteLine($"HTPB at spawn: {start} units, inventory {s.PrimaryInventory?.TotalMassKg} kg, TWR {s.InitialTWR}");
+            Assert.True(start > 1000.0, $"HTPB at spawn {start} units");
+            // The stage press lights the booster (the craft's only stage), at full throttle.
+            s.SetControls(s.CurrentControls with { Throttle = 1.0, StageRequested = true });
+            s.Step(0.05);
+            s.SetControls(s.CurrentControls with { StageRequested = false });
+            Assert.True(s.TryGetPrimaryAltitudes(out var startAltitude, out _));
+            double peak = 0, firstThrust = 0, seconds = 0;
+            var burning = 0.0;
+            var highest = startAltitude;
+            for (var i = 0; i < 6000 && Htpb(s) > 1e-6; i++)
+            {
+                s.Step(0.05);
+                seconds += 0.05;
+                // The thruster's rated force while the step applied thrust (the rating stays on the thruster when the tank is dry).
+                var thrust = s.IsThrusting ? s.ThrustForceNewtons : 0.0;
+                if (firstThrust <= 0 && thrust > 0)
+                    firstThrust = thrust;
+                peak = System.Math.Max(peak, thrust);
+                if (thrust > 0)
+                    burning += 0.05;
+                if (s.TryGetPrimaryAltitudes(out var altitude, out _))
+                    highest = System.Math.Max(highest, altitude);
+                if (i < 3 || i % 500 == 0)
+                {
+                    ExternalEngineState? st = null;
+                    for (var index = 0; index < 64 && st is null; index++)
+                        st = provider.EngineState(BoosterPartId, index);
+                    _out.WriteLine($"step {i}: thrust {thrust} N, HTPB {Htpb(s)}, ignited {st?.Ignited}, flameOut {st?.FlameOut}, throttle {s.CurrentControls.Throttle}, " +
+                        $"applied {s.AppliedThrottle}, alt {(s.TryGetPrimaryAltitudes(out var a, out _) ? a : double.NaN):0.0}, landed {s.IsLanded}");
+                }
+            }
+            var left = Htpb(s);
+            for (var i = 0; i < 20; i++)
+                s.Step(0.05);
+            var after = s.IsThrusting;
+            _out.WriteLine($"first thrust {firstThrust} N, peak {peak} N, burning {burning:0.0} s of {seconds:0.0} s, HTPB {start} -> {left}, " +
+                $"highest altitude {startAltitude:0} -> {highest:0} m, thrusting after empty {after}");
+            var report = provider.ExceptionReport();
+            foreach (var m in (report.GetType().GetProperty("muted")!.GetValue(report) as IEnumerable<string>)!.Where(m => m.Contains("RealFuels", StringComparison.Ordinal)))
+                _out.WriteLine("  muted: " + m);
+            Assert.True(firstThrust > 0 && System.Math.Abs(firstThrust / (CacheMaxThrustKn * 1000.0) - 1.0) < 0.1, $"first thrust {firstThrust} N");
+            Assert.True(burning > 0.9 * seconds, $"burning {burning} s of {seconds} s");
+            Assert.True(left < 1e-3 * start, $"HTPB left {left} of {start}");
+            // Unguided, the craft climbs and then tips over (no autopilot here): the check is that it climbed, not where it is at burnout.
+            Assert.True(highest > startAltitude + 1000.0, $"highest altitude {startAltitude} -> {highest} m");
+            Assert.False(after, "still thrusting after the tank is empty");
+        }, BurnCraft);
     }
 
     private static string RssRootOrThrow() => RealFuelsFromDllTests.RssRoot()!;

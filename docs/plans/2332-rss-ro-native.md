@@ -375,7 +375,42 @@ Numbers: `RssLaunchSiteTests` (now asserts the pad under 50 m above sea level an
 
 ## Outcome: slice G (DLL tanks at the spawn; branch `2332g-dll-tanks` on `473c19ba` rebased onto `origin/main` fb3724e3, not pushed)
 
-**Goal check: NOT met.** On the realism copy the overhaul booster does not burn from its tank: at spawn it has **0 units** of propellant,
+**Goal check (second pass, 2026-12-14): met.** On the realism copy the overhaul booster spawns with 12,824.8 units of HTPB (23,573 kg in the
+inventory) and burns 533,341.8 N for 119.7 s until the tank is empty, then stops thrusting. The first pass's text below is kept as it was
+written; its diagnosis was wrong in one point, corrected here.
+
+**What calls `AddTank`, and why the resource was missing.** Nothing in the instance's path needs to: the original makes the resource once, on the
+part's prefab, while the game loads (the tank module's load in the loading scene adds its predefined tanks' resources), and every instance is a
+copy of that prefab, resources included. Measured in the native host: the prefab held 1 resource (HTPB) after its load. Two host deviations lost
+it: (1) `NativePartHost.Create` copied the prefab's module fields but not its resources (only the config's `RESOURCE` nodes, and the overhaul
+removes the booster's); (2) the host then loads each instance module from its config node (plan 1633), which the original never does to an
+instance, and `ModuleFuelTanks.OnLoad` outside the loading scene runs `CleanResources`, which removed HTPB (stack trace through
+`PartResourceList.Remove(int)`). Fix in `modhost/Runtime/NativeWorld.cs`: after the instance modules' loads, a part left with **no resource at all**
+takes its prefab's (`AddPrefabResources`, a saved `RESOURCE` node giving capacity and amount), when no saved module node was loaded or the craft saved
+`RESOURCE` nodes (the original's craft loader adds those after the modules). Narrow on purpose [P]: a part the mods leave some resources (Procedural
+Parts, TweakScale, B9 tanks) keeps exactly those. The
+first pass's reading that "the flight tick calls `AddTank` through a path not yet identified" was wrong: no tick path is involved, and the
+thermal/insulation null reference is not on the resource's path. No flight-integrator stand-in was needed for the burn and none was added.
+
+**Second-pass numbers (private realism copy, `PERIAPSIS_MODHOST_NATIVE=1`).**
+- `ExternalEngineStateTests.The_overhaul_booster_burns_its_own_tank_at_533_kN_until_the_fuel_is_gone` (new, `[RssCorpusFact]`; craft: a
+  `probeCoreHex.v2` on the booster with `istg = 0`, because a lone booster has no command part and the session holds its throttle at 0 and refuses the
+  stage press, plan 727): HTPB 12,824.8 -> 0; thrust 533,341.8 N from the first step; thrusting 119.7 s of 119.7 s; highest altitude 10 -> 10,244 m
+  (unguided, it tips over and falls back, so the check is the climb); not thrusting 1 s after empty. Pass. The task doc named `RealFuelsFromDllTests`
+  for this case; it sits in `ExternalEngineStateTests` to share that class's pad fixture.
+- `RealFuelsFromDllTests` 2 of 2, `ExternalEngineStateTests` other 2 pass.
+- Modtest copy (private), the classes whose part build the change reaches: `B9PartSwitchFromDllTests`, `B9JetEngineTests`,
+  `ProceduralPartsFromDllTests`, `TacLifeSupportFlightTests`, `TacEvaSuitFlightTests`, `TweakScaleFromDllTests`, `TweakScaleSrbThrustTests`,
+  `FuelLineLookupTests`: 56 of 56 (`origin/main` 3aa8b19f: ProceduralParts + TweakScale + B9Jet 29 of 29, the same). This also passes the
+  `Placed_decoupler_sits_on_its_parent_node_with_no_offset` failure seen in slice C.
+- Quick tier: Data 1073 of 1073, Sim 5543 of 5543, ModHost.Native 756 passed, 10 skipped (three `Passed!` lines).
+- Warnings `--no-incremental`: `Periapsis.sln` 0 warnings, 0 errors; `godot/Periapsis.Godot.csproj` 0 warnings, 0 errors.
+- No stand-in changed in this pass. No harness run (the task doc's `-harness launch` check was not run).
+- Still muted during the burn (the burn does not depend on them): `ModuleFuelTanks.FixedUpdate` (null reference, the insulation path),
+  `UllageModule.FixedUpdate` (missing field, `Vessel.perturbation`), and `ModuleEnginesRF.FixedUpdate` (index out of range, after the first 30 frames).
+  Left open: these are slice E3's thermal members and the ullage module.
+
+**Goal check (first pass): NOT met.** On the realism copy the overhaul booster does not burn from its tank: at spawn it has **0 units** of propellant,
 its thrust is 0 N, and the test that would check the burn (`The_overhaul_booster_burns_its_own_tank_at_533_kN_until_the_fuel_is_gone`) is
 not in the branch. Cause and what is left are below.
 
