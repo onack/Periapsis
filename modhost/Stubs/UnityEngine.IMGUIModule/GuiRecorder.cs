@@ -541,6 +541,27 @@ namespace Periapsis.ModHost.Native.Gui
         /// axis) and a grid of 8 px over the screen, each kept on the screen; the nearest clear one wins (the first on a tie). Null-safe: no clear place,
         /// the window's own place.
         /// </summary>
+        /// <summary>
+        /// A panel a mod draws on the screen layer (a layout area at the top level of its pass, outside any window and group, with a background or a text) is
+        /// a window to the player, and is kept off the head's panels as a window is (<see cref="FreeSpot"/> against <see cref="ReservedRects"/>, then kept on
+        /// the screen). The life-support mod's monitor is one: it anchors its area at the screen's right edge, over the tool rail and the flight readouts. A
+        /// plain area (no background, no text) only lays controls out and keeps its place. The place is worked out again each pass from the mod's own
+        /// rectangle, so it follows the panels; controls are answered by key, so a press is unchanged.
+        /// </summary>
+        internal static Rect KeptOffHeadPanels(Rect area, string text, GUIStyle style)
+        {
+            var c = Ctx;
+            if (c.Window.Id != ScreenWindowId || c.Groups.Count > 0 || ScreenSizeProvider is null || area.width <= 0 || area.height <= 0)
+                return area;
+            // GUIStyle.none is a new style per read, named "none" (every other style paints its background: a read is never null, plan 1642).
+            var painted = !string.IsNullOrEmpty(text) || (style is not null && style.name != "none");
+            if (!painted)
+                return area;
+            var screen = ScreenSizeProvider();
+            var (x, y) = FreeSpot(area.x, area.y, area.width, area.height, (float)screen.Width, (float)screen.Height, ReservedRects);
+            return Math.Abs(x - area.x) < 0.5f && Math.Abs(y - area.y) < 0.5f ? area : new Rect(x, y, area.width, area.height);
+        }
+
         public static (float X, float Y) FreeSpot(float x, float y, float w, float h, float screenW, float screenH, IReadOnlyList<Rect> reserved)
         {
             if (reserved is null || reserved.Count == 0 || !Covers(x, y, w, h, reserved))

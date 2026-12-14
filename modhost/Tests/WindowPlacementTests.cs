@@ -42,6 +42,52 @@ public sealed class WindowPlacementTests : IDisposable
 
     private static bool Overlaps(Rect a, Rect b) => a.x < b.xMax && b.xMin < a.xMax && a.y < b.yMax && b.yMin < a.yMax;
 
+    /// <summary>One pass of a mod's screen-layer layout area (<c>GUILayout.BeginArea</c>) with one label; the label's drawn rectangle.</summary>
+    private static (float X, float Y) DrawArea(string owner, Rect area, GUIStyle style)
+    {
+        GuiRecorder.BeginPass(EventType.Repaint);
+        GuiRecorder.BeginBehaviour(owner);
+        GUILayout.BeginArea(area, style);
+        GUILayout.Label("Row");
+        GUILayout.EndArea();
+        GuiRecorder.EndPass();
+        foreach (var w in GuiRecorder.LastFrame)
+            if (w.Owner == owner)
+                foreach (var e in w.Elements)
+                    if (e.Text == "Row")
+                        return (e.X, e.Y);
+        throw new Xunit.Sdk.XunitException("the label was not drawn");
+    }
+
+    /// <summary>
+    /// A panel drawn on the screen layer (a layout area with a background, as the life-support mod's monitor anchored at the screen's right edge) is kept off
+    /// the head's panels (the tool rail) like a window.
+    /// </summary>
+    [Fact]
+    public void A_painted_screen_area_over_a_head_panel_moves_off_it()
+    {
+        var rail = new Rect(960, 0, 40, 600);
+        GuiRecorder.ReservedRects = new[] { rail };
+        var style = new GUIStyle { normal = { background = new Texture2D(1, 1) } };
+
+        var (x, _) = DrawArea("Test.Placement.Area", new Rect(700, 40, 300, 200), style);
+
+        Assert.True(x + 300 <= rail.xMin + 0.5f, $"the area's label is at x {x}, the area would reach {x + 300} past the rail at {rail.xMin}");
+    }
+
+    /// <summary>Negative control: a plain layout area (no background, no text) only lays controls out and keeps its place.</summary>
+    [Fact]
+    public void A_plain_screen_area_keeps_its_place()
+    {
+        GuiRecorder.ReservedRects = new[] { new Rect(960, 0, 40, 600) };
+
+        var (x, _) = DrawArea("Test.Placement.PlainArea", new Rect(700, 40, 300, 200), GUIStyle.none);
+
+        GuiRecorder.ReservedRects = Array.Empty<Rect>();
+        var (free, _) = DrawArea("Test.Placement.PlainArea", new Rect(700, 40, 300, 200), GUIStyle.none);
+        Assert.Equal(free, x, 0.5);
+    }
+
     [Fact]
     public void A_window_clear_of_the_head_panels_is_not_moved()
     {

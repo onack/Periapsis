@@ -24,6 +24,13 @@ public sealed class KerbalismLifeSupportFlightTests : IDisposable
         + "PART\n{\n\tpart = fuelTankSmallFlat_200\n\tpos = 0,-1.4,0\n\trot = 0,0,0,1\n\tattN = top,mk1pod.v2_100_0|0|0\n\tlink = liquidEngine_v2_300\n}\n"
         + "PART\n{\n\tpart = liquidEngine_v2_300\n\tpos = 0,-3.3,0\n\trot = 0,0,0,1\n\tattN = top,fuelTankSmallFlat_200_0|0|0\n}\n";
 
+    /// <summary>The pod with a stock fixed surface antenna (<c>SurfAntenna</c>) on its side, so the mod has a transmitter to send data home with.</summary>
+    private const string AntennaCraft = "ship = LS Pod Antenna\nversion = periapsis-test\ntype = VAB\n\n"
+        + "PART\n{\n\tpart = mk1pod.v2_100\n\tpos = 0,0,0\n\trot = 0,0,0,1\n\tlink = fuelTankSmallFlat_200\n\tlink = SurfAntenna_400\n}\n"
+        + "PART\n{\n\tpart = fuelTankSmallFlat_200\n\tpos = 0,-1.4,0\n\trot = 0,0,0,1\n\tattN = top,mk1pod.v2_100_0|0|0\n\tlink = liquidEngine_v2_300\n}\n"
+        + "PART\n{\n\tpart = liquidEngine_v2_300\n\tpos = 0,-3.3,0\n\trot = 0,0,0,1\n\tattN = top,fuelTankSmallFlat_200_0|0|0\n}\n"
+        + "PART\n{\n\tpart = SurfAntenna_400\n\tpos = 0.6,0,0\n\trot = 0,0,-0.7071068,0.7071068\n\tsrfN = srfAttach,mk1pod.v2_100\n}\n";
+
     /// <summary>
     /// Exceptions allowed in the flight's first second: none (plan 2360 slice 0: the process controllers' first-tick throw is gone since the flight's
     /// vessels are in the saved flight state when the mod's scenario loads).
@@ -79,7 +86,7 @@ public sealed class KerbalismLifeSupportFlightTests : IDisposable
     /// The pod with the mod's provider, crewed from the roster on the pad after the space centre, as a launch has it; then, when <paramref name="orbit"/>,
     /// placed in a circular orbit and crewed again. The flight's exceptions are collected (first line and first frame).
     /// </summary>
-    internal static (NativeModuleProvider Provider, DemoFreePlaySession Session, List<string> Exceptions) Fly(ITestOutputHelper? output, bool orbit = true, double altitudeMetres = 100_000)
+    internal static (NativeModuleProvider Provider, DemoFreePlaySession Session, List<string> Exceptions) Fly(ITestOutputHelper? output, bool orbit = true, double altitudeMetres = 100_000, string craftText = Craft)
     {
         var provider = CorpusCopy.Provider(KerbalismFromDllTests.Mods);
         var exceptions = new List<string>();
@@ -100,7 +107,7 @@ public sealed class KerbalismLifeSupportFlightTests : IDisposable
         var dir = Path.Combine(CorpusCopy.RunRoot, "periapsis-kerbalism-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(dir);
         var craft = Path.Combine(dir, "pod.craft");
-        File.WriteAllText(craft, Craft);
+        File.WriteAllText(craft, craftText);
         var data = InstallData.Read(root);
         var s = FlightSessionBootstrap.Create(new FlightSessionRequest { InstallRoot = root, CraftPath = craft, Data = data, SpawnOnPad = true }).Session!;
         // A launch starts on the pad: the mod takes a person it first meets away from the pad for a rescue (not simulated, no supplies used) and clears
@@ -148,9 +155,9 @@ public sealed class KerbalismLifeSupportFlightTests : IDisposable
     }
 
     /// <summary>The crewed pod after a minute in orbit: the mod's record of it and the pod's module names.</summary>
-    private (DemoFreePlaySession Session, object Record, List<string> Modules, List<string> Exceptions) OrbitMinute()
+    private (DemoFreePlaySession Session, object Record, List<string> Modules, List<string> Exceptions) OrbitMinute(string craftText = Craft)
     {
-        var (_, s, exceptions) = Fly(_out);
+        var (_, s, exceptions) = Fly(_out, craftText: craftText);
         for (var i = 0; i < 120; i++)
             s.Step(0.5, 1.0);
         var vessel = FlightGlobals.ActiveVessel!;
@@ -189,8 +196,8 @@ public sealed class KerbalismLifeSupportFlightTests : IDisposable
         _out.WriteLine($"comms: status {Member(conn, "Status")}, linked {Member(conn, "Linked")}, rate {Member(conn, "DataRate")}, antenna {Member(conn, "HasActiveAntenna")}, powered {Member(conn, "powered")}, target '{Member(conn, "target_name")}'");
         Assert.True((bool)Member(conn, "powered")!, "the pod has charge for its antenna");
         Assert.True((bool)Member(conn, "Linked")!, "the pod is linked");
-        // The mod names a first hop home "direct" by the stock hop type's value, which the stand-in's enum does not match yet (known-bugs): it reads indirect.
-        Assert.Contains(Member(conn, "Status")!.ToString(), new[] { "direct_link", "indirect_link" });
+        // The mod names a first hop home "direct" by the stock hop type's value (the stand-in's HopType.Home).
+        Assert.Equal("direct_link", Member(conn, "Status")!.ToString());
     }
 
     /// <summary>Plan 2360 slice 8: the mod's science: the pod carries its experiment and drive modules, and the drive has room.</summary>
@@ -249,6 +256,81 @@ public sealed class KerbalismLifeSupportFlightTests : IDisposable
         Assert.False((bool)Member(record, "Malfunction")!, "no malfunction");
         Assert.False((bool)Member(record, "Critical")!, "no critical failure");
         Assert.DoesNotContain(exceptions, e => e.Contains("Reliability", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    /// The pod with a surface antenna has a transmitter (the stock transmitter runs beside the mod's modules), a data rate above 0 and a direct link; with
+    /// its experiments on for 600 s the data is sent home as it is recorded: the drive's stored data stays near zero, where the pod without an antenna
+    /// keeps the whole result (0.2 MB, <see cref="Science_an_experiment_records_its_data_on_the_drive"/>).
+    /// </summary>
+    [ModFact("Kerbalism", "KerbalismConfig")]
+    public void Comms_with_an_antenna_the_experiments_data_is_sent_home()
+    {
+        using var mods = ModSelectionScope.Set(ModSet.ParseArgument(string.Join(",", KerbalismFromDllTests.Mods)));
+        var (s, record, _, exceptions) = OrbitMinute(AntennaCraft);
+        var vessel = FlightGlobals.ActiveVessel!;
+        var conn = Member(record, "Connection")!;
+        _out.WriteLine($"comms: status {Member(conn, "Status")}, rate {Member(conn, "DataRate")}, antenna {Member(conn, "HasActiveAntenna")}");
+        Assert.True((bool)Member(conn, "HasActiveAntenna")!, "the antenna is a transmitter");
+        Assert.True(Convert.ToDouble(Member(conn, "DataRate")!, CultureInfo.InvariantCulture) > 0, "the data rate is above 0");
+        Assert.Equal("direct_link", Member(conn, "Status")!.ToString());
+        foreach (var e in vessel.parts.SelectMany(p => p.Modules.Cast<PartModule>()).Where(m => m.GetType().Name == "Experiment"))
+            e.GetType().GetMethod("Toggle", AllMembers, null, new[] { typeof(bool) }, null)!.Invoke(e, new object[] { false });
+        double maxStored = 0, sending = 0;
+        for (var i = 0; i < 600; i++)
+        {
+            s.Step(1.0, 10.0);
+            foreach (var f in DriveFiles(vessel))
+            {
+                maxStored = Math.Max(maxStored, Convert.ToDouble(Member(f, "size")!, CultureInfo.InvariantCulture));
+                sending = Math.Max(sending, Convert.ToDouble(Member(f, "transmitRate")!, CultureInfo.InvariantCulture));
+            }
+        }
+        Report(exceptions);
+        // The mod's Harmony patches are recorded, not applied (the stand-in patcher): listed so a reader can see none of them is what the link, the
+        // transmission or the failures here depend on.
+        var harmony = AppDomain.CurrentDomain.GetAssemblies().Select(a => a.GetType("HarmonyLib.Harmony")).FirstOrDefault(t => t?.GetProperty("PeriapsisPatches") is not null);
+        if (harmony?.GetProperty("PeriapsisPatches")!.GetValue(null) is System.Collections.IEnumerable records)
+            foreach (var r in records)
+                if (r!.ToString()!.Contains("KERBALISM", StringComparison.OrdinalIgnoreCase))
+                    _out.WriteLine("recorded patch " + r);
+        _out.WriteLine($"600 s: most stored {maxStored:G4} MB, highest send rate {sending:G4} MB/s, files left {DriveFiles(vessel).Count}");
+        Assert.True(sending > 0, "a file was sent");
+        Assert.True(maxStored < 0.01, $"{maxStored} MB stayed on the drive");
+        Assert.Empty(exceptions);
+    }
+
+    /// <summary>
+    /// The mod's part failures over a long flight: the pod in orbit under warp for about two years (6 h steps). The reaction wheel (the shortest
+    /// mean time between failures of the pod's components, 36,288,000 s) fails, the mod's record shows the malfunction, and nothing throws.
+    /// </summary>
+    [ModFact("Kerbalism", "KerbalismConfig")]
+    public void Reliability_over_two_years_of_warp_a_component_fails()
+    {
+        using var mods = ModSelectionScope.Set(ModSet.ParseArgument(string.Join(",", KerbalismFromDllTests.Mods)));
+        var (s, _, _, exceptions) = OrbitMinute();
+        var vessel = FlightGlobals.ActiveVessel!;
+        for (var i = 0; i < 3000; i++)
+            s.Step(21600.0, 100000.0);
+        var broken = vessel.parts.SelectMany(p => p.Modules.Cast<PartModule>()).Where(m => m.GetType().Name == "Reliability" && (bool)Member(m, "broken")!)
+            .Select(m => Member(m, "type")!.ToString()).ToList();
+        Report(exceptions);
+        _out.WriteLine($"after {s.World.UniversalTime / 86400 / 365:F2} years of 365 d: broken {string.Join(",", broken)}");
+        Assert.True((bool)Member(VesselRecord(vessel.id), "Malfunction")!, "the record shows a malfunction");
+        Assert.NotEmpty(broken);
+        Assert.Empty(exceptions);
+    }
+
+    /// <summary>The files on the vessel's drives (the mod's own records).</summary>
+    private static List<object> DriveFiles(Vessel vessel)
+    {
+        var list = new List<object>();
+        foreach (var hd in vessel.parts.SelectMany(p => p.Modules.Cast<PartModule>()).Where(m => m.GetType().Name == "HardDrive"))
+            foreach (var f in hd.GetType().GetFields(AllMembers).Where(f => f.FieldType.Name == "Drive"))
+                if (f.GetValue(hd) is { } drive && Member(drive, "files") is System.Collections.IDictionary files)
+                    foreach (System.Collections.DictionaryEntry fe in files)
+                        list.Add(fe.Value!);
+        return list;
     }
 
     private void Report(List<string> exceptions)
@@ -405,8 +487,9 @@ public sealed class KerbalismLifeSupportFlightTests : IDisposable
         Within(0.10 * expected, used, expected);
         Assert.Equal(1, CrewAboard(t));
         Assert.Empty(exceptions);
-        // The resumed flight's first tick: the habitat step throws once (known-bugs; the same throw as the head's flight booted straight in).
-        Assert.True(again.Count <= 1 && again.All(e => e.Contains("HabitatsUpdate", StringComparison.Ordinal)), string.Join("; ", again));
+        // The resumed flight's first tick met the vessel once as unloaded and read its habitat's air from the part snapshots, which now carry the
+        // part's resources: no exception at all.
+        Assert.Empty(again);
     }
 
     private static double PodSum(DemoFreePlaySession s, string pid, string resource) =>

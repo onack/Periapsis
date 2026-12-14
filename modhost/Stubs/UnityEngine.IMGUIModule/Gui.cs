@@ -1289,6 +1289,7 @@ namespace UnityEngine
 
         public static void BeginArea(Rect screenRect, string text, GUIStyle style)
         {
+            screenRect = GuiRecorder.KeptOffHeadPanels(screenRect, text, style);
             GUI.BeginGroup(screenRect, text, style);
             GuiRecorder.Ctx.Layout = new LayoutGroup(false, 0f, 0f) { RightEdge = screenRect.width };
         }

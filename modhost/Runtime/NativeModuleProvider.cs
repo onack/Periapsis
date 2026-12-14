@@ -331,6 +331,9 @@ public sealed partial class NativeModuleProvider : IExternalModuleProvider, IExt
         // A procedural fairing side reads its petal animation module (its Toggle event and deployPercent field) when it starts; without it the side's
         // start ended in a null reference and the base's reshape could not move the side. Nothing animates through the stand-in.
         "ModuleAnimateGeneric",
+        // Kerbalism follow-up: an antenna's transmitter (its type, packet size, interval and cost: config fields), which the life-support mod sums for a
+        // vessel's data rate. Without it a craft had no transmitter, a rate of 0 and sent nothing home.
+        "ModuleDataTransmitter",
     };
 
     private Type? ResolveWithCompanions(string name) =>
@@ -1563,6 +1566,26 @@ public sealed partial class NativeModuleProvider : IExternalModuleProvider, IExt
         foreach (var gone in _world.UnloadedKeys.Where(k => !keep.Contains(k)).ToList())
             _world.DropUnloaded(gone);
         ForgetUnloadedBaselinesNotIn(keep); // plan 2311 (slice B)
+    }
+
+    /// <summary>Writes a loaded part's resources into its snapshot (amounts in place; a resource the snapshot lacks is added). No allocation when the
+    /// snapshot already lists every resource.</summary>
+    private static void SyncSnapshotResources(ProtoPartSnapshot snap, Part part)
+    {
+        foreach (var res in part.Resources)
+        {
+            ProtoPartResourceSnapshot? found = null;
+            foreach (var s in snap.resources)
+                if (s.resourceName == res.resourceName)
+                {
+                    found = s;
+                    break;
+                }
+            if (found is null)
+                snap.resources.Add(found = new ProtoPartResourceSnapshot { resourceName = res.resourceName });
+            found.amount = res.amount;
+            found.maxAmount = res.maxAmount;
+        }
     }
 
     private bool HasDllModule(PartDefinition definition)
@@ -2839,6 +2862,11 @@ public sealed partial class NativeModuleProvider : IExternalModuleProvider, IExt
             foreach (var p in _parts)
                 if (p.VesselKey == v.VesselKey && (v.Eva is null || p.Host.Part.name != KerbalPartName))
                     p.NoteMirroredAmounts();
+            // Kerbalism follow-up: a loaded part's saved form carries its resources, as the original's snapshot does. The life-support mod met a resumed
+            // vessel once as unloaded and read its habitat's air tanks from the snapshots; with none there it threw (VesselHabitatInfo.HabitatsUpdate).
+            foreach (var p in _parts)
+                if (p.VesselKey == v.VesselKey && p.Host.Part.protoPartSnapshot is { } snap)
+                    SyncSnapshotResources(snap, p.Host.Part);
             Periapsis.Sim.Diagnostics.FrameProfiler.Lap("np.v.resources", ref lap);
             // Plan 1614: our thermal model's temperature is what the part reads (interior and skin alike [H]: the stand-in keeps one node).
             foreach (var p in _parts)

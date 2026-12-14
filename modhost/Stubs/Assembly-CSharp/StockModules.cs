@@ -365,6 +365,28 @@ public partial class ModuleDataTransmitter : PartModule, ICommAntenna
     public bool CanComm() => true;
 
     public bool IsBusy() => false;
+
+    // The transmitter's buttons and action (names are loader literals: the life-support mod hides them by name and threw on the missing entries).
+    // Transmission is our science's (or the mod's), so they do nothing here [H].
+    [KSPEvent(guiActive = true, guiName = "Transmit Incomplete")]
+    public void TransmitIncompleteToggle()
+    {
+    }
+
+    [KSPEvent(guiActive = true, guiName = "Transmit Data")]
+    public void StartTransmission()
+    {
+    }
+
+    [KSPEvent(guiActive = false, guiName = "Stop Transmitting")]
+    public void StopTransmission()
+    {
+    }
+
+    [KSPAction("Transmit Data")]
+    public void StartTransmissionAction(KSPActionParam param)
+    {
+    }
 }
 
 /// <summary>A lifting surface: its configured coefficient; forces zero [H: our aero computes them].</summary>

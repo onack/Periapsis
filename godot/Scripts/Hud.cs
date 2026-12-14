@@ -357,8 +357,10 @@ public partial class Hud : CanvasLayer
             }
         }
         // Plan 2082: the altitude box is now the readouts mod's; a mod window first shown keeps off it as it did off the core box (plan 2065).
-        foreach (var leftBox in ModFlightPanels.LeftOfCentreControls())
-            ModReservedHud.Add(leftBox);
+        // Kerbalism follow-up: every flight panel, the right-hand column's too (the orbit and thrust box at the top right): a mod's monitor anchored at the
+        // screen's right edge covered it.
+        foreach (var panel in ModFlightPanels.All)
+            ModReservedHud.Add(panel.Control);
 
         Stack = new StageStackView(new StageIconAtlas(_catalog, _log));
         root.AddChild(Stack);

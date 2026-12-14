@@ -93,11 +93,12 @@ public partial class CelestialBody
 
 namespace CommNet
 {
-    /// <summary>A hop's kind (values [P]: the reference lists Home then Relay... ; the stand-in builds no path).</summary>
+    /// <summary>A hop's kind. <c>Home</c> is 2: found by running the life-support mod's own link check with each value 0 to 3 (only 2 reads
+    /// <c>direct_link</c>; plan 2360 follow-up). <c>Relay</c> is the host's choice of a value that is not home [H].</summary>
     public enum HopType
     {
-        Home = 0,
         Relay = 1,
+        Home = 2,
     }
 
     /// <summary>The range model: the maximum range of two antennas of the given powers (the geometric mean, as the stock standard model [P]).</summary>
