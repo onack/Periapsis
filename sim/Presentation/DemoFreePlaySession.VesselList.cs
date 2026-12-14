@@ -139,7 +139,7 @@ public sealed partial class DemoFreePlaySession
                 string.IsNullOrEmpty(entry.Vessel.Name) ? "vessel " + i : entry.Vessel.Name!,
                 entry.Kind,
                 bodyId,
-                body.Name ?? "body " + bodyId,
+                body.ShownName ?? "body " + bodyId, // plan 2353: text (the row's BodyName is shown; no caller keys on it)
                 ClassifySituation(landed, body, state, splashed),
                 distance,
                 controlled,

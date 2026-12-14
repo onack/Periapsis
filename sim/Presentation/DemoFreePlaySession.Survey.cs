@@ -144,9 +144,9 @@ public sealed partial class DemoFreePlaySession
             .Where(r => table.TryGetDistribution(r, bodyName, out var d) && !d.IsNone && ResourceAbundanceField.IsPresent(ResourceSeed, bodyName, r, d))
             .ToList();
         if (resources.Count == 0)
-            return Txt.Get("#PERI_svy_nothing_on", bodyName);
+            return Txt.Get("#PERI_svy_nothing_on", ShownBody(bodyName));
         if (resources.All(r => IsSurveyed(bodyName, r)))
-            return Txt.Get("#PERI_svy_already", bodyName);
+            return Txt.Get("#PERI_svy_already", ShownBody(bodyName));
 
         var (min, max) = SurveyBand(body);
         var radius = body.EquatorialRadius ?? 0.0;
@@ -164,7 +164,7 @@ public sealed partial class DemoFreePlaySession
 
         foreach (var r in resources)
             MarkSurveyed(bodyName, r);
-        PostMessage(MessageCategory.Vessel, MessageSeverity.Good, PartTitleOf(part.PartName!), Txt.Get("#PERI_svy_done", bodyName, string.Join(", ", resources)));
+        PostMessage(MessageCategory.Vessel, MessageSeverity.Good, PartTitleOf(part.PartName!), Txt.Get("#PERI_svy_done", ShownBody(bodyName), string.Join(", ", resources)));
         return null;
     }
 
@@ -199,8 +199,8 @@ public sealed partial class DemoFreePlaySession
             var (min, max) = SurveyBand(body);
             var surveyed = ResourceAbundance is { } t && t.ResourceNames.Any(r => IsSurveyed(bodyName, r));
             lines.Add(new ScannerLine(Txt.Get("#PERI_svy_l_survey"), surveyed
-                ? Txt.Get("#PERI_svy_surveyed", bodyName)
-                : Txt.Get("#PERI_svy_not_surveyed", bodyName, (min / 1000.0).ToString("0.##", CultureInfo.InvariantCulture), (max / 1000.0).ToString("0.##", CultureInfo.InvariantCulture))));
+                ? Txt.Get("#PERI_svy_surveyed", ShownBody(bodyName))
+                : Txt.Get("#PERI_svy_not_surveyed", ShownBody(bodyName),(min / 1000.0).ToString("0.##", CultureInfo.InvariantCulture), (max / 1000.0).ToString("0.##", CultureInfo.InvariantCulture))));
         }
         foreach (var scanner in scanners.Scanners)
         {
@@ -213,7 +213,7 @@ public sealed partial class DemoFreePlaySession
             }
             if (!IsSurveyed(bodyName, scanner.ResourceName))
             {
-                lines.Add(new ScannerLine(Txt.Get("#PERI_svy_l_scanner"), Txt.Get("#PERI_svy_needs", bodyName)));
+                lines.Add(new ScannerLine(Txt.Get("#PERI_svy_l_scanner"), Txt.Get("#PERI_svy_needs", ShownBody(bodyName))));
                 continue;
             }
             var radius = body.EquatorialRadius ?? 0.0;

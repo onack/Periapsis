@@ -136,7 +136,8 @@ public sealed partial class DemoFreePlaySession
             var blocking = body.AtmosphereTopAltitude is > 0 and var top
                 ? radius + top * System.Math.Max(0.0, options.OcclusionAtmosphere)
                 : radius * System.Math.Max(0.0, options.OcclusionVacuum);
-            list.Add(new CommOccluder(body.Id, string.IsNullOrEmpty(body.Name) ? "body " + body.Id.ToString(CultureInfo.InvariantCulture) : body.Name, centre, blocking));
+            // Plan 2353: the name is shown text only (the overlay's "blocked by"); Id is the identity.
+            list.Add(new CommOccluder(body.Id, string.IsNullOrEmpty(body.ShownName) ? "body " + body.Id.ToString(CultureInfo.InvariantCulture) : body.ShownName!, centre, blocking));
         }
         return list;
     }

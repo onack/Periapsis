@@ -1127,7 +1127,7 @@ public sealed partial class DemoFreePlaySession
                 handed.Add(r.SubjectId);
                 RaiseScience(ScienceEventKind.Collected, VesselNameOf(vesselIndex), partId, data, 0.0);
                 PostMessage(Periapsis.Sim.Messages.MessageCategory.Science, Periapsis.Sim.Messages.MessageSeverity.Good, ExtText("#PERI_sci_recorded", data.Title),
-                    ExtText("#PERI_sci_recorded_text", ExtText("#PERI_sci_note", data.BodyName, data.Situation.Words())), toast: true);
+                    ExtText("#PERI_sci_recorded_text", ExtText("#PERI_sci_note", ShownBody(data.BodyName), data.Situation.Words())), toast: true);
                 held = ScienceStateOf(vesselIndex, partId).Module(k);
             }
             var had = host.WasDeployed.TryGetValue(k, out var was);

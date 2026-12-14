@@ -430,15 +430,7 @@ public static class FlightSessionBootstrap
     /// <summary>Daylight start UT (plan 219): the UT the sun is <see cref="DemoFreePlaySession.NewGameSunElevationDegrees"/> above the pad's horizon. 0 on failure.</summary>
     /// <summary>Plan 2351: the internal name → shown name of each body whose shown name differs from it (a planet pack's display names). Empty for the stock system.</summary>
     internal static Dictionary<string, string> ContractBodyShownNames(IEnumerable<Periapsis.Sim.Bodies.BodyRecord> bodies)
-    {
-        var names = new Dictionary<string, string>(StringComparer.Ordinal);
-        foreach (var body in bodies)
-        {
-            if (body.Name is { Length: > 0 } name && body.ShownName is { Length: > 0 } shown && shown != name)
-                names[name] = shown;
-        }
-        return names;
-    }
+        => Periapsis.Sim.Bodies.BodyShownNames.Build(bodies);
 
     private static double NewGameStartUniversalTime(string bodiesConfigText, int bodyId, Logger log)
     {

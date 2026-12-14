@@ -94,8 +94,16 @@ public sealed class ScienceArchiveModel
         }
     }
 
-    /// <summary>The line for the group a row starts: its body and situation.</summary>
-    public static string GroupTitle(ScienceArchiveRow row) => row.Body + ", " + row.Situation.Words();
+    /// <summary>
+    /// Plan 2353: the body's name as the player reads it (a planet pack's display name). The filter's values stay the internal names; only the text uses this.
+    /// </summary>
+    public Func<string, string>? ShownBodyName { get; init; }
+
+    /// <summary>Plan 2353: the shown name of an internal body name (unchanged when unmapped).</summary>
+    public string BodyText(string body) => ShownBodyName?.Invoke(body) ?? body;
+
+    /// <summary>The line for the group a row starts: its body (shown name) and situation.</summary>
+    public string GroupTitle(ScienceArchiveRow row) => BodyText(row.Body) + ", " + row.Situation.Words();
 
     /// <summary>A row as one line: "Biome: Experiment  earned of cap (percent)".</summary>
     public static string RowText(ScienceArchiveRow row)
@@ -152,6 +160,6 @@ public sealed partial class DemoFreePlaySession
             var text = def is null ? "" : ScienceResultText.Pick(def, new ScienceSubject(r.ExperimentId, r.BodyName, r.Situation, r.Biome.Length > 0 ? r.Biome : null)) is { } key ? ScienceText(key, "") : "";
             all.Add(new ScienceArchiveRow(r.Id, r.BodyName, r.Situation, r.Biome, r.ExperimentId, value?.Title ?? r.ExperimentId, r.Earned, value?.Cap ?? r.Earned, text));
         }
-        return new ScienceArchiveModel(true, ledger.Balance, ScienceArchiveModel.Apply(all, filter ?? ScienceArchiveFilter.All), all);
+        return new ScienceArchiveModel(true, ledger.Balance, ScienceArchiveModel.Apply(all, filter ?? ScienceArchiveFilter.All), all) { ShownBodyName = ShownBody };
     }
 }

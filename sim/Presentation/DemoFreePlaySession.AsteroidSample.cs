@@ -130,7 +130,7 @@ public sealed partial class DemoFreePlaySession
         var selfPart = OwnPersonPartId(out var selfVessel)!;
         AddToContainer(selfVessel, selfPart, data);
         RaiseScience(ScienceEventKind.Collected, VesselNameOf(selfVessel), selfPart, data, 0.0);
-        var where = subject.BodyName + " " + subject.Situation.Words();
+        var where = ShownBody(subject.BodyName) + " " + subject.Situation.Words();
         var note = source.CometType is null
             ? Txt.Get("#PERI_as_note", source.Name, SpaceObjectRules.Letter(source.SizeClass).ToString(), where)
             : Txt.Get("#PERI_as_note_comet", source.Name, SpaceObjectRules.Letter(source.SizeClass).ToString(), source.CometType, where);

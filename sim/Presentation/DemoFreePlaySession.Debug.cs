@@ -29,6 +29,21 @@ public sealed partial class DemoFreePlaySession
     /// <summary>The name a body is listed under in the debug window: its name, else its id.</summary>
     public static string DebugBodyName(BodyRecord body) => string.IsNullOrWhiteSpace(body.ShownName) ? "Body " + body.Id : body.ShownName!;
 
+    /// <summary>Plan 2353: the internal name → shown name map of this session's bodies, built once on first use.</summary>
+    private Lazy<Dictionary<string, string>>? _shownBodyNames;
+
+    /// <summary>
+    /// Plan 2353: the name a player reads for the body with internal name <paramref name="internalName"/> (a planet pack's display name). Null or an unmapped
+    /// name comes back unchanged (<c>""</c> for null). Text only: lookups and identity keep the internal name.
+    /// </summary>
+    public string ShownBody(string? internalName)
+    {
+        if (string.IsNullOrEmpty(internalName))
+            return internalName ?? "";
+        _shownBodyNames ??= new Lazy<Dictionary<string, string>>(() => Periapsis.Sim.Bodies.BodyShownNames.Build(World.Bodies));
+        return _shownBodyNames.Value.TryGetValue(internalName!, out var shown) ? shown : internalName!;
+    }
+
     /// <summary>
     /// Puts the active craft into a circular, equatorial, prograde orbit round <paramref name="bodyId"/> at <paramref name="altitudeMetres"/> above its surface radius,
     /// nose along the velocity. False (with the reason in <paramref name="message"/>) when there is no craft in flight, the body is unknown, or the orbit would be

@@ -2851,7 +2851,7 @@ Periapsis.Sim.Diagnostics.FrameProfiler.Lap("hud.manoeuvre", ref lapH);
         {
             Situation = PrimarySituation(),
             ScienceSituationNow = CurrentScienceSituation(),
-            BodyName = TryGetPrimaryRelativeState(out _, out var hudBody) ? hudBody.Name : null,
+            BodyName = TryGetPrimaryRelativeState(out _, out var hudBody) ? hudBody.ShownName : null, // plan 2353: HudText only
             BiomeDisplayName = CurrentBiome?.DisplayName,
             RadarAltitudeMetres = radarM,
             LatitudeDegrees = coordLat,

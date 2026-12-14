@@ -167,7 +167,8 @@ public sealed partial class ScienceArchiveWindow : DraggablePanel
         var model = _session.BuildScienceArchive(_filter);
         _header.Text = model.Header;
         _building = true;
-        Fill(_body, model.Bodies, _filter.Body);
+        // Plan 2353: the drop-down shows the shown names; Pick returns the internal name by index (model.Bodies), so the filter is unchanged.
+        Fill(_body, model.Bodies.Select(model.BodyText).ToList(), _filter.Body is null ? null : model.BodyText(_filter.Body));
         Fill(_situation, model.Situations.Select(x => x.Words()).ToList(), _filter.Situation?.Words());
         Fill(_experiment, model.Experiments.Select(e => e.Title).ToList(), model.Experiments.Where(e => e.Id == _filter.ExperimentId).Select(e => e.Title).FirstOrDefault());
         _building = false;
@@ -187,7 +188,7 @@ public sealed partial class ScienceArchiveWindow : DraggablePanel
         string? group = null;
         foreach (var row in model.Rows)
         {
-            var title = ScienceArchiveModel.GroupTitle(row);
+            var title = model.GroupTitle(row);
             if (title != group)
             {
                 group = title;

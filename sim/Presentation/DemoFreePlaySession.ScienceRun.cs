@@ -1137,7 +1137,7 @@ public sealed partial class DemoFreePlaySession
     private ScienceDialogEntry DialogEntry(int vi, string partId, CraftAssemblyPart part, int module, int dataIndex, ScienceData d)
     {
         var def = ScienceExperiments?.Find(d.ExperimentId);
-        var subjectLine = d.BodyName + ", " + d.Situation.Words();
+        var subjectLine = ShownBody(d.BodyName) + ", " + d.Situation.Words();
         if (SubjectBiomeOf(d) is { Length: > 0 } biome)
             subjectLine += ", " + biome;
         var data = d.LabBoost > 1e-9

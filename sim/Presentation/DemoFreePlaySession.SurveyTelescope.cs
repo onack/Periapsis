@@ -141,7 +141,7 @@ public sealed partial class DemoFreePlaySession
     {
         if (SurveyTelescopeOf(vesselIndex) is not { } info)
             return null;
-        var line = SurveyTelescopeText(SurveyTelescopeRules.KeyOf(info.Status), info.BodyName);
+        var line = SurveyTelescopeText(SurveyTelescopeRules.KeyOf(info.Status), ShownBody(info.BodyName));
         return SurveyTelescopeRules.ReasonKey(info.Status) is { } reason ? line + ": " + SurveyTelescopeText(reason, TelescopePartTitle) : line;
     }
 

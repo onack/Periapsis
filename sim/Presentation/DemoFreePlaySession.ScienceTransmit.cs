@@ -527,7 +527,7 @@ public sealed partial class DemoFreePlaySession
             : 0.0;
         RaiseScience(ScienceEventKind.Transmitted, job.VesselName, job.SourcePartId, data, value);
         PostMessage(MessageCategory.Science, MessageSeverity.Good, Txt.Get("#PERI_sc_tx_done_title", data.Title),
-            Txt.Get("#PERI_sc_tx_done_body", data.Amount.ToString("0.#", CultureInfo.InvariantCulture), data.BodyName, data.Situation.Words()));
+            Txt.Get("#PERI_sc_tx_done_body", data.Amount.ToString("0.#", CultureInfo.InvariantCulture), ShownBody(data.BodyName), data.Situation.Words()));
     }
 
     /// <summary>The line the part window shows for a transmission under way from or by this part, or null.</summary>
@@ -593,7 +593,7 @@ public sealed partial class DemoFreePlaySession
                     var points = gains.Count > before && gains.Peek().SubjectId == ev.SubjectId ? gains.Dequeue().Points : 0.0;
                     gains.Clear();
                     var title = ev.Kind == ScienceEventKind.LabRecovered ? "Lab science" : ScienceExperiments?.Find(ev.ExperimentId)?.Title ?? ev.ExperimentId;
-                    var where = ev.Kind == ScienceEventKind.LabRecovered ? "" : RecoveredScienceLine.WhereWords(ev.Situation, Periapsis.Sim.Science.ScienceLedger.BiomeOf(ev.SubjectId, ev.BodyName, ev.Situation), ev.BodyName);
+                    var where = ev.Kind == ScienceEventKind.LabRecovered ? "" : RecoveredScienceLine.WhereWords(ev.Situation, Periapsis.Sim.Science.ScienceLedger.BiomeOf(ev.SubjectId, ev.BodyName, ev.Situation), ShownBody(ev.BodyName));
                     lines.Add(new RecoveredScienceLine(title, points, where));
                 }
             }
