@@ -87,4 +87,13 @@ Sahara is not Desert (so the test can fail).
 
 ## Outcome
 
-(to be filled in by the implementer)
+- Test added: `KopernicusSurfacesBiomeTests.RealismHomeBiomeTests.The_pack_biome_maps_read_the_right_biome_at_known_places`
+  (Tier Install, realism set). It reads the home (`Kerbin`) and Mars biome maps through `BiomeCatalogue.FromMaps` + `Lookup` at
+  `90 - lon`, asserts all 20 points of the table above, and collects every miss into one message.
+- Result: install-tier run with `PERIAPSIS_MODHOST_NATIVE=1` and `PERIAPSIS_RSS_CORPUS` on a private copy of the realism install:
+  4 of 4 passed in the `KopernicusSurfacesBiome` filter, 0 skipped. All 20 of 20 points read right; the 180-degree negative control
+  (Sahara at lon 193) is not Desert.
+- Doc comment at `modhost/Tests/KopernicusSurfacesBiomeTests.cs` (`RealismHomeBiomeTests`) corrected in place with a `CORRECTION:` note.
+- Checks: `dotnet build Periapsis.sln --no-incremental` 0 warnings, 0 errors. Quick tier: Data 1090/1090, ModHost.Native 771 passed
+  (10 skipped, not in the new test's class; the skip reason was not checked), Sim 5584/5584, three `Passed!` lines.
+- No product code changed.
