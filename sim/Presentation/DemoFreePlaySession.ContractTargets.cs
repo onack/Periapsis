@@ -102,7 +102,7 @@ public sealed partial class DemoFreePlaySession
                             if (incLabel.Length > 0)
                                 incLabel += m.InclinationOk ? "  ok" : "  " + m.InclinationError.ToString("+0.0;-0.0", inv) + "°";
                         }
-                        orbits.Add(new ContractOrbitTarget(contract.Id, p.Id, body.Id, body.Name ?? "", elements, pe, ap, p.InclinationDegrees ?? 0.0, offered, title, match, peLabel, apLabel, incLabel));
+                        orbits.Add(new ContractOrbitTarget(contract.Id, p.Id, body.Id, body.Name ?? "", body.ShownName ?? "", elements, pe, ap, p.InclinationDegrees ?? 0.0, offered, title, match, peLabel, apLabel, incLabel));
                         break;
                     }
                     case ParameterKind.SurveyPoint when MakeWaypoint(contract, p, body, offered, title) is { } waypoint:
@@ -163,7 +163,7 @@ public sealed partial class DemoFreePlaySession
             return null;
         var sites = contract.Parameters.Where(x => x.Kind == ParameterKind.SurveyPoint).ToList();
         return new ContractWaypointTarget(
-            contract.Id, p.Id, body.Id, body.Name ?? "", lat, lon,
+            contract.Id, p.Id, body.Id, body.Name ?? "", body.ShownName ?? "", lat, lon,
             p.SiteName is { } site ? ContractTexts.Text(site) : title,
             p.ExperimentId ?? "", ContractTexts.Render(p.TitleKey, p.TitleArgs),
             p.RangeMetres ?? 0.0, p.Band ?? WaypointBand.Ground, p.BandThreshold ?? 0.0, offered, title,

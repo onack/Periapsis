@@ -1,8 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 Onack and the Periapsis contributors
+using Periapsis.Data.Contracts;
 using Periapsis.Sim.Bodies;
+using Periapsis.Sim.Career;
 using Periapsis.Sim.Contracts;
 using Periapsis.Sim.Presentation;
+using Periapsis.Sim.Save;
 using Periapsis.Sim.Science;
 
 namespace Periapsis.Sim.Tests;
@@ -68,6 +71,45 @@ public class BodyShownNameTextTests
         Assert.NotNull(hud);
         Assert.Equal("Earth", hud!.Value.BodyName);
         Assert.DoesNotContain("Kerbin", HudText.SituationLine(hud.Value), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ContractOrbitTarget_CarriesTheShownBodyNameBesideTheInternalOne()
+    {
+        // A career with an active orbit contract about the renamed home body (the same setup as ContractTargets426Tests).
+        var s = TestCraftHelper.CreateSession(bodyId: 2, bodiesConfigText: RenamedHomeBodiesText);
+        s.GameMode = GameModeRules.Career;
+        s.Difficulty = DifficultyPresets.ForMode(GameModeRules.Career);
+        s.ContractCatalogue = ContractsCatalogue.FromText(ContractFixture426.CatalogueText, ContractFixture.AgentsText);
+        var state = new CareerState { Funds = 50_000 };
+        s.Funds = new FundsAccount(state, () => s.Difficulty);
+        s.BindContracts(state, 5, null);
+        var contract = new Contract
+        {
+            Id = state.Contracts!.NextId++,
+            TypeName = ContractTypes.Satellite,
+            Body = "Kerbin",
+            State = ContractState.Active,
+            TitleKey = ContractTextKeys.SatelliteSpecificTitle,
+            TitleArgs = new List<string> { "Kerbin" },
+        };
+        contract.Parameters.Add(new ContractParameter
+        {
+            Id = 1,
+            Kind = ParameterKind.ReachOrbit,
+            Body = "Kerbin",
+            PeriapsisAltitude = 160_000,
+            ApoapsisAltitude = 280_000,
+            InclinationDegrees = 0.0,
+            AltitudeTolerance = 5.0,
+            AngleTolerance = 9.0,
+            TitleKey = ContractTextKeys.SatelliteOrbitParameter,
+            TitleArgs = new List<string> { "Kerbin", ContractTextKeys.DeviationReasonable },
+        });
+        state.Contracts.Contracts.Add(contract);
+        var orbit = Assert.Single(s.ContractTargets(false).Orbits);
+        Assert.Equal("Kerbin", orbit.Body);
+        Assert.Equal("Earth", orbit.ShownBody);
     }
 
     [Fact]

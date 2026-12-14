@@ -497,7 +497,7 @@ public sealed partial class TrackingStationController : Node
             // Plan 644: the list obeys its filter ("Accepted only" lists accepted contracts only); a viewed offer is shown by switching the filter to All.
             if (!TrackingWaypointRules.Visible(_waypointFilter, orbit.Offered, false))
                 continue;
-            var text = orbit.Title + ": " + orbit.Body + " orbit " + (orbit.PeriapsisAltitude / 1000.0).ToString("0.#", inv) + "-" + (orbit.ApoapsisAltitude / 1000.0).ToString("0.#", inv) + " km, " + orbit.InclinationDegrees.ToString("0.#", inv) + " deg";
+            var text = orbit.Title + ": " + orbit.ShownBody + " orbit " + (orbit.PeriapsisAltitude / 1000.0).ToString("0.#", inv) + "-" + (orbit.ApoapsisAltitude / 1000.0).ToString("0.#", inv) + " km, " + orbit.InclinationDegrees.ToString("0.#", inv) + " deg";
             rows.Add(new TrackingStationView.MissionRow(text, true, orbit.ContractId, orbit.ParameterId, _selectedOrbit is { } o && o.Contract == orbit.ContractId && o.Parameter == orbit.ParameterId));
         }
         foreach (var waypoint in targets.Waypoints)
