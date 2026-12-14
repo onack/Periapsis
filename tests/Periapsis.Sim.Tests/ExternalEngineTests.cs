@@ -57,7 +57,22 @@ public class ExternalEngineTests : IDisposable
     {
         public bool FlameOut { get; set; }
 
+        /// <summary>Plan 2332 (K): false makes <see cref="EngineState"/> (the flight part's) read nothing, so only the editor's numbers reach the draft.</summary>
+        public bool ReadsFlight { get; init; } = true;
+
+        /// <summary>Plan 2332 (K): false makes <see cref="EditorEngineState"/> read nothing (the negative control: today's editor).</summary>
+        public bool ReadsEditor { get; init; } = true;
+
         public IExternalPart? CreatePart(ExternalPartRequest request) => null;
+
+        /// <summary>The engine a part definition runs as in the editor: the same numbers as the flight part (533.3418 kN, a fixed mass flow).</summary>
+        public ExternalEngineState? EditorEngineState(PartDefinition definition, int moduleIndex) =>
+            ReadsEditor && definition.Name == "rfEngineTest" && moduleIndex == 0 ? Engine() : null;
+
+        private ExternalEngineState Engine() =>
+            new(533.3418, 0, new List<(double Time, double Isp)> { (0, 260), (1, 240) },
+                new List<PropellantEntry> { new("SolidFuel", 1.0) }, Ignited: true, FlameOut: FlameOut, IgnitionsLeft: null,
+                EngineId: "Engine", EngineType: "SolidFuel");
 
         public bool SuppliesModule(string moduleName) => moduleName == "ModuleEnginesRF";
 
@@ -66,11 +81,90 @@ public class ExternalEngineTests : IDisposable
         }
 
         public ExternalEngineState? EngineState(string partId, int moduleIndex) =>
-            moduleIndex == 0
-                ? new ExternalEngineState(533.3418, 0, new List<(double Time, double Isp)> { (0, 260), (1, 240) },
-                    new List<PropellantEntry> { new("SolidFuel", 1.0) }, Ignited: true, FlameOut: FlameOut, IgnitionsLeft: null,
-                    EngineId: "Engine", EngineType: "SolidFuel")
-                : null;
+            ReadsFlight && moduleIndex == 0 ? Engine() : null;
+    }
+
+    /// <summary>Plan 2332 (K): the engine of <see cref="EngineConfig"/> without its own 2 t tank, for the editor's stage analysis (the draft carries the tank).</summary>
+    private const string BareEngineConfig = """
+        PART
+        {
+            name = rfEngineTest
+            title = Test RF Engine
+            category = Engine
+            mass = 0.5
+            MODULE
+            {
+                name = ModuleEnginesRF
+                thrustVectorTransformName = thrustTransform
+            }
+        }
+        """;
+
+    /// <summary>Plan 2332 (K): a 2 t SolidFuel tank (400 units at 5 kg a unit) for the editor's stage analysis.</summary>
+    private const string TankConfig = """
+        PART
+        {
+            name = rfTankTest
+            title = Test RF Tank
+            category = Propulsion
+            mass = 0.1
+            RESOURCE
+            {
+                name = SolidFuel
+                amount = 400
+                maxAmount = 400
+                flowMode = ALL_VESSEL
+                stage = 0
+            }
+        }
+        """;
+
+    /// <summary>Plan 2332 (K): the one-stage editor draft of the engine (root) and a 2 t tank, a 0.1 t tank and the engine's 0.5 t: 2.6 t wet, 0.6 t dry.</summary>
+    private static EditorAssemblyDraft OneStageDraft()
+    {
+        var draft = new EditorAssemblyDraft();
+        var rootId = draft.InsertRoot("rfEngineTest", Pose.Identity, massTonnes: 0.5);
+        var down = new Periapsis.Data.Parts.AttachmentNode("node_stack_bottom", 0, -0.3, 0, 0, -1, 0, null);
+        var up = new Periapsis.Data.Parts.AttachmentNode("node_stack_top", 0, 0.3, 0, 0, 1, 0, null);
+        var tankId = draft.AttachAt(rootId, down, "rfTankTest", up, new Pose(new Vec3(0, -0.6, 0), Quat.Identity), 0.1);
+        draft.AddStage();
+        draft.AssignStage(rootId, 0);
+        draft.AssignStage(tankId, 0);
+        return draft;
+    }
+
+    /// <summary>Plan 2332 (K): the stage rows of <see cref="OneStageDraft"/> in the editor, with the provider as set.</summary>
+    private static IReadOnlyList<EditorStageAnalysis.StageAnalysisRow> EditorRows()
+    {
+        var catalogue = PartCatalogue.FromText(BareEngineConfig + "\n" + TankConfig);
+        var densities = CraftResourceBuilder.DensityMap(ResourceDefinitionConfig.ParseAll(DensityText));
+        return EditorStageAnalysis.Analyse(OneStageDraft(), catalogue.ByName, densities, EditorStaging.HomeBodyMu, EditorStaging.HomeBodyRadiusMetres);
+    }
+
+    [Fact]
+    public void The_editor_stage_of_a_supplied_engine_has_its_delta_v_and_thrust_to_weight()
+    {
+        ExternalModules.Provider = new RfEngine { ReadsFlight = false };
+        var row = EditorRows().Single();
+        // m0 = 0.5 + 0.1 t of parts and 2 t of fuel; m1 = the dry 0.6 t; g from the launch body's gravity parameter and radius.
+        var g = EditorStaging.HomeBodyMu / (EditorStaging.HomeBodyRadiusMetres * EditorStaging.HomeBodyRadiusMetres);
+        var wetKg = 2600.0;
+        // The readout's thrust is at 1 atm: a fixed mass flow gives the rated thrust times Isp(sea) / Isp(vacuum) (240 / 260), not the rated thrust.
+        var expectedTwr = 533_341.8 * (240.0 / 260.0) / (wetKg * g);
+        var expectedDeltaV = 260.0 * 9.80665 * System.Math.Log(wetKg / 600.0);
+        Assert.True(System.Math.Abs(row.ThrustToWeightRatio / expectedTwr - 1.0) < 0.01, $"TWR {row.ThrustToWeightRatio}, expected {expectedTwr}");
+        Assert.True(row.DeltaVMetresPerSecond > 0, $"delta-v {row.DeltaVMetresPerSecond} m/s");
+        Assert.True(System.Math.Abs(row.DeltaVMetresPerSecond / expectedDeltaV - 1.0) < 0.05, $"delta-v {row.DeltaVMetresPerSecond} m/s, expected {expectedDeltaV}");
+    }
+
+    [Fact]
+    public void Without_an_editor_state_a_supplied_engine_in_the_editor_has_no_delta_v()
+    {
+        // The negative control: neither the flight part nor the editor part reads the engine (today's behaviour before slice K).
+        ExternalModules.Provider = new RfEngine { ReadsFlight = false, ReadsEditor = false };
+        var row = EditorRows().Single();
+        Assert.True(System.Math.Abs(row.DeltaVMetresPerSecond) < 1e-9, $"delta-v {row.DeltaVMetresPerSecond} m/s");
+        Assert.True(System.Math.Abs(row.ThrustToWeightRatio) < 1e-9, $"TWR {row.ThrustToWeightRatio}");
     }
 
     private static PartCatalogue Catalogue() => PartCatalogue.FromText(EngineConfig);

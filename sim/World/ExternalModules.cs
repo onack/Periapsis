@@ -98,6 +98,7 @@ public static class ExternalModules
         set
         {
             _provider = value;
+            EditorEngineCache = new(); // Plan 2332 (K): the editor engine states belong to the provider that read them
             Periapsis.Data.Parts.ModuleSupport.ExternallyKept = value is null ? null : value.SuppliesModule;
             Periapsis.Data.Parts.ModuleSupport.ExternallySupplied = value is null ? null : value.SuppliesModule; // plan 1801: the boot report
         }
@@ -119,6 +120,31 @@ public static class ExternalModules
 
     /// <summary>Plan 2332 (F1): the engine state of a supplied module of a flight part (see <see cref="IExternalModuleProvider.EngineState"/>); null without a provider.</summary>
     public static ExternalEngineState? EngineStateOf(string partId, int moduleIndex) => Provider?.EngineState(partId, moduleIndex);
+
+    /// <summary>
+    /// Plan 2332 (K): the engine a supplied module of <paramref name="definition"/> runs as in the editor, in its default configuration (see
+    /// <see cref="IExternalModuleProvider.EditorEngineState"/>); null without a provider. Cached per definition and module index until the provider changes:
+    /// the engine's numbers of the default configuration do not change during a session.
+    /// </summary>
+    public static ExternalEngineState? EditorEngineStateOf(PartDefinition definition, int moduleIndex)
+    {
+        var provider = Provider;
+        if (provider is null)
+            return null;
+        var byIndex = EditorEngineCache.GetOrCreateValue(definition);
+        lock (byIndex)
+        {
+            if (byIndex.TryGetValue(moduleIndex, out var cached))
+                return cached;
+        }
+        var state = provider.EditorEngineState(definition, moduleIndex);
+        lock (byIndex)
+            byIndex[moduleIndex] = state;
+        return state;
+    }
+
+    /// <summary>Plan 2332 (K): the editor engine states, per definition and module index (see <see cref="EditorEngineStateOf"/>); replaced when the provider changes.</summary>
+    private static System.Runtime.CompilerServices.ConditionalWeakTable<PartDefinition, Dictionary<int, ExternalEngineState?>> EditorEngineCache { get; set; } = new();
 
     /// <summary>
     /// Plan 2110: <paramref name="definition"/> with its stack nodes where the provider's modules put them for a part that has no saved nodes yet (a part
@@ -722,6 +748,13 @@ public interface IExternalModuleProvider
     /// index, as the native host counts it). Null when the module is not an engine the provider can read. Default: null.
     /// </summary>
     ExternalEngineState? EngineState(string partId, int moduleIndex) => null;
+
+    /// <summary>
+    /// Plan 2332 (K): the engine a supplied module of a part definition runs as in the editor, read from a throwaway editor part of the definition (no flight
+    /// part, no craft nodes). <paramref name="moduleIndex"/> counts the definition's MODULE nodes as <see cref="EngineState"/> does. Null when the module is not
+    /// an engine the provider can read. Default: null. Read through <see cref="ExternalModules.EditorEngineStateOf"/>, which caches it.
+    /// </summary>
+    ExternalEngineState? EditorEngineState(PartDefinition definition, int moduleIndex) => null;
 
     /// <summary>
     /// Plan 1614: the crafts beyond the load range (none of their modules run), as their saved forms: the provider shows them to addons as unloaded vessels

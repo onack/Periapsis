@@ -713,6 +713,26 @@ rigid body, so a player cannot see it.
 - Quick tier and `ExternalEngineStateTests`, `RealFuelsFromDllTests` on the realism copy; on a private modtest copy `B9JetEngineTests`,
   `TweakScaleSrbThrustTests`, `EngineProbeTests` (they reach `ListModesFor`).
 
+**Outcome: slice K (done).** The editor reads the DLL engine's numbers from a throwaway editor part, and the stage readout now has a delta-v and a
+thrust-to-weight for the overhaul booster. The install test read the numbers, so no STOP and no hand-called module method.
+- Code: `ExternalModules.EditorEngineStateOf` (cached per definition and module index, cache replaced in the `Provider` setter),
+  `IExternalModuleProvider.EditorEngineState` (default null), `NativeModuleProvider.EditorEngineState` (via `WithEditorPart`), and the fallback in
+  `EngineModes.ListModesFor` (flight state first, then the editor's).
+- Install (`ExternalEngineStateTests.The_editor_reads_the_overhaul_booster_engine_for_its_stage_delta_v`, RSS copy): maxThrust 533.34 kN (within 0.1 %),
+  Isp keys 294.4 (vacuum) and 200 (sea level), within 0.1 %. Draft probe core on `solidBooster_v2`, stage 0: HTPB 22,700 kg, dry 827 kg; stage delta-v
+  9666.5 m/s against 9666.5 m/s expected (`Isp_vac · g0 · ln(m0/m1)`, within 5 %); thrust-to-weight 1.570 against 1.570 (within 1 %).
+- Plan deviations, both measured: (1) the thrust-to-weight is at 1 atm, and a fixed mass flow gives the rated thrust times Isp(sea)/Isp(vacuum), so the
+  expected value is 533,341.8 N × 200/294.4 over (m·g), not the rated thrust over (m·g) the plan wrote; the sim's readout is the right one (the same
+  rule the install test of E3 asserts at the pad). (2) The probe core's part name is `probeCoreHex_v2` (underscore), not `probeCoreHex.v2`.
+- Quick (`ExternalEngineTests`, 8 of 8): the stage of a bare engine (no tank of its own) and a 2 t SolidFuel tank: TWR 19.30 against 19.30 (within 1 %,
+  the readout's sea-level thrust over m0 = 2600 kg); delta-v above 0 and within 5 % of 260 s · g0 · ln(2600/600) = 3739 m/s. The negative control (no
+  editor state, no flight state) gives delta-v 0 and TWR 0. The fixture's engine config must have no RESOURCE block of its own: the flight pad fixture has
+  one, and the first draft of this test counted its 2 t as well (TWR 10.9 against 20.9).
+- Not run: `B9JetEngineTests`, `TweakScaleSrbThrustTests`, `EngineProbeTests` (they need a private modtest copy, not set up in this run).
+- Counts: `ExternalEngineStateTests` 4 of 4, `RealFuelsFromDllTests` 2 of 2 (RSS copy, native host on). Quick tier: Sim 5545 of 5545 (run alone:
+  the solution-level run printed no Sim line), ModHost.Native 765 of 775 (10 skipped), Data 1087 of 1087. Build `--no-incremental`: 0 warnings, 0
+  errors; `godot/Periapsis.Godot.csproj`: 0 warnings.
+
 ### Slice L — a DLL engine keeps its throttle lock and shutdown rule
 
 **Cause.** As item 2.

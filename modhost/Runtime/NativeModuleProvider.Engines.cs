@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 Onack and the Periapsis contributors
+using Periapsis.Data.Parts;
 using Periapsis.Sim.Craft;
 using Periapsis.Sim.World;
 
@@ -27,6 +28,27 @@ public sealed partial class NativeModuleProvider
             return EngineStateOf(engine);
         }
         return null;
+    }
+
+    /// <summary>
+    /// Plan 2332 (K): the engine state of the module <paramref name="moduleIndex"/> (its config index) of a part definition, read from a throwaway editor part
+    /// after its modules started (<see cref="WithEditorPart"/>'s callback runs after UpdateModules), or null.
+    /// </summary>
+    public ExternalEngineState? EditorEngineState(PartDefinition definition, int moduleIndex)
+    {
+        ExternalEngineState? state = null;
+        WithEditorPart(definition, null, host =>
+        {
+            foreach (var (module, configIndex) in host.Modules)
+            {
+                if (configIndex != moduleIndex)
+                    continue;
+                if (module is ModuleEngines engine && module.GetType().Assembly != typeof(ModuleEngines).Assembly)
+                    state = EngineStateOf(engine);
+                return;
+            }
+        });
+        return state;
     }
 
     private static ExternalEngineState EngineStateOf(ModuleEngines engine)

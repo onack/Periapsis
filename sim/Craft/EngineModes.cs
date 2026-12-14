@@ -159,7 +159,8 @@ public static class EngineModes
                 stockIndex++;
             }
             else if (name.StartsWith(EngineModuleNames.FamilyPrefix, StringComparison.Ordinal)
-                     && ExternalModules.EngineStateOf(partInstanceId, moduleIndex) is { } state)
+                     && (ExternalModules.EngineStateOf(partInstanceId, moduleIndex) // Plan 2332 (K): a part the editor holds has no flight state: its definition's numbers
+                         ?? ExternalModules.EditorEngineStateOf(definition, moduleIndex)) is { } state)
             {
                 engines.Add(DllEngineSpec(child, state));
             }

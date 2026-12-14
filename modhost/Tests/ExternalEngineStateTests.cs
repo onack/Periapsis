@@ -2,6 +2,7 @@
 // Copyright 2026 Onack and the Periapsis contributors
 using Periapsis.Data.Content;
 using Periapsis.Sim.Craft;
+using Periapsis.Sim.Math;
 using Periapsis.Sim.Presentation;
 using Periapsis.Sim.World;
 using Periapsis.Testing;
@@ -143,6 +144,69 @@ public sealed class ExternalEngineStateTests
             Assert.True(System.Math.Abs(firstApplied / seaLevel - 1.0) < 0.1, $"applied thrust at the pad {firstApplied} N, expected about {seaLevel} N");
             Assert.True(peakApplied > 1.1 * firstApplied, $"applied thrust did not grow with altitude: {firstApplied} -> {peakApplied} N");
         }, BurnCraft);
+    }
+
+    /// <summary>
+    /// Plan 2332 (K): the editor reads the booster's engine from a throwaway editor part, with no flight part: the module's numbers (533.34 kN, the vacuum
+    /// and sea-level Isp keys 294.4 and 200), and the stage delta-v and thrust-to-weight of a draft probe core on the booster (stage 0).
+    /// </summary>
+    [ModFact("RealSolarSystem", "RealismOverhaul", Set = "rss")]
+    public void The_editor_reads_the_overhaul_booster_engine_for_its_stage_delta_v()
+    {
+        WithBoosterOnPad((provider, _) =>
+        {
+            var data = InstallData.Read(RssRootOrThrow());
+            var catalogue = data.Parts.OrThrow().Value!;
+            var densities = data.Densities.OrThrow().Value!;
+            var booster = catalogue.ByName[BoosterPartId];
+            var moduleIndex = -1;
+            var position = -1;
+            foreach (var child in booster.SourceNode.Nodes)
+            {
+                if (!string.Equals(child.Name, "MODULE", StringComparison.Ordinal))
+                    continue;
+                position++;
+                if (child.GetValues("name") is { Count: > 0 } names && names[0].Trim() == "ModuleEnginesRF")
+                {
+                    moduleIndex = position;
+                    break;
+                }
+            }
+            Assert.True(moduleIndex >= 0, "the booster has a ModuleEnginesRF module");
+
+            var state = provider.EditorEngineState(booster, moduleIndex);
+            Assert.NotNull(state);
+            var keys = state!.IspKeys.OrderBy(k => k.Time).ToList();
+            _out.WriteLine($"editor engine: maxThrust {state.MaxThrustKn} kN, isp keys {string.Join(" ", keys.Select(k => $"{k.Time}:{k.Isp}"))}, ignited {state.Ignited}, flameOut {state.FlameOut}");
+            Assert.True(System.Math.Abs(state.MaxThrustKn / CacheMaxThrustKn - 1.0) < 1e-3, $"maxThrust {state.MaxThrustKn} kN");
+            Assert.True(System.Math.Abs(keys[0].Isp / 294.4 - 1.0) < 1e-3, $"vacuum Isp {keys[0].Isp}");
+            Assert.True(System.Math.Abs(keys[^1].Isp / 200.0 - 1.0) < 1e-3, $"sea-level Isp {keys[^1].Isp}");
+
+            // A one-stage draft: the probe core (the root) with the booster under it, both in stage 0.
+            var draft = new EditorAssemblyDraft();
+            var probeId = draft.InsertRoot("probeCoreHex_v2", Pose.Identity);
+            var down = new Periapsis.Data.Parts.AttachmentNode("node_stack_bottom", 0, -0.3, 0, 0, -1, 0, null);
+            var up = new Periapsis.Data.Parts.AttachmentNode("node_stack_top", 0, 0.3, 0, 0, 1, 0, null);
+            var boosterId = draft.AttachAt(probeId, down, BoosterPartId, up, new Pose(new Vec3(0, -0.6, 0), Quat.Identity));
+            draft.AddStage();
+            draft.AssignStage(probeId, 0);
+            draft.AssignStage(boosterId, 0);
+            var rows = EditorStageAnalysis.Analyse(draft, catalogue.ByName, densities, EditorStaging.HomeBodyMu, EditorStaging.HomeBodyRadiusMetres);
+            var row = rows.OrderByDescending(r => r.DeltaVMetresPerSecond).First();
+
+            // The expected delta-v: the vacuum Isp, g0, and the wet and dry masses (config masses of the probe and booster, the HTPB from the part's resources).
+            var htpbKg = EditorPartResources.Of(booster, null).Where(r => r.Name == "HTPB").Sum(r => r.Amount) * densities["HTPB"];
+            var dryKg = (catalogue.ByName["probeCoreHex_v2"].MassTonnes.GetValueOrDefault() + booster.MassTonnes.GetValueOrDefault()) * 1000.0;
+            var expectedDeltaV = keys[0].Isp * 9.80665 * System.Math.Log((dryKg + htpbKg) / dryKg);
+            var g = EditorStaging.HomeBodyMu / (EditorStaging.HomeBodyRadiusMetres * EditorStaging.HomeBodyRadiusMetres);
+            // The readout's thrust is at 1 atm: the rated thrust times Isp(sea) / Isp(vacuum) (a fixed mass flow), not the rated thrust.
+            var expectedTwr = CacheMaxThrustKn * 1000.0 * (keys[^1].Isp / keys[0].Isp) / ((dryKg + htpbKg) * g);
+            _out.WriteLine($"HTPB {htpbKg:0} kg, dry {dryKg:0} kg; stage delta-v {row.DeltaVMetresPerSecond:0.0} m/s (expected {expectedDeltaV:0.0}), " +
+                $"TWR {row.ThrustToWeightRatio:0.000} (expected at sea level {expectedTwr:0.000})");
+            Assert.True(row.DeltaVMetresPerSecond > 0, $"delta-v {row.DeltaVMetresPerSecond} m/s");
+            Assert.True(System.Math.Abs(row.DeltaVMetresPerSecond / expectedDeltaV - 1.0) < 0.05, $"delta-v {row.DeltaVMetresPerSecond} m/s, expected {expectedDeltaV}");
+            Assert.True(System.Math.Abs(row.ThrustToWeightRatio / expectedTwr - 1.0) < 0.01, $"TWR {row.ThrustToWeightRatio}, expected {expectedTwr}");
+        });
     }
 
     private static string RssRootOrThrow() => RealFuelsFromDllTests.RssRoot()!;
