@@ -113,6 +113,17 @@ public class BodyShownNameTextTests
     }
 
     [Fact]
+    public void ParameterPlace_NamesTheBodyByItsShownName_AndKeepsTheInternalNameWithoutAMap()
+    {
+        // "At Kerbin" was the Mission Control place of a landed or test parameter (the owner's realism run).
+        var p = new ContractParameter { Kind = ParameterKind.TestPart, Body = "Kerbin", TestSituation = ContractSituation.Landed };
+        var shown = ContractEngine.TestPlaceText(p, name => name == "Kerbin" ? "Earth" : name);
+        Assert.Contains("Earth", shown, StringComparison.Ordinal);
+        Assert.DoesNotContain("Kerbin", shown, StringComparison.Ordinal);
+        Assert.Contains("Kerbin", ContractEngine.TestPlaceText(p), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void ScienceArchiveGroupTitle_ShowsTheShownBodyName()
     {
         var row = new ScienceArchiveRow("id", "Kerbin", ScienceSituation.InSpaceLow, "", "crewReport", "Crew report", 1.0, 2.0, "");

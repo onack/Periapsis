@@ -82,6 +82,7 @@ public sealed partial class DemoFreePlaySession
             Host = new StrandedHost(this),
             ActiveLimit = () => ActiveContractLimit,
             OfferProgressChain = true,
+            ShownBodyName = ShownBody, // plan 2353: the place a parameter names is shown as the body's shown name
             // Plan 1399: the Contract Configurator packs, when the install has any (the set is read on the first offer)
             ConfigContracts = new Lazy<Periapsis.Sim.Contracts.Config.ConfigContractSet?>(() => ConfigContractSource?.Value),
             ConfigWorldProvider = BuildConfigWorld,
@@ -693,18 +694,18 @@ public sealed partial class DemoFreePlaySession
     {
         if (!ContractsActive || Contracts!.ActiveTestFor(partName) is not { UseStaging: false } parameter)
             return null;
-        var (enabled, reason) = ContractRunTestState(parameter, isControlled, isControlled ? ContractObservationOf(vesselIndex) : null);
+        var (enabled, reason) = ContractRunTestState(parameter, isControlled, isControlled ? ContractObservationOf(vesselIndex) : null, ShownBody);
         return new PartAction(ActionRunTest, Periapsis.Data.Localization.OwnText.Get("#PERI_act_run_test"), enabled, reason);
     }
 
     /// <summary>Whether the "Run test" action can be used now, and when not why (not controlled, or the first unmet parameter).</summary>
-    public static (bool Enabled, string? Reason) ContractRunTestState(ContractParameter parameter, bool isControlled, VesselObservation? observation)
+    public static (bool Enabled, string? Reason) ContractRunTestState(ContractParameter parameter, bool isControlled, VesselObservation? observation, Func<string, string>? shownBody = null)
     {
         if (!isControlled)
             return (false, ActionText.NotControlled);
         if (observation is null)
             return (false, Txt.Get("#PERI_ct_pos_unknown"));
-        var refusal = ContractEngine.TestRefusal(parameter, observation);
+        var refusal = ContractEngine.TestRefusal(parameter, observation, shownBody);
         return (refusal is null, refusal);
     }
 

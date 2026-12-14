@@ -324,7 +324,7 @@ public sealed class MissionControlModel
                 var asked = live is not null && !done && _session.ContractsActive ? live : null;
                 var distance = asked is null ? null : ContractEngine.WaypointDistance(p, asked);
                 var sameBody = asked is not null && string.Equals(p.Body, asked.Body, StringComparison.Ordinal);
-                conditions.Add(new MissionControlCondition(Txt.Get("#PERI_mcm_at", p.Body ?? ItsBody), done || sameBody));
+                conditions.Add(new MissionControlCondition(Txt.Get("#PERI_mcm_at", _session.ShownBody(p.Body ?? ItsBody)), done || sameBody));
                 conditions.Add(new MissionControlCondition(Txt.Get("#PERI_mcm_within", Metres(p.RangeMetres ?? 0.0)), done || (sameBody && distance is double d0 && d0 <= (p.RangeMetres ?? 0.0))));
                 conditions.Add(new MissionControlCondition(BandWords(p), done || (asked is not null && ContractEngine.InBand(p, asked))));
                 if (p.NeedsEva)
@@ -360,7 +360,7 @@ public sealed class MissionControlModel
                     // Plan 783: the mobile outpost's line is the install's own text; the asteroid station's is ours.
                     Requirement(capability == ContractCapabilities.Asteroid ? Txt.Get("#PERI_mcm_incl_asteroid") : Texts.Render(CapabilityKey(capability)), v => v.Can(wanted));
                 }
-                Requirement(Txt.Get(p.Goal == SituationGoal.Landed ? "#PERI_mcm_landed_at" : "#PERI_mcm_in_orbit_of", p.Body ?? ItsBody), v => ContractEngine.BuildPlaceMet(p, v));
+                Requirement(Txt.Get(p.Goal == SituationGoal.Landed ? "#PERI_mcm_landed_at" : "#PERI_mcm_in_orbit_of", _session.ShownBody(p.Body ?? ItsBody)), v => ContractEngine.BuildPlaceMet(p, v));
                 break;
             }
             case ParameterKind.ResearchSubject:
@@ -400,7 +400,7 @@ public sealed class MissionControlModel
                 conditions.Add(new MissionControlCondition(rockText, done || (askedFor is not null && askedFor.HoldsRock(p.RockClass ?? 0))));
                 // Plan 1120: a solar ejection asks for an escape trajectory from the star, not a place at a body.
                 var ejection = p.Ejection == true;
-                var placeText = ejection ? Txt.Get("#PERI_mcm_escape", p.Body ?? Txt.Get("#PERI_mcm_the_star")) : Txt.Get(p.Goal == SituationGoal.Landed ? "#PERI_mcm_landed_at" : "#PERI_mcm_in_orbit_of", p.Body ?? ItsBody);
+                var placeText = ejection ? Txt.Get("#PERI_mcm_escape", p.Body is { } escapeBody ? _session.ShownBody(escapeBody) : Txt.Get("#PERI_mcm_the_star")) : Txt.Get(p.Goal == SituationGoal.Landed ? "#PERI_mcm_landed_at" : "#PERI_mcm_in_orbit_of", _session.ShownBody(p.Body ?? ItsBody));
                 lines.Add(placeText);
                 conditions.Add(new MissionControlCondition(placeText, done || (askedFor is not null && (ejection ? ContractEngine.EjectedMet(p, askedFor) : ContractEngine.BuildPlaceMet(p, askedFor)))));
                 break;
@@ -445,7 +445,7 @@ public sealed class MissionControlModel
                 // Plan 486: the situation is a row of its own beside the altitude and speed limits, and each lights up while it holds.
                 var liveTest = live is null || done ? (TestLive?)null : ContractEngine.LiveTest(p, live);
                 if (p.TestSituation is not null)
-                    conditions.Add(new MissionControlCondition(Txt.Get("#PERI_mcm_situation", ContractEngine.TestPlaceText(p)), done || liveTest is { Situation: true }));
+                    conditions.Add(new MissionControlCondition(Txt.Get("#PERI_mcm_situation", ContractEngine.TestPlaceText(p, _session.ShownBody)), done || liveTest is { Situation: true }));
                 var altitude = Range(p.Constraints, "ALTITUDE");
                 if (altitude is { } a)
                 {
@@ -486,9 +486,9 @@ public sealed class MissionControlModel
         return new MissionControlParameter(p.State, companion && liveMet ? "[x]" : Mark(p.State),Texts.Render(p.TitleKey, p.TitleArgs), lines, Conditions: conditions, LiveMet: liveMet);
     }
 
-    private static string GoalPlaceWords(ContractParameter p)
+    private string GoalPlaceWords(ContractParameter p)
     {
-        var body = p.Body ?? ItsBody;
+        var body = _session.ShownBody(p.Body ?? ItsBody); // plan 2353: the shown name of the body
         return p.Goal switch
         {
             SituationGoal.Landed => Txt.Get("#PERI_mcm_landed_at", body),

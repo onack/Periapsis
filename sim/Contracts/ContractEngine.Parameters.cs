@@ -419,12 +419,12 @@ public sealed partial class ContractEngine
                     p.Excluded.Add(v.Key + "|" + a.Id);
                 changed = true;
                 // Wrong place first (the owner saw "not activated" for an engine staged in flight on a splashed-down test); then the limit.
-                note = placeOk ? Txt.Get("#PERI_l4_cp_t_again", why) : TestPlaceNote(p, v);
+                note = placeOk ? Txt.Get("#PERI_l4_cp_t_again", why) : TestPlaceNote(p, v, ShownBodyName);
                 noteRank = placeOk ? 3 : 1;
             }
             else if (!placeOk)
             {
-                note = TestPlaceNote(p, v);
+                note = TestPlaceNote(p, v, ShownBodyName);
                 noteRank = 1;
             }
             else if (v.ActivatedParts.Any(a => ContractPartNames.Same(a.Name, p.PartName)))
@@ -472,25 +472,28 @@ public sealed partial class ContractEngine
         _ => Txt.Get("#PERI_l4_cp_s_escaping"),
     };
 
-    private static string PlaceWords(ContractSituation s, string? body) =>
-        s == ContractSituation.PreLaunch || string.IsNullOrEmpty(body) ? SituationWords(s) : Txt.Get("#PERI_l4_cp_at_body", SituationWords(s), body);
+    /// <summary>Plan 2353: the shown name of a body for the player's text (a planet pack's display name); null: the internal name is shown. Text only.</summary>
+    public Func<string, string>? ShownBodyName { get; set; }
+
+    private static string PlaceWords(ContractSituation s, string? body, Func<string, string>? shownBody = null) =>
+        s == ContractSituation.PreLaunch || string.IsNullOrEmpty(body) ? SituationWords(s) : Txt.Get("#PERI_l4_cp_at_body", SituationWords(s), shownBody?.Invoke(body) ?? body);
 
     /// <summary>"needs: splashed down at Kerbin, now flying": the place a test asks for against where the vessel is.</summary>
-    private static string TestPlaceNote(ContractParameter p, VesselObservation v) =>
-        Txt.Get("#PERI_l4_cp_needs", PlaceWords(p.TestSituation ?? v.Situation, p.Body), PlaceWords(v.Situation, v.Body));
+    private static string TestPlaceNote(ContractParameter p, VesselObservation v, Func<string, string>? shownBody = null) =>
+        Txt.Get("#PERI_l4_cp_needs", PlaceWords(p.TestSituation ?? v.Situation, p.Body, shownBody), PlaceWords(v.Situation, v.Body, shownBody));
 
     /// <summary>
     /// Why <paramref name="v"/> cannot run the test of <paramref name="p"/> by hand now, the first unmet condition (the place, then the limits), or null when it can (the "Run test" action of a part that is not staged).
     /// </summary>
-    public static string? TestRefusal(ContractParameter p, VesselObservation v)
+    public static string? TestRefusal(ContractParameter p, VesselObservation v, Func<string, string>? shownBody = null)
     {
         if (!TestPlaceMet(p, v))
-            return TestPlaceNote(p, v);
+            return TestPlaceNote(p, v, shownBody);
         return ConstraintsMet(p.Constraints, v, out var why) ? null : why;
     }
 
     /// <summary>"splashed down at Kerbin" or "at the launch site": the place a part test asks for, in words (plan 486: the situation row of the contracts panel).</summary>
-    public static string TestPlaceText(ContractParameter p) => PlaceWords(p.TestSituation ?? ContractSituation.Flying, p.Body);
+    public static string TestPlaceText(ContractParameter p, Func<string, string>? shownBody = null) => PlaceWords(p.TestSituation ?? ContractSituation.Flying, p.Body, shownBody);
 
     /// <summary>
     /// Plan 486: which of a part test's conditions hold for <paramref name="v"/> right now, for the contracts panel to light green: the situation and body, the altitude limits, the speed limits and the air density.
@@ -522,7 +525,7 @@ public sealed partial class ContractEngine
         {
             foreach (var p in c.Parameters.Where(p => p.Kind == ParameterKind.TestPart && p.State == ParameterState.Incomplete && ContractPartNames.Same(p.PartName, part.Name)).ToList())
             {
-                var why = TestRefusal(p, v);
+                var why = TestRefusal(p, v, ShownBodyName);
                 if (why is null)
                 {
                     MarkComplete(c, p, v.Name, ut);
@@ -548,7 +551,7 @@ public sealed partial class ContractEngine
             {
                 foreach (var p in c.Parameters.Where(p => p.Kind == ParameterKind.TestPart && p.State == ParameterState.Incomplete && ContractPartNames.Same(p.PartName, part.Name)).ToList())
                 {
-                    if (TestRefusal(p, v) is { } why)
+                    if (TestRefusal(p, v, ShownBodyName) is { } why)
                     {
                         p.Detail = Txt.Get("#PERI_l4_cp_t_but", why);
                         continue;
