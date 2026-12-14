@@ -122,7 +122,7 @@ public partial class FlightIntegrator : VesselModule
 }
 
 /// <summary>Plan 1641: the step run before the physics of a vessel (gravity, rails, velocity correction); no-ops here, see <see cref="FlightIntegrator"/>.</summary>
-public class VesselPrecalculate : MonoBehaviour
+public partial class VesselPrecalculate : MonoBehaviour
 {
     public VesselPrecalculate()
     {

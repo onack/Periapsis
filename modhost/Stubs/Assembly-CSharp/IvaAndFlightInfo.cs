@@ -313,7 +313,7 @@ public partial class MapView
 }
 
 /// <summary>An ablative heat shield (its threshold kept).</summary>
-public class ModuleAblator : PartModule
+public partial class ModuleAblator : PartModule
 {
     [KSPField]
     public double ablationTempThresh = 500.0;

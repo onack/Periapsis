@@ -118,6 +118,16 @@ namespace UnityEngine
                 _periapsisQueue.Add(this);
             }
         }
+
+        /// <summary>
+        /// Plan 2332 (E2): a torque of a kind (the overhaul's rotation keeper). A <see cref="ForceMode.Force"/> torque is <see cref="AddTorque(Vector3)"/>;
+        /// the other kinds need the body's inertia, which the host keeps, so they are not applied [H].
+        /// </summary>
+        public void AddTorque(Vector3 torque, ForceMode mode)
+        {
+            if (mode == ForceMode.Force)
+                AddTorque(torque);
+        }
     }
 
     /// <summary>Plan 1631: how a force is applied. Numbers [P] (the public script reference's values).</summary>

@@ -75,6 +75,7 @@ public sealed class NativeWorld
         AlarmClockScenario.PeriapsisReset(); // plan 1642
         // Plan 1642: the map view is an object of the scene, with its orbit-line material (the alarm clock finds it by type and reads the material).
         MapView.PeriapsisCreate();
+        FloatingOrigin.PeriapsisCreate(); // Plan 2332 (E2): the planet set's runway fix reads the scene's floating origin
         FlightGlobals.ready = true;
         HighLogic.LoadedSceneIsFlight = true;
         HighLogic.LoadedSceneIsEditor = false;

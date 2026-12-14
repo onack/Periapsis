@@ -572,6 +572,38 @@ Measured (`PERIAPSIS_MODHOST_NATIVE=1`, private copies):
 - Unit tests: `PatchApply660Tests` (power, localised `^=`, text template; the old "`!=` is skipped" assertion now expects the power), `PatchDialect659Tests`.
   Quick tier: Data 1076/1076, Sim 5538/5538, ModHost.Native 757 passed, 10 skipped (three `Passed!` lines). `--no-incremental` sln build: 0 warnings.
 
+## Outcome: slice E2 (branch `2332e2-realism-world-members`, not pushed)
+
+**Stand-ins.** New `modhost/Stubs/Assembly-CSharp/RealismWorldMembers.cs`: every member the task doc lists (`FloatingOrigin.fetch`/`threshold`/
+`thresholdSqr`/`SetSafeToEngage`, `FlightGlobals.getMainBody()`, `Vessel.precalc`/`skipGroundPositioning`, `CollisionEnhancer.framesToSkip`, `PQ.subdivision`,
+`PQS.VertexBuildData.buildQuad`, the three `CommNetParams` fields, `DestructibleBuilding.OnLoaded`, `ProtoTargetInfo.FindTarget()`, `Orbit.UpdateFromUT`/`vel`,
+`OrbitDriver.reverse`/`vel`) plus what the five behaviours needed beyond the list (found by the pad test): `ModuleAblator.ablativeAmount`/`useAblator`/
+`ablativeFlowMode`/`ablativeID`, `Part.skinSkinConductionMult`, `Part.GetConnectedResourceTotals(int, ResourceFlowMode, ...)`, `VesselPrecalculate.isEasingGravity`,
+`OrbitDriver.updateUT`, `FlightGlobals.speedMode`, `CelestialFrame.LocalToWorld`/`Rotation`, `QuaternionD.swizzle`, `CelestialBody.getRFrmVelOrbit`,
+`VesselAutopilot.Enabled`, `VesselSAS.targetOrientation`, `Vector3d.IsZero()`, `VectorExtensions.Zero`, `Vessel.SetPosition(Vector3d)`. Elsewhere:
+`CelestialBody.position` gets a setter (moves the transform, `World.cs`), `Component.SendMessage(string, object)` (`Objects.cs`), `Rigidbody.AddTorque(Vector3,
+ForceMode)` (Force applied, other modes not: [H], `Physics.cs`), the scene's floating origin is made with the map view (`NativeWorld.cs`), and a vessel adds
+a plain `VesselPrecalculate` in its `Awake`. Six classes made `partial` (one word each; `FlightIntegrator.cs` only on its `VesselPrecalculate` line).
+`Component.SendMessage(string, SendMessageOptions)` and `IModuleInfo.GetDrawModulePanelCallback()` were already there (E1, D).
+
+**Numbers** (census over the realism copy, methods failed / defined): `RealSolarSystem.dll` 17/117 -> 7/117 (refs missing 36 -> 23 of 332),
+`RealismOverhaul.dll` 49/350 -> 33/350 (137 -> 113 of 969), `KerbalJointReinforcement.dll` 19/114 -> 18/114 (17 -> 14 of 399).
+
+**Pad flight** (overhaul booster, full realism set, 30 steps of 0.02 s): `RSSRunwayFix`, `RSSWatchDog`, `KJRManager`, `HSClobberer`,
+`VesselModuleRotationRO` are no longer in the muted list (all five were before). Still muted: the fuel mod's ullage and tank `FixedUpdate` and the
+solver's `DeferredEngineExhaustDamage` (slice E3's members, not on `main` yet), FAR's `FlightGUI.FixedUpdate`/`LateUpdate` (its settings load throws
+`KeyNotFoundException` on `AtmosphericConfiguration` first: a FAR config cause, not a missing member) and SmokeScreen's `ReadSizeCurve`
+(`ParticleSystem.SizeOverLifetimeModule` missing). The task doc's E2 does not name the last two; left open.
+
+**Not done:** the joint mod's own joint work still does not compile (`Part.isLaunchClamp`, `Part.physicsMass`, `PartJoint.SetUnbreakable`,
+`PhysicsGlobals.JointForce`, `GameEvents.onRoboticPartLockChanged`): its `FixedUpdate` runs but reinforces nothing. The community fixes' floating-origin
+members (`offset`, `TerrainShaderOffset`, ...) were left out on purpose (they would switch on its patches in the modtest set).
+
+**Tests.** `RealSolarSystemFromDllTests` (Install, `[RssCorpusFact]`, private realism copy): 2 of 2 pass. On a private modtest copy:
+`VesselModuleTests` 4/4, `NativeVesselMotionTests` 7/7, every `Kopernicus*` class 96 passed 1 skipped, `SmokeScreenEffectsTests` 2/2,
+`VesselMainBodyTests` 1/1. `KasFromDllTests` was stopped twice at 10 GB working set (the 8 GB rule) before a result; not compared with `origin/main`.
+Quick tier: Data 1073/1073, Sim 5538/5538, ModHost.Native 757 passed 10 skipped (three `Passed!` lines). `--no-incremental`: sln and godot 0 warnings.
+
 ## Fixes
 
 Slice 0 and slice A: see Outcome above.

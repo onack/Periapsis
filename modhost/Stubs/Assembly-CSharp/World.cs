@@ -1608,7 +1608,16 @@ public partial class CelestialBody : MonoBehaviour, ITargetable
 
     public Orbit orbit { get; } = new Orbit();
 
-    public Vector3d position => transform == null ? new Vector3d() : (Vector3d)transform.position;
+    /// <summary>The body's world position: its transform's. Plan 2332 (E2): settable (the overhaul and the community fixes set it), which moves the transform.</summary>
+    public Vector3d position
+    {
+        get => transform == null ? new Vector3d() : (Vector3d)transform.position;
+        set
+        {
+            if (transform != null)
+                transform.position = value;
+        }
+    }
 
     /// <summary>Plan 1622: whether this is the system's star (the host marks the root body) [P].</summary>
     public bool isStar;

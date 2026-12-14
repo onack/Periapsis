@@ -103,7 +103,7 @@ public partial class KFSMState
 }
 
 /// <summary>Plan 2119 (slice 5): the stock component that keeps a part's collisions from tunnelling; KIS adds and removes it on a part it moves. No effect here.</summary>
-public class CollisionEnhancer : UnityEngine.MonoBehaviour
+public partial class CollisionEnhancer : UnityEngine.MonoBehaviour
 {
 }
 

@@ -74,7 +74,7 @@ public static partial class GameEvents
 }
 
 /// <summary>Plan 1861: a space-centre structure that can be damaged and repaired (its type only; the stand-in builds none [H]).</summary>
-public class DestructibleBuilding : MonoBehaviour
+public partial class DestructibleBuilding : MonoBehaviour
 {
 }
 
@@ -179,7 +179,7 @@ public partial class GameParameters
 namespace CommNet
 {
     /// <summary>The comm network settings (custom parameters' form); the normal preset's ground-station modifier 1 [P].</summary>
-    public class CommNetParams : GameParameters.CustomParameterNode
+    public partial class CommNetParams : GameParameters.CustomParameterNode
     {
         public float DSNModifier = 1f;
 

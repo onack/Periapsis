@@ -1443,7 +1443,7 @@ public partial class DirectionTarget
 }
 
 /// <summary>A saved target.</summary>
-public class ProtoTargetInfo
+public partial class ProtoTargetInfo
 {
     public ProtoTargetInfo()
     {
@@ -1492,7 +1492,10 @@ public partial class VesselAutopilot
     {
         public Vector3 PeriapsisTarget;
 
-        public void SetTargetOrientation(Vector3 tgtOrientation, bool reset) => PeriapsisTarget = tgtOrientation;
+        /// <summary>Plan 2332 (E2): the target orientation as a field (the overhaul's rotation keeper saves it); set with <see cref="PeriapsisTarget"/>.</summary>
+        public Vector3 targetOrientation;
+
+        public void SetTargetOrientation(Vector3 tgtOrientation, bool reset) => PeriapsisTarget = targetOrientation = tgtOrientation;
     }
 
     public VesselSAS SAS { get; } = new VesselSAS();

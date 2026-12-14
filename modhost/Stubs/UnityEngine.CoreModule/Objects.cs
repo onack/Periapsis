@@ -158,6 +158,9 @@ namespace UnityEngine
         /// <c>OnKISAction</c>, sent by <c>KIS_Shared.SendKISMessage</c>). A behaviour with no such method is skipped. <paramref name="options"/>
         /// <see cref="SendMessageOptions.RequireReceiver"/> with no receiver at all is an error in the log, as the engine's is [H].
         /// </summary>
+        /// <summary>Plan 2332 (E2): the one-argument form without options (RealChute sends it): the engine's default needs a receiver.</summary>
+        public void SendMessage(string methodName, object value) => SendMessage(methodName, value, SendMessageOptions.RequireReceiver);
+
         public void SendMessage(string methodName, object value, SendMessageOptions options)
         {
             if (Owner == null || string.IsNullOrEmpty(methodName))
