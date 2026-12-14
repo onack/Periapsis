@@ -2700,14 +2700,17 @@ public sealed partial class NativeModuleProvider : IExternalModuleProvider, IExt
                     // Plan 2112: the mode is ours (the craft's saved choice, the player's switch): the stand-in follows it, so the mode's engine is the one that lights and its
                     // effects, heat and nozzle clips play (the stand-in kept the config's first mode whatever the sim ran).
                     multi?.PeriapsisSetMode(!v.SecondaryModeParts.Contains(p.PartId));
+                    // Plan 2332 (N): the host lights and shuts an engine when what the sim asks for it changes (not every step, which overruled the mod's
+                    // own refusal to ignite or its flameout); between the changes the mod's own ignition result stands.
                     foreach (var (module, _) in p.Host.Modules)
-                        if (module is ModuleEngines engine && engine.EngineIgnited != (lit && (multi is null || multi.PeriapsisRunning == engine)))
-                            SwitchEngine(engine); // plan 2092: the guarded call's closure is made there, only for an engine that is switched
+                        if (module is ModuleEngines engine)
+                            SyncWantedIgnition(engine, lit && (multi is null || multi.PeriapsisRunning == engine));
                     // Plan 1686: a running engine ours finds no fuel for is flamed out (an autopilot's autostage drops a stage whose engines are).
+                    // Plan 2332 (N): the flameout stays as plan 1686 wrote it (see SyncStarvedFlameout: a mod's own flameout is not yet kept).
                     var starved = lit && v.StarvedParts.Contains(p.PartId);
                     foreach (var (module, _) in p.Host.Modules)
-                        if (module is ModuleEngines e && e.EngineIgnited)
-                            e.flameout = starved;
+                        if (module is ModuleEngines e)
+                            SyncStarvedFlameout(e, starved);
                 }
             Periapsis.Sim.Diagnostics.FrameProfiler.Lap("np.v.engines", ref lap);
             TimeWarp.PeriapsisRefresh(); // plan 1615: after the mirror set the rate
@@ -2857,6 +2860,32 @@ public sealed partial class NativeModuleProvider : IExternalModuleProvider, IExt
         else
             engine.Shutdown();
     });
+
+    /// <summary>Plan 2332 (N): what the sim asked of each engine module at the last step (cleared with its part).</summary>
+    private readonly Dictionary<ModuleEngines, bool> _wantLit = new();
+
+    /// <summary>
+    /// Plan 2332 (N): lights or shuts an engine module when what the sim asks of it changes (the first sight: against its own state). Between changes the
+    /// module's own ignition result stands, so a refused ignition or a flameout the mod set is not overruled at the next step.
+    /// </summary>
+    private void SyncWantedIgnition(ModuleEngines engine, bool wanted)
+    {
+        var changed = _wantLit.TryGetValue(engine, out var before) ? before != wanted : engine.EngineIgnited != wanted;
+        _wantLit[engine] = wanted;
+        if (changed && engine.EngineIgnited != wanted)
+            SwitchEngine(engine);
+    }
+
+    /// <summary>
+    /// Plan 1686 (unchanged by slice N): a lit engine's flameout is its starvation, written each step. Plan 2332 (N) meant a mod's own flameout to stand; it does not
+    /// yet: the overhaul's booster flames out in its first step (its module sets <c>flameout</c> with no status line) and never clears it, so the booster never
+    /// burns (ExternalEngineStateTests, three tests). Until the mod's flameout is understood, the host still writes it each step.
+    /// </summary>
+    private static void SyncStarvedFlameout(ModuleEngines engine, bool starved)
+    {
+        if (engine.EngineIgnited)
+            engine.flameout = starved;
+    }
 
     private readonly Dictionary<string, ExternalAeroForces> _aeroLoads = new(StringComparer.Ordinal);
 
@@ -7348,6 +7377,10 @@ public sealed partial class NativeModuleProvider : IExternalModuleProvider, IExt
         {
             _provider._parts.Remove(this);
             _provider._partsVersion++;
+            // Plan 2332 (N): the part's engine modules leave the host's ignition record with it.
+            foreach (var (module, _) in _host.Modules)
+                if (module is ModuleEngines engine)
+                    _provider._wantLit.Remove(engine);
             // Plan 2254: the part's entry of the flight part tree goes with it; a stale entry listed a replaced craft's part beside the resumed one.
             foreach (var key in _provider._flightParts.Where(e => ReferenceEquals(e.Value.Part, _host.Part)).Select(e => e.Key).ToList())
                 _provider._flightParts.Remove(key);

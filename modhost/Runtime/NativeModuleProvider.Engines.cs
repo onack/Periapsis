@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 Onack and the Periapsis contributors
+using System.Collections.Concurrent;
 using Periapsis.Data.Parts;
 using Periapsis.Sim.Craft;
 using Periapsis.Sim.World;
@@ -28,6 +29,13 @@ public sealed partial class NativeModuleProvider
             return EngineStateOf(engine);
         }
         return null;
+    }
+
+    /// <summary>Plan 2332 (N): the modules of the flight part <paramref name="partId"/> in config order (empty when the provider holds no such part); a test reads and sets a module's own fields.</summary>
+    internal IReadOnlyList<PartModule> ModulesOf(string partId)
+    {
+        var part = _parts.FirstOrDefault(p => p.PartId == partId);
+        return part is null ? Array.Empty<PartModule>() : part.Host.Modules.Select(m => m.Item1).ToList();
     }
 
     /// <summary>
@@ -60,11 +68,30 @@ public sealed partial class NativeModuleProvider
         foreach (var propellant in engine.propellants)
             propellants.Add(new PropellantEntry(propellant.name, propellant.ratio, propellant.ignoreForIsp));
         // Plan 2332 (L): the throttle lock and the shutdown rule are the module's own fields (the config's throttleLocked, allowShutdown).
-        return new ExternalEngineState(engine.maxThrust, engine.minThrust, keys, propellants, engine.EngineIgnited, engine.flameout, null,
+        // Plan 2332 (N): the mod's ignition count (its own field, null when it has none or the count is below 0) and its status line.
+        return new ExternalEngineState(engine.maxThrust, engine.minThrust, keys, propellants, engine.EngineIgnited, engine.flameout, IgnitionsLeftOf(engine),
             engine.engineID, engine.engineType.ToString())
         {
             ThrottleLocked = engine.throttleLocked,
             AllowShutdown = engine.allowShutdown,
+            Status = engine.status,
         };
+    }
+
+    /// <summary>Plan 2332 (N): the public instance field <c>ignitions</c> of a module type (the fuel mod's count), cached per type; null when there is none.</summary>
+    private static readonly ConcurrentDictionary<Type, System.Reflection.FieldInfo?> IgnitionFields = new();
+
+    /// <summary>
+    /// Plan 2332 (N): the ignitions left of an engine module: its <c>ignitions</c> field when its type has one and the value is 0 or more; null when the type has no
+    /// such field or the value is negative (the fuel mod's "unlimited" [P]).
+    /// </summary>
+    internal static int? IgnitionsLeftOf(ModuleEngines engine)
+    {
+        var field = IgnitionFields.GetOrAdd(engine.GetType(), static t =>
+            t.GetField("ignitions", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance) is { FieldType: var ft } f && ft == typeof(int) ? f : null);
+        if (field is null)
+            return null;
+        var value = (int)field.GetValue(engine)!;
+        return value < 0 ? null : value;
     }
 }

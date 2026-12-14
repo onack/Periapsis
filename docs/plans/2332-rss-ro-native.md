@@ -834,6 +834,43 @@ the other operators (one paragraph, with the source cited as plan 1388 did).
 - `dotnet build Periapsis.sln --no-incremental`: 0 warnings, 0 errors.
 - Deviation, stated in the code and docs/40: a loop with no `:HAS` runs to the 10,000-round cap. The rule as written does not say what Module Manager does there.
 
+## Outcome: slice N (branch `2332n-ignitions` on `origin/main` 5b684bab, committed, not pushed)
+
+Done as written, with two deviations (both stated in the code):
+
+- **Flameout rule not changed.** The plan's "a flameout the mod set stands" broke the overhaul's booster: the booster's module sets `flameout` in its first
+  step (no status line, so it is not a `Flameout(msg)` call), and the mod never clears it, so `The_overhaul_booster_burns_its_own_tank...` and
+  `..._throttle_locked_...` read 0 N (three install tests failed with the rule in). `SyncStarvedFlameout` keeps plan 1686's write (`flameout = starved` on each
+  lit engine). The mod's own flameout is still overwritten each step: the "ullage lasts one step" part of the problem is open. Next: find why the booster's
+  module flames out at step 0 (its propellant is probably not yet in its view), then the rule can stand.
+- **Lighting is a change, not a toggle.** `SyncWantedIgnition` calls `SwitchEngine` only when what the sim asks changes, and only when the engine's state
+  differs from it, so a shut-down engine is not re-activated by the host.
+
+What landed:
+- `ExternalEngineState.Status` (sim/World/ExternalModules.cs); `NativeModuleProvider.EngineStateOf` reads `IgnitionsLeft` from the module's public
+  `ignitions` field (cached per type; null when none or below 0) and `Status` from the stand-in's `status`. `NativeModuleProvider.ModulesOf` (internal, for tests).
+- `NativeModuleProvider.cs` step loop: `_wantLit` (cleared with the part in `NativePart.Dispose`).
+- `DemoFreePlaySession.ExternalModules.cs`: `DropEnginesTheModsShutDown` after `provider.Step` (primary vessel, lit-by-sim parts only, non-multi-mode):
+  a supplied module with `Ignited == false` leaves the activated set, the thruster is rebuilt, `Status` (when set and not "Nominal") is posted once as the
+  message body. `SuppliedEngineIndicesOf` memoises each definition's supplied-engine module indices.
+
+Numbers:
+- Realism copy (`PERIAPSIS_RSS_CORPUS` on `C:\tmp\2332nn-rss`): `ExternalEngineStateTests` 7 of 7 (the two new: `The_fuel_mods_ignition_count_is_read_and_a_stage_press_spends_one`,
+  `An_engine_with_no_ignitions_left_is_not_lit_by_the_stage_press_and_leaves_the_activated_set`), `RealFuelsFromDllTests` 2 of 2. Together 9 of 9.
+  The TinyTim booster lit at throttle 1 gives its thrust a few steps after the press (spool); the test steps until it does, and the burn is 146.6 kN x 202/222.
+- Modtest copy (`PERIAPSIS_MOD_CORPUS` on `C:\tmp\2332nn-mod`), one class at a time: `B9JetEngineTests` 1 of 1, `TweakScaleSrbThrustTests` 1 of 1,
+  `EngineProbeTests` 11 of 11, `DeployableEnginesFromDllTests` 1 of 1, `UnityEngineForwardTests` 3 of 3 (the last matches "Engine"),
+  `NuclearThermalEngineFromDllTests` 0 run, 5 skipped (needs a corpus with its mod; skipped on the realism copy too).
+- Quick tier, whole solution: Data 1090 of 1090; Sim 5552 of 5552 (the three new `ExternalEngineTests`); ModHost.Native 764 passed, 10 skipped, 1 failed:
+  `CameraRasterTests.A_world_snapshot_shared_by_several_pictures_draws_what_a_fresh_scan_draws` ("picture 14 differs"). The class alone is 15 of 15, so this is
+  an order-dependent failure in the full run; not investigated here (no change in this slice touches the raster).
+- `dotnet build Periapsis.sln --no-incremental`: 0 warnings, 0 errors. `godot/Periapsis.Godot.csproj --no-incremental`: 0 warnings, 0 errors.
+- Quick tests added: `ExternalEngineTests` 3 (`...shuts_down_leaves_the_activated_set_and_its_status_is_posted_once`,
+  `...keeps_lit_stays_lit_while_the_sim_holds_it`, `...relights_from_the_part_window_as_a_new_ignition`). The budget test
+  `A_supplied_engine_is_read_from_its_provider_once...` now allows two provider lookups per step (was one): the shut-down check is the second.
+- Owner-test-list: items (a) to (c) of slice N added under `[Original + mods: realism set]` in `docs/plans/owner-test-list.md`.
+- Not done: multi-mode DLL engines are left as before (`DropEnginesTheModsShutDown` skips them); the part-window readout of ignitions left.
+
 ## Next slices, second batch (diagnosis 2026-12-14 on `origin/main` 416ec762, branch `2332-next-slices-2`, plan only)
 
 Items 4 and 7 of the ranked list. Read on the code and the shared realism copy's files (read only); no test was run for this diagnosis.

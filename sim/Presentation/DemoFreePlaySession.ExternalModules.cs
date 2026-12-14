@@ -4,6 +4,7 @@ using Periapsis.Sim.Bodies;
 using Periapsis.Sim.Craft;
 using Periapsis.Sim.Frames;
 using Periapsis.Sim.Math;
+using Periapsis.Sim.Messages;
 using Periapsis.Sim.Physics;
 using Periapsis.Sim.Science;
 using Periapsis.Sim.World;
@@ -283,6 +284,70 @@ public sealed partial class DemoFreePlaySession
         RecomputeThrusterFromActivated();
         return true;
     }
+
+    /// <summary>
+    /// Plan 2332 (N): the mod's own ignition result stands. An engine the sim lit this step (its part in <paramref name="ignited"/>, not held) whose DLL module the
+    /// mod shut down (no ignitions left, a refused ignition, a flameout) leaves the controlled vessel's activated set, as a shutdown from the part window does, so
+    /// it gives no thrust and the stage readout shows it off. Its status line is posted once, when it has one. A multi-mode part is left as it is (Outcome).
+    /// </summary>
+    private void DropEnginesTheModsShutDown(IReadOnlyCollection<string> ignited)
+    {
+        if (ignited.Count == 0 || _partCatalogueByName is null || World.Vessels.Count <= PrimaryVesselIndex)
+            return;
+        var entry = World.Vessels[PrimaryVesselIndex];
+        if (entry.ActivatedPartIds is not { Count: > 0 } activated)
+            return;
+        List<(string PartId, string? Status)>? dropped = null;
+        foreach (var partId in ignited)
+        {
+            if (!activated.Contains(partId) || !_partCatalogueByName.TryGetValue(PartNameOf(entry, partId), out var definition) || EngineModes.TryReadMultiMode(definition, out _))
+                continue;
+            foreach (var moduleIndex in SuppliedEngineIndicesOf(definition))
+            {
+                var state = ExternalModules.EngineStateOf(partId, moduleIndex);
+                if (state is { Ignited: false })
+                {
+                    (dropped ??= new()).Add((partId, state.Status));
+                    break;
+                }
+            }
+        }
+        if (dropped is null)
+            return;
+        var next = new HashSet<string>(activated, StringComparer.Ordinal);
+        foreach (var (partId, status) in dropped)
+        {
+            next.Remove(partId);
+            if (!string.IsNullOrWhiteSpace(status) && status != "Nominal")
+                PostMessage(MessageCategory.Vessel, MessageSeverity.Warning, PartTitleOf(PartNameOf(entry, partId)), status);
+        }
+        World.SetActivatedPartIds(PrimaryVesselIndex, next);
+        RecomputeThrusterFromActivated();
+        ExternalModules.MarkFlightStateChanged();
+    }
+
+    /// <summary>Plan 2332 (N): the config indices of a definition's supplied engine modules (the engine family prefix, not a stock module), read once per definition.</summary>
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Data.Parts.PartDefinition, int[]> SuppliedEngineModuleIndices = new();
+
+    private static int[] SuppliedEngineIndicesOf(Data.Parts.PartDefinition definition) =>
+        SuppliedEngineModuleIndices.GetValue(definition, static d =>
+        {
+            var indices = new List<int>();
+            var moduleIndex = -1;
+            foreach (var child in d.SourceNode.Nodes)
+            {
+                if (!string.Equals(child.Name, "MODULE", StringComparison.Ordinal))
+                    continue;
+                moduleIndex++;
+                var names = child.GetValues("name");
+                if (names.Count == 0)
+                    continue;
+                var name = names[0].Trim();
+                if (!EngineModuleNames.IsStock(name) && name.StartsWith(EngineModuleNames.FamilyPrefix, StringComparison.Ordinal))
+                    indices.Add(moduleIndex);
+            }
+            return indices.ToArray();
+        });
 
     /// <summary>Plan 2123: where vessel <paramref name="index"/> is now (the inertial position of its centre of mass and its attitude): the controlled one's physics, a vessel in physics, or a held or rails vessel's record.</summary>
     private (Vec3 Position, Quat Attitude) PoseNow(int index, BodyRecord body)
@@ -939,6 +1004,8 @@ public sealed partial class DemoFreePlaySession
             ExternalModules.MarkFlightStateChanged(); // plan 2332 (L2): the vessel states loaded above and the step below change what an engine reads
             provider.Step(seconds, views.Select(v => v.View).ToList());
             ExternalModules.MarkFlightStateChanged();
+            // Plan 2332 (N): an engine the sim lit this step that the mod shut down (no ignitions left, a refused ignition, a flameout) leaves the activated set.
+            DropEnginesTheModsShutDown(views.FirstOrDefault(v => v.Index == PrimaryVesselIndex).View?.IgnitedParts ?? Array.Empty<string>());
         }
         finally
         {

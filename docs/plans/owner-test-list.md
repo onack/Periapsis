@@ -57,3 +57,8 @@ An item that needs both games has two tags. Our own reading is given in the item
   Our build: the push drops the kerbal's perigee onto the ground, and it hits the ground about 480 s later from about 28 km altitude, with no
   parachute. The sim then kills the person on impact and removes the EVA vessel. Does the original kill a kerbal who lands that hard on EVA, and
   does it survive a fall with no chute from that height? Report the altitude and speed at the landing if the original shows them.
+- `[Original + mods: realism set]` Plan 2332 slice N: (a) a liquid upper stage with 1 ignition, throttle to 0 in flight and back up: the
+  original refuses the relight (ours: the stage keeps its one ignition spent, and a relight from the part window is a new ignition attempt the
+  mod counts; say what the original does). (b) An ullage engine lit in free fall without settling: how often it fails to ignite or flames out
+  over ten tries. (c) An `ignitions = 0` first-stage engine on the pad with and without launch clamps: does it light, and what does the status
+  line say.

@@ -1363,6 +1363,9 @@ public sealed record ExternalEngineState(double MaxThrustKn, double MinThrustKn,
 
     /// <summary>Plan 2332 (L): the module's <c>allowShutdown</c> (false: once lit it cannot be shut down).</summary>
     public bool AllowShutdown { get; init; } = true;
+
+    /// <summary>Plan 2332 (N): the module's status line (what its flameout or refused ignition wrote, e.g. "No ignitions"); null when not reported.</summary>
+    public string? Status { get; init; }
 }
 
 /// <summary>

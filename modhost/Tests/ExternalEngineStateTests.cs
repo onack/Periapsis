@@ -285,4 +285,88 @@ public sealed class ExternalEngineStateTests
             Assert.True(System.Math.Abs(thrust / (CacheMaxThrustKn * 1000.0) - 1.0) < 1e-3, $"thrust {thrust} N");
         });
     }
+
+    /// <summary>Plan 2332 (N): the id of the TinyTim booster in <see cref="TinyTimCraft"/> (the craft's part, instance id with its index).</summary>
+    private const string TinyTimPartId = "TinyTim_1";
+
+    /// <summary>
+    /// Plan 2332 (N): a probe core on a TinyTim booster (the fuel mod's <c>ModuleEnginesRF</c>: <c>throttleLocked</c>, no shutdown, one ignition in its engine
+    /// config), in stage 0 as <see cref="BurnCraft"/> has the overhaul booster.
+    /// </summary>
+    private const string TinyTimCraft = "ship = N TinyTim\nversion = periapsis-test\ntype = VAB\n\n"
+        + "PART\n{\n\tpart = probeCoreHex.v2_100\n\tpos = 0,0.5,0\n\trot = 0,0,0,1\n\tlink = " + TinyTimPartId + "\n\tattN = bottom," + TinyTimPartId + "_0|0|0\n}\n\n"
+        + "PART\n{\n\tpart = " + TinyTimPartId + "\n\tpos = 0,0,0\n\trot = 0,0,0,1\n\tistg = 0\n\tattN = top,probeCoreHex.v2_100_0|0|0\n}\n";
+
+    /// <summary>Plan 2332 (N): the first engine state of a flight part (its supplied engine module's config index is found, not assumed).</summary>
+    private static ExternalEngineState? EngineStateOf(NativeModuleProvider provider, string partId)
+    {
+        ExternalEngineState? state = null;
+        for (var index = 0; index < 64 && state is null; index++)
+            state = provider.EngineState(partId, index);
+        return state;
+    }
+
+    /// <summary>Plan 2332 (N): the TinyTim booster's <c>ModuleEnginesRF</c> (the one module the provider reports as an engine), set by reflection to <paramref name="ignitions"/>.</summary>
+    private static void SetIgnitions(NativeModuleProvider provider, string partId, int ignitions)
+    {
+        var module = provider.ModulesOf(partId).Single(m => m.GetType().Name == "ModuleEnginesRF");
+        module.GetType().GetField("ignitions")!.SetValue(module, ignitions);
+    }
+
+    [ModFact("RealSolarSystem", "RealismOverhaul", Set = "rss")]
+    public void The_fuel_mods_ignition_count_is_read_and_a_stage_press_spends_one()
+    {
+        WithBoosterOnPad((provider, s) =>
+        {
+            var id = s.World.Vessels[DemoFreePlaySession.PrimaryVesselIndex].AssemblyParts!.First(p => p.PartName == "TinyTim").PartInstanceId;
+            var idle = EngineStateOf(provider, id);
+            Assert.NotNull(idle);
+            _out.WriteLine($"idle: IgnitionsLeft {idle!.IgnitionsLeft}, ignited {idle.Ignited}, status '{idle.Status}'");
+            Assert.Equal(1, idle.IgnitionsLeft);
+
+            // The stage press lights it at throttle 1 and the mod spends its one ignition; it burns at the pad's thrust (146.6 kN x Isp(sea) / Isp(vac) = 202 / 222).
+            s.SetControls(s.CurrentControls with { Throttle = 1.0, StageRequested = true });
+            s.Step(0.05);
+            s.SetControls(s.CurrentControls with { StageRequested = false });
+            // The engine lights in the press's step and spools up before it gives thrust: step until it does (two seconds at most).
+            var steps = 0;
+            for (; steps < 40 && s.AppliedThrustNewtons <= 0; steps++)
+                s.Step(0.05);
+            var lit = EngineStateOf(provider, id)!;
+            _out.WriteLine($"lit after {steps + 1} steps: IgnitionsLeft {lit.IgnitionsLeft}, ignited {lit.Ignited}, flameOut {lit.FlameOut}, status '{lit.Status}', " +
+                $"applied {s.AppliedThrustNewtons:0} N, burning {string.Join(",", s.BurningEnginePartIds)}");
+            Assert.Equal(0, lit.IgnitionsLeft);
+            Assert.True(lit.Ignited, "the engine with its one ignition spent is not lit");
+            Assert.Contains(id, s.BurningEnginePartIds);
+            var expected = 146.6 * 1000.0 * 202.0 / 222.0;
+            Assert.True(System.Math.Abs(s.AppliedThrustNewtons / expected - 1.0) < 0.1, $"applied {s.AppliedThrustNewtons} N, expected about {expected} N");
+        }, TinyTimCraft);
+    }
+
+    /// <summary>
+    /// Plan 2332 (N): an engine the mod refuses to light (no ignitions left) gives no thrust, leaves the activated set, and its status line is posted.
+    /// </summary>
+    [ModFact("RealSolarSystem", "RealismOverhaul", Set = "rss")]
+    public void An_engine_with_no_ignitions_left_is_not_lit_by_the_stage_press_and_leaves_the_activated_set()
+    {
+        WithBoosterOnPad((provider, s) =>
+        {
+            var id = s.World.Vessels[DemoFreePlaySession.PrimaryVesselIndex].AssemblyParts!.First(p => p.PartName == "TinyTim").PartInstanceId;
+            SetIgnitions(provider, id, 0);
+            s.SetControls(s.CurrentControls with { Throttle = 1.0, StageRequested = true });
+            s.Step(0.05);
+            s.SetControls(s.CurrentControls with { StageRequested = false });
+            for (var i = 0; i < 2; i++)
+                s.Step(0.05);
+            var state = EngineStateOf(provider, id)!;
+            _out.WriteLine($"no ignitions: IgnitionsLeft {state.IgnitionsLeft}, ignited {state.Ignited}, flameOut {state.FlameOut}, status '{state.Status}', " +
+                $"applied {s.AppliedThrustNewtons:0} N, activated {s.World.Vessels[DemoFreePlaySession.PrimaryVesselIndex].ActivatedPartIds?.Contains(id)}");
+            Assert.Equal(0, state.IgnitionsLeft);
+            Assert.False(state.Ignited, "the mod lit an engine with no ignitions left");
+            Assert.True(s.AppliedThrustNewtons < 1.0, $"thrust {s.AppliedThrustNewtons} N from an engine with no ignitions");
+            Assert.False(s.World.Vessels[DemoFreePlaySession.PrimaryVesselIndex].ActivatedPartIds?.Contains(id) ?? false, "the refused engine is still in the activated set");
+            if (!string.IsNullOrWhiteSpace(state.Status) && state.Status != "Nominal")
+                Assert.Equal(1, s.Messages.NewestFirst().Count(m => m.Body == state.Status));
+        }, TinyTimCraft);
+    }
 }

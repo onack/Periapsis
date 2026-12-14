@@ -69,6 +69,12 @@ public class ExternalEngineTests : IDisposable
         /// <summary>Plan 2332 (L): the module's <c>allowShutdown</c> as the provider reports it (false: no shutdown).</summary>
         public bool AllowShutdown { get; init; } = true;
 
+        /// <summary>Plan 2332 (N): the module's ignition as the provider reports it (false: the mod shut it down or refused its ignition).</summary>
+        public bool Ignited { get; set; } = true;
+
+        /// <summary>Plan 2332 (N): the module's status line as the provider reports it (what its flameout or refused ignition wrote).</summary>
+        public string? Status { get; set; }
+
         public IExternalPart? CreatePart(ExternalPartRequest request) => null;
 
         /// <summary>The engine a part definition runs as in the editor: the same numbers as the flight part (533.3418 kN, a fixed mass flow).</summary>
@@ -77,11 +83,12 @@ public class ExternalEngineTests : IDisposable
 
         private ExternalEngineState Engine() =>
             new(533.3418, 0, new List<(double Time, double Isp)> { (0, 260), (1, 240) },
-                new List<PropellantEntry> { new("SolidFuel", 1.0) }, Ignited: true, FlameOut: FlameOut, IgnitionsLeft: null,
+                new List<PropellantEntry> { new("SolidFuel", 1.0) }, Ignited: Ignited, FlameOut: FlameOut, IgnitionsLeft: null,
                 EngineId: "Engine", EngineType: "SolidFuel")
             {
                 ThrottleLocked = ThrottleLocked,
                 AllowShutdown = AllowShutdown,
+                Status = Status,
             };
 
         public bool SuppliesModule(string moduleName) => moduleName == "ModuleEnginesRF";
@@ -303,8 +310,9 @@ public class ExternalEngineTests : IDisposable
             s.Step(0.05);
         var calls = provider.EngineStateCalls - before;
         var steps = provider.StepCalls - stepsBefore;
-        // One lookup of the one engine per provider step (its state changes only in a step), not one per frame or per call.
-        Assert.True(steps > 0 && calls <= steps, $"{calls} provider engine-state lookups for {steps} provider steps (one supplied engine)");
+        // Two lookups of the one engine per provider step at most (the spool's, and plan 2332 (N)'s check that the mod did not shut it down), never one per
+        // frame or per call: the frames of 60 steps are 60 provider steps, and the count is 2 for each.
+        Assert.True(steps > 0 && calls <= 2 * steps, $"{calls} provider engine-state lookups for {steps} provider steps (one supplied engine)");
     }
 
     [Fact]
@@ -375,5 +383,72 @@ public class ExternalEngineTests : IDisposable
         var (open, openEngine) = StagedPadCraftAtThrottleZero();
         Assert.Contains(open.GetAvailableActions(DemoFreePlaySession.PrimaryVesselIndex, openEngine),
             a => a.ActionId == DemoFreePlaySession.ActionShutdownEngine);
+    }
+
+    /// <summary>Plan 2332 (N): the controlled vessel's activated part ids (the set the thruster is built from).</summary>
+    private static bool IsActivated(DemoFreePlaySession s, string engine) =>
+        s.World.Vessels[DemoFreePlaySession.PrimaryVesselIndex].ActivatedPartIds?.Contains(engine) ?? false;
+
+    /// <summary>Plan 2332 (N): how many messages the session holds with this body text.</summary>
+    private static int MessagesWithBody(DemoFreePlaySession s, string body) =>
+        s.Messages.NewestFirst().Count(m => m.Body == body);
+
+    [Fact]
+    public void A_supplied_engine_the_mod_shuts_down_leaves_the_activated_set_and_its_status_is_posted_once()
+    {
+        // The mod refused the ignition (no ignitions left) or flamed the engine out: the sim lit it on the stage press and the mod's own result stands.
+        var provider = new RfEngine { ThrottleLocked = true };
+        ExternalModules.Provider = provider;
+        var (s, engine) = StagedPadCraftAtThrottleZero();
+        Assert.Contains(engine, s.BurningEnginePartIds);
+        Assert.True(s.AppliedThrustNewtons > 400_000.0, $"thrust {s.AppliedThrustNewtons} N before the mod shuts the engine down");
+
+        provider.Ignited = false;
+        provider.Status = "No ignitions";
+        s.Step(0.05);
+        Assert.False(IsActivated(s, engine), "the engine the mod shut down is still in the activated set");
+        Assert.Equal(1, MessagesWithBody(s, "No ignitions"));
+
+        // The thrust the physics applies follows the set from the next step (the step that found the shutdown applied the thrust it had).
+        s.Step(0.05);
+        Assert.True(s.AppliedThrustNewtons < 1.0, $"thrust {s.AppliedThrustNewtons} N after the mod shut the engine down");
+
+        // Two more steps: the status is posted once per shut-down, not again.
+        for (var i = 0; i < 2; i++)
+            s.Step(0.05);
+        Assert.Equal(1, MessagesWithBody(s, "No ignitions"));
+        Assert.True(s.AppliedThrustNewtons < 1.0, $"thrust {s.AppliedThrustNewtons} N two steps later");
+    }
+
+    [Fact]
+    public void A_supplied_engine_the_mod_keeps_lit_stays_lit_while_the_sim_holds_it()
+    {
+        // The control: the mod reports the engine lit throughout, so nothing shuts it down.
+        ExternalModules.Provider = new RfEngine { ThrottleLocked = true };
+        var (s, engine) = StagedPadCraftAtThrottleZero();
+        for (var i = 0; i < 20; i++)
+            s.Step(0.05);
+        Assert.True(IsActivated(s, engine));
+        Assert.True(s.AppliedThrustNewtons > 400_000.0, $"thrust {s.AppliedThrustNewtons} N");
+    }
+
+    [Fact]
+    public void A_supplied_engine_the_mod_shut_down_relights_from_the_part_window_as_a_new_ignition()
+    {
+        var provider = new RfEngine { ThrottleLocked = true };
+        ExternalModules.Provider = provider;
+        var (s, engine) = StagedPadCraftAtThrottleZero();
+        provider.Ignited = false;
+        provider.Status = "No ignitions";
+        s.Step(0.05);
+        Assert.False(IsActivated(s, engine));
+
+        // The part window's activate is a new ignition attempt: the part is back in the set and the mod is asked to light it again.
+        provider.Ignited = true;
+        Assert.Null(s.ExecuteAction(DemoFreePlaySession.PrimaryVesselIndex, engine, DemoFreePlaySession.ActionActivatePart));
+        for (var i = 0; i < 5; i++)
+            s.Step(0.05);
+        Assert.True(IsActivated(s, engine));
+        Assert.True(s.AppliedThrustNewtons > 400_000.0, $"thrust {s.AppliedThrustNewtons} N after the relight");
     }
 }
