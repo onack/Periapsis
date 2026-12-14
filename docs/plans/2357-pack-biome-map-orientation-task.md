@@ -1,6 +1,6 @@
 # Plan 2357 task doc: pack biome map point test (Haiku)
 
-Plan: `docs/plans/2357-pack-biome-map-orientation.md`. Branch `2357-pack-biome-map-orientation`, worktree `C:\tmp\w2357-biome-orient`.
+Plan: `docs/plans/2357-pack-biome-map-orientation.md`. Branch `2357-biome-map-orientation`, worktree `C:\tmp\w2357-biome-orient`.
 No product code changes. Realism runs: copy `C:\tmp\ksp-rss-copy` to your own `C:\tmp\2357-rss` (never write the shared copy), set
 `PERIAPSIS_MODHOST_NATIVE=1` and `PERIAPSIS_RSS_CORPUS=C:\tmp\2357-rss`; delete your copy (its own command) before reporting.
 
