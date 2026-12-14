@@ -131,6 +131,35 @@ public static class ModWriteOverlay
         }
     }
 
+    /// <summary>The install each overlay was made for (full path to overlay root); the first install asked for gets <see cref="Overlay()"/>.</summary>
+    private static readonly System.Collections.Generic.Dictionary<string, string> OverlayByInstall = new(System.StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// The overlay of <paramref name="install"/>, with a trailing separator. One process may protect two corpora (a test run with the modtest and the
+    /// realism sets): each gets its own overlay, or a folder of one set seeded first would stand for the same-named folder of the other and the other
+    /// set's folders would show in its GameData. The first install keeps <see cref="Overlay()"/> (a head has one install); the next one a sibling folder.
+    /// </summary>
+    public static string Overlay(string install)
+    {
+        var key = KeyOf(install);
+        var primary = Overlay();
+        lock (Gate)
+        {
+            if (OverlayByInstall.TryGetValue(key, out var known))
+                return known;
+            string root;
+            if (OverlayByInstall.Count == 0)
+                root = primary;
+            else
+            {
+                root = System.IO.Path.TrimEndingDirectorySeparator(primary) + "-" + OverlayByInstall.Count.ToString(System.Globalization.CultureInfo.InvariantCulture) + System.IO.Path.DirectorySeparatorChar;
+                System.IO.Directory.CreateDirectory(root);
+            }
+            OverlayByInstall[key] = root;
+            return root;
+        }
+    }
+
     /// <summary>
     /// Plan 2159: <c>Application.dataPath</c>, the engine's data folder: <c>&lt;root the mods see&gt;/KSP_x64_Data</c> with forward slashes (the
     /// player's own form), empty when no install is set. The root is <see cref="ModsRootOr"/>, so for the protected corpus a path a mod builds from it
@@ -173,7 +202,7 @@ public static class ModWriteOverlay
     {
         if (ModsRoot is not null && _modsRootInstall is not null && string.Equals(_modsRootInstall, KeyOf(install), System.StringComparison.OrdinalIgnoreCase))
             return ModsRoot;
-        return IsProtected(install) ? Overlay() : install;
+        return IsProtected(install) ? Overlay(install!) : install;
     }
 
     /// <summary>
@@ -255,14 +284,15 @@ public static class ModWriteOverlay
     /// </summary>
     public static string Seed(string corpusRoot, System.Collections.Generic.IEnumerable<string> folders)
     {
-        var overlay = Overlay();
+        var overlay = Overlay(corpusRoot);
         var corpusGameData = System.IO.Path.Combine(corpusRoot, "GameData");
         var overlayGameData = System.IO.Path.Combine(overlay, "GameData");
         lock (Gate)
         {
             foreach (var name in System.Linq.Enumerable.Append(folders, System.IO.Path.Combine("Squad", "Resources")))
             {
-                if (!Seeded.Add(name))
+                // Per overlay, not per name: the same folder name of another corpus goes to that corpus's own overlay.
+                if (!Seeded.Add(overlay + "|" + name))
                     continue;
                 var src = System.IO.Path.Combine(corpusGameData, name);
                 var dst = System.IO.Path.Combine(overlayGameData, name);
@@ -277,7 +307,7 @@ public static class ModWriteOverlay
                 }
             }
             var physics = System.IO.Path.Combine(corpusRoot, "Physics.cfg");
-            if (System.IO.File.Exists(physics) && Seeded.Add("Physics.cfg"))
+            if (System.IO.File.Exists(physics) && Seeded.Add(overlay + "|Physics.cfg"))
                 CopyIfNewer(physics, System.IO.Path.Combine(overlay, "Physics.cfg"));
         }
         return overlay;

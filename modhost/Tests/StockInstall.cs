@@ -9,5 +9,7 @@ namespace Periapsis.ModHost.Native.Tests;
 internal static class StockInstall
 {
     /// <summary>The install root, or null.</summary>
-    public static string? Root => Environment.GetEnvironmentVariable("PERIAPSIS_KSP_INSTALL") is { Length: > 0 } root ? root : null;
+    /// The variable when set, else the reference install the other install-tier tests find (<see cref="Periapsis.Data.Tests.KspCorpus.RealInstallRoot"/>,
+    /// the folder walk): the realism tests' <c>[ModFact(Set = "rss")]</c> gate checks only the realism set, so with the variable unset they threw here.
+    public static string? Root => Environment.GetEnvironmentVariable("PERIAPSIS_KSP_INSTALL") is { Length: > 0 } root ? root : Periapsis.Data.Tests.KspCorpus.RealInstallRoot;
 }
