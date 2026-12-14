@@ -707,6 +707,15 @@ public sealed class NativeWorld
     public IEnumerator<int> MirrorBodiesSteps(IReadOnlyList<Periapsis.Sim.World.ExternalBody> bodies, (double X, double Y, double Z) origin,
         Func<(double X, double Y, double Z), Vector3>? toWorld = null)
     {
+        // Plan 2353: the bodies' shown names (a planet pack's displayName) are known before any body is made, so each one is made with its name.
+        var shownNames = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var b in bodies)
+        {
+            if (b.ShownName is { Length: > 0 } shown && shown != b.Name)
+                shownNames[b.Name] = shown;
+        }
+        if (shownNames.Count > 0)
+            SupplyBodyNames(name => shownNames.TryGetValue(name, out var shown) ? shown : null);
         var next = 0;
         foreach (var b in bodies)
         {

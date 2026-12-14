@@ -30,6 +30,21 @@ public sealed class NativeBodyNameTests
     }
 
     [Fact]
+    public void MirroredBodies_TakeTheirShownNamesFromTheBodyList()
+    {
+        // The hub and the editor tell the provider the system (SupplySceneBodies); a body made from that list reads its shown name.
+        var world = new NativeWorld(null, null, null);
+        var home = new Periapsis.Sim.World.ExternalBody("Kerbin", null, 600_000, 3.5316e12, 21_600, true, 70_000, 0, 0, 0, 0, 0, 0, 0, (0, 0, 0))
+        {
+            Home = true,
+            ShownName = "Earth",
+        };
+        world.MirrorBodies(new[] { home }, (0, 0, 0));
+        Assert.Equal("Kerbin", world.Body("Kerbin").bodyName);
+        Assert.Equal("Earth", world.Body("Kerbin").displayName);
+    }
+
+    [Fact]
     public void BodyMadeBeforeTheMapArrives_IsRenamedWhenItDoes()
     {
         var world = new NativeWorld(null, null, null);

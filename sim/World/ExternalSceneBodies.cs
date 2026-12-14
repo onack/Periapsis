@@ -27,7 +27,7 @@ public static class ExternalSceneBodies
             list.Add(new ExternalBody(b.Name ?? "", parent, b.EquatorialRadius ?? 0.0, b.Mu, b.RotationPeriod ?? 0.0, (b.AtmosphereTopAltitude ?? 0.0) > 0,
                 b.AtmosphereTopAltitude ?? 0.0, e?.SemiMajorAxis ?? 0.0, e?.Eccentricity ?? 0.0, e?.InclinationDegrees ?? 0.0, e?.LongitudeOfAscendingNodeDegrees ?? 0.0,
                 e?.ArgumentOfPeriapsisDegrees ?? 0.0, e?.MeanAnomaly ?? 0.0, e?.Epoch ?? 0.0, (0.0, 0.0, 0.0))
-            { Home = home is not null && string.Equals(b.Name, home, StringComparison.Ordinal) });
+            { Home = home is not null && string.Equals(b.Name, home, StringComparison.Ordinal), ShownName = b.ShownName });
         }
         return list;
     }

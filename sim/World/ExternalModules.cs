@@ -1860,6 +1860,9 @@ public sealed record ExternalBody(string Name, string? Parent, double Radius, do
     /// <summary>Plan 1617: the game's home body (where the pad is).</summary>
     public bool Home { get; init; }
 
+    /// <summary>Plan 2353: the name the player reads (a planet pack's displayName), or null for <see cref="Name"/>. A mod reads it as the body's displayName.</summary>
+    public string? ShownName { get; init; }
+
     /// <summary>
     /// Plan 1636: whether the body has ground (a terrain model); null when the host does not say (the layer then counts every body but the root as
     /// having ground [H]). A gas giant is false.
