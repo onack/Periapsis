@@ -174,13 +174,16 @@ public sealed partial class MissionControlCheck : Node, IBootFlowCheck
     {
         if (_craftArg is not null)
             return new List<string> { CraftPath() };
-        var list = new List<string> { CraftPath() };
+        var list = new List<string>();
+        var stock = CraftPath();
+        if (File.Exists(stock))
+            list.Add(stock);
         var folder = Path.Combine(_flow.InstallRoot, "Ships", "VAB");
         if (Directory.Exists(folder))
         {
             foreach (var file in Directory.GetFiles(folder, "*.craft").OrderBy(f => Path.GetFileName(f), StringComparer.Ordinal))
             {
-                if (!string.Equals(file, list[0], StringComparison.OrdinalIgnoreCase))
+                if (!string.Equals(file, stock, StringComparison.OrdinalIgnoreCase))
                     list.Add(file);
             }
         }
@@ -362,14 +365,18 @@ public sealed partial class MissionControlCheck : Node, IBootFlowCheck
         DoThenWait(() => Flight.OpenEditor(CraftFacility.Vab), 2);
         // Plan 2353: the first candidate that loads is the craft (LoadFile is false for a craft with a part the install lacks). A realism install lacks
         // some packs, so without -craft the Science Jr is tried, then the install's Ships/VAB craft in name order.
-        foreach (var candidate in CraftCandidates())
+        Do(() =>
         {
-            Do(() =>
+            var editor = Flight.ActiveEditor;
+            foreach (var candidate in CraftCandidates())
             {
-                if (_craftChosen is null && Flight.ActiveEditor?.LoadFile(candidate) == true && Flight.ActiveEditor.Draft.Entries.Count > 0)
+                if (editor is not null && editor.LoadFile(candidate) && editor.Draft.Entries.Count > 0)
+                {
                     _craftChosen = candidate;
-            });
-        }
+                    return;
+                }
+            }
+        });
         WaitUntil(() => Flight.ActiveEditor?.InteriorReady == true, 120, "the assembly building interior");
         WaitSeconds(1.0);
         // Plan 2351: a craft this install cannot build ends here with the editor's reason, not at a launch that times out later.
