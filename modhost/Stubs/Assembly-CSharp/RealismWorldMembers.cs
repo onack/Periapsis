@@ -164,6 +164,39 @@ public partial class Part
     /// <summary>The amount and capacity of a resource with a flow mode (the overhaul's heat-shield pass): the vessel's totals [H: the mode is not applied].</summary>
     public void GetConnectedResourceTotals(int id, ResourceFlowMode flowMode, out double amount, out double maxAmount, bool pulling = true) =>
         GetConnectedResourceTotals(id, out amount, out maxAmount, pulling);
+
+    /// <summary>
+    /// The mass the part's physics body carries, tonnes (the joint mod waits until the root's is non-zero, then scales its joint strengths by it). Set by
+    /// the host when it makes a flight part [H: the dry mass; not refreshed as resources drain].
+    /// </summary>
+    public double physicsMass;
+
+    /// <summary>Whether the part is a launch clamp (the joint mod leaves clamps out of its reinforcement): it carries a <see cref="LaunchClamp"/> module.</summary>
+    public bool isLaunchClamp()
+    {
+        foreach (var m in Modules)
+            if (m is LaunchClamp)
+                return true;
+        return false;
+    }
+}
+
+public partial class PhysicsGlobals
+{
+    /// <summary>
+    /// The joint drive force the original's part joints use (the joint mod builds its own joints with it). Not a <c>Physics.cfg</c> key in the reference
+    /// install [H: unlimited, so a joint built with it holds; the stand-in's joints between parts of one vessel do not reach the sim anyway].
+    /// </summary>
+    public static float JointForce => float.PositiveInfinity;
+}
+
+public static partial class GameEvents
+{
+    /// <summary>Raised when a robotic part's lock changes (the joint mod re-reinforces the vessel). Nothing raises it here: the host's servos lock themselves [H].</summary>
+    public static EventData<Part, bool> onRoboticPartLockChanged = new EventData<Part, bool>("onRoboticPartLockChanged");
+
+    /// <summary>Raised when a part joint is made (the joint mod reinforces the new joint). Nothing raises it here [H: the host's part joints are KAS-style links].</summary>
+    public static EventData<PartJoint> onPartJointSet = new EventData<PartJoint>("onPartJointSet");
 }
 
 public partial class CelestialBody

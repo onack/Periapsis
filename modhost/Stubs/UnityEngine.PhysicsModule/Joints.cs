@@ -67,6 +67,9 @@ namespace UnityEngine
 
         public JointDrive angularYZDrive { get; set; }
 
+        /// <summary>Plan 2332: the combined rotation drive (the joint mod sets it). Kept; nothing is driven.</summary>
+        public JointDrive slerpDrive { get; set; }
+
         private SoftJointLimit _linearLimit;
 
         /// <summary>Plan 1760: a change raises <see cref="Joint.PeriapsisChanged"/> (a limit is a rest length of the link it makes).</summary>

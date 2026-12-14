@@ -1152,6 +1152,7 @@ public sealed class NativePartHost
         part.partName = definition.Name;
         part.mass = (float)NativeModuleProvider.PartMassTonnes(definition); // plan 1615: the core's heat capacity reads it; plan 2227: a person outside has its mass
         part.prefabMass = part.mass; // plan 1686: the dry mass a stage simulation counts (it was 0: the upper stage weighed only its resources)
+        part.physicsMass = part.mass; // plan 2332: the joint mod waits for the root's to be non-zero [H: the dry mass, not refreshed as resources drain]
         part.CrewCapacity = Periapsis.Data.Parts.PartCrewCapacity.Read(definition); // plan 2312: the seats a mod counts (TAC's crewable parts were none: its checks threw)
         // Plan 1659: the config's crossfeed (decouplers and some adapters say False); the flight engineer's fuel search stops at such a part.
         if (definition.SourceNode.GetValues("fuelCrossFeed") is { Count: > 0 } cf && bool.TryParse(cf[0].Trim(), out var crossFeed))

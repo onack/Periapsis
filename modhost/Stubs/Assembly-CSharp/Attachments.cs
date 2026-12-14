@@ -17,6 +17,8 @@ public interface IActivateOnDecouple
 /// <summary>Plan 1751: a joint that can be locked and unlocked (its members are not called by any mod here, so the interface has none).</summary>
 public interface IJointLockState
 {
+    /// <summary>Plan 2332: whether the module's joint is free to move now (the joint mod skips such a part's joint). The mods implement it.</summary>
+    bool IsJointUnlocked();
 }
 
 public partial class Part

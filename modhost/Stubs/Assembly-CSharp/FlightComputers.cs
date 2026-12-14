@@ -914,6 +914,12 @@ namespace CompoundParts
 
     public class CModuleStrut : CompoundPartModule
     {
+        /// <summary>Plan 2332: the strut's two parts and its joint (the joint mod reads them). Never set: the stand-in strut builds no joint [H].</summary>
+        public Part jointRoot;
+
+        public Part jointTarget;
+
+        public PartJoint strutJoint;
     }
 }
 

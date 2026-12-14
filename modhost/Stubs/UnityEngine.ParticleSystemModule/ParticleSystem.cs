@@ -18,6 +18,15 @@ namespace UnityEngine
         Custom = 2,
     }
 
+    /// <summary>Plan 2332: which values a curve uses. Numbers [P] (the public reference's order).</summary>
+    public enum ParticleSystemCurveMode
+    {
+        Constant = 0,
+        Curve = 1,
+        TwoCurves = 2,
+        TwoConstants = 3,
+    }
+
     /// <summary>
     /// A particle system: its settings modules and the particles emitted into it, kept in order. Plan 1631: adding one adds its renderer (the public
     /// reference: a system comes with its renderer) [P].
@@ -175,10 +184,22 @@ namespace UnityEngine
             {
                 constantMin = min;
                 constantMax = max;
+                mode = ParticleSystemCurveMode.TwoConstants;
+                curve = null;
+                curveMultiplier = 1f;
             }
 
             public float constantMin { get; set; }
             public float constantMax { get; set; }
+
+            /// <summary>Plan 2332: which of the values the curve uses (the smoke mod's size reader branches on it). Two constants when made from a range.</summary>
+            public ParticleSystemCurveMode mode { get; set; }
+
+            /// <summary>Plan 2332: the curve, when the mode is a curve (none here).</summary>
+            public AnimationCurve curve { get; set; }
+
+            /// <summary>Plan 2332: the scale applied to <see cref="curve"/> [P: the reference's default 1].</summary>
+            public float curveMultiplier { get; set; }
         }
 
         /// <summary>A colour or a gradient (the stand-in keeps the gradient).</summary>
@@ -267,6 +288,41 @@ namespace UnityEngine
             {
                 get => _s.forceZ;
                 set => _s.forceZ = value;
+            }
+        }
+
+        /// <summary>
+        /// Plan 2332: the size-over-lifetime settings (the smoke mod's size-curve reader reads them off a model's own system). A view of the system, as the
+        /// other modules; nothing sets them here (the host reads no prefab's particle settings), so off, one axis and size zero [H: the reference's defaults].
+        /// </summary>
+        public SizeOverLifetimeModule sizeOverLifetime => new SizeOverLifetimeModule(this);
+
+        internal bool sizeOverLifetimeEnabled;
+        internal bool sizeOverLifetimeSeparateAxes;
+        internal MinMaxCurve sizeOverLifetimeSize;
+
+        public struct SizeOverLifetimeModule
+        {
+            private readonly ParticleSystem _s;
+
+            internal SizeOverLifetimeModule(ParticleSystem s) => _s = s;
+
+            public bool enabled
+            {
+                get => _s.sizeOverLifetimeEnabled;
+                set => _s.sizeOverLifetimeEnabled = value;
+            }
+
+            public bool separateAxes
+            {
+                get => _s.sizeOverLifetimeSeparateAxes;
+                set => _s.sizeOverLifetimeSeparateAxes = value;
+            }
+
+            public MinMaxCurve size
+            {
+                get => _s.sizeOverLifetimeSize;
+                set => _s.sizeOverLifetimeSize = value;
             }
         }
     }

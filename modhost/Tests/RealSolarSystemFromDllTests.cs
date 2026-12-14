@@ -39,7 +39,13 @@ public sealed class RealSolarSystemFromDllTests
     };
 
     /// <summary>The behaviours of finding 3 that this slice brings back (by the muted list's method text).</summary>
-    private static readonly string[] E2Behaviours = { "RSSRunwayFix", "RSSWatchDog", "KJRManager", "HSClobberer", "VesselModuleRotationRO" };
+    private static readonly string[] E2Behaviours =
+    {
+        "RSSRunwayFix", "RSSWatchDog", "KJRManager", "HSClobberer", "VesselModuleRotationRO",
+        // The E2 leftovers: the aerodynamics mod's flight window (its settings load threw while the chute mod's annotation attribute was missing) and the
+        // smoke mod's size-curve reader.
+        "FARFlightGUI", "ReadSizeCurve",
+    };
 
     [ModFact("RealSolarSystem", "RealismOverhaul", Set = "rss")]
     public void The_world_stand_ins_are_all_present_in_the_census()
@@ -66,7 +72,8 @@ public sealed class RealSolarSystemFromDllTests
         NativeModuleProvider.ProtectHarnessInstall(root); // the mods' own writes go to the run's overlay, never into the corpus (plan 1920)
         var folders = NativeModuleProvider.OrderFolders(root, RssCorpus.ModFolders().OrderBy(f => f, StringComparer.OrdinalIgnoreCase).ToArray()).ToArray();
         using var mods = ModSelectionScope.Set(new ModSet(folders));
-        var provider = new NativeModuleProvider(root, folders);
+        var exceptions = new List<string>();
+        var provider = new NativeModuleProvider(root, folders) { Log = (k, t) => { if (k == "Exception") exceptions.Add(t); } };
         var previousProvider = ExternalModules.Provider;
         try
         {
@@ -87,6 +94,10 @@ public sealed class RealSolarSystemFromDllTests
                 _out.WriteLine("  digest: " + d);
             foreach (var b in E2Behaviours)
                 Assert.DoesNotContain(muted, m => m.Contains(b, StringComparison.Ordinal));
+            // The aerodynamics mod's body table is filled (its home index read threw KeyNotFoundException while its addon scan failed), and the joint
+            // mod's manager starts (it threw MissingFieldException on the part-joint event).
+            Assert.DoesNotContain(exceptions, e => e.Contains("AtmosphericConfiguration", StringComparison.Ordinal) || e.Contains("given key '1'", StringComparison.Ordinal));
+            Assert.DoesNotContain(exceptions, e => e.Contains("KJRManager", StringComparison.Ordinal));
         }
         finally
         {

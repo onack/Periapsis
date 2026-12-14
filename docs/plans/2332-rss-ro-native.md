@@ -604,6 +604,40 @@ members (`offset`, `TerrainShaderOffset`, ...) were left out on purpose (they wo
 `VesselMainBodyTests` 1/1. `KasFromDllTests` was stopped twice at 10 GB working set (the 8 GB rule) before a result; not compared with `origin/main`.
 Quick tier: Data 1073/1073, Sim 5538/5538, ModHost.Native 757 passed 10 skipped (three `Passed!` lines). `--no-incremental`: sln and godot 0 warnings.
 
+## Outcome: slice E2 leftovers (branch `2332e2b-leftovers`, not pushed)
+
+**Joint mod.** `Part.isLaunchClamp()` (a `LaunchClamp` module), `Part.physicsMass` (set to the dry mass when the host makes a flight part, [H] not
+refreshed as resources drain; the mod waits for the root's to be non-zero), `PartJoint.SetUnbreakable(bool, bool)` and `SetBreakingForces(float, float)`
+(the break force and torque of the joint's physical joints; unbreakable keeps the old values and gives them back), `PhysicsGlobals.JointForce` ([H]
+unlimited: not a `Physics.cfg` key), `GameEvents.onRoboticPartLockChanged` and `onPartJointSet` (nothing raises them), and, found by the census once
+those were in, `IJointLockState.IsJointUnlocked()`, `CModuleStrut.jointRoot`/`jointTarget`/`strutJoint` and `ConfigurableJoint.slerpDrive`. Census:
+`KerbalJointReinforcement.dll` methods failed 18/114 -> 4/114 (refs missing 14 -> 2 of 399); `KJRManager.Start` no longer throws. Left out on purpose,
+as in E2: `GameEvents.onFloatingOriginShift` and `PartJoint.Joint`, which the community fixes also reference (its docking-port and robotics drift
+patches would start running on the modtest set); they keep the ground-joint module and `KJRManager.UpdatePartJoint` uncompiled.
+
+**What "reinforces" does here: nothing physical.** The mod's reinforcement is extra joints between parts of one vessel and stiffer, unbreakable part
+joints. In our sim a vessel is one rigid body: a mod joint reaches the sim only as a link between two vessels (`NativeModuleProvider.SyncVesselLinks`,
+plan 2310's KAS pattern skips a pair whose parts are on one vessel). So its `FixedUpdate` runs without throwing and has no effect on the flight;
+`SetUnbreakable`/`SetBreakingForces` change a link's break force only for a part joint between two vessels (a KAS-style joint). No physics was added.
+
+**Aerodynamics window.** Not a config nor a patch result (the cache's `FARAeroData` holds index 1, and the mod fills a default for every body anyway):
+the mod's addon scan over every loaded assembly threw `Could not load type 'JetBrains.Annotations.PublicAPIAttribute' from assembly
+'UnityEngine.CoreModule'` (the realism set's chute mod carries it), so the mod never read its settings and its body table stayed empty
+(`LoadAeroDataFromConfig` reads index 1: `KeyNotFoundException`; the stress templates and difficulty presets were empty too). Fix: `PublicAPIAttribute`,
+`CanBeNullAttribute` and `StringFormatMethodAttribute` in the core-module stand-in (the burst package references the last two). The pad flight: no
+aerodynamics exception left, `FlightGUI.FixedUpdate`/`LateUpdate` not muted. Measured first and ruled out: two more space-centre frames before a direct
+flight (no change; reverted).
+
+**Smoke.** `ParticleSystem.SizeOverLifetimeModule` (`enabled`, `separateAxes`, `size`), `MinMaxCurve.mode`/`curve`/`curveMultiplier` and
+`ParticleSystemCurveMode`. `SmokeScreen.dll` compiles 179 of 179 methods.
+
+**Tests.** New `JointReinforcementStandInTests` (4, install-free). `RealSolarSystemFromDllTests` (private realism copy) 2/2, now also asserting the
+flight window and the size reader are not muted and no body-table or `KJRManager` exception. Private modtest copy: `FarChuteAndLaunchTests` 9/9,
+`FarFlightTests` 13/13, `FarFlightWindowTests` 1/1, `FarReentryTests` 9/9, `FarStandInTests` 6/6, `FerramAerospaceFromDllTests` 12/12,
+`SmokeScreenEffectsTests` 2/2. `KasFromDllTests` passes the 8 GB rule on neither side: the branch was stopped at 8.7 GB with 23 passed 0 failed, the base
+(b34ba715) at 9.0 GB with 19 passed 0 failed. Quick tier: Data 1073/1073, Sim 5538/5538, ModHost.Native 762 passed 9 skipped. `--no-incremental`: sln
+and godot 0 warnings.
+
 ## Fixes
 
 Slice 0 and slice A: see Outcome above.

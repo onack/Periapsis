@@ -95,6 +95,54 @@ public class PartJoint : MonoBehaviour
     /// <summary>Plan 1762: the physical joints the part joint holds (none here: the stand-in keeps the parts, it builds no PhysX joint).</summary>
     public readonly List<ConfigurableJoint> joints = new List<ConfigurableJoint>();
 
+    /// <summary>
+    /// Plan 2332: makes the joint's physical joints unbreakable (the joint mod calls it on every part joint of a loaded vessel), or gives them their break
+    /// force back. Only the break force and torque change [H: <paramref name="rigid"/> is kept; the stand-in's joints are already rigid, every motion locked].
+    /// It reaches the sim only for a joint between two vessels (<c>NativeModuleProvider.SpecOf</c>): parts of one vessel are one body there.
+    /// </summary>
+    public void SetUnbreakable(bool unbreakable, bool rigid)
+    {
+        PeriapsisUnbreakable = unbreakable;
+        foreach (var joint in joints)
+        {
+            if (joint == null)
+                continue;
+            if (unbreakable)
+            {
+                if (!_savedBreak.ContainsKey(joint))
+                    _savedBreak[joint] = (joint.breakForce, joint.breakTorque);
+                joint.breakForce = float.PositiveInfinity;
+                joint.breakTorque = float.PositiveInfinity;
+            }
+            else if (_savedBreak.TryGetValue(joint, out var saved))
+            {
+                joint.breakForce = saved.Force;
+                joint.breakTorque = saved.Torque;
+            }
+        }
+        if (!unbreakable)
+            _savedBreak.Clear();
+    }
+
+    /// <summary>
+    /// Plan 2332: sets the break force and torque of the joint's physical joints (the joint mod scales them by the parts' masses). They reach the sim as a
+    /// link's break force only for a joint between two vessels, as <see cref="SetUnbreakable"/>.
+    /// </summary>
+    public void SetBreakingForces(float breakForce, float breakTorque)
+    {
+        foreach (var joint in joints)
+            if (joint != null)
+            {
+                joint.breakForce = breakForce;
+                joint.breakTorque = breakTorque;
+            }
+    }
+
+    /// <summary>Not a loader literal: the last <see cref="SetUnbreakable"/> state (a test reads it).</summary>
+    public bool PeriapsisUnbreakable { get; private set; }
+
+    private readonly Dictionary<ConfigurableJoint, (float Force, float Torque)> _savedBreak = new Dictionary<ConfigurableJoint, (float Force, float Torque)>();
+
     public void DestroyJoint()
     {
         foreach (var joint in joints)

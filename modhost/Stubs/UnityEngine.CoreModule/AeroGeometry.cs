@@ -652,4 +652,36 @@ namespace JetBrains.Annotations
     public sealed class NotNullAttribute : Attribute
     {
     }
+
+    // Plan 2332: the other code-annotation attributes the engine's core module carries that the realism set's DLLs reference (no effect). The chute
+    // mod's PublicAPI was missing, so its assembly's types did not load, and the aerodynamics mod's addon scan over every assembly threw before it read
+    // its own settings (its body table stayed empty: KeyNotFoundException on the home index in its flight window).
+
+    /// <summary>Marks a public API (no effect).</summary>
+    [AttributeUsage(AttributeTargets.All, Inherited = false)]
+    public sealed class PublicAPIAttribute : Attribute
+    {
+        public PublicAPIAttribute()
+        {
+        }
+
+        public PublicAPIAttribute(string comment) => Comment = comment;
+
+        public string Comment { get; }
+    }
+
+    /// <summary>Marks a value that may be null (no effect).</summary>
+    [AttributeUsage(AttributeTargets.All)]
+    public sealed class CanBeNullAttribute : Attribute
+    {
+    }
+
+    /// <summary>Marks a format method and its format parameter (no effect).</summary>
+    [AttributeUsage(AttributeTargets.Constructor | AttributeTargets.Method | AttributeTargets.Property | AttributeTargets.Delegate)]
+    public sealed class StringFormatMethodAttribute : Attribute
+    {
+        public StringFormatMethodAttribute(string formatParameterName) => FormatParameterName = formatParameterName;
+
+        public string FormatParameterName { get; }
+    }
 }
