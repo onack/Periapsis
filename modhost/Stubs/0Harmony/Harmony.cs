@@ -44,6 +44,88 @@ namespace HarmonyLib
 
         /// <summary>Plan 1646: argument types only (the click-through blocker's patches).</summary>
         public HarmonyPatch(Type[] argumentTypes) => this.argumentTypes = argumentTypes;
+
+        /// <summary>A type, a method name and argument types (the background-simulation mod's patches).</summary>
+        public HarmonyPatch(Type declaringType, string methodName, Type[] argumentTypes)
+        {
+            this.declaringType = declaringType;
+            this.methodName = methodName;
+            this.argumentTypes = argumentTypes;
+        }
+    }
+
+    /// <summary>A patch method for <see cref="Harmony.Patch"/>: the method, or a type and a method name on it.</summary>
+    public class HarmonyMethod
+    {
+        public MethodInfo method;
+
+        public HarmonyMethod()
+        {
+        }
+
+        public HarmonyMethod(MethodInfo method) => this.method = method;
+
+        public HarmonyMethod(Type methodType, string methodName, Type[] argumentTypes = null) =>
+            method = methodType == null || methodName == null ? null : AccessTools.Method(methodType, methodName, argumentTypes);
+    }
+
+    /// <summary>The library's reflection helpers (by their documented behaviour: every member of any visibility, instance or static, declared or inherited).</summary>
+    public static class AccessTools
+    {
+        private const BindingFlags All = BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
+
+        /// <summary>A type by its full name, from any loaded assembly; null when none.</summary>
+        public static Type TypeByName(string name)
+        {
+            if (string.IsNullOrEmpty(name))
+                return null;
+            var t = Type.GetType(name, false);
+            if (t != null)
+                return t;
+            foreach (var a in AppDomain.CurrentDomain.GetAssemblies())
+            {
+                try
+                {
+                    t = a.GetType(name, false) ?? Array.Find(a.GetTypes(), x => x.Name == name);
+                }
+                catch (ReflectionTypeLoadException e)
+                {
+                    t = Array.Find(e.Types, x => x != null && (x.FullName == name || x.Name == name));
+                }
+                if (t != null)
+                    return t;
+            }
+            return null;
+        }
+
+        public static MethodInfo Method(Type type, string name, Type[] parameters = null, Type[] generics = null)
+        {
+            for (var t = type; t != null; t = t.BaseType)
+            {
+                MethodInfo m;
+                try
+                {
+                    m = parameters != null
+                        ? t.GetMethod(name, All | BindingFlags.DeclaredOnly, null, parameters, null)
+                        : t.GetMethod(name, All | BindingFlags.DeclaredOnly);
+                }
+                catch (AmbiguousMatchException)
+                {
+                    m = Array.Find(t.GetMethods(All | BindingFlags.DeclaredOnly), x => x.Name == name);
+                }
+                if (m != null)
+                    return generics != null && m.IsGenericMethodDefinition ? m.MakeGenericMethod(generics) : m;
+            }
+            return null;
+        }
+
+        public static FieldInfo Field(Type type, string name)
+        {
+            for (var t = type; t != null; t = t.BaseType)
+                if (t.GetField(name, All | BindingFlags.DeclaredOnly) is { } f)
+                    return f;
+            return null;
+        }
     }
 
     /// <summary>Plan 1646: marks a patch class's method that lists its targets (recorded as a patch class with no single target; not applied).</summary>
@@ -115,6 +197,32 @@ namespace HarmonyLib
             var id = harmonyID ?? Id;
             lock (Records)
                 Records.RemoveAll(r => r.Id == id);
+        }
+
+        /// <summary>A patch by method (the background-simulation mod's runtime patches): recorded like an attribute patch, nothing applied. Returns null (no replacement).</summary>
+        public MethodInfo Patch(MethodBase original, HarmonyMethod prefix = null, HarmonyMethod postfix = null, HarmonyMethod transpiler = null, HarmonyMethod finalizer = null)
+        {
+            void Add(string kind, HarmonyMethod hm)
+            {
+                if (hm?.method == null)
+                    return;
+                lock (Records)
+                    Records.Add(new PeriapsisPatchRecord
+                    {
+                        Id = Id,
+                        Target = (original?.DeclaringType?.FullName ?? "?") + "::" + (original?.Name ?? "?"),
+                        Kind = kind,
+                        Patch = hm.method.DeclaringType?.FullName + "::" + hm.method.Name,
+                        TargetFound = original != null,
+                        TargetMethod = original,
+                        PatchMethod = hm.method,
+                    });
+            }
+            Add("prefix", prefix);
+            Add("postfix", postfix);
+            Add("transpiler", transpiler);
+            Add("finalizer", finalizer);
+            return null;
         }
 
         /// <summary>Plan 2016: the library's class processor for one patch class (the Harmony 2.x name a newer mod calls). Records; applies nothing.</summary>

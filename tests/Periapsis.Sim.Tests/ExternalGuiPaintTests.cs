@@ -21,6 +21,8 @@ public sealed class ExternalGuiPaintTests
     {
         Assert.False(ExternalGuiPaint.DrawsNoFrame(ExternalGuiKind.Box, hasLook: false, text: "DeltaV", textureName: ""));
         Assert.False(ExternalGuiPaint.DrawsNoFrame(ExternalGuiKind.Box, hasLook: false, text: "", textureName: "icon-stage"));
+        // A panel drawn as a layout area in the skin's window style keeps its frame.
+        Assert.False(ExternalGuiPaint.DrawsNoFrame(ExternalGuiKind.Box, hasLook: false, text: "", textureName: "", style: "window"));
         Assert.False(ExternalGuiPaint.DrawsNoFrame(ExternalGuiKind.Button, hasLook: false, text: "OK", textureName: ""));
     }
 

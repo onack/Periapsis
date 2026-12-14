@@ -13,10 +13,31 @@ namespace UnityEngine
         WorldSpace = 2,
     }
 
+    /// <summary>Extra shader channels a canvas passes (flags, values from the engine vendor's script reference [P]).</summary>
+    [System.Flags]
+    public enum AdditionalCanvasShaderChannels
+    {
+        None = 0,
+        TexCoord1 = 1,
+        TexCoord2 = 2,
+        TexCoord3 = 4,
+        Normal = 8,
+        Tangent = 16,
+    }
+
     /// <summary>The root of a canvas UI: everything under it is a window of the GUI model.</summary>
     [RequireComponent(typeof(RectTransform))]
     public partial class Canvas : Behaviour
     {
+        public AdditionalCanvasShaderChannels additionalShaderChannels { get; set; }
+
+        public string sortingLayerName { get; set; } = "Default";
+
+        /// <summary>Lays out every canvas now: the recorder lays out when it records, so nothing to do [H].</summary>
+        public static void ForceUpdateCanvases()
+        {
+        }
+
         public RenderMode renderMode { get; set; }
 
         public Camera worldCamera { get; set; }
@@ -74,6 +95,13 @@ namespace UnityEngine
     /// <summary>Screen and rectangle helpers. Screen space is pixels from the bottom left; a rectangle is its RectTransform's rect at its world position [H: no canvas scaling].</summary>
     public static class RectTransformUtility
     {
+        /// <summary>The world point under a screen point on the rectangle's plane: the canvas is screen space here, so the screen point itself [H].</summary>
+        public static bool ScreenPointToWorldPointInRectangle(RectTransform rect, Vector2 screenPoint, Camera cam, out Vector3 worldPoint)
+        {
+            worldPoint = new Vector3(screenPoint.x, screenPoint.y, 0f);
+            return rect != null;
+        }
+
         public static bool RectangleContainsScreenPoint(RectTransform rect, Vector2 screenPoint, Camera cam)
         {
             if (rect == null)

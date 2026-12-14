@@ -26,6 +26,32 @@ player meets often; **P3** cosmetic, rare, or waiting on an owner check. Work P1
 
 ## P2 — slow or wrong, met often
 
+### The life-support mod's monitor covers the top-right readouts and the tool rail (plan 2360) - [verified]
+
+With `Kerbalism` on the native host, its vessel monitor (pressed from its rail button) is a layout area (`GUILayout.BeginArea`) that the mod
+anchors at `Screen.width`. It is drawn on the screen layer, which the head places as given; the head keeps only mod windows left of the rail
+(`ExternalGuiLayer.KeptOnScreen`). So the panel covers the top-right readouts and the rail. Two fixes would each change more than this mod.
+Reporting `Screen.width` without the rail would move camera and pointer maths that read it. Treating a styled area as a window would change
+clicks too. The vessel rows have no icons, and the second row reaches just past the panel's bottom. Harness: `PERIAPSIS_LS_BUTTON=Kerbalism
+PERIAPSIS_LS_WINDOW=Kerbalism -harness life-support-flight -site pad` (`C:\tmp\2360-hr-s5d\life-support-window.png`).
+
+### The life-support mod calls a first hop home "indirect" (plan 2360) - [verified]
+
+With `Kerbalism` on the native host, a pod linked straight home reads `indirect_link`, not `direct_link`. The mod compares the first hop's
+`CommNet.HopType` with the stock enum's value for home. The stand-in's `HopType.Home` is 0, and that is not the value the mod was built
+against. The original's value could not be found from public material: the published API pages are gone, and reading the game's assembly is not
+allowed. The link itself works (`KerbalismLifeSupportFlightTests.Comms_the_pod_is_linked_home`). With this one wrong, a relay's hop is
+read the other way round as well. The data rate is 0 for a pod with only its internal antenna; that is the mod's rule.
+
+### The life-support mod's habitat step throws once at a flight's first tick when the flight is resumed or booted straight in (plan 2360) - [verified]
+
+With `Kerbalism` on the native host, `KERBALISM.VesselHabitatInfo.HabitatsUpdate` throws a `NullReferenceException` once in the flight's first tick
+(from `Kerbalism.FixedUpdate`); later ticks are clean. Seen in the head (`-harness life-support-flight -site pad`) and in a test's resumed flight
+(`KerbalismLifeSupportFlightTests.A_save_and_resume_keeps_the_supplies_and_the_crew_goes_on_breathing` allows this one); a flight entered from the
+space centre does not throw. Ruled out: the loaded proto snapshot's missing tanks (filling them from the part did not change it). Left: the mod may
+meet the vessel as unloaded in that tick (its unloaded habitat record does not check for the atmosphere tank), the shielding entry of its resource cache,
+or the comfort settings instance. Also in the head only: `Experiment.OnStart` finds no `crewReport` experiment (a warning line per pod).
+
 ### Stage press with a 600-part craft: press frames of 20 to 130 ms (plans 2306, 2307, 2326) - [verified]
 
 In `-harness launch` with `PERIAPSIS_LAUNCH_STAGE_EVERY=2` (601 parts, stock install), each stage press is followed by frames of 20 to 130 ms

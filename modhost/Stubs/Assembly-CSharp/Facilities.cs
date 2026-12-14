@@ -193,7 +193,11 @@ namespace CommNet
     /// <summary>The comm network's live object: none runs here (the network is off), so the instance is null and a reset does nothing.</summary>
     public partial class CommNetNetwork : MonoBehaviour
     {
-        public static CommNetNetwork Instance => null;
+        private static CommNetNetwork _instance;
+
+        /// <summary>Plan 2360: the network object (one, made when first asked). Each vessel's link comes from the sim's network through
+        /// <c>Vessel.connection</c>; a mod's comms wait for this and <see cref="Initialized"/> before they read it.</summary>
+        public static CommNetNetwork Instance => _instance != null ? _instance : _instance = new GameObject("CommNetNetwork").AddComponent<CommNetNetwork>();
 
         public static void Reset()
         {

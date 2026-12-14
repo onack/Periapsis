@@ -1524,6 +1524,8 @@ public sealed partial class NativeModuleProvider : IExternalModuleProvider, IExt
             foreach (var p in parts)
             {
                 var snapshot = new ProtoPartSnapshot { partName = p.Definition.Name, flightID = ++flightId, pVesselRef = v.protoVessel };
+                // The part's loader entry with its prefab (the background-simulation mod sums partInfo.partPrefab.CrewCapacity over an unloaded vessel's parts).
+                snapshot.partInfo = PartLoader.getPartInfoByName(p.Definition.Name) ?? PartLoader.getPartInfoByName(p.Definition.Name.Replace('.', '_'));
                 IEnumerable<StubNode> modules;
                 if (p.SavedState is { Length: > 0 } text && ConfigParser.Parse(text).File is { } file)
                     modules = file.Nodes.Where(n => n.Name == "MODULE").Select(NodeConvert.ToStub).ToList();
@@ -1808,8 +1810,36 @@ public sealed partial class NativeModuleProvider : IExternalModuleProvider, IExt
         ApplyGameState();
     }
 
+    /// <summary>
+    /// Plan 2360: the editor craft's crew manifest (the original's <c>ShipConstruction.ShipManifest</c>): one entry per part with its seats; the command parts'
+    /// seats are filled from the roster's available crew in part order, as the original fills a new craft's pods [H: the original's choice of people].
+    /// </summary>
+    private static VesselCrewManifest EditorManifest(ShipConstruct ship)
+    {
+        var manifest = new VesselCrewManifest();
+        var free = (HighLogic.CurrentGame?.CrewRoster?.Crew ?? Enumerable.Empty<ProtoCrewMember>())
+            .Where(c => c != null && c.rosterStatus == ProtoCrewMember.RosterStatus.Available && c.type == ProtoCrewMember.KerbalType.Crew).ToList();
+        var next = 0;
+        foreach (var part in ship.parts)
+        {
+            if (part == null)
+                continue;
+            var seats = part.CrewCapacity;
+            var entry = new PartCrewManifest(manifest) { PartID = part.flightID, PeriapsisSeats = seats };
+            if (seats > 0 && part.FindModuleImplementing<ModuleCommand>() != null)
+            {
+                var crew = new ProtoCrewMember[seats];
+                for (var i = 0; i < seats && next < free.Count; i++)
+                    crew[i] = free[next++];
+                entry.PeriapsisCrew = crew;
+            }
+            manifest.PartManifests.Add(entry);
+        }
+        return manifest;
+    }
+
     /// <summary>Plan 1626: the stand-in vessel the editor's ship is built in (apart from the throwaway editor part's).</summary>
-    private const string EditorShipVesselKey = "#periapsis-editor-ship";
+    private const string EditorShipVesselKey = NativeWorld.EditorShipVesselKey;
 
     private readonly List<NativePartHost> _shipHosts = new();
 
@@ -1857,7 +1887,7 @@ public sealed partial class NativeModuleProvider : IExternalModuleProvider, IExt
             if (node.Name == "ITEM" && node.GetValues("partName") is { Count: > 0 } names && definitionOf(names[0]) is { } item)
             {
                 var avail = PartLoader.getPartInfoByName(item.Name);
-                if (avail?.partPrefab is null || NativePartHost.IsLightPrefab(avail.partPrefab) || avail.iconPrefab is null)
+                if (avail?.partPrefab is null || NativePartHost.IsLightPrefab(avail.partPrefab) || NativePartHost.NeedsIcon(avail.iconPrefab))
                     WithEditorPart(item, null, _ => { });
             }
             EnsureSavedItemPrefabs(node.Nodes, definitionOf);
@@ -2003,6 +2033,7 @@ public sealed partial class NativeModuleProvider : IExternalModuleProvider, IExt
                         fed.fuelLookupTargets.Add(source);
                 }
         }
+        world.Runtime.Guard(() => ShipConstruction.ShipManifest = EditorManifest(ship));
         using (Periapsis.Sim.Diagnostics.FrameProfiler.Begin("mod.supply-fire"))
             world.Runtime.Guard(() => GameEvents.onEditorShipModified.Fire(ship));
         EditorHiddenVersion++; // plan 1763
@@ -2222,7 +2253,7 @@ public sealed partial class NativeModuleProvider : IExternalModuleProvider, IExt
         vessel.parts.Add(part);
         vessel.PeriapsisRefreshRoot(); // plan 1642
         part.crossfeedPartSet = vessel.PeriapsisJoinCrossfeed(part); // plan 1639
-        part.protoPartSnapshot = new ProtoPartSnapshot { partName = name, flightID = part.flightID, pVesselRef = vessel.protoVessel };
+        part.protoPartSnapshot = new ProtoPartSnapshot { partName = name, flightID = part.flightID, pVesselRef = vessel.protoVessel, partInfo = part.partInfo, partRef = part };
         vessel.protoVessel.protoPartSnapshots.Add(part.protoPartSnapshot);
         _bareParts[(vesselKey, pose.PartId)] = part;
         return part;
@@ -2535,6 +2566,12 @@ public sealed partial class NativeModuleProvider : IExternalModuleProvider, IExt
             var vessel = _world.VesselForLoaded(v.VesselKey, v.VesselName); // plan 2318: a craft in range takes over its unloaded stand-in
             _world.Mirror(vessel, ToView(v), v.Active);
             MirrorLoadedCrew(v, vessel); // plan 2311 (slice B): the craft's people into its stand-in parts
+            // Plan 2360: the vessel's stock link is the sim's network link (a mod's comms read vessel.connection; it was never assigned, so null).
+            if (v.CommLink is { } link)
+            {
+                vessel.connection ??= vessel.gameObject.AddComponent<CommNet.CommNetVessel>();
+                vessel.connection.PeriapsisSetLink(link.Connected, link.SignalStrength, link.FirstHopName, link.FirstHopHome);
+            }
             // Plan 2119: a person's stand-in vessel is an EVA vessel and its kerbal part carries the crew record and the walking state (KIS tests both).
             vessel.isEVA = v.Eva is not null;
             if (v.Eva is { } evaState)
@@ -2772,6 +2809,10 @@ public sealed partial class NativeModuleProvider : IExternalModuleProvider, IExt
                     if (p.VesselKey == v.VesselKey && p.Host.Part.name == KerbalPartName)
                         foreach (var res in p.Host.Part.Resources)
                             totals[res.resourceName] = (res.amount, res.maxAmount);
+            // Plan 2360: the amounts just written, so a module's direct write to a tank is told from the mirror's (NativePart.TakeDirectWrites).
+            foreach (var p in _parts)
+                if (p.VesselKey == v.VesselKey && (v.Eva is null || p.Host.Part.name != KerbalPartName))
+                    p.NoteMirroredAmounts();
             Periapsis.Sim.Diagnostics.FrameProfiler.Lap("np.v.resources", ref lap);
             // Plan 1614: our thermal model's temperature is what the part reads (interior and skin alike [H]: the stand-in keeps one node).
             foreach (var p in _parts)
@@ -4145,7 +4186,7 @@ public sealed partial class NativeModuleProvider : IExternalModuleProvider, IExt
             title = given;
             source = "given";
         }
-        else if (target is not null && _loader?.FolderOf(target.GetType().Assembly) is { Length: > 0 } folder)
+        else if ((target?.GetType().Assembly ?? b.PeriapsisAddedBy) is { } addedBy && _loader?.FolderOf(addedBy) is { Length: > 0 } folder)
         {
             title = ReadableName(Path.GetFileName(folder));
             source = "folder";
@@ -5144,7 +5185,28 @@ public sealed partial class NativeModuleProvider : IExternalModuleProvider, IExt
             EndScene(world, next);
         EndLoadMenuAddons(world);
         _scene = scene;
+        // Plan 2360: an entry of the loader's list still without a prefab at a scene start (one the list gained after the load) gets its light prefab, so a
+        // mod that walks the list or an unloaded vessel's parts in the scene's first frame finds one (the life-support mod sums their seats; it threw).
+        world.Runtime.Guard(() => NativePartHost.BuildLightPrefabs(world));
+        // A vessel read through its proto parts (unloaded, or while its parts are hidden for their start) needs a prefab on each part's entry (the mod sums
+        // partInfo.partPrefab.CrewCapacity over them and threw): an entry without one takes the part's own full prefab.
+        foreach (var v in FlightGlobals.Vessels.Concat(world.Vessels).Distinct())
+            foreach (var s in v?.protoVessel?.protoPartSnapshots ?? new List<ProtoPartSnapshot>())
+                if (s?.partInfo is { partPrefab: null } info)
+                {
+                    var name = s.partName ?? "";
+                    if (world._prefabs.TryGetValue(name, out var full) || world._prefabs.TryGetValue(name.Replace('_', '.'), out full))
+                        info.partPrefab = full;
+                    else if ((PartLoader.getPartInfoByName(name) ?? PartLoader.getPartInfoByName(name.Replace('.', '_')))?.partPrefab is { } listed)
+                        info.partPrefab = listed; // a part made without a full prefab of its own: the list entry's light prefab
+                }
         StartScene(world, scene, next, tick);
+        // Plan 2360: a scene's mods may change the part prefabs when they start (the life-support mod gives crewed pods their supplies), so a part's
+        // answer from before is asked again.
+        _partScales.Clear();
+        if (scene == ExternalScene.Flight)
+            foreach (var p in _parts.ToList())
+                world.Runtime.Guard(p.AdoptPrefabResources);
     }
 
     /// <summary>
@@ -5357,6 +5419,11 @@ public sealed partial class NativeModuleProvider : IExternalModuleProvider, IExt
             FlightAddons.AddRange(made);
             _flightAddonsStarted = true;
         }
+        // Plan 2360: the game's saved flight state holds the flight's vessels before the scenarios load, as the original's does (a launched craft is in it
+        // when the flight scene loads) [P]. The life-support mod builds its record of each vessel from that list in OnLoad; its process controllers read
+        // the record in their Start and threw on a vessel it did not know.
+        if (scene == ExternalScene.Flight)
+            world.Runtime.Guard(SyncFlightStateVessels);
         // Plan 2315: the scenario modules' persistent fields, then OnLoad, now that the scene's addons exist (see above).
         foreach (var (module, saved) in pendingScenarios)
         {
@@ -5399,6 +5466,28 @@ public sealed partial class NativeModuleProvider : IExternalModuleProvider, IExt
 
 
     private bool _pSystemSpawned;
+
+    /// <summary>
+    /// Plan 2360: puts the proto vessel of every flight vessel into <c>HighLogic.CurrentGame.flightState</c> (once each) and drops the ones whose vessel
+    /// has gone. Only vessels with a proto vessel are listed.
+    /// </summary>
+    private static void SyncFlightStateVessels()
+    {
+        if (HighLogic.CurrentGame?.flightState is not { } state)
+            return;
+        var live = new HashSet<ProtoVessel>();
+        foreach (var v in FlightGlobals.Vessels)
+            if (v?.protoVessel is { } pv)
+            {
+                // The saved list names each vessel by its id (the mod skips an entry with an empty one).
+                if (pv.vesselID == Guid.Empty)
+                    pv.vesselID = v.id;
+                live.Add(pv);
+            }
+        state.protoVessels.RemoveAll(pv => pv is null || (pv.vesselRef is not null && !live.Contains(pv)));
+        foreach (var pv in live)
+            if (!state.protoVessels.Contains(pv))
+                state.protoVessels.Add(pv);    }
 
     /// <summary>
     /// Plan 1635: the contract system's offer pass (the space centre's mission control). Every concrete contract class of a loaded mod is registered with
@@ -6995,9 +7084,78 @@ public sealed partial class NativeModuleProvider : IExternalModuleProvider, IExt
             _changes.Add(new ExternalResourceChange(name, delta, ownPart));
         }
 
+        /// <summary>Plan 2360: the amounts of the part's own tanks as the step's mirror wrote them (null before the first mirror).</summary>
+        private Dictionary<string, double>? _mirrored;
+        private readonly List<ExternalResource> _added = new();
+
+        /// <summary>
+        /// Plan 2360: gives the part the tanks its prefab gained after the part was made (a scene's mod adds resources to prefabs when it starts: the
+        /// life-support mod gives crewed pods their supplies when its scenario first loads, which a flight the head boots straight into reaches only at
+        /// its first step, after the craft's tanks were built). The new tanks are reported once through <see cref="TakeAddedResources"/>.
+        /// </summary>
+        internal void AdoptPrefabResources()
+        {
+            var part = _host.Part;
+            var before = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var r in part.Resources)
+                before.Add(r.resourceName);
+            NativePartHost.AddPrefabAdditions(part, part.partInfo?.partPrefab, null);
+            // The loader's list entry may hold another prefab than the instance's (the light prefab a mod walks in PartLoader.LoadedPartsList, beside the
+            // full prefab the instance was made from): what a mod added there counts too.
+            var listed = PartLoader.getPartInfoByName(part.partInfo?.name ?? part.partName)?.partPrefab;
+            NativePartHost.AddPrefabAdditions(part, listed, null);
+            foreach (var r in part.Resources)
+                if (!before.Contains(r.resourceName))
+                    _added.Add(new ExternalResource("", r.resourceName, r.amount, r.maxAmount));
+        }
+
+        public IReadOnlyList<ExternalResource> TakeAddedResources()
+        {
+            if (_added.Count == 0)
+                return Array.Empty<ExternalResource>();
+            var list = _added.ToList();
+            _added.Clear();
+            return list;
+        }
+
+        /// <summary>Plan 2360: keeps the amounts the mirror just wrote into the stand-in part's tanks (see <see cref="TakeDirectWrites"/>).</summary>
+        internal void NoteMirroredAmounts()
+        {
+            _mirrored ??= new Dictionary<string, double>(StringComparer.Ordinal);
+            _mirrored.Clear();
+            foreach (var r in _host.Part.Resources)
+                _mirrored[r.resourceName] = r.amount;
+        }
+
+        /// <summary>
+        /// Plan 2360: what the modules wrote into the part's own tanks directly (a mod that keeps its own resource books and sets <c>PartResource.amount</c>,
+        /// as the life-support mod's resource cache does, instead of asking through <c>RequestResource</c>). The difference between a tank's amount now and
+        /// the mirror's, less what requests already recorded for it, is recorded as an own change. A tank the sim does not mirror is not counted.
+        /// </summary>
+        private void TakeDirectWrites()
+        {
+            if (_mirrored is null || _mirrored.Count == 0)
+                return;
+            foreach (var r in _host.Part.Resources)
+            {
+                if (!_mirrored.TryGetValue(r.resourceName, out var before))
+                    continue;
+                var requested = 0.0;
+                foreach (var c in _changes)
+                    if (c.OwnPart && c.Name == r.resourceName)
+                        requested += c.Delta;
+                var direct = r.amount - before - requested;
+                if (System.Math.Abs(direct) > 1e-12)
+                    Record(r.resourceName, direct, true);            }
+            foreach (var r in _host.Part.Resources)
+                if (_mirrored.ContainsKey(r.resourceName))
+                    _mirrored[r.resourceName] = r.amount;
+        }
+
         public IReadOnlyList<ExternalResourceChange> TakeResourceChanges()
         {
             using var installScope = new InstallFolderScope(_provider._installRoot);
+            TakeDirectWrites();
             if (_changes.Count == 0)
                 return Array.Empty<ExternalResourceChange>();
             var list = _changes.ToList();

@@ -73,13 +73,26 @@ public static class CraftResourceBuilder
                 fromInstance.Add(spec);
         }
 
-        if (fromInstance.Count > 0)
-            return fromInstance;
-
         if (definition is null)
-            return Array.Empty<PartResourceSpec>();
+            return fromInstance.Count > 0 ? fromInstance : Array.Empty<PartResourceSpec>();
 
-        return ParseResourceNodes(definition.SourceNode);
+        if (ExternalModules.Provider is null)
+            return fromInstance.Count > 0 ? fromInstance : ParseResourceNodes(definition.SourceNode);
+
+        // Plan 2360: the part as a DLL mod leaves it (the life-support mod's supplies on a crewed pod), asked with the part's saved modules so a mod that
+        // sizes or switches tanks by its saved state reports that state's tanks. A fresh list each call: the answer may change once a scene's mods ran.
+        var modules = craftPart.ChildNodes.Where(n => string.Equals(n.Name, "MODULE", StringComparison.Ordinal)).ToList();
+        var asLeft = EditorPartResources.Of(definition, modules);
+        if (fromInstance.Count == 0)
+            return asLeft; // saved without RESOURCE nodes: what the editor would have given it
+        // A part is made from its prefab and the craft's RESOURCE nodes set what they name; a resource the mod added that the craft does not name (and
+        // the config does not list) keeps the part's own amount, as in the original.
+        var named = new HashSet<string>(fromInstance.Select(r => r.Name), StringComparer.Ordinal);
+        var config = new HashSet<string>(ParseResourceNodes(definition.SourceNode).Select(r => r.Name), StringComparer.Ordinal);
+        foreach (var extra in asLeft)
+            if (!named.Contains(extra.Name) && !config.Contains(extra.Name))
+                fromInstance.Add(extra);
+        return fromInstance;
     }
 
     /// <summary>
@@ -151,8 +164,17 @@ public static class CraftResourceBuilder
                 var defn = ResourceDefinition.Create(spec.Name, density);
                 // Resolve tank stage: explicit spec.Stage if non-null, else part's istg if valid, else 0
                 var tankStage = spec.Stage ?? partIstg ?? 0;
+                // Plan 2360: an amount above the tank's maximum is filled to the maximum (a part switch's default subtype gave a smaller tank than
+                // the config's amount; the original clamps a resource's amount to its maximum).
+                var amount = spec.Amount;
+                if (spec.MaxAmount >= 0 && (amount > spec.MaxAmount || amount < 0))
+                {
+                    if (amount - spec.MaxAmount > 1e-9)
+                        warnings.Add($"Resource '{spec.Name}' on {craftPart.GetPartName()}: amount {amount} above its maximum {spec.MaxAmount}; filled to the maximum.");
+                    amount = System.Math.Clamp(amount, 0.0, spec.MaxAmount);
+                }
                 tanks.Add(ResourceTank.Create(
-                    defn, spec.Amount, spec.MaxAmount, tankStage, spec.FlowMode,
+                    defn, amount, spec.MaxAmount, tankStage, spec.FlowMode,
                     ownerPartInstanceId: craftPart.PartValue));
             }
         }

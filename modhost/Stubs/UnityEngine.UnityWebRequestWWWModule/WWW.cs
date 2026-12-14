@@ -42,6 +42,13 @@ namespace UnityEngine
         /// <summary>The file as an asset bundle (loaded on first ask), or null.</summary>
         public AssetBundle assetBundle => error == null ? _bundle ??= AssetBundle.LoadFromFile(_path) : null;
 
+        /// <summary>Decodes the file (PNG) into <paramref name="tex"/> (the background-simulation mod loads its icons this way); nothing when the file was not found.</summary>
+        public void LoadImageIntoTexture(Texture2D tex)
+        {
+            if (error == null && tex != null)
+                ImageConversion.LoadImage(tex, bytes);
+        }
+
         public void Dispose()
         {
         }

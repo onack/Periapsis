@@ -254,7 +254,7 @@ public partial class Kerbal
 }
 
 /// <summary>A crew member's face (kept values).</summary>
-public class kerbalExpressionSystem : MonoBehaviour
+public partial class kerbalExpressionSystem : MonoBehaviour
 {
     public float panicLevel;
     public float wheeLevel;

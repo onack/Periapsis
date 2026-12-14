@@ -80,6 +80,31 @@ public class ExternalTankSpawnTests : IDisposable
         Assert.Equal(400.0, SolidFuelOf(built), 6);
     }
 
+    /// <summary>Plan 2360: a tank whose module gives a capacity below the amount (a part switch's smaller default subtype) spawns full, not above full.</summary>
+    private sealed class SmallTank : IExternalModuleProvider
+    {
+        public IExternalPart? CreatePart(ExternalPartRequest request) => null;
+
+        public bool SuppliesModule(string moduleName) => moduleName == "ModuleFuelTanks";
+
+        public void Step(double seconds, IReadOnlyList<ExternalVesselState> vessels)
+        {
+        }
+
+        public ExternalPartScale? PartScale(PartDefinition definition, IReadOnlyList<Periapsis.Data.Config.ConfigNode>? craftModules) =>
+            new ExternalPartScale(1.0, 0.5, new Dictionary<string, double> { ["SolidFuel"] = 300 })
+                { ResourceAmounts = new Dictionary<string, double> { ["SolidFuel"] = 400 } };
+    }
+
+    [Fact]
+    public void An_amount_above_the_tanks_maximum_spawns_full_with_a_warning()
+    {
+        ExternalModules.Provider = new SmallTank();
+        var built = CraftResourceBuilder.BuildInventory(Craft(), Catalogue().ByName, Densities());
+        Assert.Equal(300.0, SolidFuelOf(built), 6);
+        Assert.Contains(built.Warnings, w => w.Contains("above its maximum", StringComparison.Ordinal));
+    }
+
     [Fact]
     public void A_part_with_no_provider_spawns_with_its_config_resources_only()
     {

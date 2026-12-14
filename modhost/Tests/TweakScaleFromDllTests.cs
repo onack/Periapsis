@@ -410,7 +410,8 @@ public sealed class TweakScaleFromDllTests
             Assert.DoesNotContain(entries, a => a.partPrefab is null);
             var light = entries.Where(a => a.partPrefab is not null && NativePartHost.IsLightPrefab(a.partPrefab)).ToList();
             Assert.NotEmpty(light);
-            Assert.All(light, a => Assert.Empty(a.partPrefab!.Modules));
+            // Plan 2360: only the game's command or person module, when the config names one (the kind of part a mod's walk asks about).
+            Assert.All(light, a => Assert.All(a.partPrefab!.Modules.Cast<PartModule>(), m => Assert.True(m is ModuleCommand or KerbalEVA, m?.GetType().Name)));
             var fuelTank = PartLoader.getPartInfoByName("fuelTank")?.partPrefab;
             Assert.NotNull(fuelTank);
             Assert.False(NativePartHost.IsLightPrefab(fuelTank!), "the part spawned in the test keeps its full prefab, not a light one");

@@ -81,6 +81,9 @@ namespace UnityEngine.UI
 
         public Type type { get; set; }
 
+        /// <summary>Whether a sliced image fills its middle (kept, not drawn).</summary>
+        public bool fillCenter { get; set; } = true;
+
         public float fillAmount { get; set; } = 1f;
 
         public bool preserveAspect { get; set; }
@@ -134,6 +137,9 @@ namespace UnityEngine.UI
         private Graphic _target;
 
         public bool interactable { get; set; } = true;
+
+        /// <summary>The control's tint colours (kept, not drawn).</summary>
+        public ColorBlock colors { get; set; } = ColorBlock.defaultColorBlock;
 
         public Navigation navigation { get; set; } = Navigation.defaultNavigation;
 
@@ -191,6 +197,15 @@ namespace UnityEngine.UI
 
         private bool _isOn;
         private ToggleGroup _group;
+
+        /// <summary>How the check mark appears (kept, not animated).</summary>
+        public enum ToggleTransition
+        {
+            None = 0,
+            Fade = 1,
+        }
+
+        public ToggleTransition toggleTransition = ToggleTransition.Fade;
 
         public Graphic graphic;
         public ToggleEvent onValueChanged = new ToggleEvent();
@@ -323,6 +338,8 @@ namespace UnityEngine.UI
 
         public float size { get; set; } = 0.2f;
 
+        public RectTransform handleRect { get; set; }
+
         /// <summary>Plan 1641 (texture-loader mod): which way the handle grows.</summary>
         public enum Direction
         {
@@ -337,6 +354,13 @@ namespace UnityEngine.UI
 
     public class ScrollRect : UIBehaviour, IScrollHandler
     {
+        /// <summary>Scrolling feel (kept, not used by the layout).</summary>
+        public float decelerationRate { get; set; } = 0.135f;
+
+        public float elasticity { get; set; } = 0.1f;
+
+        public bool inertia { get; set; } = true;
+
         /// <summary>Plan 1641: how the content moves past its edges (kept, not used by the layout).</summary>
         public enum MovementType
         {

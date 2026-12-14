@@ -19,6 +19,9 @@ public interface IDateTimeFormatter
     string PrintDateDeltaCompact(double time, bool includeTime, bool includeSeconds, bool useAbs);
     string PrintTime(double time, int valuesOfInterest, bool explicitPositive);
     string PrintTimeStampCompact(double time, bool days = false, bool years = false);
+
+    /// <summary>The background-simulation mod's compact date (modsigs); the full date here [H].</summary>
+    string PrintDateCompact(double time, bool includeTime, bool includeSeconds = false) => PrintDate(time, includeTime, includeSeconds);
 }
 
 /// <summary>

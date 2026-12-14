@@ -297,7 +297,7 @@ public class ModuleResourceScanner : PartModule
     }
 }
 
-public class ModuleAnimationGroup : PartModule
+public partial class ModuleAnimationGroup : PartModule
 {
     [KSPField(isPersistant = true)] public bool isDeployed;
 

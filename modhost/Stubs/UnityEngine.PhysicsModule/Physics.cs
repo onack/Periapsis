@@ -247,6 +247,10 @@ namespace UnityEngine
         /// </summary>
         public static System.Func<System.Collections.Generic.IEnumerable<Collider>> PeriapsisColliders;
 
+        /// <summary>Whether a ray hits anything (the hit itself discarded): the background-simulation mod's form.</summary>
+        public static bool Raycast(Vector3 origin, Vector3 direction, float maxDistance, int layerMask) =>
+            Raycast(origin, direction, out _, maxDistance, layerMask);
+
         public static bool Raycast(Vector3 origin, Vector3 direction, out RaycastHit hitInfo, float maxDistance, int layerMask)
         {
             hitInfo = default;

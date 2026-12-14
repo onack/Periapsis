@@ -83,6 +83,10 @@ public partial class PartModule : MonoBehaviour
         moduleName ??= PartModuleAdding.PendingName ?? GetType().Name;
         // Plan 1821: listed on the part before OnAwake, as the original's part has it when a module wakes (TweakScale's awake reads the list).
         OwnerPart?.Modules.AddOnce(this);
+        // Plan 2360: a module a mod adds to a part's object as a plain component (the life-support mod adds its habitat to the person prefabs at load)
+        // knows its part, the part on its object; it is not listed (only the part's own module add lists one).
+        if (OwnerPart == null && gameObject != null)
+            OwnerPart = GetComponent<Part>();
         OnAwake();
     }
 

@@ -2227,7 +2227,7 @@ public partial class UIPartActionWindow : MonoBehaviour
 }
 
 /// <summary>Plan 1629: the part windows' controller: no stand-in part window is open [H: the head draws its own].</summary>
-public class UIPartActionController : MonoBehaviour
+public partial class UIPartActionController : MonoBehaviour
 {
     private static UIPartActionController _instance;
 
@@ -2416,7 +2416,7 @@ namespace Experience
     }
 
     /// <summary>Plan 2119: the base of a trait's skill (the subclasses in <c>Experience.Effects</c>).</summary>
-    public class ExperienceEffect
+    public partial class ExperienceEffect
     {
     }
 }
@@ -2685,7 +2685,21 @@ public class HighLogic : MonoBehaviour
     public static bool LoadedSceneHasPlanetarium = true;
     public static GameScenes LoadedScene = GameScenes.FLIGHT;
 
-    public static Game CurrentGame { get; set; } = new Game();
+    private static Game _currentGame = new Game();
+
+    public static Game CurrentGame
+    {
+        get => _currentGame;
+        set
+        {
+            _currentGame = value;
+            if (fetch != null)
+                fetch.currentGame = value;
+        }
+    }
+
+    /// <summary>The current game as an instance field of <see cref="fetch"/> (modsigs: <c>HighLogic::currentGame</c>, read by the background-simulation mod); kept equal to <see cref="CurrentGame"/>.</summary>
+    public Game currentGame = _currentGame;
 
     /// <summary>Plan 1617: the game's GUI skin a mod copies its styles from (a static property, modsigs: <c>get_Skin</c>). The stand-in skin's styles carry names only.</summary>
     public static UnityEngine.GUISkin Skin { get; set; } = new UnityEngine.GUISkin();

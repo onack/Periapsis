@@ -20,7 +20,7 @@ public class Funding : ScenarioModule
 }
 
 /// <summary>The career's reputation (0 here [H]).</summary>
-public class Reputation : ScenarioModule
+public partial class Reputation : ScenarioModule
 {
     public static Reputation Instance;
 
@@ -360,7 +360,7 @@ namespace CommNet
     }
 
     /// <summary>A node of the communication network.</summary>
-    public class CommNode
+    public partial class CommNode
     {
         /// <summary>An antenna's strength.</summary>
         public class AntennaInfo
@@ -372,14 +372,27 @@ namespace CommNet
         public AntennaInfo antennaTransmit = new AntennaInfo();
     }
 
-    /// <summary>A vessel's link: always connected and in full control [H: CommNet is not simulated through the stand-in].</summary>
-    public class CommNetVessel : MonoBehaviour
+    /// <summary>A vessel's link, in full control. Plan 2360: connected and the signal follow the sim's network (<see cref="PeriapsisSetLink"/>); a
+    /// link the host has not set is connected at full signal.</summary>
+    public partial class CommNetVessel : MonoBehaviour
     {
         public CommNode Comm { get; } = new CommNode();
 
-        public bool IsConnected => true;
+        public bool IsConnected { get; private set; } = true;
 
-        public double SignalStrength => 1.0;
+        public double SignalStrength { get; private set; } = 1.0;
+
+        /// <summary>Plan 2360: the sim's link: connected, its signal, and the first hop of the control path (none when not connected).</summary>
+        public void PeriapsisSetLink(bool connected, double signal, string firstHopName, bool firstHopHome)
+        {
+            IsConnected = connected;
+            SignalStrength = connected ? signal : 0.0;
+            ControlPath.Clear();
+            if (!connected)
+                return;
+            var end = new CommNode { name = firstHopName, displayName = firstHopName, isHome = firstHopHome };
+            ControlPath.Add(new CommLink { start = Comm, end = end, hopType = firstHopHome ? HopType.Home : HopType.Relay, PeriapsisSignal = signal });
+        }
 
         public VesselControlState ControlState => VesselControlState.Full;
     }

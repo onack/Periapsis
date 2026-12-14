@@ -178,6 +178,9 @@ public sealed class NativeWorld
         PlanetariumCamera.fetch = new GameObject("PlanetariumCamera").AddComponent<PlanetariumCamera>();
         Vessel = new GameObject("vessel").AddComponent<Vessel>();
         Vessel.protoVessel.vesselRef = Vessel; // plan 2322: the vessel's proto points at it, as the original's does
+        // Until a craft claims it the placeholder is of unknown type, so a mod that walks every vessel does not take it for a craft (the background-
+        // simulation mod simulated it at the body's centre in the hub and editor and threw every step).
+        Vessel.vesselType = VesselType.Unknown;
         GiveMainBody(Vessel); // plan 1965
         Vessel.vesselTransform = Vessel.transform; // plan 1629
         Vessel.patchedConicSolver = Vessel.gameObject.AddComponent<PatchedConicSolver>(); // plan 1683
@@ -434,6 +437,9 @@ public sealed class NativeWorld
     /// <summary>The key of the editor's throwaway vessel (a part described or built in the editor, never a flight craft).</summary>
     public const string EditorVesselKey = "#periapsis-editor";
 
+    /// <summary>Plan 2360: the key of the editor ship's vessel (the craft being built); not a flight vessel either.</summary>
+    public const string EditorShipVesselKey = "#periapsis-editor-ship";
+
     /// <summary>
     /// Plan 1965: a stand-in vessel always has a main body, as a real vessel does (the orbit's reference body; MechJeb's stage stats read it
     /// in every simulation). Set when the vessel is made, and when the body is known later. Takes the current or home body when none is given.
@@ -488,11 +494,14 @@ public sealed class NativeWorld
         // Plan 1976: the editor's throwaway vessel neither takes the primary stand-in (a flight world whose editor described a part before the craft
         // claimed the primary made the editor's vessel the primary: lat 0, the craft's own vessel second) nor joins FlightGlobals.Vessels (the editor ship
         // is not a flight vessel in the original; the DMagic and TweakScale tests counted it as an unloaded craft and a third stand-in).
-        var editor = key == EditorVesselKey;
+        // Plan 2360: the editor ship's vessel too (its key below); it was in FlightGlobals.Vessels, and the life-support mod stepped it as a flight vessel.
+        var editor = key == EditorVesselKey || key == EditorShipVesselKey;
         if (!_firstClaimed && !editor)
         {
             _firstClaimed = true;
             v = Vessel;
+            if (v.vesselType == VesselType.Unknown)
+                v.vesselType = VesselType.Ship; // claimed: a craft now, no longer the placeholder
         }
         else
         {
@@ -726,7 +735,10 @@ public sealed class NativeWorld
             body.rotates = Math.Abs(b.RotationPeriod) > 1e-9;
             body.atmosphere = b.HasAtmosphere;
             body.atmosphereDepth = b.AtmosphereTop;
-            var d = (b.Position.X - origin.X, b.Position.Y - origin.Y, b.Position.Z - origin.Z);
+            // Plan 2360: the home world's air holds oxygen (the life-support mod's crew breathe it there and use no tank). [H] No body data this repository
+            // reads carries the flag (docs/09 §intakes); another body's air is taken as not breathable.
+            body.atmosphereContainsOxygen = b.HasAtmosphere && b.Home;
+            var d =(b.Position.X - origin.X, b.Position.Y - origin.Y, b.Position.Z - origin.Z);
             body.transform.position = toWorld is null ? ToWorld(d.Item1, d.Item2, d.Item3) : toWorld(d);
             body.angularVelocity = SpinInWorld(b.RotationPeriod, toWorld);
             var o = body.orbit;
@@ -763,6 +775,9 @@ public sealed class NativeWorld
             if (!parent.orbitingBodies.Contains(body))
                 parent.orbitingBodies.Add(body);
         }
+        // The fields a mod reads that follow from mass, radius, spin and the orbit (density, 1/spin, solar day: the background-simulation mod's flux and sun sampling).
+        foreach (var b in bodies)
+            Body(b.Name).PeriapsisDerive();
         // Plan 1636: the progress tree has a subtree per body.
         ProgressTracking.Instance.PeriapsisSetBodies(FlightGlobals.fetch.bodies, Planetarium.fetch.Home);
         // Plan 1820: the placeholder active vessel (made by the constructor, before any craft is mirrored) is the active vessel in the hub and the
@@ -963,6 +978,9 @@ public sealed class NativeWorld
 
     private ScienceExperiment? GetExperiment(string id)
     {
+        // Outside a flight no catalogue is supplied: read it from the patched database (the background-simulation mod builds its science database at load).
+        if (_experiments is null && _database is not null)
+            _experiments = ExperimentCatalogue.FromDatabase(_database);
         if (_experiments?.Find(id) is not { } d)
             return null;
         return new ScienceExperiment
@@ -1210,9 +1228,10 @@ public sealed class NativePartHost
         // Plan 1633: the part's prefab, as the original's loader made it once per part when the game loaded (B9PartSwitch keeps its subtypes there and
         // copies them in any other scene: measured, with no prefab its fuel switch had 0 subtypes and threw in OnStart).
         part.partInfo.partPrefab = PrefabOf(world, definition, resolve, clips, modelRoots, extraModules);
-        part.partInfo.iconPrefab ??= IconPrefabOf(modelRoots, definition.Name); // plan 1769: a mod's editor icon reads its model's meshes by name
+        if (NeedsIcon(part.partInfo.iconPrefab))
+            part.partInfo.iconPrefab = IconPrefabOf(modelRoots, definition.Name); // plan 1769: a mod's editor icon reads its model's meshes by name
         // Plan 1612: the part's saved form, as the flight-scene addons read it from the vessel's (refreshed from the modules' saves, RefreshSnapshot).
-        part.protoPartSnapshot = new ProtoPartSnapshot { partName = definition.Name, flightID = flightId, pVesselRef = vessel.protoVessel };
+        part.protoPartSnapshot = new ProtoPartSnapshot { partName = definition.Name, flightID = flightId, pVesselRef = vessel.protoVessel, partInfo = part.partInfo, partRef = part };
         vessel.protoVessel.protoPartSnapshots.Add(part.protoPartSnapshot);
         // Plan 1758: the part's configured stack nodes exist before its modules load (KAS's link modules find their attachNodeName "top" in OnLoad;
         // a part built here had no nodes, so FindAttachNode returned null and the module's first read threw). Idempotent.
@@ -1220,11 +1239,19 @@ public sealed class NativePartHost
         // Plan 1775: a saved part's capacities (its RESOURCE nodes) are restored before its modules load: a mod's relative rescale of a resource
         // (TweakScale's "!amount", "!maxAmount") then sees the factor the part already has and changes nothing.
         AddConfigResources(part, definition, saved?.Where(s => s.name == "RESOURCE").ToList());
-        BuildModel(go, clips, modelRoots);
+        // Plan 2360: an instance is a copy of its prefab, so it holds what a mod added to the prefab after load (the life-support mod gives every crewed
+        // command part its supplies on the prefab when its scenario starts); a saved part's own amounts of them are restored.
+        AddPrefabAdditions(part, part.partInfo.partPrefab, saved?.Where(s => s.name == "RESOURCE").ToList());        BuildModel(go, clips, modelRoots);
         ModelObjectVisibility.RecordBuild(part, go); // plan 1763: the model objects off at build are not the modules' doing
         ModelObjectVisibility.RecordConfigHidden(part, ModelObjectVisibility.ConfigDepthMasks(definition, resolve)); // plan 1788: a depth-mask module's objects, from the config
         part.collider = ColliderOf(go); // plan 1665: the aerodynamics mod's geometry skips a part without one
         var (modules, nodes) = AddModules(world, part, definition, resolve, extraModules);
+        // Plan 2360: an instance carries the command module its prefab got from the config (AddIdentityModules), as a copy of the prefab does. Not the
+        // person module: the person stand-in's own path gives it, and one added here made KIS's person inventory read a crew list it did not have yet
+        // (KisInventoryFromDllTests.Kis_kerbal_stand_in..., which passes on main, threw in OnStart).
+        if (definition.SourceNode is { } source)
+            AddIdentityModules(world, part, source.Nodes.Where(n => n.Name == "MODULE").Select(n => n.GetValues("name") is { Count: > 0 } v ? v[0].Trim() : "")
+                .Where(n => n != nameof(KerbalEVA)));
         // Plan 1633: an instance is a copy of its prefab (the engine's Instantiate): each module's serialized fields are copied from the prefab's module,
         // with the serialization callbacks around the copy, before the instance loads its own nodes [P].
         // Plan 1866: each instance module is copied from the prefab's module of the same type and occurrence, not the one at the same index. A module the
@@ -1246,7 +1273,7 @@ public sealed class NativePartHost
             }
             // Plan 1869: a prefab module the instance does not have is named (AddModules logs the exception of a module that failed to add; a module the
             // resolver gave no class for is only missing here).
-            var instanceCounts = modules.GroupBy(x => x.Module.GetType()).ToDictionary(g => g.Key, g => g.Count());
+            var instanceCounts = part.Modules.Cast<PartModule>().Where(m => m != null).GroupBy(m => m.GetType()).ToDictionary(g => g.Key, g => g.Count());
             foreach (var group in prefabModules.GroupBy(m => m.GetType()))
             {
                 var have = instanceCounts.TryGetValue(group.Key, out var c) ? c : 0;
@@ -1309,6 +1336,9 @@ public sealed class NativePartHost
         {
             foreach (var (m, _) in modules)
                 world.Runtime.Guard(() => m.OnStartFinished(state));
+            // Plan 2360: the part has started, as the original's part says once its Start has run (the life-support mod evaluates a loaded vessel only
+            // when its root part has started).
+            part.started = true;
             // Plan 2109: a flight part starts unpacked (in physics). The original sends the message "OnPartUnpack" to the part when its vessel is put into
             // physics; KAS's winch connector starts its state machine in that method, and without it the first state change ran the machine's initial-entry
             // path (the connector physics read a position that was never saved and threw) [P: the message name; H: sent once, at start].
@@ -1567,6 +1597,24 @@ public sealed class NativePartHost
         }
     }
 
+    /// <summary>Plan 2360: the resources of <paramref name="prefab"/> that <paramref name="part"/> lacks, at the prefab's amounts (a saved node's amount when there is one).</summary>
+    internal static void AddPrefabAdditions(Part part, Part? prefab, IReadOnlyList<StubNode>? saved)
+    {
+        if (prefab == null || ReferenceEquals(prefab, part) || prefab.Resources is null)
+            return;
+        foreach (var r in prefab.Resources)
+        {
+            if (part.Resources.Contains(r.resourceName))
+                continue;
+            var res = part.Resources.Ensure(r.resourceName, part);
+            res.maxAmount = r.maxAmount;
+            res.amount = r.amount;
+            if (saved?.FirstOrDefault(s => s.GetValue("name") == r.resourceName) is { } kept
+                && double.TryParse(kept.GetValue("amount"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var amount))
+                res.amount = System.Math.Min(amount, res.maxAmount);
+        }
+    }
+
     internal static void AddConfigResources(Part part, PartDefinition definition, IReadOnlyList<StubNode>? saved = null)
     {
         foreach (var r in definition.SourceNode.Nodes.Where(n => n.Name == "RESOURCE"))
@@ -1664,6 +1712,12 @@ public sealed class NativePartHost
     /// on the first part). It adds no list entry (the loader's list is walked by the mods). The first spawn sets the entry's <c>partPrefab</c> to the full prefab.
     /// Returns the number of light prefabs made.
     /// </summary>
+    /// <summary>The name of a light prefab's placeholder icon (host side): a spawn replaces it with the real icon.</summary>
+    internal const string PlaceholderIconName = "PeriapsisPlaceholderIcon";
+
+    /// <summary>Whether an entry's icon is missing or only the light prefab's placeholder.</summary>
+    internal static bool NeedsIcon(GameObject? icon) => icon is null || icon.name == PlaceholderIconName;
+
     internal static int BuildLightPrefabs(NativeWorld world)
     {
         var watch = System.Diagnostics.Stopwatch.StartNew();
@@ -1677,6 +1731,13 @@ public sealed class NativePartHost
             part.partName = avail.name;
             part.partInfo = avail;
             avail.partPrefab = part;
+            // The seats the config gives (a mod sums the prefabs' seats over an unloaded vessel's parts).
+            if (int.TryParse(avail.partConfig?.GetValue("CrewCapacity"), System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out var seats))
+                part.CrewCapacity = seats;
+            // Plan 2360: the module that says what kind of part it is (a command part, a person), when the config has one, so a walk of the loader's list
+            // tells a pod from a cabin: the life-support mod gives its supplies at load only to parts with seats and a command module (Supply.SetupPod).
+            // Only these two game modules; a light prefab gets no other module, so the walks of plan 1928 still find none of theirs.
+            AddIdentityModules(world, part, (avail.partConfig?.GetNodes("MODULE") ?? Array.Empty<StubNode>()).Select(m => m.GetValue("name")));
             // Plan 2119 (slice 5): a prefab's attach rules are its config's (KIS asks an item's prefab whether it may be mounted on a surface).
             if (avail.partConfig?.GetValue("attachRules") is { Length: > 0 } rulesText)
             {
@@ -1684,6 +1745,18 @@ public sealed class NativePartHost
                 if (r.Length >= 5)
                     part.attachRules = new AttachRules { stack = r[0], srfAttach = r[1], allowStack = r[2], allowSrfAttach = r[3], allowCollision = r[4] };
             }
+            // A placeholder editor icon (an object with one child, as the icon's model root) until a spawn builds the real one: the background-simulation
+            // mod scales the icons of its own parts at load (iconPrefab.transform.GetChild(0)), and a null stopped its whole start-up.
+            if (avail.iconPrefab is null)
+            {
+                var icon = new GameObject(PlaceholderIconName);
+                icon.SetActive(false);
+                new GameObject("model").transform.parent = icon.transform;
+                avail.iconPrefab = icon;
+            }
+            // Plan 2360: a prefab is never live (the full prefab is set inactive too): a module a mod adds to it later (the life-support mod gives the
+            // person prefabs its habitat module) must not run its updates on it; it threw every tick on the prefab's null vessel.
+            go.SetActive(false);
             LightPrefabs.AddOrUpdate(part, LightPrefabMark);
             made++;
         }
@@ -1733,6 +1806,22 @@ public sealed class NativePartHost
         holder.AddComponent<MeshRenderer>();
     }
 
+    /// <summary>
+    /// Plan 2360: gives a prefab the game's command or person module when its config names one and it has none (the host runs neither as a module of its
+    /// own, so it was missing): a mod that tells a pod from a cabin by them finds them (the life-support mod gives supplies to parts with seats and a
+    /// command module). Only these two.
+    /// </summary>
+    private static void AddIdentityModules(NativeWorld world, Part part, IEnumerable<string?> moduleNames)
+    {
+        foreach (var moduleName in moduleNames)
+        {
+            if (moduleName == nameof(ModuleCommand) && part.FindModuleImplementing<ModuleCommand>() == null)
+                world.Runtime.Guard(() => part.AddModule(typeof(ModuleCommand), moduleName));
+            else if (moduleName == nameof(KerbalEVA) && part.FindModuleImplementing<KerbalEVA>() == null)
+                world.Runtime.Guard(() => part.AddModule(typeof(KerbalEVA), moduleName));
+        }
+    }
+
     private static Part PrefabOf(NativeWorld world, PartDefinition definition, Func<string, Type?> resolve, IEnumerable<ModelClip> clips,
         IReadOnlyList<Periapsis.Data.Model.ObjectNode>? modelRoots, IEnumerable<Periapsis.Data.Config.ConfigNode>? extraModules = null)
     {
@@ -1763,7 +1852,9 @@ public sealed class NativePartHost
         }
         // Plan 1901: the prefab's AvailablePart gets its icon model too (KIS's icon viewer reads avPart.iconPrefab of an item's part; no instance sets it).
         // The listed entry is named with underscores for a dotted config name (above): the icon goes on that entry, or KIS's icon viewer of an item named KAS.JS1 reads none.
-        (PartLoader.getPartInfoByName(definition.Name) ?? PartLoader.getPartInfoByName(definition.Name.Replace('.', '_')) ?? part.partInfo).iconPrefab ??= IconPrefabOf(modelRoots, definition.Name);
+        var iconOwner = PartLoader.getPartInfoByName(definition.Name) ?? PartLoader.getPartInfoByName(definition.Name.Replace('.', '_')) ?? part.partInfo;
+        if (NeedsIcon(iconOwner.iconPrefab))
+            iconOwner.iconPrefab = IconPrefabOf(modelRoots, definition.Name);
         part.partName = definition.Name;
         part.mass = (float)NativeModuleProvider.PartMassTonnes(definition);
         part.CrewCapacity = Periapsis.Data.Parts.PartCrewCapacity.Read(definition); // plan 2312: the seats of the prefab, as the instance's
@@ -1792,6 +1883,8 @@ public sealed class NativePartHost
             // Plan 1959: the prefab carries the extra modules too: an instance copies its module's serialized state from the prefab's (KIS's inventory
             // keeps its sound group there, the instance's OnStart reads it, and a kerbal's instance had none: a null reference in OnStart).
             var (modules, nodes) = AddModules(world, part, definition, resolve, extraModules);
+            // Plan 2360: the full prefab says it is a pod (or a person) as the light one does; it replaces the light one in the loader's list.
+            AddIdentityModules(world, part, definition.SourceNode.Nodes.Where(n => n.Name == "MODULE").Select(n => n.GetValues("name") is { Count: > 0 } v ? v[0].Trim() : ""));
             part.partInfo = null!;
             // Plan 2124: the loader is not ready while a part compiles: Kerbal Attachment System's utility library reads a module's part-config fields
             // (the cable renderer's end joints and their head model) from the node only then, and copies them from the prefab once the loader is ready.

@@ -129,7 +129,9 @@ public static class ExternalGuiPaint
         && string.IsNullOrWhiteSpace(text) && string.IsNullOrEmpty(textureName)
         // An empty box in the skin's own "box" style is a visible square in the original (a slot of a grid: KIS's inventory slots); only a mod's own
         // style with a transparent background (Kerbal Engineer's spacer, style name empty) draws nothing.
-        && !(kind == ExternalGuiKind.Box && style == "box");
+        && !(kind == ExternalGuiKind.Box && style == "box")
+        // Plan 2360: nor is one in the skin's "window" style (a panel drawn as a layout area in that style: the life-support mod's monitor).
+        && !(kind == ExternalGuiKind.Box && style == "window");
 }
 
 /// <summary>What the player did to an external window.</summary>

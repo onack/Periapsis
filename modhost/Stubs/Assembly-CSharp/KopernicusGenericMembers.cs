@@ -14,8 +14,8 @@ public partial class DiscoveryInfo
 
 public partial class GameEvents
 {
-    public static EventData<Vessel> onAsteroidSpawned;
-    public static EventData<Vessel> onNewVesselCreated;
+    public static EventData<Vessel> onAsteroidSpawned = new EventData<Vessel>("onAsteroidSpawned");
+    public static EventData<Vessel> onNewVesselCreated = new EventData<Vessel>("onNewVesselCreated");
 }
 
 public partial class KSPUtil

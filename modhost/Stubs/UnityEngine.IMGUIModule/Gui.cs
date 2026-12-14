@@ -190,6 +190,9 @@ namespace UnityEngine
         {
         }
 
+        /// <summary>The size of content of the given size inside this style: the size itself (padding is not modelled here) [H].</summary>
+        public Vector2 CalcScreenSize(Vector2 contentSize) => contentSize;
+
         public GUIStyle(GUIStyle other)
         {
             if (other == null)
@@ -812,7 +815,9 @@ namespace UnityEngine
         public static void BeginGroup(Rect position, string text, GUIStyle style)
         {
             var c = C;
-            if (!string.IsNullOrEmpty(text))
+            // Plan 2360: a group (and a layout area) paints its style's background with no text too, as the original does: a mod's panel drawn as
+            // GUILayout.BeginArea(rect, skin.window) had no frame.
+            if (!string.IsNullOrEmpty(text) || (style is not null && !ReferenceEquals(style, GUIStyle.none) && style.normal?.background is not null))
                 Draw(GuiElementKind.Box, position, text, style, false);
             c.Groups.Push((c.OffsetX, c.OffsetY, c.Clip, c.Layout));
             c.OffsetX += position.x;

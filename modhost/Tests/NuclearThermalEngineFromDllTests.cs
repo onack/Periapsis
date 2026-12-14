@@ -23,9 +23,17 @@ public sealed class NuclearThermalEngineFromDllTests : IDisposable
 
     private readonly ITestOutputHelper _out;
 
+    /// <summary>The catalogue is read with these mods only (plan 2360): with every corpus mod, another mod's patches (the life-support mod's planner
+    /// module, its tank subtypes) changed the parts while the host ran only this pack's DLLs.</summary>
+    private readonly ModSelectionScope _mods = ModSelectionScope.Set(new Periapsis.Data.Content.ModSet(Needs.Append("CommunityResourcePack")));
+
     public NuclearThermalEngineFromDllTests(ITestOutputHelper o) => _out = o;
 
-    public void Dispose() => ExternalModules.Provider = null;
+    public void Dispose()
+    {
+        ExternalModules.Provider = null;
+        _mods.Dispose();
+    }
 
     private const string Engine = "ntr-sc-125-1_300";
 

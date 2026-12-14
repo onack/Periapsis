@@ -78,6 +78,32 @@ public sealed partial class DemoFreePlaySession
     /// <summary>The node id of vessel <paramref name="vesselIndex"/> in a solution.</summary>
     public static string CommNetNodeId(int vesselIndex) => "vessel-" + vesselIndex.ToString(CultureInfo.InvariantCulture);
 
+    /// <summary>
+    /// Plan 2360: vessel <paramref name="vesselIndex"/>'s link as external modules see it. With the network off every craft is connected straight home at full
+    /// signal (the original's rule when the network is off); on, the last solve's connection (null when the vessel is not a node of it).
+    /// </summary>
+    internal ExternalCommLink? ExternalCommLinkOf(int vesselIndex)
+    {
+        if (World.Vessels[vesselIndex].Kind != VesselKind.Craft)
+            return null;
+        if (!CommNetEnabled)
+            return new ExternalCommLink(true, 1.0, "", true);
+        var solution = CommNetNow();
+        if (solution.Of(CommNetNodeId(vesselIndex)) is not { } c)
+            return null;
+        if (!c.Connected || c.Path.Count < 2)
+            return new ExternalCommLink(false, 0.0, "", false);
+        var next = c.Path[1];
+        var home = false;
+        foreach (var n in solution.Nodes)
+            if (n.Id == next)
+            {
+                home = n.IsStation;
+                break;
+            }
+        return new ExternalCommLink(true, c.SignalStrength, solution.NameOf(next), home);
+    }
+
     private void TickCommNet()
     {
         if (CommNetEnabled)

@@ -712,7 +712,7 @@ public class RocCBDefinition
 }
 
 /// <summary>A surface feature definition.</summary>
-public class ROCDefinition
+public partial class ROCDefinition
 {
     public string type = "";
     public List<RocCBDefinition> myCelestialBodies = new List<RocCBDefinition>();

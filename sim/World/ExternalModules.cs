@@ -1488,6 +1488,10 @@ public sealed record ExternalPartRequest(PartDefinition Definition, string PartI
     public ExternalEvaState? Eva { get; init; }
 }
 
+/// <summary>Plan 2360: a vessel's link in the sim's network: connected to home, the path's signal (0 to 1), and the first hop's end (its name, and whether it
+/// is a home station rather than a relay).</summary>
+public sealed record ExternalCommLink(bool Connected, double SignalStrength, string FirstHopName, bool FirstHopHome);
+
 /// <summary>Where a loaded vessel is, as the session sees it, mirrored to external modules each step.</summary>
 /// <param name="BodyName">The body's name.</param>
 /// <param name="BodyHasAtmosphere">Whether the body has an atmosphere.</param>
@@ -1514,6 +1518,12 @@ public sealed record ExternalVesselState(string BodyName, bool BodyHasAtmosphere
 
     /// <summary>Plan 1612: the vessel's name.</summary>
     public string VesselName { get; init; } = "";
+
+    /// <summary>
+    /// Plan 2360: the vessel's link to home in the sim's own network (<c>CommNet</c>), or null when it is not a node (no antenna, a person, debris) or the
+    /// network is off. The provider shows it as the stand-in vessel's stock link (<c>vessel.connection</c>), which a mod's comms read.
+    /// </summary>
+    public ExternalCommLink? CommLink { get; init; }
 
     /// <summary>Plan 1612: true for the controlled vessel.</summary>
     public bool Active { get; init; } = true;
@@ -1960,6 +1970,12 @@ public interface IExternalPart : IDisposable
 
     /// <summary>Plan 1612: the resources the modules moved since the last call (the session applies them to the vessel's tanks), then forgets them.</summary>
     IReadOnlyList<ExternalResourceChange> TakeResourceChanges();
+
+    /// <summary>
+    /// Plan 2360: the tanks the modules gave the part after it was made (name, amount, capacity; <see cref="ExternalResource.PartId"/> unused), which the
+    /// session adds to the part's own tanks where it holds none of that resource, then forgets them. Default: none.
+    /// </summary>
+    IReadOnlyList<ExternalResource> TakeAddedResources() => Array.Empty<ExternalResource>();
 
     /// <summary>Plan 1612: the modules' readouts in the part window now (shown fields: label and value text).</summary>
     IReadOnlyList<(string Label, string Value)> Readouts(bool controlled);

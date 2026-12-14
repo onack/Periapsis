@@ -210,7 +210,7 @@ public partial class KerbalAnimationManager
 }
 
 /// <summary>A part's inventory (the type only).</summary>
-public class ModuleInventoryPart : PartModule
+public partial class ModuleInventoryPart : PartModule
 {
     [KSPField]
     public int InventorySlots;

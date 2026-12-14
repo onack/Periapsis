@@ -233,7 +233,8 @@ public sealed class ConfigDatabase
         var gameData = Path.Combine(installRoot, "GameData");
         // Plan 1449: the mod set the process loaded (or the one asked for) is part of what was built (null: every folder).
         var mods = modsOverride ?? ModSelection.Loaded;
-        var signature = Signature(gameData) + "|" + (mods is null ? "*" : mods.ToText());
+        // Plan 2360: a database built with the mods' run-time list names (the native host's hook) differs from one built without them.
+        var signature = Signature(gameData) + "|" + (mods is null ? "*" : mods.ToText()) + (Patch.Dialect.ModListAdditions.Source is null ? "" : "|hooks");
         var key = gameData + "|" + signature;
         Lazy<ConfigDatabase> flight;
         lock (Gate)

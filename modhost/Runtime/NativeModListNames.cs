@@ -3,7 +3,10 @@
 using System.Collections.Concurrent;
 using System.Reflection;
 using System.Text;
+using Periapsis.Data.Content;
 using Periapsis.ModHost.Native.Bundles;
+using Periapsis.ModHost.Native.Game;
+using UnityEngine;
 
 namespace Periapsis.ModHost.Native;
 
@@ -52,6 +55,7 @@ public static class NativeModListNames
             // mod's assembly is loaded (KSPe's Exists.ByName: KSP-Recall's KSPRECALL-PROCEDURALPARTS-AN needs ProceduralParts and Scale) reads the same answer.
             var loader = NativeModLoader.Load(gameData, folders.ToArray());
             AssemblyLoader.PeriapsisSetAssemblies(loader.Assemblies.ToList());
+            RunLoadingAddons(gameData, folders, loader);
             foreach (var asm in loader.Assemblies)
                 foreach (var m in HooksOf(asm))
                 {
@@ -77,6 +81,84 @@ public static class NativeModListNames
             AssemblyLoader.PeriapsisSetAssemblies(savedAssemblies);
         }
         return names;
+    }
+
+    /// <summary>
+    /// Plan 2360: in the original, ModuleManager calls the hook after the loading scene's "instantly" addons have run against the unpatched database, so
+    /// a mod may fill its list there (the life-support mod's loader parses its settings and profile and adds <c>Profile*</c>/<c>Feature*</c>). The
+    /// "instantly" addons of the assemblies that declare the hook are made here (Awake), sent Start, and destroyed, with the database reading the
+    /// unpatched files of these folders. Other assemblies' addons do not run. An addon that throws is recorded in <see cref="Failures"/>.
+    /// </summary>
+    private static void RunLoadingAddons(string gameData, IReadOnlyList<string> folders, NativeModLoader loader)
+    {
+        var hookAssemblies = loader.Assemblies.Where(a => HooksOf(a).Any()).ToHashSet();
+        if (hookAssemblies.Count == 0)
+            return;
+        var savedConfigs = GameHooks.DatabaseConfigs;
+        var savedNode = GameHooks.DatabaseNode;
+        var savedRoot = GameHooks.InstallRoot;
+        var made = new List<MonoBehaviour>();
+        try
+        {
+            ConfigDatabase? database = null;
+            ConfigDatabase Db() => database ??= ConfigDatabase.Build(gameData, applyPatches: false, mods: new ModSet(folders.Concat(new[] { "Squad", "SquadExpansion" })));
+            GameHooks.DatabaseConfigs = type =>
+            {
+                var list = new List<(string Url, ConfigNode Node)>();
+                if (string.IsNullOrEmpty(type))
+                    return list;
+                foreach (var n in Db().TopLevel(type))
+                {
+                    var rel = n.File.RelativePath.Replace('\\', '/');
+                    if (rel.EndsWith(".cfg", StringComparison.OrdinalIgnoreCase))
+                        rel = rel[..^4];
+                    list.Add((rel + "/" + type, NodeConvert.ToStub(n.Node)));
+                }
+                return list;
+            };
+            GameHooks.DatabaseNode = url =>
+            {
+                var cut = url?.LastIndexOf('/') ?? -1;
+                if (cut <= 0)
+                    return null!;
+                var path = url![..cut] + ".cfg";
+                var name = url[(cut + 1)..];
+                foreach (var f in Db().ParsedFiles)
+                    if (string.Equals(f.RelativePath, path, StringComparison.OrdinalIgnoreCase))
+                        foreach (var n in f.File!.Nodes)
+                            if (n.Name == name)
+                                return NodeConvert.ToStub(n);
+                return null!;
+            };
+            GameHooks.InstallRoot ??= Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(Path.GetFullPath(gameData))) + Path.DirectorySeparatorChar;
+            GameDatabase.PeriapsisResetRoot();
+            made.AddRange(loader.StartAddons(KSPAddon.Startup.Instantly, null, hookAssemblies.Contains));
+            foreach (var b in made)
+            {
+                var start = b.GetType().GetMethod("Start", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic, null, Type.EmptyTypes, null);
+                if (start is null || start.ReturnType != typeof(void))
+                    continue;
+                try
+                {
+                    start.Invoke(b, null);
+                }
+                catch (Exception e)
+                {
+                    var inner = e.InnerException ?? e;
+                    _failures.Enqueue(b.GetType().FullName + ".Start threw " + inner.GetType().Name + ": " + inner.Message);
+                }
+            }
+        }
+        finally
+        {
+            foreach (var b in made)
+                if (b != null)
+                    UnityEngine.Object.DestroyImmediate(b.gameObject);
+            GameHooks.DatabaseConfigs = savedConfigs;
+            GameHooks.DatabaseNode = savedNode;
+            GameHooks.InstallRoot = savedRoot;
+            GameDatabase.PeriapsisResetRoot();
+        }
     }
 
     /// <summary>True when the DLL's metadata names the hook (a byte search of the file; the name is ASCII in its string heap).</summary>

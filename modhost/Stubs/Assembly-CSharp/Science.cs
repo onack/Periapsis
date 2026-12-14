@@ -404,7 +404,15 @@ public partial class ResearchAndDevelopment : ScenarioModule
 
     public static ScienceExperiment GetExperiment(string experimentID) => Periapsis.ModHost.Native.Game.GameHooks.GetExperiment?.Invoke(experimentID);
 
-    public static List<string> GetExperimentIDs() => new List<string>();
+    /// <summary>The ids of every experiment definition in the game database (the background-simulation mod builds its science database from them).</summary>
+    public static List<string> GetExperimentIDs()
+    {
+        var ids = new List<string>();
+        foreach (var n in GameDatabase.Instance?.GetConfigNodes("EXPERIMENT_DEFINITION") ?? Array.Empty<ConfigNode>())
+            if (n?.GetValue("id") is { Length: > 0 } id && !ids.Contains(id))
+                ids.Add(id);
+        return ids;
+    }
 
     /// <summary>The subject for those inputs (the same object for the same id within a world).</summary>
     public static ScienceSubject GetExperimentSubject(ScienceExperiment experiment, ExperimentSituations situation, CelestialBody body, string biome, string displayBiome)
@@ -647,7 +655,7 @@ public partial class ModuleAsteroid : PartModule
 }
 
 /// <summary>A page of the science result dialog: recorded, not drawn.</summary>
-public class ExperimentResultDialogPage
+public partial class ExperimentResultDialogPage
 {
     public ExperimentResultDialogPage(Part host, ScienceData experimentData, float xmitDataScalar, float labDataBoost, bool showTransmitWarning, string transmitWarningMessage,
         bool showResetOption, ScienceLabSearch labSearch, Callback<ScienceData> onDiscardData, Callback<ScienceData> onKeepData, Callback<ScienceData> onTransmitData, Callback<ScienceData> onSendToLab)
@@ -673,7 +681,7 @@ public class ExperimentResultDialogPage
 namespace KSP.UI.Screens.Flight.Dialogs
 {
     /// <summary>The science result dialog: a page shown is recorded in <see cref="Periapsis.ModHost.Native.Game.GameHooks.ResultPages"/>.</summary>
-    public class ExperimentsResultDialog : MonoBehaviour
+    public partial class ExperimentsResultDialog : MonoBehaviour
     {
         public static ExperimentsResultDialog DisplayResult(ExperimentResultDialogPage page)
         {
@@ -1069,6 +1077,17 @@ namespace KSP.Localization
         {
         }
 
+        /// <summary>The formatter's tag pass over parameters (each <c>#tag</c> replaced by its text). The background-simulation mod binds it by reflection
+        /// (instance, any visibility) into a delegate in a static constructor, so without it none of its resource brokers, rules or processes load.</summary>
+        private System.Collections.Generic.List<string> ReplaceTags(string[] args)
+        {
+            var list = new System.Collections.Generic.List<string>();
+            if (args != null)
+                foreach (var a in args)
+                    list.Add(a != null && a.StartsWith("#", System.StringComparison.Ordinal) ? Format(a) : a);
+            return list;
+        }
+
         /// <summary>Plan 1628: the host chooses the language; a mod's switch is refused [H: false, the language stays].</summary>
         public static bool SwitchToLanguage(string lang) => string.Equals(lang, CurrentLanguage, System.StringComparison.OrdinalIgnoreCase);
 
@@ -1118,7 +1137,7 @@ namespace KSP.Localization
 namespace CommNet
 {
     /// <summary>The comm network scenario (off in the stand-in).</summary>
-    public class CommNetScenario : ScenarioModule
+    public partial class CommNetScenario : ScenarioModule
     {
         public static bool CommNetEnabled => false;
     }

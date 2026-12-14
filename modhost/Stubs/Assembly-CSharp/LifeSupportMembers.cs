@@ -327,14 +327,20 @@ namespace KSP.UI
 
 public partial class VesselCrewManifest
 {
-    /// <summary>Plan 2311: the parts that can take crew. The stand-in has no crew assignment, so none [H].</summary>
-    public List<PartCrewManifest> GetCrewableParts() => new List<PartCrewManifest>();
+    /// <summary>Plan 2311: the parts that can take crew. Plan 2360: the parts of the manifest with a seat (the host fills the editor craft's).</summary>
+    public List<PartCrewManifest> GetCrewableParts() => PartManifests.FindAll(m => m != null && m.PeriapsisSeats > 0);
 }
 
 public partial class PartCrewManifest
 {
-    /// <summary>Plan 2311: the crew in the part's seats. The stand-in keeps none [H].</summary>
-    public ProtoCrewMember[] GetPartCrew() => Array.Empty<ProtoCrewMember>();
+    /// <summary>Plan 2311: the crew in the part's seats. Plan 2360: what the host assigned (the editor craft's default crew), one entry per seat, null for empty.</summary>
+    public ProtoCrewMember[] GetPartCrew() => PeriapsisCrew ?? Array.Empty<ProtoCrewMember>();
+
+    /// <summary>Plan 2360: the part's seats (its config's CrewCapacity).</summary>
+    public int PeriapsisSeats { get; set; }
+
+    /// <summary>Plan 2360: the crew in its seats, or null for none.</summary>
+    public ProtoCrewMember[] PeriapsisCrew { get; set; }
 }
 
 public partial class DictionaryValueList<TKey, TValue>

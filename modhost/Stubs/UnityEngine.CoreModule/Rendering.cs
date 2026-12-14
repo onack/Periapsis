@@ -424,15 +424,23 @@ namespace UnityEngine
             return c;
         }
 
-        /// <summary>Copies from the screen: there is no screen here, so the block is cleared [H].</summary>
+        /// <summary>Copies from the active render texture's software pixels (<see cref="SoftRaster"/>); with none active there is no screen here, so
+        /// the block is cleared [H]. Plan 2360: a mod that scales its icons by drawing them into a render texture and reading them back got blank
+        /// pictures while the copy cleared.</summary>
         public void ReadPixels(Rect source, int destX, int destY)
         {
-            CameraRaster.NoteCopy("Texture2D.ReadPixels", RenderTexture.active, this);
+            var rt = RenderTexture.active;
+            CameraRaster.NoteCopy("Texture2D.ReadPixels", rt, this);
             _pixelWrites++;
+            var src = rt is { width: > 0, height: > 0 } ? rt.PeriapsisPixels : null;
+            int sx = (int)source.x, sy = (int)source.y;
             for (var j = 0; j < (int)source.height; j++)
                 for (var i = 0; i < (int)source.width; i++)
                     if (Inside(destX + i, destY + j))
-                        _pixels[(destY + j) * width + destX + i] = default;
+                    {
+                        int x = sx + i, y = sy + j;
+                        _pixels[(destY + j) * width + destX + i] = src != null && x >= 0 && y >= 0 && x < rt!.width && y < rt.height ? src[y * rt.width + x] : default;
+                    }
         }
 
         public bool Resize(int width, int height)

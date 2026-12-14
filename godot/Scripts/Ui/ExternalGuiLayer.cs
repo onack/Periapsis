@@ -913,6 +913,13 @@ public sealed partial class ExternalGuiLayer : Control
                     // A box styled as a button is a filled bar (a mod draws gauges this way); otherwise a frame.
                     if (e.Style == "button")
                         Rect(r, tint * new Color(0.55f, 0.65f, 0.75f));
+                    else if (e.Style == "window" && string.IsNullOrEmpty(e.Text))
+                    {
+                        // Plan 2360: a panel in the skin's window style (a layout area a mod draws its window in) is a window: the head's opaque
+                        // window fill and outline, as a mod window's frame (the control fill let what lies under it show through).
+                        Rect(r, new Color(UiTheme.WindowBg.R, UiTheme.WindowBg.G, UiTheme.WindowBg.B, 1f));
+                        Frame(r, UiTheme.Outline);
+                    }
                     else if (!ExternalGuiPaint.DrawsNoFrame(e.Kind, hasLook: false, e.Text, e.TextureName, e.Style))
                     {
                         // Plan 2086: a box with no text, picture or background (a spacer) draws no frame.

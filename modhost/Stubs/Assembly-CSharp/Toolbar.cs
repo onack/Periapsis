@@ -58,7 +58,17 @@ namespace KSP.UI.Screens
         public ApplicationLauncher.AppScenes Scenes { get; internal set; }
 
         /// <summary>The type that added it (from its onTrue callback's target).</summary>
-        public string Owner => OnTrue?.Target?.GetType().FullName ?? OnTrue?.Method.DeclaringType?.FullName ?? "";
+        public string Owner => OnTrue?.Target?.GetType().FullName ?? OnTrue?.Method.DeclaringType?.FullName ?? PeriapsisAddedBy?.GetName().Name ?? "";
+
+        /// <summary>Plan 2360: the assembly that added a button with no callbacks (the life-support mod reads its button's toggle instead), for its owner and title.</summary>
+        public System.Reflection.Assembly PeriapsisAddedBy { get; set; }
+
+        /// <summary>Plan 2360: the toggle shows the button's state, as the original's does (a mod that reads <c>toggleButton.Value</c> draws its window from it).</summary>
+        private void ShowStateOnToggle()
+        {
+            if (toggleButton != null)
+                toggleButton.Value = IsOn;
+        }
 
         public void SetTexture(Texture texture) => Texture = texture;
 
@@ -66,6 +76,7 @@ namespace KSP.UI.Screens
         public void SetTrue(bool makeCall = true)
         {
             IsOn = true;
+            ShowStateOnToggle();
             if (makeCall)
                 OnTrue?.Invoke();
         }
@@ -74,6 +85,7 @@ namespace KSP.UI.Screens
         public void SetFalse(bool makeCall = true)
         {
             IsOn = false;
+            ShowStateOnToggle();
             PeriapsisOpenedByPress = false; // Plan 2053: the mod's own off ends a window the press opened (the press sets it again if one is still open)
             if (makeCall)
                 OnFalse?.Invoke();
@@ -280,7 +292,9 @@ namespace KSP.UI.Screens
                 // not only the ones its flags show it in: the stock toolbar shows a button in its scenes and keeps it otherwise, and a mod that adds its
                 // button once (FAR, from a once addon that removes its ready handler after the first add) never adds it again. The head lists the buttons
                 // of the current scene only (ToolbarButtons). Others go as before (plan 1642: the autopilot adds a new one when its kept reference is gone).
-                if (OutlivesScene(b.OnTrue))
+                // Plan 2360: a button with no callbacks (added through AddApplication, read through its toggle) has no object to go with; it stays too
+                // (the life-support mod adds its button once, from a static launcher, and never again).
+                if (OutlivesScene(b.OnTrue) || (b.OnTrue is null && b.PeriapsisAddedBy is not null))
                 {
                     b.PeriapsisKept = true;
                     if (!ShownIn(b.Scenes, next))

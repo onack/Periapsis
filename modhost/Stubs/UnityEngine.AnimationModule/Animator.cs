@@ -47,6 +47,9 @@ namespace UnityEngine
         /// <summary>The number of layers (one: no layers are built).</summary>
         public int layerCount => 1;
 
+        /// <summary>The playback speed (kept; nothing is animated).</summary>
+        public float speed { get; set; } = 1f;
+
         /// <summary>The controller the animator plays.</summary>
         public RuntimeAnimatorController runtimeAnimatorController { get; set; }
 

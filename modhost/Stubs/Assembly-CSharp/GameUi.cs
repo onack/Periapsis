@@ -77,7 +77,7 @@ public partial class VesselModule : MonoBehaviour
 /// Plan 1910: a window's drag handle, a type in the global namespace. Kopernicus's missing-textures window names it (its IL binds the type; it reads no
 /// member of it), so a load of that method threw <c>TypeLoadException</c> until the type existed. Nothing drags here: the window is a canvas the host draws.
 /// </summary>
-public class DragPanel : MonoBehaviour
+public partial class DragPanel : MonoBehaviour
 {
 }
 
@@ -234,7 +234,7 @@ namespace KSP.UI
     /// the screen's size and marked <see cref="Canvas.PeriapsisHostCanvas"/>, so every window under them is drawn as its own window [H: the original's
     /// canvas order and scaling are not mirrored].
     /// </summary>
-    public class UIMasterController : MonoBehaviour
+    public partial class UIMasterController : MonoBehaviour
     {
         private static UIMasterController _instance;
 
@@ -801,7 +801,7 @@ public class DialogGUIContentSizer : DialogGUIBase
 }
 
 /// <summary>A dialog's content: a name, a message, a title and its elements.</summary>
-public class MultiOptionDialog
+public partial class MultiOptionDialog
 {
     public string name;
     public string message;
@@ -827,7 +827,7 @@ public class MultiOptionDialog
 /// A spawned dialog: a window under the dialog canvas holding the title, the message and the elements as canvas UI, so the canvas recorder draws it. A
 /// function-fed label is read again every frame. <see cref="Dismiss"/> destroys it.
 /// </summary>
-public class PopupDialog : MonoBehaviour
+public partial class PopupDialog : MonoBehaviour
 {
     public MultiOptionDialog dialogToDisplay;
 

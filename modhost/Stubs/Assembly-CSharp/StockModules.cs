@@ -123,7 +123,7 @@ public partial class KFSMState
 }
 
 /// <summary>Plan 1663: an event of a state machine: its name, the state it goes to and its callback.</summary>
-public class KFSMEvent
+public partial class KFSMEvent
 {
     public KFSMEvent(string name) => this.name = name;
 
@@ -140,11 +140,22 @@ public class KerbalFSM
 
     public KFSMState CurrentState => currentState;
 
-    public string currentStateName => currentState?.name ?? "";
+    /// <summary>The current state's name as a field (modsigs: KIS and the background-simulation mod both bind <c>KerbalFSM::currentStateName</c> as a field); kept in step with <see cref="currentState"/>.</summary>
+    public string currentStateName = "";
+
+    /// <summary>The events added to the machine with the states they may fire from (kept; the stand-in fires an event only when asked).</summary>
+    public readonly List<KFSMEvent> PeriapsisEvents = new List<KFSMEvent>();
+
+    public void AddEvent(KFSMEvent ev, params KFSMState[] toStates)
+    {
+        if (ev != null)
+            PeriapsisEvents.Add(ev);
+    }
 
     public void StartFSM(KFSMState state)
     {
         currentState = state;
+        currentStateName = state?.name ?? "";
         state?.OnEnter?.Invoke(state);
     }
 
@@ -158,6 +169,7 @@ public class KerbalFSM
             var from = currentState;
             from?.OnLeave?.Invoke(next);
             currentState = next;
+            currentStateName = next.name ?? "";
             next.OnEnter?.Invoke(from);
         }
     }
@@ -274,7 +286,7 @@ public class KerbalSeat : PartModule
 }
 
 /// <summary>A light: on or off and what it draws [H: the head draws lights from its own port].</summary>
-public class ModuleLight : PartModule
+public partial class ModuleLight : PartModule
 {
     [KSPField(isPersistant = true)]
     public bool isOn;
@@ -366,7 +378,7 @@ public class ModuleLiftingSurface : PartModule
 }
 
 /// <summary>Plan 1634 (SystemHeat): the drill base: where the drill head is and how far it reaches (kept).</summary>
-public class BaseDrill : BaseConverter
+public partial class BaseDrill : BaseConverter
 {
     [KSPField]
     public string ImpactTransform = "";
@@ -406,7 +418,7 @@ public partial class ModuleComet : PartModule
 }
 
 /// <summary>A resource harvester (a converter fed by the ground or air): its info line only [H: harvesting is our port's]. Plan 1634: a drill.</summary>
-public class ModuleResourceHarvester : BaseDrill
+public partial class ModuleResourceHarvester : BaseDrill
 {
     [KSPField]
     public string ResourceName = "";

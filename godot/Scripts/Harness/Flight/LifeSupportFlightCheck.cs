@@ -16,6 +16,9 @@ namespace Periapsis.GodotHead;
 /// (the same rail button a click presses, found by its owner's name), the "Life Support Monitoring" window is listed at each probe, its picture is
 /// taken at 12 s (<c>life-support-window.png</c>), and the button is pressed again at 16 s to close it. Every window element's text is logged, so
 /// the figures the window shows (food, water, oxygen, electricity times) can be read in the log.
+/// Plan 2360: the craft's supplies (Food, Water, Oxygen, charge as the sim holds them) are logged every 2 s from the crew's seating on, so any
+/// life-support mod's use shows in the log. Run with <c>-site pad</c> the pod is put in orbit at 3 s (<see cref="LaunchAt"/>), as a launch has it: the
+/// background-simulation mod uses no supplies for a person it first meets away from the pad.
 /// </summary>
 public sealed class LifeSupportFlightCheck
 {
@@ -30,10 +33,11 @@ public sealed class LifeSupportFlightCheck
     /// The owner of the TAC toolbar button, matched by containment. The mod's button is the toolbar stand-in's (REPOSoftTech's
     /// <c>RSTUtils.AppLauncherToolBar</c>), titled "Thunder Aerospace"; the owner is the stand-in's name, not TAC's folder.
     /// </summary>
-    public const string OwnerMatch = "RSTUtils.AppLauncherToolBar";
+    /// Plan 2360: <c>PERIAPSIS_LS_BUTTON</c> names another owner (the background-simulation mod's button is owned by its assembly, <c>Kerbalism</c>).
+    public static readonly string OwnerMatch = System.Environment.GetEnvironmentVariable("PERIAPSIS_LS_BUTTON") is { Length: > 0 } owner ? owner : "RSTUtils.AppLauncherToolBar";
 
-    /// <summary>The window's title as the mod sets it (the match is by containment, so a wrapped title still matches).</summary>
-    public const string WindowTitle = "Life Support";
+    /// <summary>The window's title as the mod sets it (the match is by containment, so a wrapped title still matches); <c>PERIAPSIS_LS_WINDOW</c> names another.</summary>
+    public static readonly string WindowTitle = System.Environment.GetEnvironmentVariable("PERIAPSIS_LS_WINDOW") is { Length: > 0 } title ? title : "Life Support";
 
     /// <summary>The craft this scenario flies: a pod on a small tank and a liquid engine (the stock parts the TAC flight test uses).</summary>
     private const string CraftText = "ship = TAC Life Support\nversion = periapsis-harness\ntype = VAB\n\n"
@@ -49,7 +53,11 @@ public sealed class LifeSupportFlightCheck
     private readonly Action<string> _saveShot;
     private readonly Action<string> _log;
     private readonly Action _finish;
-    private bool _crewSeated, _opened, _probed, _shot, _closed;
+    private bool _crewSeated, _opened, _probed, _shot, _closed, _launched;
+    private double _nextSupplies;
+
+    /// <summary>Plan 2360: when a run started on the pad puts the crewed pod in orbit.</summary>
+    public const double LaunchAt = 3.0;
 
     public LifeSupportFlightCheck(NativeModuleProvider? provider, DemoFreePlaySession session, Func<string, Button?> railButton, Func<string> railState,
         string outDir, Action<string> saveShot, Action<string> log, Action finish)
@@ -82,7 +90,21 @@ public sealed class LifeSupportFlightCheck
         {
             _crewSeated = true;
             var seated = _session.CrewPrimaryFromRoster();
-            _log($"[Periapsis.Godot] life-support-flight: crew seated from the roster: {seated}; aboard {CrewAboard()}");
+            _log($"[Periapsis.Godot] life-support-flight: crew seated from the roster: {seated}; aboard {CrewAboard()}; {Supplies()}");
+        }
+        // Plan 2360: started on the pad (-site pad), the crewed pod is put in a 100 km orbit at 3 s, as a launch has it (the background-simulation mod
+        // takes a person it first meets away from the pad for a rescue, which uses no supplies), and crewed again from the roster.
+        if (!_launched && simSeconds >= LaunchAt && _session.PrimarySituation() == VesselSituation.Landed)
+        {
+            _launched = true;
+            var placed = _session.TechParts is { } parts && _session.TrySpawnSingleCraftOrbital(WriteCraft(_outDir), parts, _session.ResourceDensitiesKgPerUnit, 100_000);
+            var seated = _session.CrewPrimaryFromRoster();
+            _log($"[Periapsis.Godot] life-support-flight: put in orbit from the pad: {placed}; crew seated: {seated}; aboard {CrewAboard()}");
+        }
+        if (_crewSeated && simSeconds >= _nextSupplies)
+        {
+            _nextSupplies = simSeconds + 2.0;
+            _log($"[Periapsis.Godot] life-support-flight: supplies at {simSeconds:F1} s: {Supplies()}");
         }
         if (!_opened && simSeconds >= OpenAt)
         {
@@ -118,6 +140,14 @@ public sealed class LifeSupportFlightCheck
 
     private int CrewAboard() => _session.PrimaryCrew.Values.Sum(n => n.Count());
 
+    /// <summary>Plan 2360: the primary craft's life-support tanks (Food, Water, Oxygen, the charge) as the sim holds them, and its situation.</summary>
+    private string Supplies()
+    {
+        var tanks = _session.PrimaryInventory?.Tanks;
+        string Of(string name) => (tanks?.Where(t => t.Definition.Name == name).Sum(t => t.Amount) ?? 0.0).ToString("F6", System.Globalization.CultureInfo.InvariantCulture);
+        return $"situation {_session.PrimarySituation()}, crew {CrewAboard()}, Food {Of("Food")}, Water {Of("Water")}, Oxygen {Of("Oxygen")}, ElectricCharge {Of("ElectricCharge")}";
+    }
+
     /// <summary>Lists every rail button the head has (owner, key), so a run shows which one is TAC's.</summary>
     private void ListButtons()
     {
@@ -141,7 +171,8 @@ public sealed class LifeSupportFlightCheck
     {
         var windows = _provider?.GuiWindows() ?? Array.Empty<Periapsis.Sim.World.ExternalGuiWindow>();
         var window = windows.FirstOrDefault(w => w.Title.Contains(WindowTitle, StringComparison.OrdinalIgnoreCase));
-        _log($"[Periapsis.Godot] life-support-flight: {label}: {windows.Count} GUI window(s), life support window {(window is null ? "not up" : "up")}");
+        _log($"[Periapsis.Godot] life-support-flight: {label}: {windows.Count} GUI window(s), life support window {(window is null ? "not up" : "up")}"
+            + (windows.Count > 0 ? "; titles: " + string.Join(" | ", windows.Select(w => $"'{w.Title}' ({w.Owner})")) : ""));
         if (window is null)
             return;
         _log($"[Periapsis.Godot] life-support-flight:   window '{window.Title}' owner {window.Owner} at {window.X:F0},{window.Y:F0} size {window.Width:F0}x{window.Height:F0}, {window.Elements.Count} element(s)");

@@ -703,6 +703,7 @@ public sealed partial class DemoFreePlaySession
         {
             VesselKey = ExternalVesselKey(index),
             VesselName = VesselNameOf(index),
+            CommLink = ExternalCommLinkOf(index), // plan 2360
             Active = primary,
             UniversalTime = World.UniversalTime,
             WarpRate = warpRate,
@@ -1055,6 +1056,7 @@ public sealed partial class DemoFreePlaySession
             Dictionary<string, string>? saves = null;
             foreach (var host in _externalHosts.Values.Where(h => h.VesselKey == view.VesselKey).ToList())
             {
+                AddExternalTanks(vesselIndex, host.PartId, host.Part.TakeAddedResources());
                 ApplyExternalResources(vesselIndex, host.PartId, host.Part.TakeResourceChanges());
                 Periapsis.Sim.Diagnostics.FrameProfiler.Lap("ext.host.resources", ref lap);
                 // Plan 1614: the heat the modules added (AddThermalFlux) heats the part in our thermal model, as a port's InternalHeatKw does. Only the
@@ -1147,6 +1149,27 @@ public sealed partial class DemoFreePlaySession
     /// Plan 1612: what an external part's modules moved: a change in the part itself goes to its own tanks, one in the pool is spread over the vessel's tanks
     /// of that resource in tank order (filling or draining each in turn) <c>[H]</c>.
     /// </summary>
+    /// <summary>
+    /// Plan 2360: the tanks an external part's modules gave it after the craft was built (the life-support mod's supplies on a pod in a flight the head
+    /// boots straight into) join the part's own tanks, stage 0 and flowing to the whole vessel as a config tank does; a resource the part already holds is left.
+    /// </summary>
+    private void AddExternalTanks(int vesselIndex, string partId, IReadOnlyList<ExternalResource> added)
+    {
+        if (added.Count == 0 || World.Vessels[vesselIndex].Inventory is not { } inventory)
+            return;
+        var tanks = inventory.Tanks.ToList();
+        var count = tanks.Count;
+        foreach (var a in added)
+        {
+            if (tanks.Any(t => string.Equals(t.OwnerPartInstanceId, partId, StringComparison.Ordinal) && string.Equals(t.Definition.Name, a.Name, StringComparison.Ordinal)))
+                continue;
+            var density = _resourceDensities is not null && _resourceDensities.TryGetValue(a.Name, out var d) ? d : CraftResourceBuilder.DefaultUnknownDensity;
+            tanks.Add(Periapsis.Sim.Resources.ResourceTank.Create(Periapsis.Sim.Resources.ResourceDefinition.Create(a.Name, density), System.Math.Clamp(a.Amount, 0.0, a.Max), a.Max, 0, ownerPartInstanceId: partId));
+        }
+        if (tanks.Count != count)
+            World.ReplaceInventory(vesselIndex, inventory.WithTanks(tanks));
+    }
+
     private void ApplyExternalResources(int vesselIndex, string partId, IReadOnlyList<ExternalResourceChange> changes)
     {
         if (changes.Count == 0 || World.Vessels[vesselIndex].Inventory is not { } inventory)

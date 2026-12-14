@@ -253,5 +253,20 @@ public partial class AssetBase : MonoBehaviour
 
     private static readonly System.Collections.Generic.Dictionary<string, Component> Made = new System.Collections.Generic.Dictionary<string, Component>();
 
-    public static GameObject GetPrefab(string name) => null;
+    /// <summary>The game's prefab object by name: an inactive, empty object of that name, kept per name, so a mod that adds its component to the stock
+    /// dialog prefab (the background-simulation mod's science-dialog hook: a null here stopped its whole start-up) goes on. Nothing is drawn from it [H].</summary>
+    public static GameObject GetPrefab(string name)
+    {
+        var key = (name ?? "") + "|GameObject";
+        if (!MadeObjects.TryGetValue(key, out var go) || go == null)
+        {
+            go = new GameObject(name ?? "Prefab");
+            go.SetActive(false);
+            UnityEngine.Object.DontDestroyOnLoad(go);
+            MadeObjects[key] = go;
+        }
+        return go;
+    }
+
+    private static readonly System.Collections.Generic.Dictionary<string, GameObject> MadeObjects = new System.Collections.Generic.Dictionary<string, GameObject>();
 }
