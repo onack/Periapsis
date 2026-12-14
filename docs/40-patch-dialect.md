@@ -35,11 +35,18 @@ copies a node from another place `[P]`.
 ## 4. Values
 
 `@key = v` sets. `@key *= x`, `/=`, `+=`, `-=` do arithmetic on a number `[P]` (corpus: `*=` 35, `+=` 11). `^=` is a regex replace whose value is
-`<sep>pattern<sep>replacement<sep>` `[P]` (0 in the corpus). `!=` is listed among the arithmetic operators and its meaning is unclear on the page; it
-is read and not applied (0). Indexes: `key,N` picks the Nth duplicate (zero based, `-1` last, out of range clamps) `[P]`; `key,*` all (nodes only
+`<sep>pattern<sep>replacement<sep>` `[P]` (0 in the corpus). `!=` is listed among the arithmetic operators and its meaning is unclear on the page.
+*Corrected by plan 2332 slice I:* it was read and not applied (0 uses in this corpus); the realism set's cache pins it as a power `[C]`: the heat shield
+patches write `mass = diameter`, `@mass != 2`, `@mass *= density`, and the cache holds 0.625² × 0.0125 = 0.0048828125 for the 0.625 m shield, where
+skipping the power gave 0.0078125 (19 parts' `mass`, 23 parts' `Ablator`/`CharredAblator`). A `^=` edit reads a value that is a whole localisation key
+as the key's text (active language, then `en-us`; an unknown key as written) `[C]`: the cache holds the resolved text with the appended words for
+`%description = #key` then `^= :$: Plume configured by RealPlume.:` (149 parts), and the modtest copy's 66 `#LOC_..._tags` parts with a word appended
+equal the cache without the oracle's tags rule. Indexes: `key,N` picks the Nth duplicate (zero based, `-1` last, out of range clamps) `[P]`; `key,*` all (nodes only
 `[P]`; one node use `[C]`); `key[N]` or `key[N,sep]` picks an element of a delimited list `[H]` (0 in corpus). A directive may follow a key
 (`name:NEEDS[X] = Y`, 37 uses `[C]`). A reference `#$path$` inside a value reads another value: steps `/`, `..`, `NODE[name]`, `@TOPNODE[name]`
-`[P]`; 101 uses in 3 files `[C]`, applied since plan 660 (§10).
+`[P]`; 101 uses in 3 files `[C]`, applied since plan 660 (§10). A value of `#`, text, then bare `$path$` words (`#Lunar-rated Heat Shield
+($heatShieldDiameter$m)`) is a template: each `$path$` is a reference and the `#` is not written (plan 2332 slice I; the realism cache holds
+`Lunar-rated Heat Shield (0.625m)`, 20 parts) `[C]`.
 
 ## 5. Selectors
 
@@ -66,8 +73,8 @@ and its issues (construct, text, line). It never throws; text it cannot read is 
 ## 8. Classification
 
 Supported (phase 5 applies them): all operators `@ + $ - ! % &` and plain insert on nodes and values, exact, wildcard and alternative names, `,N` and
-`,*`, `:HAS` clauses of the four kinds with equality or wildcard and nested `:HAS`, `:NEEDS`, all passes, `* / + - ^=`, `key,N`, `key[N]`, and (plan 660) `#$...$` references.
-Unsupported (read, reported, patch skipped): `!=`, negated names, unknown directives, malformed text.
+`,*`, `:HAS` clauses of the four kinds with equality or wildcard and nested `:HAS`, `:NEEDS`, all passes, `* / + - ^= !=`, `key,N`, `key[N]`, and (plan 660) `#$...$` references.
+Unsupported (read, reported, patch skipped): negated names, unknown directives, malformed text (`!=` until plan 2332 slice I).
 
 **Plan 1442 closed the earlier gaps** (public syntax page, read 2026-11-03 `[P]`): numeric `:HAS` compares `#key[>n]`/`[<n]` (and `~`; invariant doubles, a non-number never
 matches), a path across levels (`@PART[a]/MODULE[b] { }` at top level or `@MODULE[M]/SUB[x]` in a body: each step takes the first match, `,*` all, `,N` the Nth; the operator acts on the last

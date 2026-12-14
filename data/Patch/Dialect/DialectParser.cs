@@ -131,10 +131,7 @@ public static class DialectParser
                 item.Constructs.Add(DialectConstruct.RegexReplace);
                 ParseRegex(item);
                 break;
-            case DialectAssign.Power:
-                item.Constructs.Add(DialectConstruct.ArithPower);
-                item.Issues.Add(new DialectIssue(DialectConstruct.ArithPower, pair.Key + " = " + pair.Value, item.Line));
-                break;
+            case DialectAssign.Power: item.Constructs.Add(DialectConstruct.ArithPower); break;
         }
         if (item.Index is not null)
             item.Constructs.Add(DialectConstruct.ValueIndex);
@@ -544,6 +541,33 @@ public static class DialectParser
     {
         var v = item.Value;
         var pos = 0;
+        // Plan 2332 slice I: a value of '#', text and then '$path$' words is a template too: the realism set's cache holds 'Lunar-rated Heat Shield (0.625m)' for
+        // '@title = #Lunar-rated Heat Shield ($heatShieldDiameter$m)' (20 parts), with the '#' gone. A localisation key ('#roTinyTimDesc') has no '$' and is left alone.
+        if (v.Length > 1 && v[0] == '#' && v[1] != '$')
+        {
+            var open = v.IndexOf('$', 1);
+            if (open > 0 && v.IndexOf('$', open + 1) > 0)
+            {
+                while (true)
+                {
+                    var s = v.IndexOf('$', pos == 0 ? 1 : pos);
+                    if (s < 0)
+                        break;
+                    var e = v.IndexOf('$', s + 1);
+                    if (e < 0)
+                    {
+                        Malformed(item, v);
+                        break;
+                    }
+                    var path = v[(s + 1)..e];
+                    item.References.Add(new DialectReference(path, SplitTop(path, '/'), s, e + 1 - s));
+                    item.Constructs.Add(DialectConstruct.VariableReference);
+                    pos = e + 1;
+                }
+                item.TextTemplate = item.References.Count > 0;
+                return;
+            }
+        }
         while (true)
         {
             // Plan 2164: a value that starts with '#$' is a template: every '$path$' after the first reference is one too (`#$a$,$b$;$c$`), as the fuel-switch

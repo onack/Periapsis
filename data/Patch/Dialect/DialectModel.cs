@@ -40,7 +40,10 @@ public enum DialectAssign
     Subtract,
     /// <summary><c>^=</c>: regular-expression replace; the value is <c>:pattern:replacement:</c>.</summary>
     RegexReplace,
-    /// <summary><c>!=</c>: the public syntax page lists it among the arithmetic operators (a power); its meaning is not pinned down, so it is not applied.</summary>
+    /// <summary>
+    /// <c>!=</c>: the old value raised to the given power. Plan 2332 slice I pinned it from the realism set's cache: the heat shield patches write
+    /// <c>mass = diameter</c>, <c>mass != 2</c>, <c>mass *= density</c>, and the cache holds 0.625^2 x 0.0125 = 0.0048828125 for the 0.625 m shield.
+    /// </summary>
     Power,
 }
 
@@ -128,7 +131,6 @@ public static class DialectConstructInfo
         DialectConstruct.UnknownDirective => false,
         DialectConstruct.Malformed => false,
         DialectConstruct.NameNegated => false,
-        DialectConstruct.ArithPower => false,
         _ => true,
     };
 }
@@ -357,6 +359,12 @@ public sealed class DialectValue : DialectItem
     public string? RegexReplacement { get; internal set; }
 
     public List<DialectReference> References { get; } = new();
+
+    /// <summary>
+    /// Plan 2332 slice I: the value is a template that starts with '#' and text ('#Lunar-rated Heat Shield ($heatShieldDiameter$m)'): its bare '$path$'
+    /// words are <see cref="References"/> and the '#' is not written.
+    /// </summary>
+    public bool TextTemplate { get; internal set; }
 }
 
 /// <summary>The statements of one file, in document order.</summary>

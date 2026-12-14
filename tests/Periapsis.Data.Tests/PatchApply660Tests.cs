@@ -237,18 +237,49 @@ public sealed class PatchApply660Tests : IDisposable
             "@PART[b]\n{\n @MODULE[Nope]:NEEDS[Absent]\n {\n  @v = 1\n  @w = #$@PART[a]/mass$\n }\n @mass = 9\n}\n"));
         var a = Part(db, "a");
         Assert.Equal("5", Val(a, "mass"));
-        Assert.Equal("100", Val(a, "cost"));
+        // Plan 2332 slice I: '!=' is a power (BaseParts' cost 100, cubed).
+        Assert.Equal("1000000", Val(a, "cost"));
         // Plan 1442: the path (line 6) and the numeric :HAS (line 10) are applied now.
         Assert.Equal("1", Val(a, "x"));
         Assert.Equal("1", Val(a.Nodes.First(n => Val(n, "name") == "M1"), "v"));
         Assert.Null(Val(Part(db, "b"), "y"));
         Assert.Equal("9", Val(Part(db, "b"), "mass"));
         var skips = db.PatchReport.Skips;
-        Assert.Contains(skips, s => s.Reason == "Unsupported:ArithPower" && s.File == "Mod/q.cfg" && s.Line == 4);
         Assert.Contains(skips, s => s.Reason == "Unsupported:NameNegated" && s.Line == 14);
-        Assert.Equal(2, skips.Count);
+        Assert.Single(skips);
         Assert.Equal(0, db.PatchReport.UnexplainedSkips);
         Assert.Equal(1, db.PatchReport.StatementsSkipped);
+    }
+
+    [Fact]
+    public void Power_squares_a_diameter_as_the_heat_shield_patches_do()
+    {
+        // Plan 2332 slice I: the realism set's cache holds 0.625^2 x 0.0125 for the 0.625 m shield's mass.
+        var db = Db(("Mod/p.cfg", "PART\n{\n name = a\n d = 0.625\n k = 0.0125\n}\n"),
+            ("Mod/q.cfg", "@PART[a]\n{\n %mass = #$d$\n @mass != 2\n @mass *= #$k$\n}\n"));
+        Assert.Equal("0.0048828125", Val(Part(db, "a"), "mass"));
+    }
+
+    [Fact]
+    public void A_hash_text_template_substitutes_its_references_and_drops_the_hash()
+    {
+        // Plan 2332 slice I: '@title = #Lunar-rated Heat Shield ($heatShieldDiameter$m)' is 'Lunar-rated Heat Shield (0.625m)' in the realism set's cache.
+        var db = Db(("Mod/p.cfg", "PART\n{\n name = a\n d = 0.625\n title = x\n}\n"),
+            ("Mod/q.cfg", "@PART[a]\n{\n @title = #Shield ($d$m) $/name$\n}\n"));
+        Assert.Equal("Shield (0.625m) a", Val(Part(db, "a"), "title"));
+    }
+
+    [Fact]
+    public void A_regex_edit_reads_a_whole_localisation_key_as_its_text()
+    {
+        // Plan 2332 slice I: '%description = #key' then '^= :$: more:' gives the text with 'more' appended, as the cache has it; an unknown key stays.
+        var db = Db(("Loc/en-us.cfg", "Localization\n{\n en-us\n {\n  #k1 = Some text.\n }\n}\n"),
+            ("Mod/p.cfg", "PART\n{\n name = a\n description = #k1\n title = #k2\n tag = #k1\n}\n"),
+            ("Mod/q.cfg", "@PART[a]\n{\n @description ^= :$: More.:\n @title ^= :$: More.:\n}\n"));
+        var a = Part(db, "a");
+        Assert.Equal("Some text. More.", Val(a, "description"));
+        Assert.Equal("#k2 More.", Val(a, "title"));
+        Assert.Equal("#k1", Val(a, "tag"));
     }
 
     [Fact]

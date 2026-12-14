@@ -547,6 +547,31 @@ left out, 117/117 DLLs counted (118 files), 0 `FileLoadException` rows; the othe
 `KspBurstToolchainTests` 1/1 (modtest copy). Quick tier: Data 1073/1073, Sim 5538/5538, ModHost.Native 761 passed, 9 skipped. `--no-incremental`
 builds of the sln and `godot/`: 0 warnings.
 
+## Outcome: slice I (branch `2332i-patch-residuals`, not pushed): patch residuals against the cache
+
+Three causes in `data/Patch`, each pinned by the realism set's cache (`docs/40` §4, corrected in place):
+
+- **`!=` is a power.** It was read and skipped. The heat shield patches write `mass = diameter`, `@mass != 2`, `@mass *= density` (and the same for
+  `Ablator`'s `maxAmount`); skipping the power gave diameter × density, x1.6 of the cache for the 0.625 m shield (0.0078125 against 0.0048828125 =
+  0.625² × 0.0125). Not a patch run twice and not an order case: one statement not applied.
+- **A `^=` edit reads a whole localisation key as its text.** The cache holds `A small solid fueled booster ... Plume configured by RealPlume.` for
+  `%description = #roTinyTimDesc` then RealPlume's `@description ^= :$: Plume configured by RealPlume.:`. So the original reads the resolved value; the
+  realism cache keeps a key it cannot resolve (`#LOC_CRP_LithiumHydride_Title`) as written, so we do too (active language, then `en-us`). Values that are
+  only set or copied keep the key (the display resolves a whole key; same result). This was also the cause behind the modtest oracle's plan 2201
+  "tags rule": with the fix, 0 parts need it (66 before).
+- **`#text $path$` is a template.** `@title = #Lunar-rated Heat Shield ($heatShieldDiameter$m)` is `Lunar-rated Heat Shield (0.625m)` in the cache (20 parts);
+  only values starting `#$` were templates before.
+
+Measured (`PERIAPSIS_MODHOST_NATIVE=1`, private copies):
+- **Realism copy, `RssPatchOracleTests`** (new, `[RssCorpusFact]`, Install tier, sibling of `PatchOracle669Tests` in its file): equal **354 of 640 before,
+  448 after** (stock 348 -> 442 of 628, mod 6 of 12). The `description` (149 parts), `title` (113), `RESOURCE:Ablator`/`CharredAblator` (23) and `mass` (19)
+  rows are gone. The test asserts at least 448. Left: `MM_PATCH_LOOP` 68, `ModuleLiftingSurface` 59, drag values 52-57, `ModuleCargoBay` 17,
+  `ModuleControlSurface` 15, `EFFECTS` 11, `ModuleCommand` 7 and smaller rows (the test prints each with an example).
+- **Modtest copy, `PatchOracle669Tests`:** 1185 of 1460 equal before and after (stock 402 of 490, mod 783 of 970); 3 of 3 pass. `tagsMadeEqual` is 0 now
+  (was 66; assertion updated with the reason). Every other node: 0 unequal, unchanged.
+- Unit tests: `PatchApply660Tests` (power, localised `^=`, text template; the old "`!=` is skipped" assertion now expects the power), `PatchDialect659Tests`.
+  Quick tier: Data 1076/1076, Sim 5538/5538, ModHost.Native 757 passed, 10 skipped (three `Passed!` lines). `--no-incremental` sln build: 0 warnings.
+
 ## Fixes
 
 Slice 0 and slice A: see Outcome above.

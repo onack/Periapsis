@@ -27,7 +27,7 @@ public sealed class PatchOracle669Tests
 
     public PatchOracle669Tests(ITestOutputHelper output) => _output = output;
 
-    private sealed class Oracle
+    internal sealed class Oracle
     {
         public ConfigFile Cache = null!;
         public ConfigDatabase Db = null!;
@@ -35,9 +35,11 @@ public sealed class PatchOracle669Tests
         public Dictionary<string, List<DConfigNode>> ByFile = new(StringComparer.Ordinal);
     }
 
-    private static Oracle? Load()
+    private static Oracle? Load() => Load(ModTier.RootRequiredIn("modtest", Needs));
+
+    /// <summary>Plan 2332 slice I: the oracle of any corpus root (the realism corpus's too, <see cref="RssPatchOracleTests"/>).</summary>
+    internal static Oracle? Load(string root)
     {
-        var root = ModTier.RootRequiredIn("modtest", Needs);
         var cache = Path.Combine(root, "GameData", "ModuleManager.ConfigCache");
         if (!File.Exists(cache))
             return null;
@@ -270,7 +272,7 @@ public sealed class PatchOracle669Tests
     }
 
     /// <summary>What was changed in our tree to read like the cache (§11.2), counted.</summary>
-    private sealed class Normaliser
+    internal sealed class Normaliser
     {
         public bool Order, Localise, Escape, QuoteOnly, NoTagRule;
         private static readonly System.Text.RegularExpressions.Regex KeyWord = new(@"(?<=^|\s)#(?:auto)?LOC_\S+", System.Text.RegularExpressions.RegexOptions.CultureInvariant);
@@ -369,10 +371,10 @@ public sealed class PatchOracle669Tests
 
     private static int DunderKeys(DConfigNode n) => DunderNames(n).Count();
 
-    private static bool Same(DConfigNode a, DConfigNode b) =>
+    internal static bool Same(DConfigNode a, DConfigNode b) =>
         ConfigTreeEquality.EqualsWithNumericTolerance(new ConfigFile(new[] { a }), new ConfigFile(new[] { b }), 1e-6, 1e-6);
 
-    private static string Folder(string? sourceFile) => sourceFile is null ? "" : sourceFile.Split('/')[0];
+    internal static string Folder(string? sourceFile) => sourceFile is null ? "" : sourceFile.Split('/')[0];
 
     /// <summary>
     /// docs/40 §11.1: the structure of the cache file, asserted over the whole file: <c>patchedNodeCount</c>, then <c>UrlConfig { parentUrl, one node }</c> entries, every node
@@ -536,7 +538,9 @@ public sealed class PatchOracle669Tests
         // temporaries; RealChuteFAR counts as guarded). The tags rule: 66 parts equal only with it, 1 equal only without it (plan 2201 wrote 81 and 16).
         Assert.Equal(275, unequal.Count);
         Assert.Equal(273, intended);
-        Assert.Equal(66, tagsMadeEqual);
+        // Plan 2332 slice I: 66 to 0. Those tags were '#LOC_..._tags' keys a '^=' edit appended a word to; the patch run now reads the key as its text
+        // (the cause the tags rule stood in for), so the rule changes no part any more. Equal stays 1185.
+        Assert.Equal(0, tagsMadeEqual);
         Assert.Equal(1, tagsMadeUnequal);
         Assert.Equal(0, breakdown.Labelled.GetValueOrDefault(Breakdown.Unlabelled));
         int[] expectedOpen = { 1, 1 };
@@ -648,4 +652,77 @@ public sealed class PatchOracle669Tests
         Assert.Equal(new[] { "/Physics.cfg" }, cacheOnly);
     }
 
+}
+
+/// <summary>
+/// Plan 2332 slice I: the patched parts of the realism corpus (<c>PERIAPSIS_RSS_CORPUS</c>) against its own patcher cache, with the normalisations of
+/// <see cref="PatchOracle669Tests"/>. 349 of 640 were equal before slice A, 354 after it; slice I's power operator (heat shield mass and ablator), the
+/// localisation key read by a regular-expression edit (descriptions and titles with text appended) and the '#text $path$' template (heat shield titles)
+/// make it 448 of 640 (stock 442 of 628, mod 6 of 12).
+/// </summary>
+public sealed class RssPatchOracleTests
+{
+    private readonly ITestOutputHelper _output;
+
+    public RssPatchOracleTests(ITestOutputHelper output) => _output = output;
+
+    /// <summary>The equal count measured when slice I landed; the test fails if it falls.</summary>
+    private const int EqualAtLeast = 448;
+
+    [RssCorpusFact]
+    [Trait("Tier", "Install")]
+    public void Patched_parts_equal_the_realism_cache_at_least_as_often_as_measured()
+    {
+        var o = PatchOracle669Tests.Load(RssCorpus.Root()!);
+        Assert.NotNull(o);
+        var cacheParts = new Dictionary<string, DConfigNode>(StringComparer.Ordinal);
+        foreach (var url in o!.Cache.Nodes.Where(n => n.Name == "UrlConfig"))
+            foreach (var part in url.Nodes.Where(n => n.Name == "PART"))
+                cacheParts.TryAdd(url.GetValues("parentUrl")[0] + "|" + part.GetValues("name")[0], part);
+        var norm = new PatchOracle669Tests.Normaliser { Dictionary = o.Dictionary, Localise = true, Order = true, Escape = true };
+        int inCache = 0, equal = 0, stockEqual = 0, stockTotal = 0;
+        var differing = new Dictionary<string, int>(StringComparer.Ordinal);
+        var examples = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var p in o.Db.TopLevel("PART"))
+        {
+            var key = p.File.RelativePath + "|" + p.Node.GetValues("name")[0];
+            if (!cacheParts.TryGetValue(key, out var theirs))
+                continue;
+            inCache++;
+            var stock = PatchOracle669Tests.Folder(p.File.RelativePath) is "Squad" or "SquadExpansion";
+            if (stock)
+                stockTotal++;
+            var mine = norm.Apply(p.Node);
+            if (PatchOracle669Tests.Same(mine, theirs))
+            {
+                equal++;
+                if (stock)
+                    stockEqual++;
+                continue;
+            }
+            // The top-level children that are not on both sides, by name (a pair by key, a node by name and its 'name').
+            static string Text(ConfigElement c) => c is ConfigPair q ? q.Key + "=" + q.Value : c is DConfigNode n ? n.Name + "{" + string.Join(";", n.Children.Select(Text)) + "}" : "?";
+            static string Name(ConfigElement c) => c is ConfigPair q ? q.Key : c is DConfigNode n ? n.Name + ":" + n.GetValues("name").FirstOrDefault() : "?";
+            var theirTexts = theirs.Children.Select(Text).ToHashSet(StringComparer.Ordinal);
+            var myTexts = mine.Children.Select(Text).ToHashSet(StringComparer.Ordinal);
+            var names = mine.Children.Where(c => !theirTexts.Contains(Text(c))).Concat(theirs.Children.Where(c => !myTexts.Contains(Text(c))))
+                .Select(Name).ToHashSet(StringComparer.Ordinal);
+            foreach (var n in names)
+            {
+                differing[n] = differing.GetValueOrDefault(n) + 1;
+                if (!examples.ContainsKey(n))
+                {
+                    var a = mine.Children.FirstOrDefault(c => Name(c) == n);
+                    var b = theirs.Children.FirstOrDefault(c => Name(c) == n);
+                    examples[n] = key + "\n      ours:  " + Clip(a is null ? "-" : Text(a)) + "\n      cache: " + Clip(b is null ? "-" : Text(b));
+                }
+            }
+        }
+        _output.WriteLine($"cache PART entries {cacheParts.Count}; in the cache {inCache}; equal {equal} of {inCache} (stock {stockEqual} of {stockTotal}, mod {equal - stockEqual} of {inCache - stockTotal})");
+        foreach (var kv in differing.OrderByDescending(kv => kv.Value).ThenBy(kv => kv.Key, StringComparer.Ordinal).Take(30))
+            _output.WriteLine($"  differs {kv.Value,4} parts  {kv.Key}\n    {examples[kv.Key]}");
+        Assert.True(equal >= EqualAtLeast, $"equal {equal} of {inCache}, below the {EqualAtLeast} measured");
+    }
+
+    private static string Clip(string s) => s.Length > 300 ? s[..300] + "..." : s;
 }

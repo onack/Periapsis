@@ -258,11 +258,13 @@ public sealed class PatchDialect659Tests
     }
 
     [Fact]
-    public void Power_rename_and_hash_node_are_unsupported()
+    public void Power_is_supported_rename_and_hash_node_are_recognised()
     {
+        // Plan 2332 slice I: '!=' is a power, pinned by the realism set's cache (heat shield mass and ablator).
         var v = Value("@k != 2");
         Assert.Equal(DialectAssign.Power, v.Assign);
-        Assert.False(DialectConstructInfo.IsSupported(DialectConstruct.ArithPower));
+        Assert.True(DialectConstructInfo.IsSupported(DialectConstruct.ArithPower));
+        Assert.Empty(v.Issues);
         var r = Value("|_ = New");
         Assert.Equal(DialectOp.Rename, r.Op);
         Assert.Contains(DialectConstruct.Rename, r.Constructs);

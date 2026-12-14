@@ -786,7 +786,7 @@ public static class PatchApplier
         {
             var text = v.Value;
             var sb = new System.Text.StringBuilder();
-            var pos = 0;
+            var pos = v.TextTemplate ? 1 : 0;
             foreach (var reference in v.References)
             {
                 var resolved = Resolve(reference.Path);
@@ -1113,7 +1113,7 @@ public static class PatchApplier
             foreach (var i in picked)
             {
                 var pair = (ConfigPair)t.Children[i];
-                var next = Compute(pair.Value, v, value, out var why);
+                var next = Compute(v.Assign == DialectAssign.RegexReplace ? Localised(pair.Value) : pair.Value, v, value, out var why);
                 if (next is null)
                 {
                     NotApplied(v, why!, v.RawKey + " = " + v.Value + " (on '" + pair.Value + "')");
@@ -1126,6 +1126,48 @@ public static class PatchApplier
             }
             foreach (var a in added)
                 t.Add(a);
+        }
+
+        private Dictionary<string, string>? _localised;
+
+        /// <summary>
+        /// Plan 2332 slice I: a regular-expression edit reads a value that is a whole localisation key ('#roTinyTimDesc') as its text. The realism set's cache
+        /// holds 'description = A small solid fueled booster ... Plume configured by RealPlume.' where the files give '%description = #roTinyTimDesc' and then
+        /// '@description ^= :$: Plume configured by RealPlume.:'; without this the edit appends to the key and the text never resolves (150 parts). A key the
+        /// dictionary lacks stays as written, as the cache keeps '#LOC_CRP_LithiumHydride_Title'. Values that are only set or copied keep the key: the display
+        /// resolves a whole key, so the result is the same, and the language can still change.
+        /// </summary>
+        private string Localised(string old)
+        {
+            var key = old.Trim();
+            if (!key.StartsWith('#'))
+                return old;
+            if (_localised is null)
+            {
+                var language = Periapsis.Data.Localization.LocalizationDictionary.LanguageOverride
+                    ?? Environment.GetEnvironmentVariable("PERIAPSIS_LANGUAGE")
+                    ?? Periapsis.Data.Localization.LocalizationDictionary.DetectInstallLanguage(Path.GetDirectoryName(Path.GetFullPath(_root)) ?? _root)
+                    ?? Periapsis.Data.Localization.LocalizationDictionary.SourceLanguage;
+                var source = new Dictionary<string, string>(StringComparer.Ordinal);
+                var chosen = new Dictionary<string, string>(StringComparer.Ordinal);
+                foreach (var f in _files)
+                    if (f.Parsed)
+                        foreach (var root in f.File!.Nodes)
+                            if (string.Equals(root.Name, "Localization", StringComparison.OrdinalIgnoreCase))
+                                foreach (var lang in root.Nodes)
+                                {
+                                    var into = string.Equals(lang.Name, language, StringComparison.OrdinalIgnoreCase) ? chosen
+                                        : string.Equals(lang.Name, Periapsis.Data.Localization.LocalizationDictionary.SourceLanguage, StringComparison.OrdinalIgnoreCase) ? source
+                                        : null;
+                                    if (into is not null)
+                                        foreach (var p in lang.Pairs)
+                                            into[p.Key] = p.Value;
+                                }
+                foreach (var kv in source)
+                    chosen.TryAdd(kv.Key, kv.Value);
+                _localised = chosen;
+            }
+            return _localised.TryGetValue(key, out var text) ? text : old;
         }
 
         private static string? Compute(string old, DialectValue v, string value, out string? why)
@@ -1186,9 +1228,6 @@ public static class PatchApplier
                         why = "BadRegex";
                         return null;
                     }
-                case DialectAssign.Power:
-                    why = "Power";
-                    return null;
             }
             if (!double.TryParse(old.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out var a) ||
                 !double.TryParse(value.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out var b))
@@ -1202,6 +1241,7 @@ public static class PatchApplier
                 case DialectAssign.Multiply: r = a * b; break;
                 case DialectAssign.Divide: r = b == 0 ? double.NaN : a / b; break;
                 case DialectAssign.Add: r = a + b; break;
+                case DialectAssign.Power: r = Math.Pow(a, b); break;
                 default: r = a - b; break;
             }
             if (double.IsNaN(r) || double.IsInfinity(r))
