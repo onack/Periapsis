@@ -36,6 +36,7 @@ public sealed partial class MissionControlCheck : Node, IBootFlowCheck
     private readonly List<string> _failures = new();
     private BootFlow _flow = null!;
     private string _outDir = "";
+    private string? _craftArg; // Plan 2351: -craft, the craft the assembly building loads (absolute, or relative to the install root); null: the stock Science Jr
     private StartMenu? _menu;
     private int _index;
     private int _frames;
@@ -69,7 +70,7 @@ public sealed partial class MissionControlCheck : Node, IBootFlowCheck
             GD.PushError($"-install '{install}' is not a valid install folder.");
             return null;
         }
-        var check = new MissionControlCheck { _flow = flow, _outDir = FlowCheckInput.Arg(args, "-out") ?? OS.GetUserDataDir() };
+        var check = new MissionControlCheck { _flow = flow, _outDir = FlowCheckInput.Arg(args, "-out") ?? OS.GetUserDataDir(), _craftArg = FlowCheckInput.Arg(args, "-craft") };
         Directory.CreateDirectory(check._outDir);
         Directory.CreateDirectory(saves);
         ContentRootSettingsStore.Save(ContentRootSettings.WithInstall(install), settings);
@@ -161,6 +162,11 @@ public sealed partial class MissionControlCheck : Node, IBootFlowCheck
     private static void Press(BaseButton? button) => button?.EmitSignal(BaseButton.SignalName.Pressed);
 
     private string InstallCraft(string folder, string name) => Path.Combine(_flow.InstallRoot, "Ships", folder, name + ".craft");
+
+    /// <summary>Plan 2351: the craft the assembly building loads: <c>-craft</c> (rooted, or relative to the install root), else the stock Science Jr.</summary>
+    private string CraftPath() => _craftArg is null
+        ? InstallCraft("VAB", "Science Jr")
+        : Path.IsPathRooted(_craftArg) ? _craftArg : Path.Combine(_flow.InstallRoot, _craftArg);
 
     private static bool Fits(Control? control)
     {
@@ -334,9 +340,15 @@ public sealed partial class MissionControlCheck : Node, IBootFlowCheck
             Session.UpgradeAllFacilities(); // plan 427: and a building at level 1 allows 30 parts, the Science Jr has 33 (plan 423's figures)
         });
         BuildHubPanelSteps(); // plan 486
-        DoThenWait(() => Flight.OpenEditor(CraftFacility.Vab)?.LoadFile(InstallCraft("VAB", "Science Jr")), 2);
+        DoThenWait(() => Flight.OpenEditor(CraftFacility.Vab)?.LoadFile(CraftPath()), 2);
         WaitUntil(() => Flight.ActiveEditor?.InteriorReady == true, 120, "the assembly building interior");
         WaitSeconds(1.0);
+        // Plan 2351: a craft this install cannot build ends here with the editor's reason, not at a launch that times out later.
+        Do(() =>
+        {
+            if (Flight.ActiveEditor is { } loaded && loaded.Draft.Entries.Count == 0)
+                Fail($"the craft did not load ({loaded.LastNote}): pass -craft with a craft this install can build");
+        });
         BuildEditorPanelSteps(); // plan 486
         BuildEditorStationSteps(); // plan 771
         // Plan 644: a rescue accepted in the hub must still have its person out there after the launch.

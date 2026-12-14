@@ -6,6 +6,7 @@ using System.Linq;
 using Godot;
 using Periapsis.GodotHead.Map;
 using Periapsis.Sim.Contracts;
+using Periapsis.Sim.Frames;
 using Periapsis.Sim.Presentation;
 
 namespace Periapsis.GodotHead;
@@ -49,6 +50,18 @@ public sealed partial class MissionControlCheck
     }
 
     private static string Number(int n) => n.ToString(CultureInfo.InvariantCulture);
+
+    /// <summary>
+    /// Plan 2351: the latitude and longitude (degrees) of the pad's own launch-site marker, so the tracking station aims at it on any home body. The stock
+    /// pad constants only when the session holds no marker (stock install: the same place).
+    /// </summary>
+    private (double Latitude, double Longitude) PadAimDegrees()
+    {
+        if (Session.StationLaunchSites.FirstOrDefault(s => s.Site == SpawnSite.Pad) is not { } pad)
+            return (DemoFreePlaySession.StockPadLatitudeDegrees, DemoFreePlaySession.StockPadLongitudeDegrees);
+        var (lat, lon, _) = BodyFixedFrame.ToSpherical(pad.BodyFixedUnit); // atan2(Y, X): the frame the marker's unit is in (not the elevation map's)
+        return (lat * 180.0 / Math.PI, lon * 180.0 / Math.PI);
+    }
 
     /// <summary>Block F3: stars and numbers, the station's view of a contract, the side panel, the way back, the launch sites.</summary>
     private void BuildContractUiSteps()
@@ -172,7 +185,7 @@ public sealed partial class MissionControlCheck
         Do(() => Flight.EnterTrackingStation());
         WaitUntil(() => Flight.TrackingActive && Flight.StationMap is { Active: true }, 30, "the tracking station for the launch sites");
         // Far out the sites are dots; zoomed in on the home body they carry their names.
-        DoThenWait(() => AimMapAt(DemoFreePlaySession.StockPadLatitudeDegrees, DemoFreePlaySession.StockPadLongitudeDegrees, 2.4, 0.25), 12);
+        DoThenWait(() => { var (padLat, padLon) = PadAimDegrees(); AimMapAt(padLat, padLon, 2.4, 0.25); }, 12);
         Do(() =>
         {
             var map = Flight.StationMap!;
@@ -180,7 +193,7 @@ public sealed partial class MissionControlCheck
             Check(dots.Count >= 2 && dots.All(kv => kv.Value.Length == 0), "far out the launch sites must be dots without names");
             Shot("tr-launch-dots.png");
         });
-        DoThenWait(() => AimMapAt(DemoFreePlaySession.StockPadLatitudeDegrees, DemoFreePlaySession.StockPadLongitudeDegrees, 1.4, 0.0), 12);
+        DoThenWait(() => { var (padLat, padLon) = PadAimDegrees(); AimMapAt(padLat, padLon, 1.4, 0.0); }, 12);
         Do(() =>
         {
             var map = Flight.StationMap!;
