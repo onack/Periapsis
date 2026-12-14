@@ -871,6 +871,87 @@ Numbers:
 - Owner-test-list: items (a) to (c) of slice N added under `[Original + mods: realism set]` in `docs/plans/owner-test-list.md`.
 - Not done: multi-mode DLL engines are left as before (`DropEnginesTheModsShutDown` skips them); the part-window readout of ignitions left.
 
+### Slice N2 — why the booster flames out at its first step, and the flameout rule that lets an ullage flameout stand (diagnosis 2026-12-14, `origin/main` e359a2d8)
+
+Measured with throwaway probes on a private realism copy (`PERIAPSIS_MODHOST_NATIVE=1`), the probes deleted; the mods' IL read through reflection
+(the engine-solver mod's `ModuleEnginesSolver`, the fuel mod's `ModuleEnginesRF`), no stand-in source of the original read.
+
+**Cause** [C, probe + the mods' IL].
+1. **The flameout at step 0 is the mods' own rule, not a missing input.** In the solver's `FixedUpdate` the order is `UpdateThrottle` →
+   `UpdateFlightCondition` → `UpdateSolver` → `CalculateEngineParams`. The fuel mod's `UpdateThrottle` sets `currentThrottle = 0` while its private
+   `ignited` is false, and `ignited` becomes true only later in the same tick (`UpdateSolver` → `IgnitionUpdate`). So on the ignition tick the engine
+   solver runs at throttle 0 and is not running, and the solver's `CalculateEngineParams` then calls `Flameout(engineSolver.GetStatus(), false, true)`
+   when `EngineIgnited && (currentThrottle > 0 || throttleLocked)`. A solid motor is `throttleLocked`, so it always takes this flameout; a liquid engine
+   (not locked, throttle 0) does not. The status text is the solver's own, `Nominal`, which is why slice N saw "no status line". Ullage plays no part
+   (`ullage = False` on the booster; `PressureOK` true, ullage probability 1).
+2. **Nothing in the mods clears it while the engine burns.** `UnFlameout` is called only in the solver's not-running branch (`lastPropellantFraction <= 0`
+   and propellant available and auto-restart), with the infinite-propellant cheat, and in the fuel mod's `IgnitionUpdate` when the engine is off or not
+   throttled up. `ModuleEnginesRF.Activate` and `ModuleEnginesSolver.Activate` clear it only at activation (before the tick). From step 1 the solver
+   runs (`combusting = True`, solver thrust 92 kN, Isp 200) with `flameout` still true. In these mods `flameout` does not stop thrust: thrust is
+   `finalThrust`, written in the running branch whatever `flameout` says [P: the same order runs in the original with these DLLs, so the flag stays set
+   there too; owner check below].
+3. **`finalThrust` is always 0 in our layer**, so `finalThrust` could not be used as the "is it burning" signal: the solver writes
+   `finalThrust = thrust × 0.001 × vessel.VesselValues.EnginePower.value`, and the stand-in's `EnginePower` is 0
+   (`modhost/Stubs/Assembly-CSharp/ThermalAndVesselValues.cs:42`). With it set to 1 the booster's module reports `finalThrust` 91.8 kN from step 1.
+   The original's vessel values are multipliers whose neutral value is 1 [P: the solver itself treats a `FuelUsage` of 0 as 1].
+4. **Side finding, not the flameout cause:** the stand-in `ModuleEngines.RequestPropellant(double)` returns the request
+   (`RealismEngineMembers.cs:153`), but the solver stores its result as `lastPropellantFraction` and shows ×100 as `propellantReqMet`: the booster read
+   0.0023 (the tonnes asked for in one 0.05 s tick), not 1. With it returning 1.0 the readout is 100 and nothing else changed in the probe (the booster
+   does not multiply thrust by the fraction). Fix it in the same slice, because the solver's auto-cutoff and auto-restart branches compare that fraction
+   to 0.
+
+**Rule** (what the sim reads as the mod's flameout): an engine is flamed out when its module's `flameout` is set **and** its `finalThrust` is 0 or less.
+The booster's flag with 91.8 kN of `finalThrust` is not a flameout. An ullage failure (the fuel mod sets `ignited = false`, `reignitable = false`,
+`ullageOK = false` and calls `Flameout("Vapor in feed line")`) gives throttle 0 and `finalThrust` 0 from the next tick, and stays there.
+
+**Proof** (probe, with the three changes below applied, on the private copy):
+- `ExternalEngineStateTests` 7 of 7. The booster burns its whole tank: rated 533.3 kN, applied 364,185 N at the pad, peak 501,228 N, 116.0 s burning
+  of 116.1 s, HTPB 12,824.8 → 0. Throttle-locked at throttle 0 too. TinyTim: lit after 1 step, 133.5 kN applied. Refused ignition: 0 N, out of the
+  activated set.
+- Liquid engine (`liquidEngine3_v2` under a stock `fuelTank` with `RESOURCE` nodes Kerosene 400 and LqdOxygen 600 in the craft file, probe core on top): lit by the
+  stage press, 22,488 N applied. After the ullage-failure state was forced by reflection (the four writes above): `FlameOut` true and 0 N applied from the
+  next step, for every step measured (13 steps). After that the engine broke off at step 14 because of the probe craft's guessed part positions, which is
+  not the rule.
+
+**Change** (three files, no sim change).
+- `modhost/Stubs/Assembly-CSharp/ThermalAndVesselValues.cs`: `EnginePower`, `FuelUsage` and `HeatProduction` are constructed with `1f` (were `0f`).
+  Change the three summaries to "a multiplier, neutral 1 [P]". (`HeatProduction` multiplies the solver's heat flux; the fuel mod sets `heatProduction`
+  to 0 itself, so no heat change for these engines.)
+- `modhost/Stubs/Assembly-CSharp/RealismEngineMembers.cs:153`: `RequestPropellant(double request) => 1.0;`. The fraction met is always full here,
+  because the sim does the draw and a starved engine is flamed out by the host. Update the summary to match.
+- `modhost/Runtime/NativeModuleProvider.Engines.cs:72` (`EngineStateOf`): pass `engine.flameout && engine.finalThrust <= 0f` as the `FlameOut`
+  argument (was `engine.flameout`). Comment: the solver mods leave `flameout` set on a throttle-locked engine from its ignition tick while it burns
+  (slice N2); their thrust is `finalThrust`.
+- `modhost/Runtime/NativeModuleProvider.cs`: replace `SyncStarvedFlameout` with the starved-set rule of slice N:
+  `private readonly HashSet<ModuleEngines> _hostStarved = new();`. If `starved` and `engine.EngineIgnited`, set `flameout = true` and add the engine.
+  Else if the engine is not starved and `_hostStarved.Remove(engine)` is true, set `flameout = false`. Otherwise leave `flameout` alone. It becomes an
+  instance method (the set is per provider). Remove the engine from `_hostStarved` wherever `_wantLit` drops it (`NativePart.Dispose`). Rewrite its summary
+  and the step-loop comment at 2708-2709 to say that a mod's own flameout now stands.
+- Risks to name in the Outcome. An autopilot that reads the stand-in's raw `flameout` (MechJeb autostage) now sees a burning solid booster as flamed
+  out for its whole burn, as [P] it would in the original. The stand-in `TimeWarping()` (`CurrentRate > 1`) makes the solver skip its tick under
+  physics warp (`finalThrust` 0), so a locked booster's flag would read as a flameout then. Check `-harness launch` or a test at physics warp 2x. If
+  the thrust drops, make `TimeWarping()` true only above the physics-warp range (`TimeWarp.CurrentRate > 4f` [H: the original's physics warp
+  tops at 4x]) in the same slice.
+
+**Tests** (`modhost/Tests/ExternalEngineStateTests.cs`, realism set, `[ModFact("RealSolarSystem", "RealismOverhaul", Set = "rss")]`).
+- The existing seven pass unchanged; they are the booster proof.
+- New `A_liquid_engine_the_fuel_mod_flames_out_for_ullage_stays_out_and_gives_no_thrust`. Craft: `probeCoreHex.v2_100` at `0,1.5,0` linked to
+  `fuelTank_1` at `0,0.6,0`, which carries `RESOURCE { name = Kerosene amount = 400 maxAmount = 400 }` and `RESOURCE { name = LqdOxygen amount = 600
+  maxAmount = 600 }` and links `liquidEngine3.v2_2` at `0,-0.4,0` with `istg = 0`. Take the `attN` lines as in `BurnCraft`, and check the positions
+  against the parts' attach nodes so nothing breaks off on the pad. Steps: 5 idle steps, then a stage press at throttle 1. Step until
+  `AppliedThrustNewtons > 0` (60 steps at most), then 10 more, and assert thrust above 0. Force the ullage failure on the engine's `ModuleEnginesRF`
+  (`provider.ModulesOf(id)`): by reflection `ignited = false`, `reignitable = false`, `ullageOK = false`, then
+  `((ModuleEngines)m).Flameout("Vapor in feed line", false, true)`. Step 10 times; after each step assert `AppliedThrustNewtons < 1`,
+  `EngineState(...).FlameOut` true and `Status == "Vapor in feed line"`. Negative control: on today's code it fails at the first step, because the host's
+  `flameout = starved` clears the flag and `FlameOut` reads false.
+- New quick check of the booster's flag (same file): after the TinyTim press, once thrust is above 0, the module's raw `flameout` is true and
+  `EngineState.FlameOut` is false. That pins the rule's reason.
+- Run: on the private realism copy `ExternalEngineStateTests`, `RealFuelsFromDllTests`. On a private modtest copy run `B9JetEngineTests`,
+  `TweakScaleSrbThrustTests`, `EngineProbeTests`, `DeployableEnginesFromDllTests`, `UnityEngineForwardTests`, `FlightComputerModsTests` (MechJeb
+  autostage reads `flameout`), then the quick tier.
+- `docs/plans/owner-test-list.md`, `[Original + mods: realism set]`: in the original, does a burning solid motor's part window show a flameout, and
+  does MechJeb's autostage drop a solid stage that is still burning?
+
 ## Next slices, second batch (diagnosis 2026-12-14 on `origin/main` 416ec762, branch `2332-next-slices-2`, plan only)
 
 Items 4 and 7 of the ranked list. Read on the code and the shared realism copy's files (read only); no test was run for this diagnosis.
