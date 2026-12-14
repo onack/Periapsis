@@ -834,6 +834,128 @@ the other operators (one paragraph, with the source cited as plan 1388 did).
 - `dotnet build Periapsis.sln --no-incremental`: 0 warnings, 0 errors.
 - Deviation, stated in the code and docs/40: a loop with no `:HAS` runs to the 10,000-round cap. The rule as written does not say what Module Manager does there.
 
+## Next slices, second batch (diagnosis 2026-12-14 on `origin/main` 416ec762, branch `2332-next-slices-2`, plan only)
+
+Items 4 and 7 of the ranked list. Read on the code and the shared realism copy's files (read only); no test was run for this diagnosis.
+
+### Slice N — the fuel mod's ignition count and its flameouts reach the sim
+
+**Cause** [C, code read].
+1. `NativeModuleProvider.EngineStateOf` (`modhost/Runtime/NativeModuleProvider.Engines.cs:63`) passes `null` for `IgnitionsLeft`. The count is the fuel mod's
+   own field (`ignitions` on its `ModuleEnginesRF`, set from the engine config's `CONFIG` when the config module starts; the cache has 225 `ignitions`
+   keys, e.g. `TinyTim` 1, `liquidEngine3_v2` 1, `RO-RD-0124` 2, `nuclearEngine` 60), not a stand-in member, so nothing reads it.
+2. The host's ignition sync overrules the mod every step (`modhost/Runtime/NativeModuleProvider.cs:2703-2710`): it calls `SwitchEngine` whenever the
+   module's `EngineIgnited` differs from the sim's lit state, so an engine the mod switched off (no ignitions left, a failed ignition) is `Activate()`d
+   again on the next step, and the stand-in's `Activate` (`modhost/Stubs/Assembly-CSharp/Engines.cs:213`) clears `flameout`; and it writes
+   `e.flameout = starved` on every lit engine, wiping a flameout the mod set (ullage, "vapour in feed line") before the next tick.
+3. The sim never reads `ExternalEngineState.Ignited` (no reader in `sim/`): its lit state is the vessel's `ActivatedPartIds` alone. `DllEngineSpec`
+   zeroes thrust only on `FlameOut` (`sim/Craft/EngineModes.cs:225`), which item 2 clears.
+
+**What the player sees today.** Every overhaul engine has unlimited ignitions; a relight after a throttle-to-zero always works; an ullage failure, if the
+mod raises it, lasts at most one step and the engine keeps burning. **After the slice:** the original's rule (the mod decides): an engine whose ignition the
+mod refuses or that the mod flames out stops giving thrust and goes dark (out of the activated set, so the stage readout and the part window show it off,
+and a relight from the part window is a new ignition attempt that the mod counts); a starved engine still flames out as now (plan 1686).
+
+**Change.**
+- `modhost/Runtime/NativeModuleProvider.Engines.cs` `EngineStateOf`: `IgnitionsLeft` = the module's public instance field `ignitions` (an `int`) read by
+  reflection, `FieldInfo` cached per module type in a static `ConcurrentDictionary<Type, FieldInfo?>`; null when the type has no such field or the value
+  is below 0 (the fuel mod's "unlimited" [P]). Add an init property `Status` (`string?`) to `ExternalEngineState` (`sim/World/ExternalModules.cs:1358`,
+  beside `ThrottleLocked`) and set it from the stand-in's `status` field (`RealismEngineMembers.cs`, what `Flameout(message, …)` writes).
+- `modhost/Runtime/NativeModuleProvider.cs` step loop (2703-2710): keep a `Dictionary<ModuleEngines, bool> _wantLit` (what the sim asked for last step,
+  per module, cleared with the part). Call `SwitchEngine(engine)` only when the wanted state (`lit && (multi is null || multi.PeriapsisRunning == engine)`)
+  differs from `_wantLit[engine]` (first sight: differs from `engine.EngineIgnited`), then store it. So the host lights on the sim's off-to-on change and
+  shuts on on-to-off, and the mod's own ignition result stands in between. Flameout: keep a `HashSet<ModuleEngines> _hostStarved`; when `starved` set
+  `flameout = true` and add; when not starved and the engine is in the set, set `flameout = false` and remove; otherwise leave `flameout` alone.
+- `sim/Presentation/DemoFreePlaySession.ExternalModules.cs`, right after `provider.Step(...)`/`MarkFlightStateChanged()` (line 941): new private
+  `DropEnginesTheModsShutDown()`: for each part id in the primary vessel's `ActivatedPartIds` that was also in the `IgnitedParts` the step was given (not
+  a held engine) and whose definition is not multi-mode (`EngineModes.TryReadMultiMode` false; multi-mode DLL engines are left as now and named in the
+  Outcome), walk the definition's `MODULE` nodes as `EngineModes.ListModesFor` does (same module index count, same `EngineModuleNames.FamilyPrefix` and
+  not `IsStock` test) and read `ExternalModules.EngineStateOf(partId, moduleIndex)`; if any read state has `Ignited == false`, remove the part from the
+  activated set (`World.SetActivatedPartIds` + `RecomputeThrusterFromActivated()`, as `PartActions.ShutdownEngine` does, but without its
+  `allowShutdown` check: the mod shut it, not the player) and post `state.Status` (if not empty) with `PostMessage` once per shut-down. Read the set
+  once per step into a local; no allocation when no part is lit.
+- Not in this slice: a part-window readout of the ignitions left (the original shows the mod's own field); ground-support ignition for `ignitions = 0`
+  engines (54 cache configs; the mod's rule for 0 is [H] here: launch clamps); both go on `docs/plans/owner-test-list.md` (below).
+
+**Tests.**
+- Quick (`tests/Periapsis.Sim.Tests/ExternalEngineTests.cs`, fake `RfEngine` provider: make `Ignited` and a `Status` settable as `FlameOut` is,
+  reuse the staged fixture of slice L with `physicsConfig` and the command part): stage, step 1 s (thrust above 0); set `Ignited = false`,
+  `Status = "No ignitions"`; after one step the part is not in the primary `ActivatedPartIds`, `AppliedThrustNewtons` is 0 and the message list holds
+  "No ignitions" once (two more steps: still once). Control: `Ignited = true` throughout keeps it lit. Relight: `ActionActivatePart` puts it back in
+  the activated set.
+- Install (`modhost/Tests/ExternalEngineStateTests.cs`, `[ModFact("RealSolarSystem", "RealismOverhaul", Set = "rss")]`): a craft like `BurnCraft`
+  with `TinyTim` under the probe core (its NGNC is in its own `ModuleFuelTanks`). After one idle step `provider.EngineState(TinyTim id, its
+  ModuleEnginesRF index).IgnitionsLeft` is 1; stage press at throttle 1, two steps: `IgnitionsLeft` 0, `Ignited` true, thrust above 0 (within 10 % of
+  146.6 kN × Isp(sea)/Isp(vac) = 146.6 × 202/222 at the pad); it burns its NGNC to 0. Second test: before the press set that module's `ignitions` to 0 (by
+  reflection; if no test accessor reaches a flight part's modules, add `internal IReadOnlyList<PartModule> ModulesOf(string partId)` to the provider; the
+  test project already sees internals if `InternalsVisibleTo` is there, else add it): after the press and 3 steps no thrust, the part is not in the
+  activated set, and the status text (print it) is what the mod wrote. Negative control for the host change: on today's code this second test fails.
+- Run: the quick tier; on the private realism copy `ExternalEngineStateTests`, `RealFuelsFromDllTests`; on a private modtest copy `B9JetEngineTests`,
+  `TweakScaleSrbThrustTests`, `EngineProbeTests`, `DeployableEnginesFromDllTests` (the sync change touches every DLL engine: a Firespitter or B9 engine
+  must still light on the stage press and stay lit).
+- `docs/plans/owner-test-list.md`, `[Original + mods: realism set]`: (a) a liquid upper stage with 1 ignition, throttle to 0 in flight and back up: the
+  original refuses the relight; (b) an ullage engine lit in free fall without settling: how often it fails; (c) an `ignitions = 0` first-stage engine on
+  the pad with and without launch clamps.
+
+### Slice O — the stock extra sites on the realism home body
+
+**Correction to item 7** [C, measured on the copy's files]. The set's `RealSolarSystem/LaunchSites.cfg` is a `KSCSWITCHER` node, read only by the
+switcher plugin, and **this set ships no such plugin**: no DLL under the copy's `GameData` holds the string `KSCSWITCHER` (ASCII or UTF-16 search of every
+`.dll`), and `RealSolarSystem.dll` names none of `KSCSwitcher`, `LaunchSite`, `DefaultSite`. In the original with this install the node is inert and the space
+centre stays where Kopernicus's `SpaceCenter` puts it (the Cape, slice H, `RssLaunchSiteTests`). Not reading it is the original's behaviour; nothing to do.
+
+**Cause of the other half** [C, code + files]. The set's Earth template removes placed objects:
+`RealSolarSystem/RSSKopernicus/Earth/Earth.cfg:14` `removePQSMods = PQSCity[IslandAirfield], PQSCity[Monolith00..03], PQSCity[Pyramids],
+PQSCity[Randolith], PQSCity[UFO], PQSCity2, …` (and `RSSKopernicusSettings.cfg:16` `removeLaunchSites` names Desert/Woomerang/Island_Airfield, whose
+objects are those same removed mods [P]). We read `removePQSMods` only for the height map (`modhost/Bodies/KopernicusSurfaces.cs:184`
+`RemovesStockHeightMap`); the surface-object records (`SurfaceObjectCatalogue.ReadInstall`, the install's `sharedassets9.assets`) are used unfiltered by
+the flattens (`FlightSessionBootstrap.cs:151`), the anomalies (`FlightSessionBootstrap.cs:359` `SurfaceObjectReader`), the drawn objects and spawn
+markers (`godot/Scripts/Boot.cs:1051` `SurfaceObjectSource.Open`, read by `Boot.Surface.cs`, `SurfaceObjectNodes.cs:86`), and the two craft pickers list
+every `SurfaceSites.LaunchSites` entry unconditionally (`godot/Scripts/Editor/VesselEditor.cs:539`, `godot/Scripts/Hub/Boot.Hub.cs:443`).
+
+**What the player sees today.** On Earth: the island airfield, the four mobile pads and the monoliths, pyramids and UFO stand at their stock directions
+(scaled out to the real radius), are offered as launch sites and anomalies, and level the ground under them. **After:** as in the original with the set,
+they are gone: not drawn, not levelled, not anomalies, not offered. `KSC2` is not in the list and stays (a `PQSCity` the set does not remove) [P];
+whether the original offers it as a site is an owner check (below).
+
+**Mapping** [P, docs/17 §2–§4]: the record family `IsStaticObject = true` (`0C1973EC`, direction vector) is the `PQSCity` type, `false` (`D112EBFB`,
+geodetic) is `PQSCity2`. A token `PQSCity[Name]` removes the static record `Name` on that body, `PQSCity2[Name]` the geodetic one, a bare `PQSCity` or
+`PQSCity2` every record of that family on the body (exact type, as Kopernicus compares the mod's type [P]); `removeAllPQSMods = true` removes all.
+Other tokens are ignored here.
+
+**Change.**
+- `data/Scene/StockBodyConfigGenerator.cs`: const `RemovedSurfaceObjectsKey = "removedSurfaceObjects"` beside `SpaceCentreGroundKey`.
+- `modhost/Bodies/KopernicusBodies.cs`: in the body build (beside `ApplySpaceCentre`, line 210) a new `ApplyRemovedSurfaceObjects(b)`: from the
+  `Template` node, the `removePQSMods` tokens that are `PQSCity`/`PQSCity2` with or without `[Name]` (trimmed, comma list), or `*` when
+  `removeAllPQSMods = true`; write them joined by `,` under the key. Nothing written when there are none.
+- `sim/Bodies/BodyRecord.cs`: `public IReadOnlyList<string>? RemovedSurfaceObjects { get; init; }`; `sim/Config/BodyCatalogueConfig.cs` (beside
+  `SpaceCentre`, line 253) parses the key into it.
+- New `sim/Presentation/SurfaceObjectRemovals.cs` (static): `bool IsRemoved(SurfaceObjectRecord r, BodyRecord body)` (the mapping above) and
+  `IReadOnlyList<SurfaceObjectRecord> Apply(IReadOnlyList<SurfaceObjectRecord> records, IEnumerable<BodyRecord> bodies)` (returns the same list object
+  when no body removes anything, so stock runs allocate nothing new).
+- Apply it at every reader: `FlightSessionBootstrap.cs:151` (the flattens; the bodies in scope there), `:359` (`SurfaceObjectReader`, with
+  `session.World.Bodies`); `data/Scene/SurfaceObjectSource.cs` `Open(installRoot, Func<SurfaceObjectRecord, bool>? keep = null)` filters `Records`,
+  and `Boot.cs:1051` passes `r => !SurfaceObjectRemovals.IsRemoved(r, <the record's body from _session.World.Bodies>)`.
+- `sim/Presentation/SurfaceSites.cs`: overload `LaunchSitesFor(bool runway, IReadOnlyList<SurfaceObjectRecord>? records, int homeBodyId)` keeping only
+  sites whose `ObjectName` has a record on the home body (null records: all, as now); both pickers call it with `_surfaceSource?.Records` (the editor
+  gets the list from `Boot`, which owns the source; add a setter on `VesselEditor` if it has none). `BuildStationLaunchSites` already leaves out a site
+  with no record, so it follows the filtered source unchanged.
+
+**Tests.**
+- Quick (`tests/Periapsis.Sim.Tests/`, a test class named by topic, e.g. `SurfaceObjectRemovalsTests.cs`): records `IslandAirfield` (static),
+  `KSC2` (static), `KSC` (static), `Cove_Launch_Site` (geodetic) on body 1, and `IslandAirfield` on body 2; body 1 with `PQSCity[IslandAirfield],
+  PQSCity2`: kept `KSC`, `KSC2`, body 2's `IslandAirfield`; `Apply` with no removals returns the same instance. `BodyCatalogueConfig` round trip of the
+  key. `LaunchSitesFor(false, filtered, 1)` holds `KSC2` only; `LaunchSitesFor(true, filtered, 1)` is empty.
+- Install (`modhost/Tests/RssLaunchSiteTests.cs`, realism copy): the home body's `RemovedSurfaceObjects` holds `PQSCity[IslandAirfield]` and
+  `PQSCity2`; `SurfaceObjectRemovals.Apply(SurfaceObjectCatalogue.ReadInstall(root), bodies)` on the home body has no `IslandAirfield`, `Pyramids`,
+  `UFO`, `Monolith00`..`03` and no geodetic record, and keeps `KSC` and `KSC2` (print the kept and removed names with counts against the unfiltered
+  total). Stock control (`tests/Periapsis.Sim.Tests/SurfaceSites346Tests.cs` or the data test): the stock catalogue's bodies remove nothing, the count is
+  unchanged (45 static, 10 geodetic).
+- Harness: `-harness tracking` (or the scenario that photographs the tracking station's site markers) on the realism copy: only the pad, runway and
+  KSC2 markers on Earth; and the stock install unchanged.
+- `docs/plans/owner-test-list.md`, `[Original + mods: realism set]`: is `KSC2` standing on Earth and offered as a launch site; are the island airfield and
+  mobile pads gone.
+
 ## Fixes
 
 Slice 0 and slice A: see Outcome above.
