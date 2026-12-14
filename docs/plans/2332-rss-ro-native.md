@@ -638,6 +638,137 @@ flight window and the size reader are not muted and no body-table or `KJRManager
 (b34ba715) at 9.0 GB with 19 passed 0 failed. Quick tier: Data 1073/1073, Sim 5538/5538, ModHost.Native 762 passed 9 skipped. `--no-incremental`: sln
 and godot 0 warnings.
 
+## Next slices (diagnosis 2026-12-14 on `origin/main` d9f88cf4, branch `2332-next-slices`, plan only)
+
+Measured on a private realism copy (`PERIAPSIS_RSS_CORPUS` = `PERIAPSIS_KSP_INSTALL` = the copy, `PERIAPSIS_MODHOST_NATIVE=1`).
+
+**Corrections to the leftovers named in the brief.** The fuel mod's ullage and tank `FixedUpdate` and the solver's `DeferredEngineExhaustDamage` are no
+longer muted: slice E3 (8f22ea71, 4631174d) is on `main`, and `ExternalEngineStateTests` (which asserts all three unmuted) passes 3 of 3 on the copy. The
+joint mod's `UpdatePartJoint`/ground joint stay uncompiled on purpose (E2 leftovers), and the joint mod has no physical effect in a sim whose vessel is one
+rigid body, so a player cannot see it.
+
+**The patch oracle's 192 unequal parts (`RssPatchOracleTests`, 448 of 640 equal), by cause.**
+- **Intended, not a defect:** `MODULE:ModuleLiftingSurface` 59, `maximum_drag` 57, `minimum_drag` 52, `angularDrag` 52, `MODULE:ModuleCargoBay` 17,
+  `MODULE:ModuleControlSurface` 15, `MODULE:ModuleParachute` 5, `sound_parachute_*` 5. [C, code + trace] These are the plan 1729 guard
+  (`data/Mods/ModelPatchGuard.cs`, `PatchApplier.GuardOf`): FAR's `@PART[x]:NEEDS[FerramAerospaceResearch|NEAR]:FOR[FerramAerospaceResearch]` blocks
+  delete the stock aero modules and zero the drag keys, and the guard holds those statements back because our aerodynamics flies the craft from them. A
+  fixture of the same block without a plugin folder applies the delete and the zero (checked by a scratch test, not committed).
+- **`MM_PATCH_LOOP` 68 (83 of 734 patched parts still hold the node): a defect, slice M below.**
+- Small, left open: `EFFECTS` 11 (RealPlume, at least partly the same loop), `ModuleCommand` 7 (the `RESOURCE` display keys `varyTime`/`useSI`/... of a
+  later patch), `ProceduralChute` 3 (`SIZE` `bottomNode*`), `__kop_star_count` 5 (a planet-pack helper key left on solar panels), `node_stack_*` 2,
+  `manufacturer` 2, `ModuleEngineConfigs` 2, `ModuleFuelTanks` 1, `tags` 1.
+
+### What a player of the set still notices, first noticed first
+
+1. **Assembly building: every overhaul engine shows no thrust, so the stage readout's delta-v and thrust-to-weight are 0** [P, code read; slice K's test
+   measures it]. `EngineModes.ListModesFor` takes a DLL engine (`ModuleEnginesRF`) only from `ExternalModules.EngineStateOf(partId, …)`, and
+   `NativeModuleProvider.EngineState` looks only in the flight parts (`_parts`); an editor entry has none, so the engine is dropped while
+   `PartStagingEligibility.IsEngine` (name rule) still counts the part as an engine.
+2. **Launch: every overhaul solid booster follows the throttle, can be shut down, and counts as an engine that lights by itself** [C, code + cache].
+   The cache's `ModuleEnginesRF` of `solidBooster_v2` has `throttleLocked = True`, `allowShutdown = False`; `EngineModes.DllEngineSpec` builds the
+   `StockEngineSpec` without them, and `StampEngineSpool`, the locked-engine scan and `DebrisBurn` parse the config only (`TryParseStockEngine`), which
+   finds no stock engine on the part. At throttle 0 a staged booster gives no thrust (`ExternalEngineStateTests` passes only because it sets throttle 1).
+3. **Flight: the three reaction wheels of the set have 1e12 kN·m of torque** [C, oracle + count] (`sasModule`, `advSasModule`, `asasmodule1-2`; the cache
+   has 10.6 for `asasmodule1-2`), and multi-plume engines get only their first plume processed: `MM_PATCH_LOOP` is not implemented (slice M).
+4. **Engines as gameplay:** limited ignitions and ullage. `IgnitionsLeft` is always null and no test shows the fuel mod's own ignition count or an ullage
+   failure reaching the sim through `FlameOut` [H]. Minimum thrust (`ExternalEngineState.MinThrustKn`) is carried and unused (the sim has no minimum
+   thrust; this set's corpus has no throttleable liquid rocket with a non-zero minimum among the 640 cache parts, so it is not measured).
+5. **Aerodynamics:** by decision our stock-module model flies the craft (plan 1729 guard); FAR runs from its DLL (window, settings) but its forces are not
+   the sim's. Wings and fins fly on the stock lift numbers the overhaul leaves.
+6. **Heating:** the heating and flight-integrator mods bind whole (E3) but nothing writes the `FlightIntegrator` fields; re-entry heat is the sim's own
+   model with the overhaul's temperatures and (since slice I) its ablator amounts.
+7. **Map and sites:** the set's `LaunchSites.cfg` sites are not read; the stock extra sites (KSC2, island airfield, mobile pads) sit at their stock places on
+   Earth. Start menu 26 s, new game to hub 39 s (finding 5, not re-measured).
+8. Data-layer launch readout (`CraftMassEstimate.EstimateWetMass`) reads instance `RESOURCE` nodes only (a DLL tank weighs 0 there; the editor's stage
+   analysis uses `EditorPartResources` and is right); `PlaneType` and `Contracts` read stock engines only.
+
+### Slice K — the editor reads a DLL engine's numbers (stage delta-v and thrust-to-weight)
+
+**Cause.** As item 1: no provider answer for a part that is not a flight part.
+
+**Change.**
+- `sim/World/ExternalModules.cs`: on `IExternalModuleProvider` add
+  `ExternalEngineState? EditorEngineState(PartDefinition definition, int moduleIndex) => null;` (default member, beside `EngineState`), and a static
+  `ExternalModules.EditorEngineStateOf(PartDefinition definition, int moduleIndex)` that returns `Provider?.EditorEngineState(...)`, cached per definition
+  and module index in a `ConditionalWeakTable<PartDefinition, Dictionary<int, ExternalEngineState?>>` cleared when `Provider` is set (the engine's numbers
+  of the default configuration do not change during a session).
+- `modhost/Runtime/NativeModuleProvider.Engines.cs`: implement `EditorEngineState` with `WithEditorPart(definition, null, host => …)`: pick the module whose
+  config index equals `moduleIndex` exactly as `EngineState` does (same DLL-assembly test), and return `EngineStateOf(engine)` after the host's modules have
+  started (the throwaway part's `use` callback runs after `UpdateModules`). [H] the engine-config module has set `maxThrust` by then; if the install test
+  reads 0, do not call module methods by hand from the provider: stop and report it (the fix is then in how `WithEditorPart` starts modules).
+- `sim/Craft/EngineModes.cs` `ListModesFor`: when `ExternalModules.EngineStateOf(partInstanceId, moduleIndex)` is null, use
+  `ExternalModules.EditorEngineStateOf(definition, moduleIndex)`; build with `DllEngineSpec` as now. (A flight part before its first provider step then gets
+  the editor numbers instead of none: same engine, so the spawn-time thruster is right sooner.)
+- No change to `EditorStageAnalysis` (it already reaches `ListModesFor` through `ActiveEngines.BuildThruster`).
+
+**Tests.**
+- Quick (`tests/Periapsis.Sim.Tests/ExternalEngineTests.cs`, extend its fake `RfEngine` provider with `EditorEngineState` returning the same 533.3418 kN
+  state and `EngineState` returning null for an editor id): `EditorStageAnalysis.Analyse` of a one-stage draft (the fake engine part + a 2 t SolidFuel tank)
+  gives delta-v > 0 and thrust-to-weight equal to 533,341.8 N / (m·g0) within 1 %; with a provider whose `EditorEngineState` is null, delta-v is 0 (the
+  negative control: today's behaviour).
+- Install (`modhost/Tests/ExternalEngineStateTests.cs`, `[ModFact("RealSolarSystem", "RealismOverhaul", Set = "rss")]`, Tier Install): the provider's
+  `EditorEngineState(solidBooster_v2, its ModuleEnginesRF index)` reports 533.34 kN within 0.1 % and the atmosphere curve keys 294.4/200; then
+  `EditorStageAnalysis.Analyse` of a draft `probeCoreHex.v2` on `solidBooster_v2` (stage 0) gives a stage delta-v within 5 % of
+  `Isp_vac · g0 · ln(m0/m1)` with the HTPB mass from `EditorPartResources` (print the numbers).
+- Quick tier and `ExternalEngineStateTests`, `RealFuelsFromDllTests` on the realism copy; on a private modtest copy `B9JetEngineTests`,
+  `TweakScaleSrbThrustTests`, `EngineProbeTests` (they reach `ListModesFor`).
+
+### Slice L — a DLL engine keeps its throttle lock and shutdown rule
+
+**Cause.** As item 2.
+
+**Change.**
+- `sim/World/ExternalModules.cs` `ExternalEngineState`: add init-only `public bool ThrottleLocked { get; init; }` and
+  `public bool AllowShutdown { get; init; } = true;` (properties, so no caller changes).
+- `modhost/Runtime/NativeModuleProvider.Engines.cs` `EngineStateOf`: set them from `engine.throttleLocked` and `engine.allowShutdown` (stand-in fields,
+  `modhost/Stubs/Assembly-CSharp/Engines.cs:104`/`:106`).
+- `sim/Craft/EngineModes.cs` `DllEngineSpec`: pass `ThrottleLocked: state.ThrottleLocked, AllowShutdown: state.AllowShutdown` to the `StockEngineSpec`.
+- `sim/Presentation/DemoFreePlaySession.cs`: in `StampEngineSpool` (the `TryParseStockEngine(def, IsSecondary(...), out var spec)` call, about line 10563)
+  and in the locked-engine scan above it (about line 10513) use `DemoEngineModule.TryParseEngine(def, part.PartInstanceId, <same secondary flag or false>,
+  out var spec)`; the same in `DemoFreePlaySession.DebrisBurn.cs` (about line 115) with the debris part's instance id. `ActiveEngines` line 375 already
+  uses `TryParseEngine` and then sees the lock. `PartActions.EngineAllowsShutdown`/`EngineThrottleLocked` (`sim/Presentation/PartActions.cs:1673`) use
+  `EngineSpecOf(partName)` with no instance: give `EngineSpecOf` the part instance id where the caller has one and use `TryParseEngine`; leave it as is
+  where there is none.
+- Cost: `TryParseEngine` for a definition with no supplied-engine candidate is the cached `ListModes` (no change for stock craft).
+
+**Tests.**
+- Quick (`ExternalEngineTests`, fake provider): a state with `ThrottleLocked = true` staged at throttle 0 gives `AppliedThrustNewtons` > 0 after 1 s (today 0);
+  the same engine is not lit by a throttle-up without a stage press (the `ActiveEngines` auto-light set excludes it); with `AllowShutdown = false` the part
+  actions offer no shutdown.
+- Install (`ExternalEngineStateTests`, realism copy): a copy of the existing burn test with `Throttle = 0.0` at the stage press burns HTPB to 0 at a
+  pad thrust within 10 % of 362 kN (the existing test's pad value), and `ExternalEngineState.ThrottleLocked` is true for `solidBooster_v2`.
+- Quick tier; `ExternalEngineStateTests`, `RealFuelsFromDllTests` (realism); private modtest copy `TweakScaleSrbThrustTests`, `B9JetEngineTests`,
+  `DeployableEnginesFromDllTests` if present (any DLL engine).
+
+### Slice M — `MM_PATCH_LOOP` (reaction-wheel torques, multi-plume engines)
+
+**Cause.** [C, oracle + count] No code reads `MM_PATCH_LOOP` (`grep` finds it in no `.cs`): an edit statement whose body holds it runs once and leaves the
+node on the part. The overhaul's reaction-wheel solver (`RealismOverhaul/RO_ReactionWheels.cfg`, `@PART:HAS[@LOG_SOLVER:HAS[#currentPrecision[>-16]]]`)
+then stops after one step (solution 16, torque 0.0001 × 10^16 = 1e12 kN·m) on all 3 wheels the set has; RealPlume's per-plume loops (91 files use the node)
+process one `PLUME` of a part.
+
+**Rule** [P, Module Manager's own behaviour, MIT, github.com/sarbian/ModuleManager, `PatchApplier` edit patch]: when an edit statement (`@TYPE[...]`, top
+level) has a plain `MM_PATCH_LOOP` node in its body, after applying the body to a target it applies it again while the target still matches the statement's
+name pattern and `:HAS`; when it stops, every `MM_PATCH_LOOP` node is removed from the target. The body's own `MM_PATCH_LOOP {}` item is an ordinary insert
+each round (so the node is there during the loop, gone after).
+
+**Change.** `data/Patch/Dialect/PatchApplier.cs`, `case DialectOp.Edit:` of the top-level statement (about line 558): if `n.Children` contains a
+`DialectNode` that is a plain node (not an operator) named `MM_PATCH_LOOP`, loop per target
+`do { ApplyBody(e.Node, n.Children); } while (++rounds < 10_000 && NameMatches(sel.Name, e.Node) && (sel.Has is null || HasMatches(e.Node, sel.Has)));`
+then remove every child node named `MM_PATCH_LOOP` from `e.Node`. Count rounds in the report (`PatchReport`: a `LoopRounds` total and a `LoopCapped`
+list for a loop that hit the cap). Not for `+`/`$` copies or `%` (Module Manager loops edit patches only). Document the rule in `docs/40` §10 beside
+the other operators (one paragraph, with the source cited as plan 1388 did).
+
+**Tests.**
+- Quick (`tests/Periapsis.Data.Tests/PatchApply660Tests.cs`): a part `v = 0` and `@PART[a]:HAS[#v[<5]] { @v += 1  MM_PATCH_LOOP {} }` gives `v = 5`, no
+  `MM_PATCH_LOOP` node left; a loop with no `:HAS` stops after one round (the name still matches: the cap would hit; assert the cap's report entry and
+  that no exception escapes, so the rule's behaviour without a `:HAS` is pinned) — if Module Manager runs such a patch forever, the cap is our deviation:
+  say so in the test's comment; the reaction-wheel solver text copied in small form (`LOG_SOLVER`, `!=` power, `#diff[<0]`) reaches `currentPrecision = -16`.
+- Install (`RssPatchOracleTests`, realism copy): raise `EqualAtLeast` to the measured count (expect at least the 68 loop parts minus those that differ in
+  something else as well; print it), and assert `asasmodule1-2`'s `PitchTorque` within 1 % of the cache's 10.6147415375939 and no part holding `MM_PATCH_LOOP`.
+- Modtest copy (private): `PatchOracle669Tests` must stay 1185 of 1460 or rise (the modtest set has RealPlume-style loops only if a folder uses them;
+  print the loop count).
+
 ## Fixes
 
 Slice 0 and slice A: see Outcome above.
