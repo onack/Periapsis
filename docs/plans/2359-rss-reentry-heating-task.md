@@ -84,3 +84,22 @@ plan's Outcome.
 Targeted tests above (install-tier ones with your copy), then `dotnet test Periapsis.sln --filter "Tier!=Install&Tier!=Slow"` (three
 `Passed!` lines), `dotnet build Periapsis.sln --no-incremental` and `godot/Periapsis.Godot.csproj` (0 new warnings). Update the plan's
 Outcome and `docs/00-project-plan.md`. Stop before commit.
+
+## Slice G — the curve stand-ins (amendment of 2026-12-14; read the plan's Amendment first)
+
+1. `modhost/Stubs/UnityEngine.CoreModule/Curves.cs` `AnimationCurve.AddKey` (line ~98): before the scan,
+   `if (_keys.Count == 0 || _keys[_keys.Count - 1].time < key.time) { _keys.Add(key); return _keys.Count - 1; }`.
+2. `modhost/Stubs/Assembly-CSharp/Converters.cs` `FloatCurve.Insert` (line ~108): if `_keys.Count == 0 || key.Time >= _keys[^1].Time`:
+   `_keys.Add(key)`; then if `fCurve != null && fCurve.length == _keys.Count - 1` call `fCurve.AddKey(new Keyframe(key.Time, key.Value, key.In, key.Out))`,
+   else `fCurve = Curve`; return. Otherwise the existing `FindIndex`/`Insert`/`fCurve = Curve`.
+3. Same file, `Evaluate` (line ~172): replace `_keys.FindIndex(k => k.Time > time)` with a binary search giving the same index (the bounds checks
+   above it guarantee `0 < hi < n`).
+4. New test class `modhost/Tests/CurveStandInTests.cs` (licence header; no `Tier` trait; no elapsed-time assertion): the two tests of the plan's
+   Amendment item 4. The old algorithm for comparison is a small private helper in the test.
+5. `modhost/Tests/RealHeatFromDllTests.cs` `The_heating_hook_edits_the_flow`: plan Amendment item 5.
+6. `modhost/Tests/RealismReentryHeatingTests.cs`: remove the two `Skip =` arguments and the comment at lines 38-40.
+7. Run: `CurveStandInTests`, `FlightIntegratorThermalTests`, `ExternalThermalFlowTests`, then with `PERIAPSIS_MODHOST_NATIVE=1
+   PERIAPSIS_RSS_CORPUS=<your private copy>`: `RealHeatFromDllTests` and `RealismReentryHeatingTests` (both facts; one test at a time); a
+   FloatCurve-using sweep `--filter "FullyQualifiedName~RealFuels|FullyQualifiedName~FloatCurve|FullyQualifiedName~Curve"`; quick tier (three
+   `Passed!` lines); `dotnet build Periapsis.sln --no-incremental` 0 warnings. Write the D value, the E tables and the negative control into the
+   plan's Outcome. Stop before commit.

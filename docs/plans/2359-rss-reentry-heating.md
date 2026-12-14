@@ -160,3 +160,54 @@ ran (`PERIAPSIS_MODHOST_NATIVE=1 PERIAPSIS_RSS_CORPUS=<copy>`) and its invariant
 - Once it runs: the plan's point that the shock temperature is above the ambient at 60 km (the thin top of the atmosphere, where the
   density is about 4e-5 kg/m3) is not confirmed by the one measurement. Check the hook's value at 70 km and at lower altitudes too.
 - Not applied: RealHeat's background radiation temperature (our radiation sinks to the ambient).
+
+## Amendment (2026-12-14, diagnosis of the D value and the E stall)
+
+Slice C (`PHYSICSGLOBALS` patched from the mod set) is now on this branch (cherry-picked from `2359c-physics-globals`, `2a13bb2a`).
+
+**One cause explains both problems: the stand-in `FloatCurve.Add` costs O(n²) per key, and RealHeat builds a 24,000-key curve.**
+
+Evidence (2026-12-14, private copy of the realism install, `PERIAPSIS_MODHOST_NATIVE=1`):
+- A stack dump (`dotnet-stack report`) of the stalled test host running `Full_realism_set_reentry_heating` shows the one busy thread in
+  `FloatCurve.Add -> FloatCurve.Insert -> FloatCurve.get_Curve -> new AnimationCurve(Keyframe[]) -> AnimationCurve.AddKey`, called from
+  `RealHeat.AtmTempCurve.EvaluateTempDiffCurve` inside `RealHeat.UpdateThermodynamicsPre` (MFI's `UpdateThermodynamics`, `NativeWorld.Tick`,
+  `NativeModuleProvider.Step`). One core busy reads as "low CPU" on this machine.
+- RealHeat's IL (`analysis-tools/modil RealHeat.dll --type AtmTempCurve|AtmDataOrganizer|AtmosphereComposition|RealHeat.RealHeat`, read as
+  metadata only): `CalculateNewAtmTempCurve` computes a list of (speed, temperature rise, slope) points on a thread-pool thread when
+  `multithreadedTempCurve` is True (inline when False), one point every 5 m/s up to the atmosphere's `maxSimVelocity` (120,000 m/s for the
+  realism set's compositions in `RealHeat/AtmData.cfg`, 3,000 m/s default): about 24,000 points. The first `EvaluateTempDiffCurve` after the
+  points exist adds every point to a new `FloatCurve` with `Add(x, y, dy_dx, dy_dx)`, then evaluates it.
+- Our stand-ins: `modhost/Stubs/Assembly-CSharp/Converters.cs:108-116` (`FloatCurve.Insert`) does a linear `FindIndex` and then
+  `fCurve = Curve`, which (`:78-86`) copies all keys into a new `Keyframe[]` and builds a new `AnimationCurve` from them; that constructor
+  (`modhost/Stubs/UnityEngine.CoreModule/Curves.cs:70-75`) calls `AddKey` per key, and `AddKey` (`:98-107`) scans from the start for every key.
+  So one `Add` is O(n²) and building n keys is O(n³): about 10^12 steps for 24,000 keys, plus a new array of every key per `Add`. That is the stall.
+- Why the D probe saw the ambient: until the thread-pool computation finishes, `protoTempCurve` is null, the curve has no keys, and the stand-in
+  `FloatCurve.Evaluate` returns 0 for an empty curve (`Converters.cs:163-164`), so RealHeat writes `externalTemperature = atmosphericTemperature + 0`.
+  The probe's six steps all ran before the points existed; the step after they exist is the one that never returns (the "about step 7").
+  With `multithreadedTempCurve = False` the points are computed inline in the first step and the build follows at once: no step returns.
+  The fact that the build runs at all also shows that RealHeat found the body in its own table (a missing body throws inside its
+  try/catch and leaves the curve empty, which would not stall).
+- The coefficient multiplier 1.0 is RealHeat's design, not a gap: `UpdateThermodynamicsPre` scales `convectiveCoefficient` only when
+  `dynamicPressurekPa * dynamicPressureMultiplier (10) < 1`, i.e. below 0.1 kPa, by `LerpUnclamped(minConvectiveCoefficientMultLowQ (0.1), 1, q*10)`.
+  At 60 km and 7,600 m/s q is about 1 kPa, so 1.0 is the expected value. The row D acceptance "in (0, 1]" stands; "below 1" is expected only
+  above about 80 km.
+- The working set of about 5 GB is mostly the realism set's load (Kopernicus rebuilding scaled-space meshes: the first dump, about 3 minutes in,
+  already at 4.9 GB, in `Kopernicus.Utility.DeserializeMesh`), not the stall. The stall adds the per-`Add` arrays on top.
+
+**Fixes (slice G, Haiku; task doc has the steps):**
+1. `Curves.cs` `AnimationCurve.AddKey`: append without scanning when the list is empty or the last key's time is below the new key's time
+   (exactly what the loop yields then: `i == Count`, and no duplicate check applies). Same results, O(1) for keys added in time order.
+2. `Converters.cs` `FloatCurve.Insert`: when the new key goes at the end (`Count == 0` or `key.Time >= last.Time`, matching `FindIndex(k.Time > key.Time) < 0`),
+   `_keys.Add(key)` and, if `fCurve.length == _keys.Count - 1` (still in step with the keys), `fCurve.AddKey(new Keyframe(t, v, in, out))`
+   instead of `fCurve = Curve`; otherwise (a key in the middle, or a curve a mod replaced) keep today's `FindIndex` + `fCurve = Curve`.
+   Note the existing stored tangents: `Curve` writes `_keys[i].In/Out` (0 for an implicit key); the incremental key must write the same values.
+3. `Converters.cs` `FloatCurve.Evaluate` (`:172`): binary search for `hi` (first key with `Time > time`) instead of `FindIndex`: RealHeat evaluates
+   the 24,000-key curve twice per vessel per tick. Same index, so bit-equal results.
+4. Tests (`modhost/Tests`, install-free, a test class for the curve stand-ins, no time assertion): (a) 24,000 keys added in time order with
+   explicit tangents: `KeyCount` and `fCurve.length` 24,000, `Evaluate` at 10 points equals a curve of the same keys built through the slow
+   path (keys added in reverse order) to the bit, and `fCurve.Evaluate` equals the slow path's `fCurve.Evaluate`; (b) 200 keys in random order
+   with some duplicate times: keys, `fCurve.keys` and `Evaluate` equal to the pre-change behaviour (a copy of the old algorithm in the test).
+5. D probe (`RealHeatFromDllTests.cs`): remove the six-step cap and its comment; step up to 120 steps until the override's `ExternalKelvin` is above
+   the ambient by more than 1 K, assert that it is (and below 29,040 K), print the step it took and the value; record in the Outcome.
+6. E (`RealismReentryHeatingTests.cs:41-46`): remove both `Skip`s and the comment above them; run both facts with the private copy and
+   record the tables in the Outcome. If either still stalls, take a `dotnet-stack report -p <testhost pid>` before anything else.
