@@ -161,6 +161,37 @@ ran (`PERIAPSIS_MODHOST_NATIVE=1 PERIAPSIS_RSS_CORPUS=<copy>`) and its invariant
   density is about 4e-5 kg/m3) is not confirmed by the one measurement. Check the hook's value at 70 km and at lower altitudes too.
 - Not applied: RealHeat's background radiation temperature (our radiation sinks to the ambient).
 
+**Slice G (2026-12-14, the curve stand-ins; the Amendment above):** `AnimationCurve.AddKey` appends a key later than every key already
+there; `FloatCurve.Insert` appends a key at or after the last one (extending `fCurve` by `AddKey` while it is in step with the keys, else
+rebuilding it as before); `FloatCurve.Evaluate` finds the key by binary search. `modhost/Tests/CurveStandInTests.cs`: 24,000 keys in time
+order equal the reverse-order build to the bit (keys, `fCurve`, 10 evaluation points, both ends); 200 keys in random order with duplicate
+times equal a copy of the pre-change algorithm to the bit (keys, `fCurve`, `Curve`, 235 evaluation points plus the ends and NaN). The
+24,000-key test is tagged `Slow` (AGENTS.md: over about 0.5 s): its reference is 24,000 middle inserts, each rebuilding the curve, about 38 s
+in a Debug build of the stubs. The time is not asserted. The earlier stall's cost was the quadratic `Add` (the amendment's diagnosis).
+- D (`The_heating_hook_edits_the_flow`, private copy, `PERIAPSIS_MODHOST_NATIVE=1`): passed in one minute. At 60 km, 7,600 m/s, the hook's
+  external temperature stays at the ambient for steps 0 to 64 (208.40 K rising to 208.80 K, ambient 208.40 K), then steps to **5,744 K** at
+  step 65; coefficient multiplier 1.0000. The six-step cap and its comment are gone; the probe asserts above ambient + 1 K and below 29,040 K.
+- E (both facts un-skipped, one process each, private copy, 600 s): **no stall** (1 min 49 s and 1 min 59 s). Both fail the last assertion,
+  "the shield's ablator was not used", because **the craft does not re-enter**: altitude rises from 100 km to 3,826 km by t = 600 s and speed
+  falls from 7,600 to 7,134 m/s. Shield flux is -0.0 kW/m2 throughout, ablator 100 % left, so the thermal model sees no heating in this craft
+  setup. Not investigated here: the sign of the entry path or the retrograde hold in the test's setup (`Entry`) is the first suspect.
+  Tables (shield skin K (limit 2350) / pod interior K (limit 448); ambient 280 K throughout):
+
+  | t (s) | alt (km) | speed (m/s) | with RealHeat: shield / pod | without RealHeat: shield / pod |
+  |---|---|---|---|---|
+  | 0 | 100.0 | 7600 | 288 / 288 | 288 / 288 |
+  | 60 | 220.9 | 7503 | 287 / 288 | 287 / 288 |
+  | 120 | 520.0 | 7351 | 287 / 288 | 287 / 288 |
+  | 300 | 1703.9 | 7152 | 287 / 288 | 287 / 288 |
+  | 600 | 3826.4 | 7134 | 286 / 287 | 286 / 287 |
+
+  Ablator units 39.1 (100 %) in every row of both tables. Peaks: shield 288 K, pod 288 K. With and without RealHeat agree to the kelvin
+  in every row shown, so at this point nothing in the flow separates them.
+- Gates (2026-12-14, `--no-incremental`): `dotnet build Periapsis.sln`: 0 warnings, 0 errors. `godot/Periapsis.Godot.csproj`: 0 warnings,
+  0 errors. Quick tier: Data 1093 passed, ModHost.Native 776 passed and 10 skipped, Sim 5587 passed, 0 failed (three `Passed!` lines).
+  Sweep (`CurveStandInTests`, `FloatCurve`, `Curve`, `RealFuels`, `FlightIntegratorThermalTests`, `ExternalThermalFlowTests`): 13 passed,
+  3 skipped, 0 failed.
+
 ## Amendment (2026-12-14, diagnosis of the D value and the E stall)
 
 Slice C (`PHYSICSGLOBALS` patched from the mod set) is now on this branch (cherry-picked from `2359c-physics-globals`, `2a13bb2a`).

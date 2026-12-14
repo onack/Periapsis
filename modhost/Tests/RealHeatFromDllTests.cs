@@ -106,18 +106,22 @@ public sealed class RealHeatFromDllTests
                     break;
             }
             _out.WriteLine($"[2359 probe] using {altitude} km");
-            // RealHeat's temperature curve is computed on a background thread (its RealHeat.cfg sets multithreadedTempCurve). The probe reads the hook's
-            // answer over a few steps only: beyond about 7 steps the step stalled in this environment (working set 5 GB, no step returned) [measured
-            // 2026-12-14, see the plan's Outcome].
+            // RealHeat's temperature curve is computed on a background thread (its RealHeat.cfg sets multithreadedTempCurve): until the points exist the
+            // curve is empty and the hook reads the ambient. Plan 2359 (slice G): the stand-in curve build is no longer quadratic, so the probe steps
+            // until the hook's external temperature is above the ambient by more than 1 K, up to 120 steps, and prints the step it took.
             var ambientK = pod?.AmbientKelvin ?? 0;
             ExternalThermalFlow? over = null;
-            for (var i = 0; i < 6; i++)
+            var stepTaken = -1;
+            for (var i = 0; i < 120 && stepTaken < 0; i++)
             {
                 if (i > 0)
                     session.Step(1.0 / 60);
                 over = provider.ThermalFlowOverride(key);
                 _out.WriteLine($"[2359 probe] step {i}: hook external {over?.ExternalKelvin:F2} K (ambient {ambientK:F2} K), multiplier {over?.CoefficientMultiplier:F6}");
+                if (over is not null && over.ExternalKelvin > ambientK + 1)
+                    stepTaken = i;
             }
+            _out.WriteLine($"[2359 probe] external above ambient + 1 K at step {stepTaken} (-1: not within 120 steps)");
             pod = session.ThermalBudget("").FirstOrDefault(x => x.PartName.StartsWith("mk1pod", StringComparison.Ordinal));
             _out.WriteLine($"[2359 probe] vessel {key}: sim recovery K {pod?.RecoveryKelvin:F0}, coefficient {pod?.ConvectiveCoefficient:F0} W/m2K, Mach {pod?.Mach:F1}, "
                 + $"ambient K {pod?.AmbientKelvin:F1}, density {pod?.Density:E3}, speed {pod?.Speed:F0}, exposed {pod?.ExposedArea:F2} m2");
@@ -129,11 +133,10 @@ public sealed class RealHeatFromDllTests
                         + $"densityThermalLerp {fi.densityThermalLerp:G4}, backgroundRadiation {fi.backgroundRadiationTemp:F1}");
             _out.WriteLine($"[2359 probe] hook override: " + (over is null ? "none (the hook did not change the flow, or did not run)"
                 : $"external {over.ExternalKelvin:F0} K, coefficient multiplier {over.CoefficientMultiplier:F4}"));
-            // Measured 2026-12-14 at 60 km, 7,600 m/s: the hook's external temperature stays at the ambient (+0.04 K over six steps), not the
-            // plan's "above ambient"; the probe asserts the invariants and prints the value (the plan's Outcome records the gap).
             Assert.NotNull(over);
-            Assert.True(double.IsFinite(over!.ExternalKelvin) && over.ExternalKelvin >= ambientK - 1e-6 && over.ExternalKelvin < 29_040,
-                $"the hook's shock temperature {over.ExternalKelvin} K is below the ambient {ambientK} K or not below the stagnation value");
+            Assert.True(stepTaken >= 0, $"the hook's external temperature did not rise above the ambient {ambientK} K within 120 steps");
+            Assert.True(double.IsFinite(over!.ExternalKelvin) && over.ExternalKelvin > ambientK + 1 && over.ExternalKelvin < 29_040,
+                $"the hook's shock temperature {over.ExternalKelvin} K is not above the ambient {ambientK} K by more than 1 K, or not below the stagnation value");
             Assert.True(over.CoefficientMultiplier > 0 && over.CoefficientMultiplier <= 1.0,
                 $"the coefficient multiplier {over.CoefficientMultiplier} is not in (0, 1]");
         }

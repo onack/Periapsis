@@ -36,14 +36,10 @@ public sealed class RealismReentryHeatingTests : IDisposable
         + "PART\n{\n\tpart = mk1pod.v2_100\n\tpos = 0,15,0\n\trot = 0,0,0,1\n\tlink = RO_LEOHeatShield125m_200\n\tattN = bottom,RO_LEOHeatShield125m_200_0|-0.405|0\n}\n"
         + "\nPART\n{\n\tpart = RO_LEOHeatShield125m_200\n\tpos = 0,14.573,0\n\trot = 0,0,0,1\n\tlink = mk1pod.v2_100\n\tattN = top,mk1pod.v2_100_0|0.022|0\n}\n";
 
-    // Skipped until the setup stall is diagnosed (measured 2026-12-14: the run sits in the first craft steps with low CPU and no step completing,
-    // in the same family as the RealHeat probe's stall; see plan 2359's Outcome). The entry below is kept so the run can be restored.
-    [ModFact("RealSolarSystem", "RealismOverhaul", Set = "rss",
-        Skip = "Plan 2359: the flight run stalls in its first craft steps on this machine (no step completes); not measured yet")]
+    [ModFact("RealSolarSystem", "RealismOverhaul", Set = "rss")]
     public void Full_realism_set_reentry_heating() => Entry(withRealHeat: true);
 
-    [ModFact("RealSolarSystem", "RealismOverhaul", Set = "rss",
-        Skip = "Plan 2359: the flight run stalls in its first craft steps on this machine (no step completes); not measured yet")]
+    [ModFact("RealSolarSystem", "RealismOverhaul", Set = "rss")]
     public void Realism_set_without_RealHeat_reentry_heating() => Entry(withRealHeat: false);
 
     private void Entry(bool withRealHeat)

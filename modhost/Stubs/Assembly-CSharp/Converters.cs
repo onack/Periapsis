@@ -107,6 +107,17 @@ public partial class FloatCurve : IConfigNode
 
     private void Insert((float Time, float Value, float In, float Out, bool Explicit) key)
     {
+        // Plan 2359 (slice G): a key at or after the last one goes at the end (FindIndex below would find no later key). Its curve is extended by one
+        // key while the curve is still in step with the keys; otherwise (a mod replaced fCurve) the whole curve is rebuilt as before.
+        if (_keys.Count == 0 || key.Time >= _keys[_keys.Count - 1].Time)
+        {
+            _keys.Add(key);
+            if (fCurve != null && fCurve.length == _keys.Count - 1)
+                fCurve.AddKey(new Keyframe(key.Time, key.Value, key.In, key.Out));
+            else
+                fCurve = Curve;
+            return;
+        }
         var i = _keys.FindIndex(k => k.Time > key.Time);
         if (i < 0)
             _keys.Add(key);
@@ -169,8 +180,18 @@ public partial class FloatCurve : IConfigNode
             return _keys[0].Value;
         if (time >= _keys[n - 1].Time)
             return _keys[n - 1].Value;
-        var hi = _keys.FindIndex(k => k.Time > time);
-        var lo = hi - 1;
+        // Plan 2359 (slice G): the first key later than time, by binary search over the keys in time order. Invariant: keys[lo].Time <= time <
+        // keys[hi].Time; the two bounds above give 0 < hi <= n - 1 at the start, so the result is the index FindIndex gave.
+        var lo = 0;
+        var hi = n - 1;
+        while (hi - lo > 1)
+        {
+            var mid = (lo + hi) >> 1;
+            if (_keys[mid].Time > time)
+                hi = mid;
+            else
+                lo = mid;
+        }
         var k0 = _keys[lo];
         var k1 = _keys[hi];
         var dt = k1.Time - k0.Time;

@@ -97,6 +97,13 @@ namespace UnityEngine
         /// <summary>Adds a key in time order; returns its index (-1 when a key already sits at that time).</summary>
         public int AddKey(Keyframe key)
         {
+            // Plan 2359 (slice G): a key later than every key already here appends. The scan below would walk to the end and skip the duplicate
+            // check (no key at or after its time), so the result is the same, without the O(n) walk per key.
+            if (_keys.Count == 0 || _keys[_keys.Count - 1].time < key.time)
+            {
+                _keys.Add(key);
+                return _keys.Count - 1;
+            }
             var i = 0;
             while (i < _keys.Count && _keys[i].time < key.time)
                 i++;
