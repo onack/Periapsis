@@ -66,6 +66,12 @@ public sealed class PatchReport
 
     public double ElapsedMs { get; internal set; }
 
+    /// <summary>Plan 2332 slice M: applications of edit bodies made by <c>MM_PATCH_LOOP</c>, summed over every target (a statement with no loop adds nothing).</summary>
+    public int LoopRounds { get; internal set; }
+
+    /// <summary>Plan 2332 slice M: one line per loop that stopped at the round cap (<c>file:line header on name</c>).</summary>
+    public List<string> LoopCapped { get; } = new();
+
     public List<PatchSkip> Skips { get; } = new();
 
     public List<string> ZeroMatchList { get; } = new();
@@ -96,6 +102,8 @@ public sealed class PatchReport
         sb.AppendLine("mods present: " + string.Join(", ", ModsPresent));
         sb.AppendLine("by pass: " + string.Join(", ", ByPass.OrderBy(p => p.Key, StringComparer.Ordinal).Select(p => $"{p.Key} {p.Value}")));
         sb.AppendLine("skips by reason: " + string.Join(", ", SkipsByReason().Select(p => $"{p.Key} {p.Value}")));
+        if (LoopRounds > 0 || LoopCapped.Count > 0)
+            sb.AppendLine($"MM_PATCH_LOOP: {LoopRounds} rounds, {LoopCapped.Count} capped");
         foreach (var skip in Skips.Take(maxSkips))
             sb.AppendLine("  skip " + skip);
         if (Skips.Count > maxSkips)

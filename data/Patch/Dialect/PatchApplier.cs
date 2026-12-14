@@ -557,7 +557,7 @@ public static class PatchApplier
             {
                 case DialectOp.Edit:
                     foreach (var e in targets)
-                        ApplyBody(e.Node, n.Children);
+                        ApplyEdit(e, n, sel);
                     break;
                 case DialectOp.DeleteBang:
                 case DialectOp.DeleteMinus:
@@ -602,6 +602,43 @@ public static class PatchApplier
                 if (_report.ZeroMatchList.Count < 500)
                     _report.ZeroMatchList.Add($"{s.File.RelativePath}:{n.Line} {n.Header}");
             }
+        }
+
+        /// <summary>Plan 2332 slice M: the round cap of an <c>MM_PATCH_LOOP</c>; a loop that reaches it is reported in <see cref="PatchReport.LoopCapped"/>.</summary>
+        private const int MaxPatchLoopRounds = 10_000;
+
+        private const string PatchLoopNode = "MM_PATCH_LOOP";
+
+        /// <summary>A plain <c>MM_PATCH_LOOP {}</c> item of an edit body (not an operator, not a hash copy) whose <c>:NEEDS</c> is open.</summary>
+        private bool IsPatchLoopItem(DialectItem item) =>
+            item is DialectNode c && c.Op == DialectOp.Add && !c.IsHashCopy && c.Path.Count == 1 && c.Target.Type == PatchLoopNode && c.Target.Name is null
+            && (c.Needs is null || NeedsOk(c.Needs));
+
+        /// <summary>
+        /// Plan 2332 slice M, the rule of docs/40 §10 (Module Manager's edit patch): an edit whose body holds a plain <c>MM_PATCH_LOOP</c> node is applied again to the
+        /// same target while the target still matches the statement's name and <c>:HAS</c>; then every <c>MM_PATCH_LOOP</c> child is removed from the target. A loop
+        /// with no <c>:HAS</c> runs to the round cap (our limit, not Module Manager's), and the cap is reported.
+        /// </summary>
+        private void ApplyEdit(Entry e, DialectNode statement, DialectSelector sel)
+        {
+            if (!statement.Children.Any(IsPatchLoopItem))
+            {
+                ApplyBody(e.Node, statement.Children);
+                return;
+            }
+            var rounds = 0;
+            bool again;
+            do
+            {
+                ApplyBody(e.Node, statement.Children);
+                rounds++;
+                again = NameMatches(sel.Name, e.Node) && (sel.Has is null || HasMatches(e.Node, sel.Has));
+            }
+            while (again && rounds < MaxPatchLoopRounds);
+            _report.LoopRounds += rounds;
+            if (again)
+                _report.LoopCapped.Add($"{_stmtFile.RelativePath}:{statement.Line} {statement.Header} on {e.Node.GetValues("name").FirstOrDefault()}");
+            e.Node.Children.RemoveAll(c => c is ConfigNode loop && loop.Name == PatchLoopNode);
         }
 
         /// <summary>

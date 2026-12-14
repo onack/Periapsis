@@ -134,6 +134,13 @@ appeared the same day and §11 compares every patched `PART` (and every other no
 - **Top-level statements** act on every top-level node of that type whose `name` value matches (and `:HAS`); `,N` picks the Nth match (negative from the end, out of range
   clamps), `,*` all. `@` edits in place, `!` `-` delete, `+` `$` append a copy after the original in its file (then the body edits the copy), `%` edits or, when nothing
   matches, creates the node (with `name` when the selector is one exact name) at the end of the statement's file, `&` creates only when nothing matches. The statements stay in their files.
+- **Loops `MM_PATCH_LOOP`** (plan 2332 slice M) `[P]`, the patcher's own rule as its public syntax page states it (https://github.com/sarbian/ModuleManager/wiki/Module-Manager-Syntax,
+  MIT, cited as plan 1388 cites it; the rule was not re-read in slice M). A top-level edit whose body holds a plain `MM_PATCH_LOOP {}` node (no operator, no `#`) is applied
+  again to each target while the target still matches the statement's name and `:HAS`; then every `MM_PATCH_LOOP` child is removed from the target. The body's own
+  node is an ordinary insert each round, so the node is there during the loop and gone after. Edit only: `+`, `$`, `%`, `&` and `!` ignore it. Our deviation: a loop with
+  no `:HAS` (the name keeps matching) stops at 10,000 rounds, and such a loop is listed in `PatchReport.LoopCapped` (`[C]` by test, not a rule of the patcher). The
+  reaction-wheel solver of the realism set (`@PART:HAS[@LOG_SOLVER:HAS[#currentPrecision[>-16]]]`) steps until its precision reaches -16 this way; before this rule it
+  stopped after one step. Corpus count in §11.8.
 - **Nodes inside a body**: no index acts on the first match `[H]` (`,*` all, `,N` the Nth) for edit, delete and copy; a plain node is appended; `%`/`&` as above.
   Names compare case-sensitively `[H]`. **Plan 2208** `[C]`: a body *delete* whose selector carries `:HAS` takes every match (`!UPGRADE:HAS[~name__[X]] {}` inside
   `@UPGRADES` leaves one UPGRADE of nine in the cache); a body delete without `:HAS` takes the first match (ReStock's `!MODEL {}` on `fairingSize1` removes the
@@ -278,3 +285,13 @@ Denominators as in §11.6: 1,460 parts in both, 1,461 cache entries, 1,536 datab
   Plan 2201's plain-node `-` rule stays out (§11.6): rule (a) above is limited to copies, and the four excluded TweakScale top-level nodes keep their `-` lines.
 - **Checks**: `dotnet build Periapsis.sln --no-incremental` and `godot/Periapsis.Godot.csproj --no-incremental`: 0 warnings, 0 errors. `PatchOracle669Tests` 3 of 3,
   `PatchApply660Tests` and the other `Periapsis.Data.Tests` patch and dialect tests 121 of 121 (`PERIAPSIS_KSP_INSTALL`, `PERIAPSIS_MOD_CORPUS` set).
+
+### 11.8 The `MM_PATCH_LOOP` rule on the realism copy (plan 2332 slice M) `[C]` for the counts
+
+Measured on the realism copy (`PERIAPSIS_RSS_CORPUS`), before and after the loop rule of §10:
+
+- Parts that still held the node: **83 of 734 before, 0 of 734 after**. The loop ran 159 rounds in all and stopped at the cap in none.
+- `asasmodule1-2` `PitchTorque` (reaction wheel): **10.6147415375937** after, against the cache's 10.6147415375939 (before: the solver's first step only).
+- Oracle equal count (`RssPatchOracleTests`, 640 parts in the cache): **448 of 640 before, 512 of 640 after** (stock 442 to 503 of 628, mod 6 to 9 of 12). The
+  threshold in the test is now 512.
+- The modtest copy (`PatchOracle669Tests`): 1185 of 1460 before and after.

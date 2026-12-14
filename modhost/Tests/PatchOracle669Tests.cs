@@ -651,7 +651,7 @@ public sealed class PatchOracle669Tests
 /// Plan 2332 slice I: the patched parts of the realism corpus (<c>PERIAPSIS_RSS_CORPUS</c>) against its own patcher cache, with the normalisations of
 /// <see cref="PatchOracle669Tests"/>. 349 of 640 were equal before slice A, 354 after it; slice I's power operator (heat shield mass and ablator), the
 /// localisation key read by a regular-expression edit (descriptions and titles with text appended) and the '#text $path$' template (heat shield titles)
-/// make it 448 of 640 (stock 442 of 628, mod 6 of 12).
+/// make it 448 of 640 (stock 442 of 628, mod 6 of 12). Plan 2332 slice M's <c>MM_PATCH_LOOP</c> rule makes it 512 of 640 (stock 503 of 628, mod 9 of 12).
 /// </summary>
 public sealed class RssPatchOracleTests
 {
@@ -660,7 +660,7 @@ public sealed class RssPatchOracleTests
     public RssPatchOracleTests(ITestOutputHelper output) => _output = output;
 
     /// <summary>The equal count measured when slice I landed; the test fails if it falls.</summary>
-    private const int EqualAtLeast = 448;
+    private const int EqualAtLeast = 512;
 
     [ModFact("RealSolarSystem", "RealismOverhaul", Set = "rss")]
     [Trait("Tier", "Install")]
@@ -716,6 +716,36 @@ public sealed class RssPatchOracleTests
             _output.WriteLine($"  differs {kv.Value,4} parts  {kv.Key}\n    {examples[kv.Key]}");
         Assert.True(equal >= EqualAtLeast, $"equal {equal} of {inCache}, below the {EqualAtLeast} measured");
     }
+
+    /// <summary>
+    /// Plan 2332 slice M: after the <c>MM_PATCH_LOOP</c> rule no patched part keeps the node, and the reaction-wheel torque of <c>asasmodule1-2</c> is within 1 %
+    /// of the cache's 10.6147415375939 (the reaction-wheel solver stepped once before).
+    /// </summary>
+    [ModFact("RealSolarSystem", "RealismOverhaul", Set = "rss")]
+    [Trait("Tier", "Install")]
+    public void Patch_loops_leave_no_node_and_the_reaction_wheel_torque_matches_the_cache()
+    {
+        var o = PatchOracle669Tests.Load(RssCorpus.Root()!);
+        Assert.NotNull(o);
+        var parts = o!.Db.TopLevel("PART").Select(p => p.Node).ToList();
+        var holding = parts.Count(p => p.Nodes.Any(n => n.Name == "MM_PATCH_LOOP"));
+        var report = o.Db.PatchReport;
+        _output.WriteLine($"parts holding MM_PATCH_LOOP: {holding} of {parts.Count}; loop rounds {report.LoopRounds}; capped {report.LoopCapped.Count}");
+        foreach (var c in report.LoopCapped.Take(10))
+            _output.WriteLine("  capped " + c);
+        Assert.Equal(0, holding);
+        Assert.Empty(report.LoopCapped);
+        var wheel = parts.Single(p => p.GetValues("name").FirstOrDefault() == "asasmodule1-2");
+        var torque = PitchTorques(wheel).Select(v => double.Parse(v, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture)).ToList();
+        _output.WriteLine("asasmodule1-2 PitchTorque: " + string.Join(", ", torque.Select(t => t.ToString("R", System.Globalization.CultureInfo.InvariantCulture))));
+        Assert.NotEmpty(torque);
+        const double cacheTorque = 10.6147415375939;
+        Assert.All(torque, t => Assert.True(Math.Abs(t - cacheTorque) <= 0.01 * cacheTorque, t.ToString("R", System.Globalization.CultureInfo.InvariantCulture)));
+    }
+
+    private static IEnumerable<string> PitchTorques(DConfigNode n) =>
+        n.Pairs.Where(p => p.Key == "PitchTorque").Select(p => p.Value)
+            .Concat(n.Nodes.SelectMany(PitchTorques));
 
     private static string Clip(string s) => s.Length > 300 ? s[..300] + "..." : s;
 }

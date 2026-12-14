@@ -437,6 +437,49 @@ public sealed class PatchApply660Tests : IDisposable
     /// The patch step at boot (plan 660) leaves the stock database untouched. Plan 2218: the cost measurement this test also printed (three timed builds
     /// of the stock install and of the modded copy, about 110 s) is gone; measure it with the harness.
     /// </summary>
+    [Fact]
+    public void Mm_patch_loop_repeats_the_body_while_the_has_holds()
+    {
+        // Plan 2332 slice M: @v += 1 runs once per round, so v = 0 gives five rounds (v = 1 .. 5); the :HAS then fails and the loop node is gone.
+        var db = Db(("Mod/p.cfg", "PART\n{\n name = a\n v = 0\n}\n"),
+            ("Mod/q.cfg", "@PART[a]:HAS[#v[<5]]\n{\n @v += 1\n MM_PATCH_LOOP\n {\n }\n}\n"));
+        var a = Part(db, "a");
+        Assert.Equal("5", Val(a, "v"));
+        Assert.DoesNotContain(a.Nodes, n => n.Name == "MM_PATCH_LOOP");
+        Assert.Equal(5, db.PatchReport.LoopRounds);
+        Assert.Empty(db.PatchReport.LoopCapped);
+        Assert.Equal(0, db.PatchReport.UnexplainedSkips);
+    }
+
+    [Fact]
+    public void Mm_patch_loop_without_has_runs_to_the_round_cap_and_reports_it()
+    {
+        // Plan 2332 slice M: with no :HAS the name keeps matching, so the loop never stops by itself. Running to the cap is OUR limit (a patch that would run
+        // forever must end); the rule of docs/40 §10 does not say what Module Manager does here. The test pins that the cap ends it, that it is reported,
+        // and that no exception escapes.
+        var db = Db(("Mod/p.cfg", "PART\n{\n name = a\n v = 0\n}\n"), ("Mod/q.cfg", "@PART[a]\n{\n @v += 1\n MM_PATCH_LOOP\n {\n }\n}\n"));
+        var a = Part(db, "a");
+        Assert.Equal("10000", Val(a, "v"));
+        Assert.DoesNotContain(a.Nodes, n => n.Name == "MM_PATCH_LOOP");
+        Assert.Equal(10_000, db.PatchReport.LoopRounds);
+        Assert.Single(db.PatchReport.LoopCapped);
+        Assert.Equal(0, db.PatchReport.UnexplainedSkips);
+    }
+
+    [Fact]
+    public void Mm_patch_loop_runs_a_reaction_wheel_style_solver_to_its_limit()
+    {
+        // Plan 2332 slice M: a small copy of the overhaul's reaction-wheel solver. The statement's :HAS tests a nested node's precision; the body steps it down
+        // and the loop stops when the precision reaches -16 (the limit the solver is written for). Without the loop it stops after one step (-1).
+        var db = Db(("Mod/p.cfg", "PART\n{\n name = a\n LOG_SOLVER\n {\n  currentPrecision = 0\n }\n}\n"),
+            ("Mod/q.cfg", "@PART[a]:HAS[@LOG_SOLVER:HAS[#currentPrecision[>-16]]]\n{\n @LOG_SOLVER\n {\n  @currentPrecision -= 1\n }\n MM_PATCH_LOOP\n {\n }\n}\n"));
+        var a = Part(db, "a");
+        Assert.Equal("-16", Val(a.Nodes.Single(n => n.Name == "LOG_SOLVER"), "currentPrecision"));
+        Assert.DoesNotContain(a.Nodes, n => n.Name == "MM_PATCH_LOOP");
+        Assert.Equal(16, db.PatchReport.LoopRounds);
+        Assert.Empty(db.PatchReport.LoopCapped);
+    }
+
     [Trait("Tier", "Install")]
     [InstallFact]
     public void The_patch_step_leaves_the_stock_install_untouched()

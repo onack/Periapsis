@@ -769,6 +769,21 @@ the other operators (one paragraph, with the source cited as plan 1388 did).
 - Modtest copy (private): `PatchOracle669Tests` must stay 1185 of 1460 or rise (the modtest set has RealPlume-style loops only if a folder uses them;
   print the loop count).
 
+## Outcome: slice M (branch `2332m-patch-loop` on `origin/main` 5cf34175, not pushed)
+
+`MM_PATCH_LOOP` is applied as docs/40 §10 states: `PatchApplier.ApplyEdit` for a top-level edit whose body holds the plain node (the loop is per target, capped at
+10,000 rounds, `PatchReport.LoopRounds` and `LoopCapped`). Path statements (`@PART[a]/MODULE[b]`) were not changed; the measured residue is 0, so nothing asked for it.
+
+- Realism copy, parts holding `MM_PATCH_LOOP`: **83 of 734 before, 0 of 734 after**; 159 loop rounds, 0 capped; `asasmodule1-2` `PitchTorque` 10.6147415375937 (cache 10.6147415375939).
+- `RssPatchOracleTests` (equal of 640): **448 before, 512 after** (stock 442 to 503 of 628, mod 6 to 9 of 12). `EqualAtLeast` is 512.
+- `PatchOracle669Tests` on the modtest copy: 1185 of 1460 before and after. Its loop count was not captured (passing-test output is hidden at normal verbosity).
+- Tests: `PatchApply660Tests` 33 passed, 1 skipped (34 total, three new: the `:HAS`-stopped loop, the no-`:HAS` cap, the reaction-wheel solver). New install test
+  `RssPatchOracleTests.Patch_loops_leave_no_node_and_the_reaction_wheel_torque_matches_the_cache` passes. Install-backed `RssPatchOracleTests` and `PatchOracle669Tests`: 5 of 5.
+- Data Install tier (`tests/Periapsis.Data.Tests`, `PERIAPSIS_MOD_CORPUS` and `PERIAPSIS_RSS_CORPUS` set): 250 of 250.
+- Quick tier, whole solution: Data 1090 passed, ModHost.Native 765 passed (10 skipped), Sim 5543 passed; three `Passed!` lines, 0 failed.
+- `dotnet build Periapsis.sln --no-incremental`: 0 warnings, 0 errors.
+- Deviation, stated in the code and docs/40: a loop with no `:HAS` runs to the 10,000-round cap. The rule as written does not say what Module Manager does there.
+
 ## Fixes
 
 Slice 0 and slice A: see Outcome above.
