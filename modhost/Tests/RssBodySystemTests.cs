@@ -22,16 +22,9 @@ public sealed class RssBodySystemTests
     internal static ConfigDatabase Patched()
     {
         var gameData = Path.Combine(RssCorpus.Root()!, "GameData");
-        var savedSource = ModListAdditions.Source;
-        ModListAdditions.Source = NativeModListNames.Names;
-        try
-        {
+        // Plan 2347: a scope, not the process-wide source (see PatchOracle669Tests.Load).
+        using (ModListAdditions.Scope(NativeModListNames.Names))
             return ConfigDatabase.Build(gameData, mods: new ModSet(RssCorpus.ModFolders()));
-        }
-        finally
-        {
-            ModListAdditions.Source = savedSource;
-        }
     }
 
     /// <summary>

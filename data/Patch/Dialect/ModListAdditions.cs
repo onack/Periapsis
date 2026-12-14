@@ -15,4 +15,33 @@ public static class ModListAdditions
     /// default, adds none, so a build without the native host keeps the folder and DLL names it always had.
     /// </summary>
     public static Func<string, IReadOnlyList<string>, IEnumerable<string>>? Source { get; set; }
+
+    private sealed record Override(Func<string, IReadOnlyList<string>, IEnumerable<string>>? Source);
+
+    private static readonly AsyncLocal<Override?> Scoped = new();
+
+    /// <summary>
+    /// Plan 2347: the source a build uses: the one a <see cref="Scope"/> set on this call path, else <see cref="Source"/>. A scope is seen only by the code
+    /// that runs inside it (an <see cref="AsyncLocal{T}"/>), so two tests that build with the native names in parallel never leave the process-wide value set.
+    /// </summary>
+    public static Func<string, IReadOnlyList<string>, IEnumerable<string>>? Current => Scoped.Value is { } o ? o.Source : Source;
+
+    /// <summary>Plan 2347: <paramref name="source"/> is <see cref="Current"/> on this call path until the returned scope is disposed.</summary>
+    public static IDisposable Scope(Func<string, IReadOnlyList<string>, IEnumerable<string>>? source)
+    {
+        var previous = Scoped.Value;
+        Scoped.Value = new Override(source);
+        return new Restore(() => Scoped.Value = previous);
+    }
+
+    private sealed class Restore(Action undo) : IDisposable
+    {
+        private Action? _undo = undo;
+
+        public void Dispose()
+        {
+            _undo?.Invoke();
+            _undo = null;
+        }
+    }
 }

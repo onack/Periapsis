@@ -207,7 +207,7 @@ public static class PatchApplier
             {
             }
             // Plan 2200: the names a mod's own ModuleManagerAddToModList adds (KSP-Recall's KSPRECALL-* flags) are present too.
-            if (ModListAdditions.Source is { } source && modFolders.Count > 0)
+            if (ModListAdditions.Current is { } source && modFolders.Count > 0)
                 foreach (var name in source(_root, modFolders))
                     Add(name);
             foreach (var s in _statements)

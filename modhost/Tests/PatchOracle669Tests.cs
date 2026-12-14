@@ -76,18 +76,11 @@ public sealed class PatchOracle669Tests
                 cached.Add(name);
         }
         var gameData = Path.Combine(root, "GameData");
-        // Plan 2200: the head's build, with the mods' own mod-list names; the process-wide source is put back after the build.
-        var savedSource = ModListAdditions.Source;
-        ModListAdditions.Source = NativeModListNames.Names;
+        // Plan 2200: the head's build, with the mods' own mod-list names; a scope, never the process-wide source
+        // (plan 2347: a save-set-restore of the static here and in RssBodySystemTests interleaved in parallel and left it set for later classes).
         ConfigDatabase db;
-        try
-        {
+        using (ModListAdditions.Scope(NativeModListNames.Names))
             db = ConfigDatabase.Build(gameData, mods: new ModSet(cached));
-        }
-        finally
-        {
-            ModListAdditions.Source = savedSource;
-        }
         var o = new Oracle { Cache = parsed.File!, Db = db, ByFile = byFile };
         // The English dictionary of every Localization node (later files replace earlier keys), raw text as written in the files.
         foreach (var f in o.Db.CatalogueFiles)
