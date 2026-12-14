@@ -36,6 +36,7 @@ public sealed partial class MissionControlCheck : Node, IBootFlowCheck
     private readonly List<string> _failures = new();
     private BootFlow _flow = null!;
     private string _outDir = "";
+    private string? _craftChosen; // Plan 2353: the craft file that loaded (null until one does)
     private string? _craftArg; // Plan 2351: -craft, the craft the assembly building loads (absolute, or relative to the install root); null: the stock Science Jr
     private StartMenu? _menu;
     private int _index;
@@ -167,6 +168,24 @@ public sealed partial class MissionControlCheck : Node, IBootFlowCheck
     private string CraftPath() => _craftArg is null
         ? InstallCraft("VAB", "Science Jr")
         : Path.IsPathRooted(_craftArg) ? _craftArg : Path.Combine(_flow.InstallRoot, _craftArg);
+
+    /// <summary>Plan 2353: the craft files to try in order: the <c>-craft</c> one alone; else the Science Jr, then every other <c>Ships/VAB/*.craft</c> by name.</summary>
+    private List<string> CraftCandidates()
+    {
+        if (_craftArg is not null)
+            return new List<string> { CraftPath() };
+        var list = new List<string> { CraftPath() };
+        var folder = Path.Combine(_flow.InstallRoot, "Ships", "VAB");
+        if (Directory.Exists(folder))
+        {
+            foreach (var file in Directory.GetFiles(folder, "*.craft").OrderBy(f => Path.GetFileName(f), StringComparer.Ordinal))
+            {
+                if (!string.Equals(file, list[0], StringComparison.OrdinalIgnoreCase))
+                    list.Add(file);
+            }
+        }
+        return list;
+    }
 
     private static bool Fits(Control? control)
     {
@@ -340,14 +359,29 @@ public sealed partial class MissionControlCheck : Node, IBootFlowCheck
             Session.UpgradeAllFacilities(); // plan 427: and a building at level 1 allows 30 parts, the Science Jr has 33 (plan 423's figures)
         });
         BuildHubPanelSteps(); // plan 486
-        DoThenWait(() => Flight.OpenEditor(CraftFacility.Vab)?.LoadFile(CraftPath()), 2);
+        DoThenWait(() => Flight.OpenEditor(CraftFacility.Vab), 2);
+        // Plan 2353: the first candidate that loads is the craft (LoadFile is false for a craft with a part the install lacks). A realism install lacks
+        // some packs, so without -craft the Science Jr is tried, then the install's Ships/VAB craft in name order.
+        foreach (var candidate in CraftCandidates())
+        {
+            Do(() =>
+            {
+                if (_craftChosen is null && Flight.ActiveEditor?.LoadFile(candidate) == true && Flight.ActiveEditor.Draft.Entries.Count > 0)
+                    _craftChosen = candidate;
+            });
+        }
         WaitUntil(() => Flight.ActiveEditor?.InteriorReady == true, 120, "the assembly building interior");
         WaitSeconds(1.0);
         // Plan 2351: a craft this install cannot build ends here with the editor's reason, not at a launch that times out later.
         Do(() =>
         {
-            if (Flight.ActiveEditor is { } loaded && loaded.Draft.Entries.Count == 0)
-                Fail($"the craft did not load ({loaded.LastNote}): pass -craft with a craft this install can build");
+            if (_craftChosen is null)
+            {
+                Fail($"no craft loaded ({Flight.ActiveEditor?.LastNote ?? "no assembly building"}): pass -craft with a craft this install can build");
+                return;
+            }
+            _report["craft"] = Path.GetFileName(_craftChosen);
+            GD.Print($"[Periapsis.Godot] mission-control: craft {Path.GetFileName(_craftChosen)}");
         });
         BuildEditorPanelSteps(); // plan 486
         BuildEditorStationSteps(); // plan 771
