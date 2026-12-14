@@ -103,3 +103,16 @@ Outcome and `docs/00-project-plan.md`. Stop before commit.
    FloatCurve-using sweep `--filter "FullyQualifiedName~RealFuels|FullyQualifiedName~FloatCurve|FullyQualifiedName~Curve"`; quick tier (three
    `Passed!` lines); `dotnet build Periapsis.sln --no-incremental` 0 warnings. Write the D value, the E tables and the negative control into the
    plan's Outcome. Stop before commit.
+
+## Slice H — the slice E entry flies on the set's Earth (Amendment 2 of the plan; read it first)
+
+1. `modhost/Tests/RealismReentryHeatingTests.cs`: add `using Periapsis.ModHost.Native.Bodies;` and call `NativeBodySources.Install();` before
+   `new NativeModuleProvider(...)` (so before `InstallDataCache.For(root)`). After the 30 settle steps,
+   `Assert.True(body.EquatorialRadius > 6_000_000, ...)` with the body name and radius in the message.
+2. Replace the entry state: `gamma = -2.0` degrees, position `radius + 120_000`, `velocity = BodyFixedFrame.ToInertial(vdir * 7800.0, theta)`
+   (drop the `+ SurfaceVelocity`).
+3. Assertions: keep today's list for `withRealHeat: true`. For `withRealHeat: false`, drop the survival/limit/ablator assertions and assert
+   peak `Recovery` > 3x the RealHeat run's expected order (assert > 15,000 K) and peak flux > 2,000 kW/m2; print whether and when it was destroyed.
+4. Update the class summary. Run both facts, one process each (`PERIAPSIS_MODHOST_NATIVE=1 PERIAPSIS_RSS_CORPUS=<private copy>`); expected
+   roughly: with RealHeat passes, peak flux about 1.5 MW/m2, ablator about 88 % left; without, destroyed near t 190 s. Quick tier (three
+   `Passed!` lines), 0 build warnings. Record tables in the Outcome. Stop before commit.

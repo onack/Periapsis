@@ -242,3 +242,54 @@ Evidence (2026-12-14, private copy of the realism install, `PERIAPSIS_MODHOST_NA
    the ambient by more than 1 K, assert that it is (and below 29,040 K), print the step it took and the value; record in the Outcome.
 6. E (`RealismReentryHeatingTests.cs:41-46`): remove both `Skip`s and the comment above them; run both facts with the private copy and
    record the tables in the Outcome. If either still stalls, take a `dotnet-stack report -p <testhost pid>` before anything else.
+
+## Amendment 2 (2026-12-14, why the slice E capsule never re-enters)
+
+**Cause: the session flies on the stock home body, not the realism set's Earth.** `modhost/Tests/RealismReentryHeatingTests.cs:53` builds the
+provider with `new NativeModuleProvider(root, folders)`. Only the static `NativeModuleProvider.InstallIfEnabled` (`modhost/Runtime/NativeModuleProvider.cs:201`)
+and the head's boot (`godot/Scripts/Boot/BootFlow.cs:864`) call `NativeBodySources.InstallIfEnabled`, which registers `KopernicusBodies`; the
+constructor does not. With no body source installed, `BootstrapData` (`sim/Presentation/BootstrapData.cs:266`) never applies the planet pack, so
+`InstallDataCache.For(root)` hands the bootstrap the stock catalogue. Measured (private copy, one diagnostic line per 10 s): body `Kerbin`, mu
+3.5316e12, radius 600,000 m, rotation 21,549 s, atmosphere top 70 km. The test then puts the craft at radius + 100 km = 700 km at 7,600 m/s
+surface-relative plus the rotation (7,804 m/s inertial), while escape speed there is about 3,180 m/s: a hyperbolic departure. Radial speed went
+-199 m/s at t 0 to +597 m/s at t 10 s and +3,894 m/s at t 60 s; it never crossed 70 km. The "ambient 280 K" and "flux 0" columns are the
+vacuum readings. The plan's "100 km on the 6,371 km Earth" was never what ran. No product defect: the game's boot path installs the sources; the
+test bypassed it.
+
+Second, smaller problem in the same setup: the entry state was given as 7,600 m/s **surface-relative** plus the surface velocity. On the real
+Earth at the Cape that is about 8,000 m/s inertial at 100 km, above circular speed (7,844 m/s at 6,471 km), with a perigee near 100 km: a
+skip, not an entry. Give the inertial speed instead.
+
+The attitude hold is right as written: `ControlAttitude.Rotate(UnitZ)` is the pod's top (as in `AscentHeatBudget129Tests`), so pointing it at
+`-vAtm` puts the shield (the craft's -Z end) into the flow.
+
+**Verified (2026-12-14, the fix below applied as a trial on a private copy, then reverted; both facts, one process each):** entry from 120 km,
+7,800 m/s inertial, flight-path angle -2 degrees (perigee about 166 km below the surface on a vacuum orbit, so a sure capture):
+
+| t (s) | alt (km) | air speed (m/s) | with RealHeat: shield K / flux kW/m2 / ablator / recovery K | without RealHeat: shield K / flux / ablator / recovery K |
+|---|---|---|---|---|
+| 6 | 118.4 | 7387 | 296 / 4.8 / 100 % / 5772 | 782 / 218 / 100 % / 27510 |
+| 81 | 97.7 | 7402 | 605 / 71 / 100 % / 5624 | 1360 / 1141 / 97 % / 27466 |
+| 141 | 80.8 | 7309 | 1240 / 778 / 98 % / 5572 | 1963 / 4454 / 85 % / 26781 |
+| 186 | 67.7 | 6770 | 1454 / 1474 / 94 % / 5318 | 2330 / 7862 / 62 % / 22996 (destroyed at t 192 s) |
+| 201 | 63.1 | 6306 | 1467 / 1519 / 92 % / 5105 | |
+| 246 | 48.4 | 3645 | 1118 / 450 / 88 % / 3383 | |
+| 306 | 28.7 | 658 | 482 / -3 / 88 % / 438 | |
+
+With RealHeat: **passes**; peaks shield skin 1,469 K (limit 2,350), pod interior 318 K (limit 448), shield flux 1,528 kW/m2, ablator 87.8 % left,
+below 12 km at t 377 s. Without RealHeat: the stock recovery temperature at these speeds is about 27,500 K, flux reaches 7.9 MW/m2 and the
+capsule is destroyed at t 192 s (67 km); the fact fails "destroyed in the entry". That is the expected physics of stock heating at real-scale
+speeds, and it is the comparison the slice is for. Peak flux 1.5 MW/m2 with RealHeat is above the 0.5 to 1 MW/m2 order of a Gemini return but
+within the factor two the test's own bound (10 MW/m2) allows; record it, do not tune it here.
+
+## Slice H (Haiku; task doc has the steps)
+
+1. `RealismReentryHeatingTests.Entry`: call `NativeBodySources.Install()` (`using Periapsis.ModHost.Native.Bodies;`) before
+   `InstallDataCache.For(root)`, as `RssLaunchSiteTests.Sampler` does; assert the session's body is the set's Earth (radius above 6,000 km),
+   so a stock fallback fails loudly instead of flying off.
+2. Entry state: 120 km, 7,800 m/s **inertial** (no `SurfaceVelocity` added), flight-path angle -2 degrees. Stop below 12 km as now (600 s cap).
+3. Split the assertions: the full set keeps today's (survives, ablator used and not used up, skin and interior under limits, flux below
+   10 MW/m2). The set without RealHeat asserts what makes the comparison meaningful: its peak recovery temperature is above three times the
+   full set's (about 27,500 K against 5,800 K) and its peak shield flux above the full set's; it may be destroyed (print the time). Both runs
+   start from the same state, so rows line up by time; print the recovery K column (RealHeat's external temperature) in both.
+4. Update the class summary (120 km, 7,800 m/s inertial, -2 degrees) and record both tables in the Outcome.
