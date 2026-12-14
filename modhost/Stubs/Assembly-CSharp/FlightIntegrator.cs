@@ -133,6 +133,11 @@ public class VesselPrecalculate : MonoBehaviour
     protected virtual void CalculateGravity() { }
     protected virtual void ApplyVelocityCorrection() { }
     protected virtual void RunFirst() { }
+
+    /// <summary>Plan 2332 slice E3: the landed vessel's pose fix and the easing of a vessel set down; no-ops (the census of the flight-integrator mod).</summary>
+    protected virtual void SetLandedPosRot() { }
+    protected virtual void StartEasing() { }
+    protected virtual void StopEasing() { }
     public virtual void GoOnRails() { }
     public virtual void GoOffRails() { }
 }

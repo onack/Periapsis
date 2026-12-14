@@ -498,6 +498,29 @@ atmosphere curve. Measured `AppliedThrustNewtons`: 364,185 N at the pad (533,342
 `VesselPrecalculate.SetLandedPosRot`, `ModuleAblator.ablativeAmount`) were not added; the census lines were not re-run. Still muted in the burn:
 `SolverEngines.DeferredEngineExhaustDamage.FixedUpdate` (missing method). Not rebased onto `origin/main` (slice G not there yet).
 
+## Outcome: slice E3, second part (heating and flight-integrator mods bind whole; branch `2332e3b-flight-integrator` on `fd22158e`, not pushed)
+
+**Goal check: met.** New `modhost/Tests/RealHeatFromDllTests.cs` (Install, realism copy), census per DLL. Before -> after:
+`RealHeat.dll` methods failed 2/44, refs missing 24/92 -> 0/44, 0/92; `ModularFlightIntegrator.dll` 32/268, 16/132 -> 0/268, 0/132;
+`SolverEngines.dll` 4/318, 4/492 -> 0/318, 0/492. Types failed 0 in all three, no blocked method.
+- `FlightIntegratorMembers.cs`: `FlightIntegrator` air-state fields (`backgroundRadiationTemp`, `...Exposed`, `atmosphericTemperature`, `externalTemperature`,
+  `convectiveCoefficient`, `density`, `dynamicPressurekPa`, `staticPressurekPa`, `spd`) and protected virtual no-op steps (`SetSkinThermalMass`,
+  `Precalc{Conduction,Convection,Radiation}`, `UnifySkinTemp`, `UpdateConvection`, `ThermalIntegrationPass`, `ThermoPrecalculate`, `SmoothVelocity`,
+  `CalculateDragValue_{Spherical,Cylindrical,Conic,Cube}`); `OcclusionCone` with its 14 shock multipliers [H: 1 neutral]. Nothing writes the fields yet:
+  heating through the flight-integrator mod is a later plan.
+- `FlightIntegrator.cs`: `VesselPrecalculate.SetLandedPosRot`, `StartEasing`, `StopEasing` (no-ops; the census listed the easing pair too).
+- The exhaust-damage step's missing method was `Part.AddSkinThermalFlux(double)` (now joins the part's one heat flux [P]); with it the solver's last three gaps
+  (`ModuleResourceIntake.disableUnderwater`, `.FixedUpdate()`, `VectorExtensions.IsSmallerThan`) were added so the DLL compiles whole.
+  `DeferredEngineExhaustDamage.FixedUpdate` is no longer muted in the booster burn; `ExternalEngineStateTests` now asserts it.
+- `ModuleAblator.ablativeAmount`: no census line of these DLLs references it; not added (its type is not known from any binding).
+
+**Checks.** Realism copy (private): `RealHeatFromDllTests` 3/3, `ExternalEngineStateTests` + `RealFuelsFromDllTests` 5/5 (the test host exits 255 after
+the last test, as it did before this change; every test reports Passed). Modtest copy (private), one class at a time, all pass, so no `origin/main` run:
+DeployableEngines 1/1, EngineProbe 11/11, NuclearThermalEngine 5/5, SmokeScreenEffects 2/2, FarChuteAndLaunch 9/9, FarFlightWindow 1/1, FarStandIn 6/6,
+FerramAerospaceFromDll 12/12. Warnings `--no-incremental`: `Periapsis.sln` 0, `godot` 0. Quick tier: Data 1073/1073, Sim 5543/5543, ModHost.Native 756
+passed, 10 skipped. Still muted in the burn (other slices): `VesselModuleRotationRO`, `KJRManager`, `HSClobberer`, `RSSRunwayFix`, `AdjustableCoMShifter`,
+`RSSWatchDog`, FAR flight GUI, Kopernicus runtime, SmokeScreen `ReadSizeCurve`.
+
 ## Fixes
 
 Slice 0 and slice A: see Outcome above.

@@ -126,9 +126,10 @@ public sealed class ExternalEngineStateTests
             foreach (var key in new[] { "top", "digest" })
                 foreach (var m in (report.GetType().GetProperty(key)!.GetValue(report) as IEnumerable<string>)!)
                     _out.WriteLine($"  {key}: " + m);
-            // Slice E3: the fuel mod's tank, ullage and engine steps run clean through the whole burn (none of them throws and is muted).
+            // Slice E3: the fuel mod's tank, ullage and engine steps and the solver's exhaust-damage step run clean through the whole burn (none throws and is muted).
             var mutedRealFuels = muted.Where(m => m.Contains("ModuleFuelTanks.FixedUpdate", StringComparison.Ordinal)
-                || m.Contains("UllageModule.FixedUpdate", StringComparison.Ordinal) || m.Contains("ModuleEnginesRF.FixedUpdate", StringComparison.Ordinal)).ToArray();
+                || m.Contains("UllageModule.FixedUpdate", StringComparison.Ordinal) || m.Contains("ModuleEnginesRF.FixedUpdate", StringComparison.Ordinal)
+                || m.Contains("DeferredEngineExhaustDamage.FixedUpdate", StringComparison.Ordinal)).ToArray();
             Assert.True(mutedRealFuels.Length == 0, "muted: " + string.Join("; ", mutedRealFuels));
             Assert.True(firstThrust > 0 && System.Math.Abs(firstThrust / (CacheMaxThrustKn * 1000.0) - 1.0) < 0.1, $"first thrust {firstThrust} N");
             Assert.True(burning > 0.9 * seconds, $"burning {burning} s of {seconds} s");
