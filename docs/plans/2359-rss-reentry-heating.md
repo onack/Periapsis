@@ -1,0 +1,132 @@
+# Plan 2359: re-entry heating with the realism set (the heating mod's numbers reach our thermal model)
+
+**Status:** diagnosis and plan; not implemented. Branch `2359-rss-reentry-heating`.
+**Follows:** plan 2332 slice E3 (RealHeat and ModularFlightIntegrator bind whole, load only), plan 578 (our convective law), plan 118 (ablation).
+**Fixes:** nothing in `known-bugs.md` (no entry was open).
+
+## Problem
+
+With the realism set (`PERIAPSIS_MODHOST_NATIVE=1`, mod list of `C:\tmp\2332o-mods.txt`) the heating mod loads but does nothing: the
+flight-integrator fields it reads and writes are never filled or read, so a re-entry under the realism set is heated by our stock law
+with stock `Physics.cfg` constants at realism speeds.
+
+## What in the realism set touches heating (`C:\tmp\ksp-rss-copy\GameData`)
+
+| Mod | What it does to heating | How (from `modsigs`/`modil` on the DLL) |
+|---|---|---|
+| `ModularFlightIntegrator.dll` | Subclass of `FlightIntegrator` that routes every virtual step to hooks other mods register | `ModularFlightIntegrator::UpdateThermodynamics` = invoke `UpdateThermodynamicsPre` handlers, then the override or `base.UpdateThermodynamics()`, then `...Post` handlers. `FixedUpdate` = override or `base.FixedUpdate()`. Touches no `Part` field itself |
+| `RealHeat.dll` | Replaces the shock temperature and scales the convective coefficient | Registers `RealHeat.UpdateThermodynamicsPre` via `RegisterUpdateThermodynamicsPre`. Reads `FlightIntegrator.staticPressurekPa, spd, atmosphericTemperature, density, mach, dynamicPressurekPa, convectiveCoefficient`, `CurrentMainBody`. Writes `FlightIntegrator.externalTemperature` (and `Vessel.externalTemperature`) from its own temperature-vs-speed curve (`AtmTempCurve.EvaluateTempDiffCurve`, gas data in `RealHeat/AtmData.cfg`), `convectiveCoefficient` = old value x `LerpUnclamped(minConvectiveCoefficientMultLowQ, 1, q x dynamicPressureMultiplier)`, `DensityThermalLerp` (shock density), `backgroundRadiationTemp(Exposed)`. Sets the `OcclusionCone` multipliers at start |
+| `RealismOverhaul` configs | Physics constants and part thermal keys | `RO_Physics.cfg` and `RealSolarSystem/PhysicsModifier.cfg` patch `@PHYSICSGLOBALS` (`machConvectionFactor 7 -> 1.05`, `machTemperatureScalar 21 -> 7.5`, `newtonianConvectionFactorBase 8.14 -> 4.0`, `newtonianMachTempLerpEndMach 5 -> 4`, `turbulentConvectionMult 50 -> 25`, ... — the merged result is `GameData/ModuleManager.Physics`). `RO_Heatshields.cfg` turns `ModuleHeatShield` into stock `ModuleAblator` with RO values; 21 `maxTemp`, 12 `skinMaxTemp`, 1 `skinMassPerArea` patches |
+| Not present | Deadly Reentry, Kerbalism, SystemHeat | — |
+
+`RealismOverhaul.dll`, `RealFuels.dll` and `SolverEngines.dll` read part temperatures (`part.temperature`, `AddSkinThermalFlux`) but compute
+no aerodynamic heating.
+
+In the original, the stock integrator computes the flow constants (density, Mach, shock temperature, convective coefficient) in its
+`FixedUpdate` before `UpdateThermodynamics`, and `UpdateThermodynamics` integrates the parts' heat from them [P: the published
+flight-integrator mod mirrors this order; its `UpdateThermodynamicsPre` hook exists so a mod can edit the constants between the two].
+So in the original the mod never integrates heat: it edits two numbers, and the stock integrator applies them to every part, ablators
+included.
+
+## Causes
+
+1. **The thermal step is never called.** `modhost/Stubs/Assembly-CSharp/FlightIntegrator.cs:46-63` (`FixedUpdate`) runs only
+   `UpdateAerodynamics`; `UpdateThermodynamics` (`:94`) is an empty virtual nobody calls. The flight-integrator mod's override, and with it
+   the heating mod's pre-hook, never runs [C: no caller in `modhost/` — `grep UpdateThermodynamics` finds only the declaration].
+2. **The flow constants are never written.** `modhost/Stubs/Assembly-CSharp/FlightIntegratorMembers.cs:58-68` declares
+   `atmosphericTemperature, externalTemperature, convectiveCoefficient, density, dynamicPressurekPa, staticPressurekPa, spd` and nothing
+   assigns them (the doc comment says "load only"). The heating mod, if called, would read 0 for every input [C: by code].
+   `NativeModuleProvider.cs:2635-2642` fills only the *vessel's* `atmosphericTemperature`/`externalTemperature` (air temperature, "[H: no
+   shock heating]").
+3. **Nothing carries a mod's flow back to our thermal model.** `sim/Presentation/DemoFreePlaySession.Thermal.cs:449-466` builds the
+   `ThermalFlow` (ambient, recovery temperature, coefficient) from our atmosphere and `ConvectionLaw` alone; the only mod input to the
+   thermal step is per-part `AddThermalFlux` (`:573`, plan 1614). `IExternalModuleProvider` (`sim/World/ExternalModules.cs:499`) has no
+   per-vessel flow member.
+4. **The realism physics constants are not read.** `sim/Presentation/BootstrapData.cs:338-342` parses `<install>/Physics.cfg` only.
+   `ConfigDatabase` (`data/Content/ConfigDatabase.cs`) applies the mods' patches to GameData configs, but no `PHYSICSGLOBALS` node is in
+   that database, so `@PHYSICSGLOBALS` (RO, RSS) patches match nothing. The realism set runs with `machConvectionFactor = 7` and
+   `machTemperatureScalar = 21` where it asks for 1.05 and 7.5 [C: install's `Physics.cfg` has 8.14/21; `ModuleManager.Physics` 4.0/7.5].
+5. **(sim side, regime only the realism set reaches) the recovery temperature takes the perfect-gas stagnation temperature at
+   hypersonic Mach.** `sim/Thermal/PartThermalModel.cs:201-206` returns `max(T(1 + 0.2 M^2), lerp(stagnation, shock))`. At stock speeds
+   (Mach 7) the shock term wins; at realism orbital speed (Mach 25) the stagnation term (29,000 K) wins whatever the config's shock scalar
+   is. [H] whether the original has the `max`; plan 578 fitted only stock speeds. A mod's `externalTemperature` (cause 1-3 fixed) replaces
+   the whole value, so this matters only for the realism set without RealHeat. Recorded here, not fixed (slice F proposes a known-bugs entry).
+
+## The gap, measured on our side
+
+Our flow at a realism re-entry point (7,600 m/s, 70 km: density 8.3e-5 kg/m^3, air 220 K, sound 297 m/s, Mach 25.6), computed with
+`ConvectionLaw.Coefficient` and `PartThermalModel.RecoveryTemperature` as the code stands [P: hand evaluation of the two formulas, not a
+flight run]:
+
+| Constants | Coefficient (W m^-2 K^-1) | Recovery temperature | Flux into a 1,500 K skin |
+|---|---|---|---|
+| Stock `Physics.cfg` (what runs today) | 3,020 | 29,040 K (stagnation; shock term 17,100 K) | 83 MW/m^2 |
+| RO `PHYSICSGLOBALS` (cause 4 fixed) | 453 | 29,040 K (stagnation; shock term 6,105 K) | 12.5 MW/m^2 |
+
+Published peak stagnation heating for a capsule returning from low orbit is of the order of 1 MW/m^2 (a lunar return a few MW/m^2), so
+today's number is roughly 80x high: any realism heat shield burns through. The heating mod's own numbers (cause 1-3 fixed) are measured
+by slice D's probe; this plan does not guess them. No harness flight was run for this diagnosis (the formulas and the call graph settle
+the causes); slice E is the flight measurement.
+
+## Design
+
+**Our sim stays the integrator; mods edit the flow constants, as in the original.** The heating mod does not integrate heat in the
+original either, so there is no "mod integrator" to defer to. Concretely:
+
+- **Host, per active vessel step** (`FlightIntegrator.FixedUpdate`, the stand-in's base, which the flight-integrator mod's `FixedUpdate`
+  calls when no override is registered):
+  1. fill the constants from the sim's own flow, which `ExternalVesselState` now carries (`ThermalFlowIn`: ambient K, our recovery K,
+     our coefficient, density, speed, Mach, static and dynamic pressure): `atmosphericTemperature`, `externalTemperature`,
+     `convectiveCoefficient` (ours / 1000, kW m^-2 K^-1 [H: the stock unit; the multiplier below does not depend on it]),
+     `density`, `spd`, `mach`, `staticPressurekPa`, `dynamicPressurekPa`, `currentMainBody`, `densityThermalLerp`;
+  2. `UpdateAerodynamics` per part (unchanged);
+  3. call the virtual `UpdateThermodynamics()`: on the mod subclass that runs the pre-hooks (RealHeat), then the base;
+  4. the base `UpdateThermodynamics` records what the constants are now: `externalTemperature` and the coefficient ratio
+     `after / before` (1 when before is 0), plus `backgroundRadiationTempExposed` (kept, not used yet). It integrates nothing.
+- **Provider -> sim:** `IExternalModuleProvider.ThermalFlowOverride(string vesselKey)` (default `null`), returning
+  `ExternalThermalFlow(double ExternalKelvin, double CoefficientMultiplier)` only when a mod changed either (bit-equal values = no
+  override, so the no-mods and non-heating-mod paths stay bit for bit as today).
+- **Sim:** `BuildThermalSnapshot` applies an override for the primary vessel: `RecoveryKelvin = ExternalKelvin`,
+  `ConvectiveCoefficient *= CoefficientMultiplier`. One physics tick of lag (the host steps after the sim) — accepted, the flow changes
+  slowly against a 30 Hz tick. Ablation, skin/internal split, wake and occlusion stay ours and follow automatically.
+- **Physics constants:** the config database gets a `PHYSICSGLOBALS` node seeded from `<install>/Physics.cfg` before the patch pass,
+  and the session's `PhysicsConfig` is read from the patched node when mods are active (the original's module manager writes the merged
+  node to `ModuleManager.Physics` and the game loads that [P: the published module manager's behaviour]). We patch ourselves rather than
+  read `ModuleManager.Physics`, which another program wrote and may be stale for the selected mod set.
+- **Part temperatures to the mods:** unchanged one-node mirror (`NativeModuleProvider.cs:2776-2779`) except `skinTemperature` takes our
+  skin node where the part has two nodes (the ablator and RO modules read skin) — slice E2, small.
+
+Rejected: letting the host run a stock-like integrator over the stand-in parts and copying temperatures back (two thermal models, the
+sim's ablation/wake/occlusion lost); porting RealHeat's curve into the sim (a hand-written port, forbidden by plan 1728).
+
+## Slices (Haiku-sized; task doc has the steps)
+
+- **A (modhost):** host fills the constants and calls `UpdateThermodynamics`; base records the post-hook values; provider exposes
+  `ThermalFlowOverride`. `ExternalVesselState.ThermalFlowIn` + `ExternalThermalFlow` record in `sim/World/ExternalModules.cs`.
+- **B (sim):** session sends `ThermalFlowIn` and applies the override in `BuildThermalSnapshot`.
+- **C (data/sim):** `PHYSICSGLOBALS` patched from the mod set; bootstrap reads it.
+- **D (probe, install tier):** RealHeat's hook really runs under the realism set and its numbers are recorded.
+- **E (flight, install tier):** realism capsule re-entry; skin temperature and ablator use. E2: skin node mirror.
+- **F (docs):** `ModCompatibilityNotes` rows for RealHeat/MFI; owner-test-list item; known-bugs entry for cause 5.
+
+## Tests and acceptance
+
+| Slice | Test | Acceptance |
+|---|---|---|
+| A | `FlightIntegratorThermalTests` (modhost, install-free, `Tests/TestMod` gets a `FlightIntegrator` subclass whose `UpdateThermodynamics` sets `externalTemperature = 5000` and halves `convectiveCoefficient` before `base`) | override = (5000, 0.5 within 1e-12); a subclass that changes nothing gives `null`; the constants the subclass saw equal the `ThermalFlowIn` sent (density, Mach, spd within 1e-12) |
+| B | `ExternalThermalFlowTests` (Sim, install-free, fake provider) | with override (5000 K, 0.5) the snapshot's flow has `RecoveryKelvin` 5000 and half the coefficient; with `null` every part temperature after 100 steps equals the no-provider run to the bit |
+| C | `PhysicsGlobalsPatchTests`: install-free fixture (`Physics.cfg` + one `@PHYSICSGLOBALS` patch) and install-tier realism (`PERIAPSIS_RSS_CORPUS`) | fixture: patched key read, unpatched keys unchanged; realism: `MachConvectionFactor` 1.05, `MachTemperatureScalar` 7.5, `NewtonianConvectionFactorBase` 4.0 (1e-9); no mods: 7, 21, 8.14 |
+| D | `RealHeatFromDllTests.The_heating_hook_edits_the_flow` (install tier, rss set) | one step at 7,600 m/s, 70 km: hook invoked (override non-null), `ExternalKelvin` finite, above ambient and below 29,040 K; `CoefficientMultiplier` in (0, 1]; values printed to the test log and copied into this plan's Outcome |
+| E | `RealismReentryHeatingTests` (install tier, rss set; RO capsule with a `heatShieldTag[Mercury]` or `[Gemini]` shield, 7,600 m/s at 100 km, -1.5 deg flight path, retrograde hold) | the shield's skin peak below its `skinMaxTemp`; ablator used > 0 % and < 100 %; the pod's internal temperature below its `maxTemp`; no part destroyed. Peak flux printed (expected order 1 MW/m^2, not 80). Same run with RealHeat removed from the list prints its numbers too (negative control: must differ) |
+
+Plus the quick tier (three `Passed!` lines) and 0 new warnings.
+
+## Open questions (defaults taken)
+
+- Unit of `FlightIntegrator.convectiveCoefficient` in the original: [H] kW m^-2 K^-1. Only the ratio crosses back, so the default is safe.
+- `backgroundRadiationTempExposed` (RealHeat's radiative sink) is recorded but not applied; our radiation sinks to the ambient. Follow-up
+  if slice E's cooling after the peak differs from the original's on the owner's machine.
+
+## Outcome
+
+(to be filled in by the implementation)
