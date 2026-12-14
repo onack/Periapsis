@@ -72,6 +72,10 @@ public static class ConfigRows
     private static string Str(ConfigContractEvaluator evaluator, ConfigContractNode node, string key) =>
         node.Entry(key) is { } entry && evaluator.Evaluate(node, entry) is { } v ? ExprValues.Text(v is List<object?> l ? string.Join(", ", l.Select(ExprValues.Text)) : v) : "";
 
+    /// <summary>Plan 2355 slice C: a row title's text, a body shown by its shown name (<see cref="ExprValues.Display"/>); identity reads keep <see cref="Str"/>.</summary>
+    private static string ShownStr(ConfigContractEvaluator evaluator, ConfigContractNode node, string key) =>
+        node.Entry(key) is { } entry && evaluator.Evaluate(node, entry) is { } v ? ExprValues.Display(v, evaluator.World.BodyShownName) : "";
+
     private static double Num(ConfigContractEvaluator evaluator, ConfigContractNode node, string key, double fallback) =>
         node.Entry(key) is { } entry && evaluator.Evaluate(node, entry) is { } v ? ExprValues.ToDouble(v) : fallback;
 
@@ -120,7 +124,7 @@ public static class ConfigRows
                 return n.Has("kerbal") ? Str(evaluator, n, "kerbal") + ": Recovered" : "Recover the passengers";
             case "SCANsatCoverage":
                 // the mod's own localisation: "<scan type> of <body>: <percent>%" (#cc.scansat.param.SCANsatCoverage) [C]
-                return Str(evaluator, n, "scanType") + " of " + (Str(evaluator, n, "targetBody") is { Length: > 0 } scanBody ? scanBody : "the target body") + ": " + Num(evaluator, n, "coverage", 0.0).ToString("0.#", Inv) + "%";
+                return Str(evaluator, n, "scanType") + " of " + (ShownStr(evaluator, n, "targetBody") is { Length: > 0 } scanBody ? scanBody : "the target body") + ": " + Num(evaluator, n, "coverage", 0.0).ToString("0.#", Inv) + "%";
             case "HasCrew":
             {
                 var min = Num(evaluator, n, "minCrew", 0.0);
@@ -138,7 +142,7 @@ public static class ConfigRows
             case "ReachState":
             {
                 var parts = new List<string>();
-                var bodies = Str(evaluator, n, "targetBody");
+                var bodies = ShownStr(evaluator, n, "targetBody");
                 parts.Add(bodies.Length > 0 ? bodies : "the target body");
                 if (Str(evaluator, n, "situation") is { Length: > 0 } situation)
                     parts.Add(Words(situation));
@@ -155,7 +159,7 @@ public static class ConfigRows
             case "Orbit":
             {
                 var parts = new List<string>();
-                var body = Str(evaluator, n, "targetBody");
+                var body = ShownStr(evaluator, n, "targetBody");
                 if (body.Length > 0)
                     parts.Add(body);
                 foreach (var (key, label) in new[] { ("minAltitude", "altitude above"), ("maxAltitude", "altitude below"), ("minApA", "apoapsis above"), ("maxApA", "apoapsis below"), ("minPeA", "periapsis above"), ("maxPeA", "periapsis below") })

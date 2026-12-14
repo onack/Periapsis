@@ -45,6 +45,7 @@ public sealed partial class ContractEngine
             world.Vessels = vessels;
         world.UniversalTime = ut;
         world.DaySeconds = _tuning.DaySeconds;
+        world.BodyShownName = ShownBodyName; // plan 2355 slice C: prose shows a body's shown name; identity reads keep the internal name
         world.Store = new Dictionary<string, object?>(StringComparer.Ordinal);
         foreach (var (name, token) in _book.Store)
             world.Store[name] = ConfigValueCodec.Decode(token, world);

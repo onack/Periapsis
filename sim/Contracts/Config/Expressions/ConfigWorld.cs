@@ -39,6 +39,12 @@ public sealed class ConfigWorld
     /// <summary>Plan 1676: seconds in a calendar day, what a plain <c>Duration</c> number counts (the contract tuning's day).</summary>
     public double DaySeconds { get; set; } = ExprValues.DefaultDaySeconds;
 
+    /// <summary>
+    /// Plan 2355 slice C: a body's internal name to the name a player reads, for prose only (a contract's title, description and row titles). Null keeps the internal name;
+    /// identity reads (a <c>targetBody</c> key, a waypoint's body, an orbit's reference) never use it.
+    /// </summary>
+    public System.Func<string, string?>? BodyShownName { get; set; }
+
     public IReadOnlyList<ContractBodyInfo> Bodies { get; set; } = System.Array.Empty<ContractBodyInfo>();
 
     public IReadOnlyList<VesselObservation> Vessels { get; set; } = System.Array.Empty<VesselObservation>();

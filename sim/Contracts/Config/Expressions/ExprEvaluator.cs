@@ -139,7 +139,7 @@ public static class ExprEvaluator
     {
         var sb = new StringBuilder();
         foreach (var part in ExprParser.ParseTemplate(text))
-            sb.Append(part.Expression is null ? part.Text : ExprValues.Text(Eval(part.Expression, c)));
+            sb.Append(part.Expression is null ? part.Text : ExprValues.Display(Eval(part.Expression, c), c.World.BodyShownName));
         return sb.ToString();
     }
 

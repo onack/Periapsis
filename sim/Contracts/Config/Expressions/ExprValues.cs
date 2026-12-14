@@ -119,6 +119,20 @@ public static class ExprValues
         _ => throw new ExprException($"'{Describe(v)}' is not a body"),
     };
 
+    /// <summary>
+    /// Plan 2355 slice C: a value as prose. A body shows its shown name (<paramref name="shown"/>, null or no answer: its internal name); a list joins its items; anything else is <see cref="Text"/>.
+    /// Identity reads (keys, references) use <see cref="Text"/>.
+    /// </summary>
+    public static string Display(object? v, Func<string, string?>? shown) => v switch
+    {
+        ContractBodyInfo b => shown?.Invoke(b.Name) is { Length: > 0 } name ? name : b.Name,
+        // A body named by its text (a config's targetBody = Kerbin, read as a string) shows the same way.
+        string s => shown?.Invoke(s) is { Length: > 0 } named ? named : s,
+        BareWord w => shown?.Invoke(w.Text) is { Length: > 0 } bare ? bare : w.Text,
+        List<object?> items => string.Join(", ", items.Select(i => Display(i, shown))),
+        _ => Text(v),
+    };
+
     /// <summary>A value as text: what <c>Print()</c> and an embedded <c>@x</c> show.</summary>
     public static string Text(object? v) => v switch
     {
