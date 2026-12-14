@@ -722,6 +722,7 @@ public sealed partial class DemoFreePlaySession
             ResourceTotals = totals.Select(kv => new ExternalResource("", kv.Key, kv.Value.Amount, kv.Value.Max)).ToList(),
             PartTemperatures = temps,
             ThermalFlowIn = primary ? _thermalFlowIn : null, // plan 2359 (slice B)
+            PartSkinTemperatures = ExternalPartSkinTemperatures(index, key), // plan 2359 (slice E2)
             GroundBelowMetres = groundBelow,
             MainThrottle = primary ? _controls.Throttle : 0.0,
             WheelBrake = primary && _controls.Brake > 0.5, // plan 1799
@@ -1504,6 +1505,21 @@ public sealed partial class DemoFreePlaySession
                 if (_externalHosts.ContainsKey(HostKey(vesselKey, id)))
                     map[id] = kelvin;
         return map;
+    }
+
+    /// <summary>
+    /// Plan 2359 (slice E2): the skin temperature of each external part of the vessel that has a skin node (<see cref="ExternalVesselState.PartSkinTemperatures"/>),
+    /// or null when the vessel has none (no part is a two-node part).
+    /// </summary>
+    private IReadOnlyDictionary<string, double>? ExternalPartSkinTemperatures(int index, string vesselKey)
+    {
+        if (World.Vessels[index].PartSkinTemperatures is not { Count: > 0 } skins)
+            return null;
+        var map = new Dictionary<string, double>(StringComparer.Ordinal);
+        foreach (var (id, kelvin) in skins)
+            if (_externalHosts.ContainsKey(HostKey(vesselKey, id)))
+                map[id] = kelvin;
+        return map.Count > 0 ? map : null;
     }
 
     /// <summary>Plan 2125: the on-screen messages the loaded mods have up now (a mod's hint to the player), oldest first; the head shows them. Empty with no mod.</summary>

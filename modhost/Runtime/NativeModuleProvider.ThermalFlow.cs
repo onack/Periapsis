@@ -49,6 +49,16 @@ public sealed partial class NativeModuleProvider
         return new ExternalThermalFlow(external, ratio);
     }
 
+    /// <summary>
+    /// Plan 2359 (slice E2): the stand-in part's temperatures from the sim: the interior (<c>temperature</c>) and the skin, which is the part's own skin node
+    /// where the sim has one (<see cref="ExternalVesselState.PartSkinTemperatures"/>) and the interior otherwise, as before.
+    /// </summary>
+    public static void SetPartTemperatures(Part part, ExternalVesselState v, string partId, double interior)
+    {
+        part.temperature = interior;
+        part.skinTemperature = v.PartSkinTemperatures is { } skins && skins.TryGetValue(partId, out var skin) ? skin : interior;
+    }
+
     /// <inheritdoc />
     public ExternalThermalFlow? ThermalFlowOverride(string vesselKey)
     {

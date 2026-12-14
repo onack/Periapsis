@@ -1590,6 +1590,13 @@ public sealed record ExternalVesselState(string BodyName, bool BodyHasAtmosphere
     public ExternalThermalFlowIn? ThermalFlowIn { get; init; }
 
     /// <summary>
+    /// Plan 2359 (slice E2): the skin temperature (kelvin) of each externally supplied part that has one (a part with a skin node of its own, as the
+    /// heat shields and ablators have), by part id; null when not known. A provider's mods read it as the part's skin temperature, the interior stays in
+    /// <see cref="PartTemperatures"/>.
+    /// </summary>
+    public IReadOnlyDictionary<string, double>? PartSkinTemperatures { get; init; }
+
+    /// <summary>
     /// Plan 1615: for a landed vessel, how far the ground (terrain or the pad deck, our contact radius) lies below <see cref="BodyRelativePosition"/>, metres;
     /// NaN when the vessel is not landed or the ground is not known (a ray cast then finds nothing under it).
     /// </summary>

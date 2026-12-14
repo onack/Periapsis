@@ -2223,7 +2223,7 @@ public sealed partial class NativeModuleProvider : IExternalModuleProvider, IExt
             foreach (var res in part.Resources)
                 res.amount = res.maxAmount = 0;
             if (v.PartTemperatures.TryGetValue(pose.PartId, out var kelvin))
-                part.temperature = part.skinTemperature = kelvin;
+                SetPartTemperatures(part, v, pose.PartId, kelvin); // plan 2359 (E2): the skin node where the sim has one
         }
         foreach (var r in v.PartResources)
             if (_bareParts.TryGetValue((v.VesselKey, r.PartId), out var part) && part != null)
@@ -2828,7 +2828,7 @@ public sealed partial class NativeModuleProvider : IExternalModuleProvider, IExt
             // Plan 1614: our thermal model's temperature is what the part reads (interior and skin alike [H]: the stand-in keeps one node).
             foreach (var p in _parts)
                 if (p.VesselKey == v.VesselKey && v.PartTemperatures.TryGetValue(p.PartId, out var kelvin))
-                    p.Host.Part.temperature = p.Host.Part.skinTemperature = kelvin;
+                    SetPartTemperatures(p.Host.Part, v, p.PartId, kelvin); // plan 2359 (E2): the skin node where the sim has one
             // Plan 1723: the vessel's total mass, tonnes, once its parts and resources are set. Stock Vessel.totalMass is what MechJeb's VesselState
             // reads for every burn estimate (mass = vessel.totalMass, MechJeb2 VesselState.cs); the stand-in field was never assigned, so it was 0.
             Periapsis.Sim.Diagnostics.FrameProfiler.Lap("np.v.temps", ref lap);
