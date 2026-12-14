@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
+using Periapsis.Data.Config;
 using Periapsis.Data.Content;
 using Periapsis.Data.Localization;
 using Periapsis.Data.Parts;
@@ -109,7 +110,7 @@ public sealed class BootstrapData
         _unitCosts = Run("resource costs", () => _configs.GetAwaiter().GetResult() is { } db
             ? Read<IReadOnlyDictionary<string, double>>((_, _) => ResourceDefinitionConfig.UnitCosts(db))
             : new BootstrapRead<IReadOnlyDictionary<string, double>>(null, Array.Empty<string>(), Array.Empty<string>(), null));
-        _physics = Run("Physics.cfg", () => ReadPhysics(root));
+        _physics = Run("Physics.cfg", () => ReadPhysics(root, _configs));
         _dragCubes = Run("drag cubes", () => AddComputedCubes(ReadDragCubes(partDatabasePath ?? Path.Combine(root, "PartDatabase.cfg")), _parts, root));
         _localization = Run("localization", () => ReadLocalization(_configs));
         _definitions = Run("science, crew and tech definitions", () => ReadDefinitions(_configs, dataDirectory, _localization));
@@ -335,7 +336,7 @@ public sealed class BootstrapData
         });
     }
 
-    private static BootstrapRead<PhysicsConfig> ReadPhysics(string root)
+    private static BootstrapRead<PhysicsConfig> ReadPhysics(string root, Task<ConfigDatabase?> configs)
     {
         // Physics.cfg lives in the install root (not GameData). A failure to find it is worth a warning, not silence.
         var path = Path.Combine(root, "Physics.cfg");
@@ -345,12 +346,57 @@ public sealed class BootstrapData
         {
             var config = PhysicsConfig.ParseFile(path);
             infos.Add($"[Periapsis] Physics.cfg loaded from {path}");
+            // Plan 2359 (slice C): the database seeds Physics.cfg as PHYSICSGLOBALS before the patches run, so a mod's @PHYSICSGLOBALS
+            // (RealismOverhaul, RSS) changes the constants here. With no patch on it the patched node holds the stock values (nothing logged).
+            if (configs.GetAwaiter().GetResult() is { PhysicsGlobals: { } patched })
+            {
+                try
+                {
+                    var stock = ConfigParser.ParseFile(path).File;
+                    var changed = stock is null ? 0 : CountChangedPhysicsKeys(stock.Elements, patched);
+                    config = PhysicsConfig.FromNode(patched);
+                    if (changed > 0)
+                        infos.Add($"[Periapsis] Physics.cfg patched by mods: {changed} keys changed");
+                }
+                catch (Exception ex)
+                {
+                    warnings.Add($"[Periapsis] Physics.cfg patched node not used ({ex.GetType().Name}: {ex.Message}) — the stock values stay.");
+                }
+            }
             return new BootstrapRead<PhysicsConfig>(config, infos, warnings, null);
         }
         catch (Exception ex)
         {
             warnings.Add($"[Periapsis] Physics.cfg not loaded from {path} ({ex.GetType().Name}: {ex.Message}) — attitude dynamics will be disabled and rotation falls back to the kinematic path.");
             return new BootstrapRead<PhysicsConfig>(null, infos, warnings, null);
+        }
+    }
+
+    /// <summary>Plan 2359 (slice C): how many keys of <c>Physics.cfg</c> the patched node holds with another value (or not at all) than the stock file.</summary>
+    internal static int CountChangedPhysicsKeys(IEnumerable<ConfigElement> stock, ConfigNode patched)
+    {
+        var before = new Dictionary<string, string>(StringComparer.Ordinal);
+        var after = new Dictionary<string, string>(StringComparer.Ordinal);
+        FlattenPhysicsKeys(stock, "", before);
+        FlattenPhysicsKeys(patched.Children, "", after);
+        return before.Keys.Union(after.Keys, StringComparer.Ordinal).Count(k =>
+            !before.TryGetValue(k, out var a) || !after.TryGetValue(k, out var b) || !string.Equals(a, b, StringComparison.Ordinal));
+    }
+
+    /// <summary>Plan 2359 (slice C): every key of a tree by its path (<c>NODE[i]/key</c>; the i-th node of one name in its parent).</summary>
+    private static void FlattenPhysicsKeys(IEnumerable<ConfigElement> elements, string prefix, Dictionary<string, string> into)
+    {
+        var seen = new Dictionary<string, int>(StringComparer.Ordinal);
+        foreach (var element in elements)
+        {
+            if (element is ConfigPair pair)
+                into[prefix + pair.Key] = pair.Value;
+            else if (element is ConfigNode node)
+            {
+                seen.TryGetValue(node.Name, out var index);
+                seen[node.Name] = index + 1;
+                FlattenPhysicsKeys(node.Children, $"{prefix}{node.Name}[{index}]/", into);
+            }
         }
     }
 

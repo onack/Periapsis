@@ -68,13 +68,29 @@ public sealed class ConfigDatabase
     private static readonly object Gate = new();
     private static readonly Dictionary<string, (string Signature, ConfigDatabase Database)> Cache = new(StringComparer.OrdinalIgnoreCase);
 
-    private ConfigDatabase(string root, List<ConfigDbFile> files, PatchReport patchReport)
+    private ConfigDatabase(string root, List<ConfigDbFile> files, PatchReport patchReport, ConfigDbFile? physicsFile)
     {
         Root = root;
         Files = files;
         PatchReport = patchReport;
+        PhysicsFile = physicsFile;
         PatchNodes = files.Where(f => f.Parsed).SelectMany(f => f.File!.Nodes.Select(n => new ConfigDbNode(n, f))).Where(n => IsPatchName(n.Node.Name)).ToList();
     }
+
+    /// <summary>Plan 2359 (slice C): the name of the node the install's <c>Physics.cfg</c> is seeded as, so <c>@PHYSICSGLOBALS</c> patches reach it.</summary>
+    public const string PhysicsGlobalsNode = "PHYSICSGLOBALS";
+
+    /// <summary>
+    /// Plan 2359 (slice C): the install's <c>Physics.cfg</c> as a database file, seeded before the patch pass (its file-scope keys and nodes are the children of a
+    /// <c>PHYSICSGLOBALS</c> node). Null when no install <c>Physics.cfg</c> was given or it did not parse.
+    /// </summary>
+    public ConfigDbFile? PhysicsFile { get; }
+
+    /// <summary>
+    /// Plan 2359 (slice C): the <c>PHYSICSGLOBALS</c> node after the patches ran (a mod's <c>@PHYSICSGLOBALS</c> edits it in place); null when there is no seeded
+    /// <c>Physics.cfg</c>. Read it, do not edit it.
+    /// </summary>
+    public ConfigNode? PhysicsGlobals => PhysicsFile?.File?.Nodes.FirstOrDefault(n => string.Equals(n.Name, PhysicsGlobalsNode, StringComparison.Ordinal));
 
     /// <summary>The folder the paths are relative to (<c>GameData</c>).</summary>
     public string Root { get; }
@@ -159,7 +175,8 @@ public sealed class ConfigDatabase
     /// <param name="searchOption">Recursive by default.</param>
     /// <param name="applyPatches">False leaves the patch statements unapplied.</param>
     /// <param name="mods">Plan 1449: the mods to read (null: every folder). A file of a mod left out is not read, and its folder is not "present" for the patches' <c>:NEEDS</c> gates.</param>
-    public static ConfigDatabase Build(string root, SearchOption searchOption = SearchOption.AllDirectories, bool applyPatches = true, ModSet? mods = null)
+    /// <param name="physicsPath">Plan 2359 (slice C): the install's <c>Physics.cfg</c>, seeded as a <c>PHYSICSGLOBALS</c> node before the patches run (null: not seeded).</param>
+    public static ConfigDatabase Build(string root, SearchOption searchOption = SearchOption.AllDirectories, bool applyPatches = true, ModSet? mods = null, string? physicsPath = null)
     {
         Guard.ThrowIfNull(root);
         var files = new List<ConfigDbFile>();
@@ -174,7 +191,23 @@ public sealed class ConfigDatabase
                 files.Add(new ConfigDbFile(relative, path));
             }
             files.Sort((a, b) => CompareRelativePaths(a.RelativePath, b.RelativePath));
-            System.Threading.Tasks.Parallel.ForEach(files, file =>
+        }
+        // Plan 2359 (slice C): the install's Physics.cfg is seeded first, as a PHYSICSGLOBALS node, so a mod's @PHYSICSGLOBALS patch finds it.
+        ConfigDbFile? physicsFile = null;
+        if (physicsPath is not null && System.IO.File.Exists(physicsPath))
+        {
+            var parsed = ConfigParser.ParseFile(physicsPath);
+            if (parsed.Success && parsed.File is not null)
+            {
+                var holder = new ConfigNode(PhysicsGlobalsNode, parsed.File.Elements);
+                Tag(new[] { holder }, "Physics.cfg");
+                physicsFile = new ConfigDbFile("Physics.cfg", physicsPath) { File = new ConfigFile(new ConfigElement[] { holder }) };
+                files.Insert(0, physicsFile);
+            }
+        }
+        if (System.IO.Directory.Exists(root))
+        {
+            System.Threading.Tasks.Parallel.ForEach(files.Where(f => !ReferenceEquals(f, physicsFile)), file =>
             {
                 try
                 {
@@ -203,7 +236,7 @@ public sealed class ConfigDatabase
             if (file.Parsed && IsStockPath(file.RelativePath))
                 CollectModuleNames(file.File!.Nodes, stockModules);
         var report = applyPatches && files.Count > 0 ? PatchApplier.Apply(files, root, mods) : PatchReport.Empty;
-        return new ConfigDatabase(root, files, report) { StockModuleNames = stockModules };
+        return new ConfigDatabase(root, files, report, physicsFile) { StockModuleNames = stockModules };
     }
 
     /// <summary>Plan 1388: the <c>MODULE</c> names the stock folders (<c>Squad/</c>, <c>SquadExpansion/</c>) declare on their parts in the unpatched files.</summary>
@@ -234,7 +267,9 @@ public sealed class ConfigDatabase
         // Plan 1449: the mod set the process loaded (or the one asked for) is part of what was built (null: every folder).
         var mods = modsOverride ?? ModSelection.Loaded;
         // Plan 2360: a database built with the mods' run-time list names (the native host's hook) differs from one built without them.
-        var signature = Signature(gameData) + "|" + (mods is null ? "*" : mods.ToText()) + (Patch.Dialect.ModListAdditions.Source is null ? "" : "|hooks");
+        // Plan 2359 (slice C): the install's Physics.cfg is seeded as PHYSICSGLOBALS; a change to it is a change to the database.
+        var physicsPath = Path.Combine(installRoot, "Physics.cfg");
+        var signature = Signature(gameData) + "|" + (mods is null ? "*" : mods.ToText()) + (Patch.Dialect.ModListAdditions.Source is null ? "" : "|hooks") + "|" + FileSignature(physicsPath);
         var key = gameData + "|" + signature;
         Lazy<ConfigDatabase> flight;
         lock (Gate)
@@ -243,7 +278,7 @@ public sealed class ConfigDatabase
                 return kept.Database;
             // Single flight: a second caller asking while the first builds waits for that build instead of parsing every file again (cold, a second parse doubled the disk and CPU of the biggest start-up read).
             if (!InFlight.TryGetValue(key, out flight!))
-                InFlight[key] = flight = new Lazy<ConfigDatabase>(() => BuildCounted(gameData, mods), System.Threading.LazyThreadSafetyMode.ExecutionAndPublication);
+                InFlight[key] = flight = new Lazy<ConfigDatabase>(() => BuildCounted(gameData, mods, physicsPath), System.Threading.LazyThreadSafetyMode.ExecutionAndPublication);
         }
         ConfigDatabase built;
         try
@@ -272,11 +307,15 @@ public sealed class ConfigDatabase
     /// <summary>How many databases <see cref="ForInstall"/> has built for this install's <c>GameData</c> in this process (a test counts builds by it).</summary>
     public static int BuildsMadeFor(string installRoot) => BuildCounts.TryGetValue(Path.Combine(installRoot, "GameData"), out var n) ? n : 0;
 
-    private static ConfigDatabase BuildCounted(string gameData, ModSet? mods)
+    private static ConfigDatabase BuildCounted(string gameData, ModSet? mods, string physicsPath)
     {
         BuildCounts.AddOrUpdate(gameData, 1, (_, n) => n + 1);
-        return Build(gameData, mods: mods);
+        return Build(gameData, mods: mods, physicsPath: physicsPath);
     }
+
+    /// <summary>Plan 2359 (slice C): name, length and time of one file (empty when absent), for the cache signature.</summary>
+    private static string FileSignature(string path) =>
+        System.IO.File.Exists(path) ? new FileInfo(path).Length + ":" + new FileInfo(path).LastWriteTimeUtc.Ticks : "";
 
     /// <summary>Forgets the shared databases (a test, or an install that changed on disk).</summary>
     public static void Reset()

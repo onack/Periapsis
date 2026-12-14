@@ -377,6 +377,16 @@ public sealed class PhysicsConfig
     }
 
     /// <summary>
+    /// Plan 2359 (slice C): build a <see cref="PhysicsConfig"/> from a <c>PHYSICSGLOBALS</c> node (<see cref="ConfigDatabase.PhysicsGlobals"/>), whose children are the
+    /// keys and nodes of <c>Physics.cfg</c> after the mods' patches ran. Read at the time of the call (the children are copied).
+    /// </summary>
+    public static PhysicsConfig FromNode(ConfigNode node)
+    {
+        Guard.ThrowIfNull(node);
+        return FromFile(new ConfigFile(node.Children));
+    }
+
+    /// <summary>
     /// Build a <see cref="PhysicsConfig"/> from an already-parsed <see cref="ConfigFile"/>. The scalar
     /// keys and the seven <c>DRAG_*</c>/<c>LIFTING_SURFACE_CURVES</c> nodes are all file-scope
     /// (docs/09 §1.4), so this reads directly off <paramref name="file"/>'s pairs and nodes rather than
