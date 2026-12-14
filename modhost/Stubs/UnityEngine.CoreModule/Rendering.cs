@@ -736,6 +736,17 @@ namespace UnityEngine
         /// </summary>
         public static int PeriapsisVersion;
 
+        /// <summary>
+        /// Plan 2343: drops the destroyed renderers from the registry; called when a world ends. Only <see cref="PeriapsisHolding"/> dropped them before,
+        /// so with no reader the registry kept every ended world through its renderers (a scaled-space renderer's fader held the world).
+        /// </summary>
+        internal static void PeriapsisDropDestroyed()
+        {
+            lock (Live)
+                if (Live.RemoveAll(r => r.Destroyed) > 0)
+                    PeriapsisVersion++;
+        }
+
         /// <summary>Plan 2092 (diagnostics): how many renderers the registry holds (every one made and not yet found destroyed).</summary>
         public static int PeriapsisRegistered
         {

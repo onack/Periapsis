@@ -30,14 +30,60 @@ public static class CallbackUtil
     }
 }
 
+/// <summary>
+/// Plan 2343: every event made (a weak list), so a world's end can drop the handlers of the objects it destroyed. A world ends without sending its
+/// objects OnDestroy (plan 2003), where a mod removes its handlers, so a handler of an ended world's module stayed on an event that lives on: a mod's own
+/// static events (KAS's <c>KASAPI.KasEvents</c>, in the mod's load context, which is never unloaded) then kept that whole world, its bodies' biome maps
+/// included (about 190 MB a world; KasFromDllTests grew past 9 GB). A handler whose target is a destroyed engine object is what that OnDestroy removes.
+/// </summary>
+public static class PeriapsisEventHandlers
+{
+    private static readonly List<WeakReference<Action>> Pruners = new List<WeakReference<Action>>();
+    private static readonly object Gate = new object();
+
+    internal static void Register(Action prune)
+    {
+        lock (Gate)
+            Pruners.Add(new WeakReference<Action>(prune));
+    }
+
+    /// <summary>True when <paramref name="handler"/> belongs to a destroyed engine object.</summary>
+    internal static bool OfDestroyed(Delegate handler) => handler.Target is UnityEngine.Object o && o.PeriapsisDestroyed;
+
+    /// <summary>Drops, from every live event, the handlers of destroyed engine objects; returns how many. Called when a new world starts.</summary>
+    public static int PruneDestroyed()
+    {
+        var pruners = new List<Action>();
+        lock (Gate)
+        {
+            Pruners.RemoveAll(w => !w.TryGetTarget(out _));
+            foreach (var w in Pruners)
+                if (w.TryGetTarget(out var p))
+                    pruners.Add(p);
+        }
+        var before = Removed;
+        foreach (var p in pruners)
+            p();
+        return Removed - before;
+    }
+
+    internal static int Removed;
+}
+
 /// <summary>An event with no data.</summary>
 public class EventVoid
 {
     public delegate void OnEvent();
 
     private readonly List<OnEvent> _handlers = new List<OnEvent>();
+    private readonly Action _prune;
 
-    public EventVoid(string eventName) => this.eventName = eventName;
+    public EventVoid(string eventName)
+    {
+        this.eventName = eventName;
+        _prune = () => PeriapsisEventHandlers.Removed += _handlers.RemoveAll(PeriapsisEventHandlers.OfDestroyed);
+        PeriapsisEventHandlers.Register(_prune);
+    }
 
     public string eventName { get; }
 
@@ -65,7 +111,14 @@ public class EventData<T>
 
     private readonly List<OnEvent> _handlers = new List<OnEvent>();
 
-    public EventData(string eventName) => this.eventName = eventName;
+    private readonly Action _prune;
+
+    public EventData(string eventName)
+    {
+        this.eventName = eventName;
+        _prune = () => PeriapsisEventHandlers.Removed += _handlers.RemoveAll(PeriapsisEventHandlers.OfDestroyed); // plan 2343
+        PeriapsisEventHandlers.Register(_prune);
+    }
 
     public string eventName { get; }
 
@@ -92,7 +145,14 @@ public class EventData<T, U>
 
     private readonly List<OnEvent> _handlers = new List<OnEvent>();
 
-    public EventData(string eventName) => this.eventName = eventName;
+    private readonly Action _prune;
+
+    public EventData(string eventName)
+    {
+        this.eventName = eventName;
+        _prune = () => PeriapsisEventHandlers.Removed += _handlers.RemoveAll(PeriapsisEventHandlers.OfDestroyed); // plan 2343
+        PeriapsisEventHandlers.Register(_prune);
+    }
 
     public string eventName { get; }
 
@@ -117,7 +177,14 @@ public class EventData<T, U, V>
 
     private readonly List<OnEvent> _handlers = new List<OnEvent>();
 
-    public EventData(string eventName) => this.eventName = eventName;
+    private readonly Action _prune;
+
+    public EventData(string eventName)
+    {
+        this.eventName = eventName;
+        _prune = () => PeriapsisEventHandlers.Removed += _handlers.RemoveAll(PeriapsisEventHandlers.OfDestroyed); // plan 2343
+        PeriapsisEventHandlers.Register(_prune);
+    }
 
     public string eventName { get; }
 
@@ -142,7 +209,14 @@ public class EventData<T, U, V, W>
 
     private readonly List<OnEvent> _handlers = new List<OnEvent>();
 
-    public EventData(string eventName) => this.eventName = eventName;
+    private readonly Action _prune;
+
+    public EventData(string eventName)
+    {
+        this.eventName = eventName;
+        _prune = () => PeriapsisEventHandlers.Removed += _handlers.RemoveAll(PeriapsisEventHandlers.OfDestroyed); // plan 2343
+        PeriapsisEventHandlers.Register(_prune);
+    }
 
     public string eventName { get; }
 

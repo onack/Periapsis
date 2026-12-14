@@ -32,4 +32,26 @@ internal static class InstallDataCache
             return _data;
         }
     }
+
+    private static Periapsis.Data.Scene.BodyElevationCatalog? _elevation;
+    private static string? _elevationKey;
+
+    /// <summary>
+    /// Plan 2343: the height and biome maps for <paramref name="root"/> under the mod set now loaded, read once and shared (the request's
+    /// <c>ElevationCatalog</c>, as the head shares its own). Each session read them again otherwise, and a mod's own static (its singleton, in a load
+    /// context that is never unloaded) keeps a test's world and so its maps: about 190 MB a test in KasFromDllTests.
+    /// </summary>
+    public static Periapsis.Data.Scene.BodyElevationCatalog? ElevationFor(string root)
+    {
+        var key = root + "|" + (ModSelection.Loaded?.ToText() ?? "*");
+        lock (Gate)
+        {
+            if (_elevationKey != key)
+            {
+                _elevation = Periapsis.Data.Scene.BodyElevationCatalog.Load(root);
+                _elevationKey = key;
+            }
+            return _elevation;
+        }
+    }
 }

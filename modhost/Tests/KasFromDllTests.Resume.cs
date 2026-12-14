@@ -41,7 +41,7 @@ public sealed partial class KasFromDllTests
         Directory.CreateDirectory(dir);
         var craft = Path.Combine(dir, "placeholder.craft");
         File.WriteAllText(craft, startCraft ?? CraftText("Placeholder", ("probeCoreCube_100", "0,0,0")));
-        flight.Session = FlightSessionBootstrap.Create(new FlightSessionRequest { InstallRoot = root, CraftPath = craft, Data = _data, SpawnOnPad = true }).Session!;
+        flight.Session = FlightSessionBootstrap.Create(new FlightSessionRequest { InstallRoot = root, CraftPath = craft, Data = _data, ElevationCatalog = InstallDataCache.ElevationFor(root), SpawnOnPad = true }).Session!;
         // Plan 2254: a head resumes before its first step (no part of the craft it started with is made); the default steps first.
         if (stepFirst)
             flight.Run(3);

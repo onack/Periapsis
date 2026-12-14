@@ -56,6 +56,8 @@ public sealed class NativeWorld
         _bodies = bodies;
         _database = database;
         Runtime = EngineRuntime.Reset();
+        // Plan 2343: the ended world's objects are destroyed now; their handlers leave every event, as their OnDestroy would take them off.
+        PeriapsisEventHandlers.PruneDestroyed();
         // Plan 2032: a new world starts from the engine's default skin; a mod that wrote into it in an earlier world does not change this one.
         UnityEngine.GUI.ResetDefaultSkin();
         // Plan 1784: the per-mod scopes are reported only while the frame profiler runs (a Stopwatch pair per message otherwise).
@@ -1586,10 +1588,14 @@ public sealed class NativePartHost
     }
 
     /// <summary>Plan 1928: the light prefabs made by <see cref="BuildLightPrefabs"/>. A full prefab replaces its entry's light one at the first spawn.</summary>
-    private static readonly HashSet<Part> LightPrefabs = new();
+    // Plan 2343: a weak table, not a set. The set kept every light prefab of every world the process made, and through a prefab's part entry the full
+    // prefab and its modules, their event handlers and the world they were made in (KasFromDllTests kept every test's world, about 300 MB each).
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Part, object> LightPrefabs = new();
+
+    private static readonly object LightPrefabMark = new();
 
     /// <summary>Plan 1928: true for a light prefab (a part of the loader's list with no modules, model or collider), false for a full prefab.</summary>
-    internal static bool IsLightPrefab(Part part) => LightPrefabs.Contains(part);
+    internal static bool IsLightPrefab(Part part) => LightPrefabs.TryGetValue(part, out _);
 
     /// <summary>
     /// Plan 2317: the resources a mod added to a part's loader prefab before the part's first spawn stay with it. TAC Life Support fills the kerbal prefab
@@ -1647,7 +1653,7 @@ public sealed class NativePartHost
                 if (r.Length >= 5)
                     part.attachRules = new AttachRules { stack = r[0], srfAttach = r[1], allowStack = r[2], allowSrfAttach = r[3], allowCollision = r[4] };
             }
-            LightPrefabs.Add(part);
+            LightPrefabs.AddOrUpdate(part, LightPrefabMark);
             made++;
         }
         world.Runtime.LogSink?.Invoke(LogKind.Info, $"[1928] light prefabs: {made} of {PartLoader.LoadedPartsList.Count} loaded parts, {watch.Elapsed.TotalMilliseconds:0} ms");

@@ -490,6 +490,9 @@ namespace UnityEngine
 
         public Camera() => Live.Add(this);
 
+        /// <summary>Plan 2343: drops the destroyed cameras from the list; called when a world ends (only <see cref="allCameras"/> dropped them before).</summary>
+        internal static void PeriapsisDropDestroyed() => Live.RemoveAll(c => c.Destroyed);
+
         /// <summary>The camera tagged main: one the layer makes on first ask [H].</summary>
         public static Camera main
         {

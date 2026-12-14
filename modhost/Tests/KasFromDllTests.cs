@@ -173,7 +173,7 @@ public sealed partial class KasFromDllTests
             }
             File.WriteAllText(craft, text.ToString());
             _data = InstallDataCache.For(root);
-            var session = FlightSessionBootstrap.Create(new FlightSessionRequest { InstallRoot = root, CraftPath = craft, Data = _data, SpawnOnPad = true }).Session!;
+            var session = FlightSessionBootstrap.Create(new FlightSessionRequest { InstallRoot = root, CraftPath = craft, Data = _data, ElevationCatalog = InstallDataCache.ElevationFor(root), SpawnOnPad = true }).Session!;
             for (var i = 0; i < 50; i++)
                 session.Step(0.02);
             var pipe = exceptions.Count(e => e.Contains("KASRendererTelescopicPipe", StringComparison.Ordinal));
@@ -218,7 +218,7 @@ public sealed partial class KasFromDllTests
             File.WriteAllText(winchCraft, CraftText("KAS Winch", ("probeCoreCube_100", "0,0,0"), ("KAS_W1_101", "0,-1,0")));
             File.WriteAllText(portCraft, CraftText("KAS Port", ("probeCoreCube_200", "0,0,0"), ("KAS_JS1_201", "0,-1,0")));
 
-            var session = FlightSessionBootstrap.Create(new FlightSessionRequest { InstallRoot = root, CraftPath = winchCraft, Data = _data, SpawnOnPad = true }).Session!;
+            var session = FlightSessionBootstrap.Create(new FlightSessionRequest { InstallRoot = root, CraftPath = winchCraft, Data = _data, ElevationCatalog = InstallDataCache.ElevationFor(root), SpawnOnPad = true }).Session!;
             for (var i = 0; i < 3; i++)
                 session.Step(0.02);
 
@@ -329,7 +329,7 @@ public sealed partial class KasFromDllTests
         Directory.CreateDirectory(dir);
         var craft = Path.Combine(dir, name + ".craft");
         File.WriteAllText(craft, craftText);
-        flight.Session = FlightSessionBootstrap.Create(new FlightSessionRequest { InstallRoot = root, CraftPath = craft, Data = _data, SpawnOnPad = true }).Session!;
+        flight.Session = FlightSessionBootstrap.Create(new FlightSessionRequest { InstallRoot = root, CraftPath = craft, Data = _data, ElevationCatalog = InstallDataCache.ElevationFor(root), SpawnOnPad = true }).Session!;
         flight.Run(10);
         return flight;
     }

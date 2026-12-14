@@ -111,9 +111,38 @@ namespace Periapsis.ModHost.Native.Engine
                     c.Destroyed = true;
             }
             foreach (var b in _behaviours)
+            {
                 b.Destroyed = true;
+                if (ReferenceEquals(b.PeriapsisStartedIn, this))
+                    b.PeriapsisStartedIn = null;
+            }
+            foreach (var b in _started)
+                if (ReferenceEquals(b.PeriapsisStartedIn, this))
+                    b.PeriapsisStartedIn = null;
             GameObject.ActiveVersion++; // plan 2085: a destroyed transform ends a parent walk, so no kept activeInHierarchy holds
             GameObject.ComponentVersion++;
+            Renderer.PeriapsisDropDestroyed(); // plan 2343: the registries of every renderer and camera made let go of the ended world's
+            Camera.PeriapsisDropDestroyed();
+            // Plan 2343: a mod's static (its own singleton, in the mod's load context, which is never unloaded) keeps a behaviour of the ended world.
+            // Its start mark pointed at this runtime, and this runtime's lists held every object of that world: each test of a class that loads its
+            // mod again kept a whole world (about 300 MB for KAS). The ended world's lists go, so a kept behaviour keeps only its own objects.
+            _objects.Clear();
+            _behaviours.Clear();
+            _started.Clear();
+            _behavioursVersion++;
+            _tickSnapshot = Array.Empty<MonoBehaviour>();
+            _guiSnapshot = Array.Empty<MonoBehaviour>();
+            Array.Clear(_candidates, 0, _candidates.Length);
+            Array.Clear(_candidateGates, 0, _candidateGates.Length);
+            _routines.Clear();
+            _tickables.Clear();
+            _tickableSet.Clear();
+            _destroy.Clear();
+            _scheduled.Clear();
+            _repeating.Clear();
+            _asleep.Clear();
+            _failing.Clear();
+            _mutedInstances.Clear();
         }
 
         /// <summary>Plan 1879: the runtime keeps the process's recent first-chance exceptions, so a wrapper without an inner one can be logged with its cause.</summary>
