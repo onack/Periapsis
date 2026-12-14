@@ -721,6 +721,7 @@ public sealed partial class DemoFreePlaySession
             PartResources = own,
             ResourceTotals = totals.Select(kv => new ExternalResource("", kv.Key, kv.Value.Amount, kv.Value.Max)).ToList(),
             PartTemperatures = temps,
+            ThermalFlowIn = primary ? _thermalFlowIn : null, // plan 2359 (slice B)
             GroundBelowMetres = groundBelow,
             MainThrottle = primary ? _controls.Throttle : 0.0,
             WheelBrake = primary && _controls.Brake > 0.5, // plan 1799

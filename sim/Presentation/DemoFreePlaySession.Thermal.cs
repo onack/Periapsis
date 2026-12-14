@@ -9,6 +9,7 @@ using Periapsis.Sim.Math;
 using Periapsis.Sim.Physics;
 using Periapsis.Sim.Resources;
 using Periapsis.Sim.Thermal;
+using Periapsis.Sim.World;
 
 namespace Periapsis.Sim.Presentation;
 
@@ -153,6 +154,7 @@ public sealed partial class DemoFreePlaySession
     /// </summary>
     private void StepThermal(double deltaTime, AtmosphereSource? atmosphere, BodyRecord body)
     {
+        _thermalFlowIn = null; // plan 2359 (slice B): the flow of this step's thermal step, if it runs one in air
         if (deltaTime <= 0 || IsCrashed || World.Vessels.Count <= PrimaryVesselIndex || !TryPrimaryPhys(out var phys, out _))
             return;
         var entry = World.Vessels[PrimaryVesselIndex];
@@ -262,6 +264,12 @@ public sealed partial class DemoFreePlaySession
         ResourceInventory? Inventory, int[] AblatorTankIndex,
         IReadOnlyList<CraftAssemblyPart>? BodyParts, VesselDragOcclusion? Occlusion, Vec3 VelocityBody,
         bool TempsReused);
+
+    /// <summary>
+    /// Plan 2359 (slice B): the flow of the primary vessel's last thermal step in air, as the heating mods read it (<see cref="ExternalVesselState.ThermalFlowIn"/>);
+    /// null in vacuum and on a step that ran no thermal step.
+    /// </summary>
+    private ExternalThermalFlowIn? _thermalFlowIn;
 
     /// <summary>
     /// Plan 500: the buffers of the thermal step, one set per session, sized to the part list. The per-part facts that a list's lineage fixes
@@ -445,6 +453,7 @@ public sealed partial class DemoFreePlaySession
         ThermalPrepare(ws, parts);
         Periapsis.Sim.Diagnostics.FrameProfiler.Lap("ts.prepare", ref lapT);
         var n = parts.Count;
+        _thermalFlowIn = null; // plan 2359 (slice B): set below only in air
         // The flow, in the frame the atmosphere co-rotates with (plan 021a).
         var ambient = AmbientKelvin(atmosphere, phys, out var density, out var altitude);
         var vAtm = phys.Velocity - BodyFixedFrame.SurfaceVelocity(phys.Position, body.RotationPeriod);
@@ -463,7 +472,14 @@ public sealed partial class DemoFreePlaySession
                     _physicsConfig?.MachTempLerpEndMach ?? PartThermalModel.MachBandHigh,
                     _physicsConfig?.MachTempLerpExponent ?? 1.0),
                 law.Coefficient(density, speed, mach) * ReentryHeatScale, density, speed, mach, law);
+            // Plan 2359 (slice B): the flow our model uses, as the heating mods read it this step (the provider's flight integrator, ThermalFlowIn).
+            _thermalFlowIn = new ExternalThermalFlowIn(ambient, flow.RecoveryKelvin, flow.ConvectiveCoefficient, density, speed, mach,
+                PrimaryAmbientPressureAtm * 101.325, 0.5 * density * speed * speed / 1000.0);
         }
+        // Plan 2359 (slice B): a mod's change to the flow (its hook edited the shock temperature or the coefficient in the provider's step) replaces ours
+        // here; one physics tick late, as the host steps after the sim. In air only; in vacuum there is no flow to change.
+        if (flow.ConvectiveCoefficient > 0 && ExternalModules.Provider is { } heatingProvider)
+            flow = Periapsis.Sim.Thermal.ModHeatFlow.Apply(flow, heatingProvider.ThermalFlowOverride(ExternalVesselKey(PrimaryVesselIndex)));
 
         // Exposure: the same cubes, occlusion and body frame VesselAeroSampler.Sample is fed (StepPowered).
         Array.Clear(ws.Has, 0, n);
