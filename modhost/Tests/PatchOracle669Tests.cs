@@ -669,7 +669,7 @@ public sealed class RssPatchOracleTests
     /// <summary>The equal count measured when slice I landed; the test fails if it falls.</summary>
     private const int EqualAtLeast = 448;
 
-    [RssCorpusFact]
+    [ModFact("RealSolarSystem", "RealismOverhaul", Set = "rss")]
     [Trait("Tier", "Install")]
     public void Patched_parts_equal_the_realism_cache_at_least_as_often_as_measured()
     {

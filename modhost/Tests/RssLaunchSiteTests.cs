@@ -79,7 +79,7 @@ public sealed class RssLaunchSiteTests
     /// stands on raised ground: the pad 53 m plus the deck's 4.85 m above the datum (within 1 m), and the drawn ground under the pad is above the sea,
     /// so the craft reads landed, not splashed (the splashed test is drawn ground at least <c>DeepWaterMetres</c> under the sea plane).
     /// </summary>
-    [RssCorpusFact]
+    [ModFact("RealSolarSystem", "RealismOverhaul", Set = "rss")]
     public void The_site_stands_on_raised_ground_at_the_sets_offset_and_the_pad_is_not_over_water()
     {
         var home = Home();

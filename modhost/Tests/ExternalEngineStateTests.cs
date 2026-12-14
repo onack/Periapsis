@@ -70,7 +70,7 @@ public sealed class ExternalEngineStateTests
         + "PART\n{\n\tpart = probeCoreHex.v2_100\n\tpos = 0,0.5,0\n\trot = 0,0,0,1\n\tlink = " + BoosterPartId + "\n\tattN = bottom," + BoosterPartId + "_0|0|0\n}\n\n"
         + "PART\n{\n\tpart = " + BoosterPartId + "\n\tpos = 0,0,0\n\trot = 0,0,0,1\n\tistg = 0\n\tattN = top,probeCoreHex.v2_100_0|0|0\n}\n";
 
-    [RssCorpusFact]
+    [ModFact("RealSolarSystem", "RealismOverhaul", Set = "rss")]
     public void The_overhaul_booster_burns_its_own_tank_at_533_kN_until_the_fuel_is_gone()
     {
         WithBoosterOnPad((provider, s) =>

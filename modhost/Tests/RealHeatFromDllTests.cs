@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 Onack and the Periapsis contributors
 using Periapsis.Sim.World;
+using Periapsis.Testing;
 using Xunit.Abstractions;
 
 namespace Periapsis.ModHost.Native.Tests;
@@ -18,7 +19,7 @@ public sealed class RealHeatFromDllTests
 
     public RealHeatFromDllTests(ITestOutputHelper output) => _out = output;
 
-    [RssCorpusTheory]
+    [ModTheory("RealSolarSystem", "RealismOverhaul", Set = "rss")]
     [InlineData("RealHeat.dll")]
     [InlineData("ModularFlightIntegrator.dll")]
     [InlineData("SolverEngines.dll")]

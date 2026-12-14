@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 Onack and the Periapsis contributors
+using Periapsis.Testing;
 using Xunit;
 
 namespace Periapsis.ModHost.Native.Tests;
@@ -22,7 +23,7 @@ public sealed class KopernicusRuntimeTests
         "RealChute.dll", "RealFuels.dll", "SolverEngines.dll", "FerramAerospaceResearch.dll", "RealismOverhaul.dll",
     };
 
-    [RssCorpusFact]
+    [ModFact("RealSolarSystem", "RealismOverhaul", Set = "rss")]
     public void Injector_read_dlls_load_every_type()
     {
         var gameData = Path.Combine(RssCorpus.Root()!, "GameData");
