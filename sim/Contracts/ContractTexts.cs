@@ -317,6 +317,12 @@ public sealed class ContractTexts
 
     public ContractTexts(LocalizationDictionary? dictionary) => _dictionary = dictionary;
 
+    /// <summary>
+    /// Plan 2351: the name a player reads for a body whose internal name a contract argument holds (a planet pack's display name), or null to keep the
+    /// argument. Only the text changes: a stored contract keeps the internal name, which is its identity.
+    /// </summary>
+    public System.Func<string, string?>? BodyShownName { get; set; }
+
     /// <summary>Texts that show their keys (no dictionary): tests and games with an unreadable dictionary.</summary>
     public static ContractTexts Plain { get; } = new(null);
 
@@ -349,6 +355,8 @@ public sealed class ContractTexts
             var rendered = Render(a.Trim(), null);
             return a[0] == ' ' ? " " + rendered : rendered;
         }
+        if (BodyShownName?.Invoke(a) is { Length: > 0 } shown)
+            return shown;
         return a;
     }
 

@@ -314,7 +314,12 @@ public static class FlightSessionBootstrap
         try
         {
             session.ContractCatalogue = Periapsis.Data.Contracts.ContractsCatalogue.FromInstall(root);
-            session.ContractTexts = new Periapsis.Sim.Contracts.ContractTexts(localization);
+            // Plan 2351: a contract's text shows a body by its shown name (the internal name stays the stored argument). Built once, on first use.
+            var shownBodyNames = new Lazy<Dictionary<string, string>>(() => ContractBodyShownNames(session.World.Bodies));
+            session.ContractTexts = new Periapsis.Sim.Contracts.ContractTexts(localization)
+            {
+                BodyShownName = name => shownBodyNames.Value.TryGetValue(name, out var shown) ? shown : null,
+            };
             // Plan 1399: Contract Configurator packs (CONTRACT_TYPE / CONTRACT_GROUP nodes of GameData), read on the first offer.
             session.ConfigContractSource = new Lazy<Periapsis.Sim.Contracts.Config.ConfigContractSet?>(() =>
                 Periapsis.Sim.Contracts.Config.ConfigContractLoader.Load(Periapsis.Data.Content.ConfigDatabase.ForInstall(root)) is { Types.Count: > 0 } set ? set : null);
@@ -423,6 +428,18 @@ public static class FlightSessionBootstrap
     }
 
     /// <summary>Daylight start UT (plan 219): the UT the sun is <see cref="DemoFreePlaySession.NewGameSunElevationDegrees"/> above the pad's horizon. 0 on failure.</summary>
+    /// <summary>Plan 2351: the internal name → shown name of each body whose shown name differs from it (a planet pack's display names). Empty for the stock system.</summary>
+    internal static Dictionary<string, string> ContractBodyShownNames(IEnumerable<Periapsis.Sim.Bodies.BodyRecord> bodies)
+    {
+        var names = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var body in bodies)
+        {
+            if (body.Name is { Length: > 0 } name && body.ShownName is { Length: > 0 } shown && shown != name)
+                names[name] = shown;
+        }
+        return names;
+    }
+
     private static double NewGameStartUniversalTime(string bodiesConfigText, int bodyId, Logger log)
     {
         try
