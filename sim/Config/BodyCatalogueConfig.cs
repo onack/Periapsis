@@ -258,6 +258,14 @@ public static class BodyCatalogueConfig
         // Plan 2341: the space centre's ground height and decal radius (same source).
         double? spaceGround = TryGetDouble(node, Periapsis.Data.Scene.StockBodyConfigGenerator.SpaceCentreGroundKey, out var g) ? g : null;
         double? spaceRadius = TryGetDouble(node, Periapsis.Data.Scene.StockBodyConfigGenerator.SpaceCentreSiteRadiusKey, out var sr) && sr > 0 ? sr : null;
+        // Plan 2332 (slice O): the surface objects the planet pack's template removes (comma-separated tokens, see StockBodyConfigGenerator.RemovedSurfaceObjectsKey).
+        IReadOnlyList<string>? removedObjects = null;
+        if (TryGetRaw(node, Periapsis.Data.Scene.StockBodyConfigGenerator.RemovedSurfaceObjectsKey, out var removedRaw))
+        {
+            var removedTokens = removedRaw.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            if (removedTokens.Length > 0)
+                removedObjects = removedTokens;
+        }
 
         var record = new BodyRecord(id, mu, soi, parentId, radius, ephemeris, rotPeriod, rotPhase)
         {
@@ -268,6 +276,7 @@ public static class BodyCatalogueConfig
             SpaceCentre = spaceCentre,
             SpaceCentreGroundMetres = spaceCentre is null ? null : spaceGround,
             SpaceCentreSiteRadiusMetres = spaceCentre is null ? null : spaceRadius,
+            RemovedSurfaceObjects = removedObjects,
             AtmosphereTopAltitude = atmosphereTop,
             AtmosphereVisual = atmosphereVisual,
         };

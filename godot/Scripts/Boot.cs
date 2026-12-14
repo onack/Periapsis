@@ -1048,7 +1048,10 @@ public partial class Boot : Node3D
         {
             // No facility data in the install (or one that does not parse): the flat PadGround plane stays.
             _facilitySource = FacilitySiteSource.Open(roots.InstallRoot);
-            _surfaceSource = SurfaceObjectSource.Open(roots.InstallRoot);
+            // Plan 2332 (slice O): the objects a planet pack's template removes (the realism home body's Earth template) are left out of the source.
+            var removalBodies = _session?.World.Bodies;
+            _surfaceSource = SurfaceObjectSource.Open(roots.InstallRoot,
+                r => removalBodies is null || !SurfaceObjectRemovals.IsRemoved(r, removalBodies.FirstOrDefault(b => b.Id == r.BodyId)));
             // Plan 346: a run that starts at a surface-object launch site puts its craft there now that the install's objects are open.
             if (SurfaceSiteArg(_siteName) is { } startSite && _session is not null && !string.IsNullOrEmpty(craft))
             {

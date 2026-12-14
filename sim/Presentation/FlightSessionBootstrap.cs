@@ -148,7 +148,8 @@ public static class FlightSessionBootstrap
                 // Plan 346: level the ground under the other placed sites too (the island airfield, the second space centre, the mobile pads).
                 try
                 {
-                    var surfaceRecords = data.SurfaceObjects;
+                    // Plan 2332 (slice O): the objects a planet pack's template removes are not levelled.
+                    var surfaceRecords = data.SurfaceObjects is { } allSurfaceRecords ? SurfaceObjectRemovals.Apply(allSurfaceRecords, bodies) : null;
                     if (surfaceRecords is not null)
                     {
                         foreach (var (siteName, siteFlatten) in SurfaceSites.Flattens(surfaceRecords, sampler, bodyId, kscRadius))
@@ -356,7 +357,9 @@ public static class FlightSessionBootstrap
         // Commnet step 02: the install's ground stations, read on first use (the scene file is large).
         session.GroundStationReader = () => Periapsis.Data.Scene.GroundStationCatalogue.ReadInstall(root);
         // Plan 1406: the install's anomalies (the placed surface objects), read on first use.
-        session.SurfaceObjectReader = () => Periapsis.Data.Scene.SurfaceObjectCatalogue.ReadInstall(root);
+        // Plan 2332 (slice O): the anomalies leave out the objects a planet pack's template removes.
+        session.SurfaceObjectReader = () => Periapsis.Data.Scene.SurfaceObjectCatalogue.ReadInstall(root) is { } allSurfaceRecords
+            ? SurfaceObjectRemovals.Apply(allSurfaceRecords, bodies) : null;
         return new FlightSessionBootstrapResult(
             session,
             stockBodies,

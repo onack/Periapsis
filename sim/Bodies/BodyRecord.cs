@@ -70,6 +70,12 @@ public readonly record struct BodyRecord(
     public double? SpaceCentreSiteRadiusMetres { get; init; }
 
     /// <summary>
+    /// Plan 2332 (slice O): the surface objects this body's template removes, as the tokens the planet pack wrote (<c>PQSCity[Name]</c>,
+    /// <c>PQSCity2</c>, <c>*</c> for all; see <c>SurfaceObjectRemovals</c>). Null for a body that removes none, and for the stock bodies.
+    /// </summary>
+    public IReadOnlyList<string>? RemovedSurfaceObjects { get; init; }
+
+    /// <summary>
     /// Visual atmosphere parameters (plan 240, docs/16 §9). Present only for a body that has both an atmosphere
     /// shell in the install and an <see cref="AtmosphereTopAltitude"/>. Null for every other body, including the star.
     /// </summary>

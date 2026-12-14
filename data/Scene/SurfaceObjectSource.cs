@@ -33,7 +33,8 @@ public sealed class SurfaceObjectSource
 
     /// <summary>Opens the install's surface objects; null when <c>sharedassets9.assets</c> is missing or holds none.</summary>
     /// <param name="installRoot">The install root (the folder that holds <c>KSP_x64_Data</c>).</param>
-    public static SurfaceObjectSource? Open(string installRoot)
+    /// <param name="keep">Plan 2332 (slice O): when given, only the records it accepts are kept (the realism home body's removed objects are left out this way).</param>
+    public static SurfaceObjectSource? Open(string installRoot, Func<SurfaceObjectRecord, bool>? keep = null)
     {
         if (string.IsNullOrEmpty(installRoot))
             return null;
@@ -44,6 +45,8 @@ public sealed class SurfaceObjectSource
         var records = SurfaceObjectCatalogue.ReadInstall(installRoot);
         if (records is null || records.Count == 0)
             return null;
+        if (keep is not null)
+            records = records.Where(keep).ToList();
         return new SurfaceObjectSource(dataDirectory, path, SerializedFile.Open(path), records);
     }
 

@@ -161,6 +161,12 @@ public sealed partial class VesselEditor : Node
     /// <summary>Plan 592: the generated body config text (the install's bodies), for the stage readout's body choice; null leaves the readout at the home body.</summary>
     public string? BodyConfigText { get; init; }
 
+    /// <summary>Plan 2332 (slice O): the install's placed surface objects (after the planet pack's removals), read when the launch list is built; null offers every site.</summary>
+    public Func<IReadOnlyList<SurfaceObjectRecord>?>? SurfaceRecords { get; init; }
+
+    /// <summary>Plan 2332 (slice O): the home body's id, the body <see cref="SurfaceRecords"/> is read for.</summary>
+    public Func<int>? HomeBodyId { get; init; }
+
     /// <summary>The symmetry bar.</summary>
     public SymmetryBar Symmetry => _symmetry;
 
@@ -536,7 +542,7 @@ public sealed partial class VesselEditor : Node
     {
         var runway = _facility == EditorFacility.SPH;
         var sites = new List<(SpawnSite, string)> { (DefaultSite, runway ? LaunchSiteMarkers.RunwayLabel : LaunchSiteMarkers.PadLabel) };
-        foreach (var other in SurfaceSites.LaunchSitesFor(runway))
+        foreach (var other in SurfaceSites.LaunchSitesFor(runway, SurfaceRecords?.Invoke(), HomeBodyId?.Invoke() ?? -1))
             sites.Add((other.Site, other.Label));
         return sites;
     }

@@ -440,7 +440,7 @@ public partial class Boot
         var site = Txt.Get(click.Site.IsRunway() ? "#PERI_hub_site_runway" : "#PERI_hub_site_pad");
         // Plan 346: the other places the building launches from (the clicked one first).
         var sites = new List<(SpawnSite Site, string Label)> { (click.Site, click.Site.IsRunway() ? LaunchSiteMarkers.RunwayLabel : LaunchSiteMarkers.PadLabel) };
-        foreach (var other in SurfaceSites.LaunchSitesFor(click.Site.IsRunway()))
+        foreach (var other in SurfaceSites.LaunchSitesFor(click.Site.IsRunway(), _surfaceSource?.Records, _boot?.BodyId ?? -1)) // plan 2332 (slice O)
             sites.Add((other.Site, other.Label));
         var replaces = _session!.VesselCount > 0
             ? " " + Txt.Get("#PERI_hub_the_flight_in_progress_was_saved_whe").TrimStart()
@@ -517,6 +517,8 @@ public partial class Boot
                 TextureCatalog = _bodies?.SharedCatalog,
                 SubassembliesDirectory = () => ActiveGameSlug is { } s ? GameFolderOrOpen().SubassembliesPath(s) : null, // plan 751
                 BodyConfigText = _boot?.StockBodiesConfigText,
+                SurfaceRecords = () => _surfaceSource?.Records, // plan 2332 (slice O): the launch list leaves out a planet pack's removed sites
+                HomeBodyId = () => _boot?.BodyId ?? -1,
                 Availability = () => _session?.PartAvailability,
                 HiddenParts = HiddenPartsOfActiveGame, // plan 1452
                 SetPartHidden = SetPartHiddenInActiveGame,

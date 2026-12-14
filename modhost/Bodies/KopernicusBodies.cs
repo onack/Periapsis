@@ -209,6 +209,8 @@ public sealed class KopernicusBodies : IBodySystemSource
         foreach (var b in bodies)
             ApplySpaceCentre(b, warnings);
         foreach (var b in bodies)
+            ApplyRemovedSurfaceObjects(b);
+        foreach (var b in bodies)
             ApplyDerived(b, byName);
 
         var output = new ConfigFile();
@@ -413,6 +415,30 @@ public sealed class KopernicusBodies : IBodySystemSource
         }
         else
             warnings.Add($"[Periapsis] planet pack: body '{b.Name}' SpaceCenter has no latitude and longitude in range, the stock pad is kept");
+    }
+
+    /// <summary>
+    /// Plan 2332 (slice O): the surface objects the body's <c>Template</c> removes. Its <c>removePQSMods</c> tokens that are <c>PQSCity</c> or
+    /// <c>PQSCity2</c> (with or without a <c>[Name]</c>) are kept, comma-joined, under <see cref="StockBodyConfigGenerator.RemovedSurfaceObjectsKey"/>;
+    /// <c>removeAllPQSMods = true</c> writes <c>*</c>. Other tokens are terrain modifiers, read elsewhere. Nothing is written when none apply.
+    /// </summary>
+    private static void ApplyRemovedSurfaceObjects(BodyBuild b)
+    {
+        if (b.Config.Nodes.FirstOrDefault(n => n.Name == "Template") is not { } template)
+            return;
+        if (Bool(template, "removeAllPQSMods") == true)
+        {
+            Set(b.Node, StockBodyConfigGenerator.RemovedSurfaceObjectsKey, "*");
+            return;
+        }
+        if (Value(template, "removePQSMods") is not { } list)
+            return;
+        var tokens = list.Split(',')
+            .Select(t => t.Trim())
+            .Where(t => t is "PQSCity" or "PQSCity2" || t.StartsWith("PQSCity[", StringComparison.Ordinal) || t.StartsWith("PQSCity2[", StringComparison.Ordinal))
+            .ToList();
+        if (tokens.Count > 0)
+            Set(b.Node, StockBodyConfigGenerator.RemovedSurfaceObjectsKey, string.Join(",", tokens));
     }
 
     private static void ApplyDerived(BodyBuild b, IReadOnlyDictionary<string, BodyBuild> byName)

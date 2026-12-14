@@ -139,6 +139,13 @@ public static class StockBodyConfigGenerator
     /// <summary>Plan 2341: a planet pack body's space-centre decal radius, metres (its <c>SpaceCenter</c>'s <c>radius</c>).</summary>
     public const string SpaceCentreSiteRadiusKey = "spaceCentreSiteRadius";
 
+    /// <summary>
+    /// Plan 2332 (slice O): a planet pack body's removed surface objects, comma-separated tokens in the form the body template's <c>removePQSMods</c> gives
+    /// (<c>PQSCity[Name]</c>, <c>PQSCity2[Name]</c>, a bare <c>PQSCity</c> or <c>PQSCity2</c>, or <c>*</c> for <c>removeAllPQSMods</c>). Written only when the
+    /// template removes any. Read by <c>BodyCatalogueConfig</c>; applied by <c>SurfaceObjectRemovals</c>.
+    /// </summary>
+    public const string RemovedSurfaceObjectsKey = "removedSurfaceObjects";
+
     private static IReadOnlyDictionary<string, double[]> LoadWarpLimits(string? kspDataDirectory)
     {
         var empty = new Dictionary<string, double[]>(StringComparer.Ordinal);

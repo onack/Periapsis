@@ -40,6 +40,18 @@ public static class SurfaceSites
     /// <summary>The launch sites a building offers: pads for the assembly building, runways for the spaceplane hangar.</summary>
     public static IEnumerable<SurfaceLaunchSite> LaunchSitesFor(bool runway) => LaunchSites.Where(s => s.IsRunway == runway);
 
+    /// <summary>
+    /// Plan 2332 (slice O): the sites a building offers on the home body, when the surface objects are known: only a site whose object has a record on
+    /// that body (a planet pack's template removes some, and a removed object is not a place to launch from). Null <paramref name="records"/> offers all, as
+    /// <see cref="LaunchSitesFor(bool)"/> does.
+    /// </summary>
+    public static IEnumerable<SurfaceLaunchSite> LaunchSitesFor(bool runway, IReadOnlyList<SurfaceObjectRecord>? records, int homeBodyId)
+    {
+        if (records is null)
+            return LaunchSitesFor(runway);
+        return LaunchSitesFor(runway).Where(s => records.Any(r => r.BodyId == homeBodyId && r.Name == s.ObjectName));
+    }
+
     /// <summary>The definition of a site, or null for the space centre's own.</summary>
     public static SurfaceLaunchSite? Find(SpawnSite site) => LaunchSites.FirstOrDefault(s => s.Site == site);
 

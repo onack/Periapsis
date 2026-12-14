@@ -21,6 +21,10 @@ An item that needs both games has two tags. Our own reading is given in the item
   write down (a) whether the stock Kerbal X is refused as missing parts (we refuse it: the overhaul deletes `liquidEngine2`), (b) the space
   centre's latitude shown on the pad (we expect about 28.6 N), (c) the title and description of the Tiny Tim booster as the part list shows
   them (our patch output keeps a localisation tag with "Plume configured by RealPlume." appended). Our numbers are in plan 2332's Findings.
+- `[Original + mods: RSS/RO set]` Plan 2332 (slice O): in the original with the realism set, is `KSC2` standing on Earth and offered as a launch
+  site (we keep it: the set's Earth template does not remove it), and are the island airfield and the mobile pads (Cove, Glacier Lake,
+  Mahi Mahi, Crater) gone from the map and from the launch list (we remove them: the template's `removePQSMods` lists `PQSCity[IslandAirfield]`
+  and `PQSCity2`, which takes every geodetic object)? Our build's launch list on the home body should show the pad and KSC2 only.
 
 - `[Periapsis + mods: TAC Life Support]` Plan 2311/2312: put a pod with food, water and oxygen on the pad, lift off, then cut the power (or
   let it run out) and time the death of the crew from the moment the charge reaches zero. Expect the mod's own limit of 7200 s without power

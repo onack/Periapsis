@@ -956,6 +956,44 @@ Other tokens are ignored here.
 - `docs/plans/owner-test-list.md`, `[Original + mods: realism set]`: is `KSC2` standing on Earth and offered as a launch site; are the island airfield and
   mobile pads gone.
 
+## Outcome: slice O (branch `2332o-surface-removals` on `origin/main` 5b684bab, not pushed)
+
+**Built as written**, with the two readers the slice names and one more: `FlightSessionBootstrap` (the flattens and the anomaly reader), `Boot.cs` (the
+drawn source, `SurfaceObjectSource.Open(root, keep)`), `Boot.Surface.cs` (the station markers read the filtered source, unchanged), and both pickers
+(`VesselEditor.LaunchSites`, `Boot.Hub.OpenCraftPicker`) through `SurfaceSites.LaunchSitesFor(runway, records, homeBodyId)`. The editor gets
+`SurfaceRecords` and `HomeBodyId` as `init` callbacks from the hub (its only construction site). Files: `data/Scene/StockBodyConfigGenerator.cs`
+(`RemovedSurfaceObjectsKey`), `modhost/Bodies/KopernicusBodies.cs` (`ApplyRemovedSurfaceObjects`, beside `ApplySpaceCentre`), `sim/Bodies/BodyRecord.cs`,
+`sim/Config/BodyCatalogueConfig.cs`, new `sim/Presentation/SurfaceObjectRemovals.cs`, `data/Scene/SurfaceObjectSource.cs`, `sim/Presentation/SurfaceSites.cs`.
+
+**Measured** (realism copy `ksp-rss-copy` as `2332o-rss`, `PERIAPSIS_MODHOST_NATIVE=1`; home body id 5, the Earth template):
+- Surface objects in the install: 20 on the home body. Kept: 4 (`KSC`, `KSC2`, `Anniversary1`, `Anniversary2`). Removed: 16 (`IslandAirfield`, `Pyramids`,
+  `UFO`, `Randolith`, `Monolith00`, `Monolith01`, `Monolith02`, `Cove_Launch_Site`, `GlacierLake_Launch_Site`, `MahiMahi_Launch_Site`,
+  `Crater_Launch_Site`, and five `CommNetDish` records). `Monolith03` is not among the home body's records in this copy.
+- The five `CommNetDish` records are geodetic, so the bare `PQSCity2` token takes them. The mapping says that is the rule [P]; whether the
+  original shows them on Earth with this set is not checked. Flagged here, not on the owner list.
+- Stock install: its bodies remove nothing (`Apply` returns the same list instance), 45 static and 10 geodetic records, all kept.
+- Launch list: with these filtered records (`KSC2` kept, the four mobile pads and the island runway gone), `LaunchSitesFor` offers `KSC2` only and no
+  runway. Shown by the quick test on a fixture; the picker on the realism copy is not run (see the harness note).
+
+**Tests.**
+- Quick, new: `SurfaceObjectRemovalsTests` (`tests/Periapsis.Sim.Tests/SurfaceObjectRemovalsTests.cs`), 5 facts: apply keeps and drops by body and
+  token, no removals returns the same list, the bare and named tokens by family, the `BodyCatalogueConfig` key round trip, the launch list on the
+  filtered records. All 5 pass.
+- Install, stock: `The_stock_bodies_remove_nothing_and_the_stock_records_are_all_kept` (same file; the file's 6 tests pass, 1 of them install-tier).
+- Install, realism: `The_home_body_drops_the_surface_objects_its_template_removes` (`modhost/Tests/RssLaunchSiteTests.cs`). `RssLaunchSiteTests`
+  5 of 5 pass on the realism copy.
+- Quick tier, `dotnet test Periapsis.sln --filter "Tier!=Install&Tier!=Slow"`: three `Passed!` lines: Data 1090 passed, 0 failed; Sim 5554 passed,
+  0 failed; ModHost.Native 765 passed, 0 failed, 10 skipped (no realism corpus in the quick tier).
+- `dotnet build Periapsis.sln --no-incremental`: 0 errors, 0 warnings. `godot/Periapsis.Godot.csproj --no-incremental`: 0 errors, 0 warnings.
+
+**Harness: not run.** The `tracking` scenario is the one that draws the station's launch markers (`Boot.Tracking.cs` through
+`BuildStationLaunchSites`, plan 484), but this machine has no double-precision Godot editor binary (`GODOT_BIN` is unset and no built editor was found),
+and building the engine is a separate multi-hour job. The check is open: run `tracking` on the realism copy and look for pad, runway and `KSC2` markers
+on Earth only.
+
+**Owner check** (`docs/plans/owner-test-list.md`, `[Original + mods: RSS/RO set]`, slice O): is `KSC2` on Earth and in the launch list, and are the island
+airfield and the mobile pads gone.
+
 ## Fixes
 
 Slice 0 and slice A: see Outcome above.

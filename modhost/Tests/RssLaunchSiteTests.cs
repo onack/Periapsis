@@ -117,4 +117,33 @@ public sealed class RssLaunchSiteTests
         var stockArc = Math.Acos(Math.Clamp(Vec3.Dot(stockPad, stockRunway), -1.0, 1.0)) * radius;
         Assert.True(Math.Abs(arc / stockArc - 1.0) < 0.01, $"runway {arc:F0} m from the pad, the stock site has {stockArc:F0} m");
     }
+
+    /// <summary>
+    /// Plan 2332 (slice O): the set's Earth template removes the island airfield, the pyramids, the UFO, the monoliths and every geodetic object (the
+    /// mobile pads) with its <c>PQSCity2</c>. The filtered records on the home body keep the space centre (<c>KSC</c>) and <c>KSC2</c>, and none of the
+    /// removed names. Prints the kept and removed names with their counts against the unfiltered total.
+    /// </summary>
+    [ModFact("RealSolarSystem", "RealismOverhaul", Set = "rss")]
+    public void The_home_body_drops_the_surface_objects_its_template_removes()
+    {
+        var home = Home();
+        Assert.Contains("PQSCity[IslandAirfield]", home.RemovedSurfaceObjects!);
+        Assert.Contains("PQSCity2", home.RemovedSurfaceObjects!);
+        var root = RssCorpus.Root() ?? throw new InvalidOperationException("no realism corpus (" + RssCorpus.Variable + ")");
+        var all = SurfaceObjectCatalogue.ReadInstall(root) ?? throw new InvalidOperationException("no surface objects in the realism copy");
+        var kept = SurfaceObjectRemovals.Apply(all, RssBodySystemTests.Catalogue().Bodies.Values);
+        var onHomeAll = all.Where(r => r.BodyId == home.Id).ToList();
+        var onHomeKept = kept.Where(r => r.BodyId == home.Id).ToList();
+        var removedNames = onHomeAll.Where(r => !onHomeKept.Contains(r)).Select(r => r.Name).OrderBy(n => n, StringComparer.Ordinal).ToList();
+        var keptNames = onHomeKept.Select(r => r.Name).OrderBy(n => n, StringComparer.Ordinal).ToList();
+        Console.WriteLine($"home body {home.Id}: {onHomeAll.Count} surface objects in the install, {onHomeKept.Count} kept, {removedNames.Count} removed");
+        Console.WriteLine("kept: " + string.Join(", ", keptNames));
+        Console.WriteLine("removed: " + string.Join(", ", removedNames));
+        Assert.Equal(onHomeAll.Count, onHomeKept.Count + removedNames.Count);
+        foreach (var name in new[] { "IslandAirfield", "Pyramids", "UFO", "Monolith00", "Monolith01", "Monolith02", "Monolith03" })
+            Assert.DoesNotContain(onHomeKept, r => r.Name == name);
+        Assert.DoesNotContain(onHomeKept, r => !r.IsStaticObject);
+        Assert.Contains(onHomeKept, r => r.Name == "KSC");
+        Assert.Contains(onHomeKept, r => r.Name == "KSC2");
+    }
 }
