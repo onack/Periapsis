@@ -129,4 +129,34 @@ Plus the quick tier (three `Passed!` lines) and 0 new warnings.
 
 ## Outcome
 
-(to be filled in by the implementation)
+Status: slices A, B, D, E2, E and F are committed; slice C was not done (per the brief). Nothing is pushed. Not yet proven: that RealHeat's
+heating changes the craft's temperatures in the flight. The measurement below says the opposite at the one point measured.
+
+**Committed (on `2359-rss-reentry-heating`, one commit per slice):**
+- A (`ae98b492`): the host fills the flow constants and runs the thermal hook in the mirror's flight integrator. `modhost/Tests/FlightIntegratorThermalTests.cs`, 4 passed.
+  Deviation: the test uses its own subclass, not `Tests/TestMod`.
+- B (`7cbb4cfe`): the session sends the flow and applies the hook's override only when the convective coefficient is above zero.
+  `ExternalThermalFlowTests.cs`, 3 passed; the thermal/ablat/reentry filter gave 73 passed.
+- D (`49a90c19`): the probe of the hook at 60 km, 7,600 m/s (realism set, Kerbin). Measured 2026-12-14 on the first six steps: the hook's
+  external temperature 208.40 to 208.44 K against an ambient of 208.40 K, coefficient multiplier 1.0000. The plan expected it above the ambient.
+  The probe asserts the invariants and records the value. The first runs stalled past about seven steps (working set above 5 GB, no step
+  returning) with `multithreadedTempCurve = True`; a run with it False never reported step 0. The local copy's setting is back to True.
+- E2 (`1b275360`): `ExternalVesselState.PartSkinTemperatures` carries the sim's per-part skin and interior temperatures to the host. Not
+  measured on its own.
+- E (`46ca638f`): the realism re-entry entry (Gemini-rated LEO shield on a Mk1 pod, 100 km, 7,600 m/s, -1.5 degrees, retrograde hold), with and
+  without RealHeat. **Both facts are Skipped.** The run sits in its first craft steps with low CPU and no step completing (one run: memory flat
+  near 140 MB for minutes; another: climbing to 2.2 GB). Same family of stall as D. No re-entry numbers exist.
+- F: this record, the `ModularFlightIntegrator` and `RealHeat` rows of `sim/Docs/ModCompatibilityNotes.cs`, and the owner test list item below.
+
+**Gates run (commit `46ca638f`'s tree, before F's doc edits):** `dotnet build Periapsis.sln --no-incremental`: 0 warnings, 0 errors.
+`dotnet build godot/Periapsis.Godot.csproj --no-incremental`: 0 warnings, 0 errors. Quick tier
+(`Tier!=Install&Tier!=Slow`): Data 1090 passed, ModHost.Native 775 passed and 10 skipped, Sim 5587 passed; 0 failed. The install-backed D probe
+ran (`PERIAPSIS_MODHOST_NATIVE=1 PERIAPSIS_RSS_CORPUS=<copy>`) and its invariant assertion passed; the two E facts are skipped.
+
+**Open (for the next plan):**
+- Diagnose the stall before any RealHeat flight number exists. The stall is in the first steps of the craft under the realism set, not in
+  the hook alone: the probe stalls at about step 7 and the flight at its first steps. A stack dump of the test host would say which thread
+  waits. Until then the realism entry stays skipped.
+- Once it runs: the plan's point that the shock temperature is above the ambient at 60 km (the thin top of the atmosphere, where the
+  density is about 4e-5 kg/m3) is not confirmed by the one measurement. Check the hook's value at 70 km and at lower altitudes too.
+- Not applied: RealHeat's background radiation temperature (our radiation sinks to the ambient).

@@ -76,3 +76,7 @@ An item that needs both games has two tags. Our own reading is given in the item
 - `[Original + mods: realism set]` Plan 2332 slice N2: does a burning solid motor's part window show a flameout while it burns (ours: no, the booster
   keeps its thrust), and does MechJeb's autostage drop a solid stage that is still burning? Report what the original shows at the first step of the burn
   and at the end of the burn.
+- `[Original + mods: realism set]` Plan 2359: in the original with the realism set (`ksp-rss-copy`'s folders), fly a Mk1 pod with the Gemini-rated
+  heat shield (`RO_LEOHeatShield125m`) from 100 km at about 7,600 m/s, on a shallow -1.5 degree path, nose held against the airflow. Write down the
+  shield's peak skin temperature and when it peaks, the pod's peak interior temperature, and whether the shield's ablator is used up. Our entry
+  (plan 2359's realism test) is skipped on this machine, so we have no numbers yet.

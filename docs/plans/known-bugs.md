@@ -152,6 +152,12 @@ Not measured on a player's path: how much of the menu's read-ahead (config datab
 ### TAC: food and water deaths on an unloaded craft are not tested (plan 2328)
 - The craft dies of air toxicity first (CO2 at 80,000 s), so food and water cannot be reached without a CO2 control in the fixture.
 
+### Realism set: a craft flight under RealHeat stalls in its first steps in the test host (plan 2359) - [reported]
+- Measured in the test host, not in the game: with the realism set loaded, a Mk1 pod with a heat shield at 100 km (plan 2359's realism entry)
+  sits in its first craft steps with low CPU and no step completing; the probe that steps a capsule at 60 km (`The_heating_hook_edits_the_flow`)
+  stalls after about seven steps with the working set above 5 GB. With RealHeat's `multithreadedTempCurve = False` the probe never reports step 0.
+  Whether the game does the same is not known. Diagnosis needed: a stack dump of the stalled test host.
+
 ## P3 — cosmetic, rare, or waiting on the owner
 
 ### Nuclear thermal engines: heat glow not driven, plume and deploy bits unchecked (plan 2345) - [verified]
