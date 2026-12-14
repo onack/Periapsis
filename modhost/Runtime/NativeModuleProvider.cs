@@ -6061,6 +6061,8 @@ public sealed partial class NativeModuleProvider : IExternalModuleProvider, IExt
         StockSystemPrefab.MakeStockCameras(); // plan 1845: ShadowMan's look-ups by the stock camera names
         StockSystemPrefab.MakeStockIvaSun(); // plan 1875: the IVA sun Kopernicus's star copies in the flight scene
         StockSystemPrefab.MakeStockGalaxyCube(); // plan 1926: the galaxy-cube control whose sun reference the star's SetAsActive sets
+        // Plan 2332 slice D: placeholders for the built-in models a planet pack names (BUILTIN/<name>), which Kopernicus looks up among the loaded objects.
+        world.Runtime.Guard(() => StockSystemPrefab.MakeBuiltinModelPlaceholders(GameDatabase.Instance.GetConfigNodes("Kopernicus")));
         // Plan 1875: the star's scaled body holds the light shifter Kopernicus's injector gives it (KopernicusStar.Start reads it).
         world.Runtime.Guard(() =>
         {

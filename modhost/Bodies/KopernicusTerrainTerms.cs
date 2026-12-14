@@ -12,27 +12,43 @@ namespace Periapsis.ModHost.Native.Bodies;
 /// </summary>
 public sealed class HeightMapTerm : ProceduralHeightTerm
 {
-    private readonly byte[] _grey;
-    private readonly byte _max;
+    private readonly ushort[] _grey;
+    private readonly double _full;
+    private readonly ushort _max;
     private readonly ulong _hash;
 
-    public HeightMapTerm(int order, int width, int height, byte[] grey, double offsetMetres, double deformityMetres) : base(order)
+    public HeightMapTerm(int order, int width, int height, byte[] grey, double offsetMetres, double deformityMetres)
+        : this(order, width, height, Array.ConvertAll(grey ?? throw new ArgumentNullException(nameof(grey)), b => (ushort)b), 255.0, offsetMetres, deformityMetres)
+    {
+    }
+
+    /// <summary>
+    /// Plan 2332 slice D: a 16-bit map (the realism set's height maps are 16-bit luminance; 8 bits would put the home body's ground in steps of about 77 m).
+    /// The grey value is <paramref name="grey"/> / 65,535.
+    /// </summary>
+    public HeightMapTerm(int order, int width, int height, ushort[] grey, double offsetMetres, double deformityMetres)
+        : this(order, width, height, grey, 65535.0, offsetMetres, deformityMetres)
+    {
+    }
+
+    private HeightMapTerm(int order, int width, int height, ushort[] grey, double full, double offsetMetres, double deformityMetres) : base(order)
     {
         if (width <= 0 || height <= 0 || grey.Length != width * height)
             throw new ArgumentException("height map size does not match its bytes");
         Width = width;
         Height = height;
         _grey = grey;
+        _full = full;
         OffsetMetres = offsetMetres;
         DeformityMetres = deformityMetres;
         ulong h = 14695981039346656037UL;
-        byte max = 0;
+        ushort max = 0;
         foreach (var b in grey)
         {
             h = (h ^ b) * 1099511628211UL;
             if (b > max) max = b;
         }
-        _hash = h;
+        _hash = full > 255.0 ? h ^ 0x9E3779B97F4A7C15UL : h;
         _max = max;
     }
 
@@ -56,13 +72,13 @@ public sealed class HeightMapTerm : ProceduralHeightTerm
         double At(int x, int y) => _grey[Y(y) * Width + X(x)];
         var top = At(x0, y0) * (1 - tx) + At(x0 + 1, y0) * tx;
         var bottom = At(x0, y0 + 1) * (1 - tx) + At(x0 + 1, y0 + 1) * tx;
-        return (top * (1 - ty) + bottom * ty) / 255.0;
+        return (top * (1 - ty) + bottom * ty) / _full;
     }
 
     public override double Metres(double x, double y, double z) =>
         OffsetMetres + DeformityMetres * Grey(Math.Asin(Math.Clamp(z, -1.0, 1.0)), Math.Atan2(y, x));
 
-    public override double MaximumMetres => OffsetMetres + DeformityMetres * Math.Max(0.0, _max / 255.0);
+    public override double MaximumMetres => OffsetMetres + DeformityMetres * Math.Max(0.0, _max / _full);
 
     public override void WriteFingerprint(BinaryWriter w)
     {

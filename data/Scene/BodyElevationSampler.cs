@@ -130,12 +130,38 @@ public sealed class BodyElevationSampler
         _procedural[bodyId] = terrain;
     }
 
+    private readonly HashSet<int> _mapsReplaced = new();
+
+    /// <summary>
+    /// Plan 2332 slice D: a planet pack that redefines a body with a stored map (the realism set's home body keeps the stock body's name) brings its own
+    /// height map; <paramref name="terrain"/> then replaces the stored maps (and the stock launch-site decals, which sit where the stock sites are) for
+    /// every query, so the ground, contact and the altitude readouts follow the pack's planet, not the stock one.
+    /// </summary>
+    public void ReplaceStoredMaps(int bodyId, ProceduralBodyTerrain terrain)
+    {
+        SetProceduralTerrain(bodyId, terrain);
+        _mapsReplaced.Add(bodyId);
+    }
+
+    /// <summary>True when the body's ground comes from its stored maps (<see cref="BodyMapNames"/>), not replaced by a planet pack's terrain.</summary>
+    public bool UsesStoredMaps(int bodyId) => BodyMapNames.ContainsKey(bodyId) && !_mapsReplaced.Contains(bodyId);
+
+    private bool TryGetStoredMapNames(int bodyId, out string[] mapNames)
+    {
+        if (_mapsReplaced.Contains(bodyId))
+        {
+            mapNames = Array.Empty<string>();
+            return false;
+        }
+        return BodyMapNames.TryGetValue(bodyId, out mapNames!);
+    }
+
     /// <summary>
     /// How far above the nominal radius the ground can reach that is not in the radius: the largest value a procedural terrain can take
     /// (0 for a body with a stored map, whose terrain a head already handles within its radius, and for a body with neither).
     /// </summary>
     public double MaximumProceduralElevationMetres(int bodyId) =>
-        _procedural.TryGetValue(bodyId, out var t) && !BodyMapNames.ContainsKey(bodyId) ? Math.Max(0.0, _shapers.TryGetValue(bodyId, out var sh) ? Math.Max(t.MaximumPossibleMetres(), sh.MaxMetres) : t.MaximumPossibleMetres()) : 0.0;
+        _procedural.TryGetValue(bodyId, out var t) && !UsesStoredMaps(bodyId) ? Math.Max(0.0, _shapers.TryGetValue(bodyId, out var sh) ? Math.Max(t.MaximumPossibleMetres(), sh.MaxMetres) : t.MaximumPossibleMetres()) : 0.0;
 
     /// <summary>
     /// True when the body's datum sphere is a surface craft meet before the ground below it: a body with a sea (<see cref="Geometry.TerrainDisplayRule.OceanBodyIds"/>,
@@ -300,7 +326,7 @@ public sealed class BodyElevationSampler
         using var ms = new MemoryStream();
         using var w = new BinaryWriter(ms);
         w.Write(bodyId);
-        if (BodyMapNames.TryGetValue(bodyId, out var mapNames))
+        if (TryGetStoredMapNames(bodyId, out var mapNames))
         {
             foreach (var mapName in mapNames)
             {
@@ -503,7 +529,7 @@ public sealed class BodyElevationSampler
     {
         elevationMetres = 0;
 
-        if (!BodyMapNames.TryGetValue(bodyId, out var mapNames))
+        if (!TryGetStoredMapNames(bodyId, out var mapNames))
         {
             // Plan 347: a body with no stored map but a procedural terrain.
             if (!_procedural.ContainsKey(bodyId))
@@ -591,7 +617,7 @@ public sealed class BodyElevationSampler
     public bool TryGetNaturalElevationMetres(int bodyId, double latitudeRadians, double longitudeRadians, out double elevationMetres)
     {
         elevationMetres = 0;
-        if (!BodyMapNames.ContainsKey(bodyId) && !_procedural.ContainsKey(bodyId)) // plan 347: a map-less body with procedural terrain has a natural ground too
+        if (!UsesStoredMaps(bodyId) && !_procedural.ContainsKey(bodyId)) // plan 347: a map-less body with procedural terrain has a natural ground too
             return false;
         elevationMetres = SampleNatural(bodyId, latitudeRadians, longitudeRadians);
         return true;
@@ -600,7 +626,7 @@ public sealed class BodyElevationSampler
     /// <summary>Natural (unflattened) elevation, so a slab's own height does not depend on itself.</summary>
     private double SampleNatural(int bodyId, double latitudeRadians, double longitudeRadians)
     {
-        if (!BodyMapNames.TryGetValue(bodyId, out var mapNames))
+        if (!TryGetStoredMapNames(bodyId, out var mapNames))
         {
             // Plan 347: the procedural terrain of a map-less body (decals still apply).
             return _procedural.TryGetValue(bodyId, out var procedural)
@@ -729,7 +755,7 @@ public sealed class BodyElevationSampler
         for (int di = 0; di < _decals.Count; di++) // indexed: foreach over the interface allocates
         {
             var decal = _decals[di];
-            if (decal.BodyId != bodyId || decal.Combine is not { } combine)
+            if (decal.BodyId != bodyId || decal.Combine is not { } combine || _mapsReplaced.Contains(bodyId))
                 continue;
             if (decal.CoverageWeight(latitudeRadians, longitudeRadians) <= 0)
                 continue;

@@ -84,6 +84,47 @@ public static class StockSystemPrefab
     }
 
     /// <summary>
+    /// Plan 2332 slice D: the stock game holds its built-in models loaded from the start, and a planet pack names them as <c>BUILTIN/&lt;name&gt;</c>
+    /// (the realism set's ground stations: <c>model = BUILTIN/Dish</c>). Kopernicus finds such a model among the loaded objects by name and renames what it
+    /// found, so with none loaded the body that holds it failed in <c>PostApply</c> and the pack showed its warning. As plan 1758 does for a mod's missing
+    /// model, each built-in name the planet-pack configs use gets a neutral placeholder: an empty, inactive object of that name, kept across scenes. No
+    /// game content is copied; nothing is drawn through it. Returns how many were made.
+    /// </summary>
+    public static int MakeBuiltinModelPlaceholders(IEnumerable<ConfigNode> roots)
+    {
+        var names = new SortedSet<string>(StringComparer.Ordinal);
+        foreach (var root in roots)
+            CollectBuiltinNames(root, names, 0);
+        var made = 0;
+        foreach (var name in names)
+        {
+            if (Array.Exists(Resources.FindObjectsOfTypeAll<GameObject>(), g => g != null && g.name == name))
+                continue;
+            var go = new GameObject(name);
+            go.SetActive(false);
+            UnityEngine.Object.DontDestroyOnLoad(go);
+            made++;
+        }
+        return made;
+    }
+
+    private const string BuiltinPrefix = "BUILTIN/";
+
+    private static void CollectBuiltinNames(ConfigNode node, ISet<string> names, int depth)
+    {
+        if (node is null || depth > 64)
+            return;
+        foreach (ConfigNode.Value value in node.values)
+        {
+            var text = value.value?.Trim();
+            if (text is { Length: > 8 } && text.StartsWith(BuiltinPrefix, StringComparison.Ordinal))
+                names.Add(text.Substring(BuiltinPrefix.Length));
+        }
+        foreach (ConfigNode child in node.nodes)
+            CollectBuiltinNames(child, names, depth + 1);
+    }
+
+    /// <summary>
     /// Plan 1926: the galaxy-cube control the stock game has from the loading screen on (its static <c>Instance</c>). Kopernicus's star sets the
     /// control's sun reference in its <c>SetAsActive</c>, which read the null <c>Instance</c> once the star was bound (the next fault after the
     /// star-component fix). Made once, and kept across scene changes as the stock one is.

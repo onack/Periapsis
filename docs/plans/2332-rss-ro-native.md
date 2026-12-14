@@ -334,6 +334,48 @@ scale and offset from the body's PQS node, and a pad test against the set's grou
 - `-harness loading`, a flying launch and the second screenshot (the sun at another elevation): not run.
 - A stuck test host of 28.9 GB from another session (started 13 Dec 23:51) is on this machine; not mine, not touched.
 
+## Outcome: slice D, second part (branch `2332d-planet-runtime`, not pushed): the dialog and the sea level
+
+**The Kopernicus dialog is gone.** [C, log + IL tokens] The `MuParser` that failed was not a texture: the IL of `MuParser.SetFromString` shows a
+`BUILTIN/` branch that strips the prefix, picks a loaded `GameObject` by name with a predicate, and sets `Value.name`. The value is the realism set's ground
+stations (`RSS_CommNet_Stations.cfg`: `model = BUILTIN/Dish`, 60-odd `City2` mods on the home body), not `mainTex`; nothing of that name was loaded, so
+`Value` was null. Orchestrator's decision (the plan 1758 precedent): `StockSystemPrefab.MakeBuiltinModelPlaceholders` makes one empty, inactive object per
+distinct `BUILTIN/<name>` value in the `Kopernicus` configs, kept across scenes, before the planetary system spawns. No game content is copied. Harness
+`pad-idle` on the realism copy: no `Failed to load Body` line in the log, `externalWindows` empty (the `KopernicusFail` window was listed before).
+
+**The pad is at sea level.** [C, test + harness] Two causes, both fixed:
+1. `KopernicusSurfaces.Read` skipped every stock-named body, so the realism set's Earth (named `Kerbin`) and Moon (`Mun`) kept the stock maps. A
+   stock-named body now gets the pack's terrain when its `Template` drops `PQSMod_VertexHeightMap` (`removePQSMods`, or `removeAllPQSMods = true`) and
+   the pack gives a height map; only the terrain is taken (biomes and colour as before). The elevation catalogue then registers it with
+   `BodyElevationSampler.ReplaceStoredMaps`: the stored maps and the stock launch-site decals of that body are not read (`UsesStoredMaps` false). The stock
+   install has no pack, so nothing changes there.
+2. The pack's height maps are loose DDS files (`RSS-Textures/PluginData/*Height.dds`), and the texture source read bundles only: "16 of the set's height
+   maps not read". `TextureSource.LoadLooseHeight` reads uncompressed 8/16-bit luminance or 32-bit colour DDS; `EarthHeight.dds` is 4,096 x 2,048 16-bit
+   luminance, and `HeightMapTerm` keeps the 16 bits (8 bits would be steps of 77 m with the Earth's deformity of 19,606 m). Row order: the file's first row
+   is the south [C: read north first, the pad sat on -3,967 m, the sea off the west coast at 28.6 S]. The census line now says 16 height maps (was 0).
+
+Numbers: `RssLaunchSiteTests` (now asserts the pad under 50 m above sea level and `UsesStoredMaps` false) measures the pad 2.2 m above sea level (was
+1,004.8 m). Harness `pad-idle`: sea level 3 m, radar 3 m, altitude 2.985 m start, 2.972 m end (was 1,006 m and 7 m).
+
+**Tests and checks** (`PERIAPSIS_MODHOST_NATIVE=1`):
+- Realism copy (`PERIAPSIS_RSS_CORPUS` = `PERIAPSIS_KSP_INSTALL` = a private copy): `RssLaunchSiteTests` 3/3, `KopernicusRuntimeTests` 1/1,
+  `RssBodySystemTests` 4/4, `RssCorpusLoadTests` 1/1.
+- Modtest copy (private copy of `C:\tmp\ksp-modtest-copy`), one class at a time: `KopernicusBodyCountTests` 2/2, `KopernicusStandInTests` 69/69,
+  `KopernicusStarHookTests` 7/7, `KopernicusSunBodyTests` 8/8, `PlanetPackTests` 13/13, `KopernicusStarStartupTests` 9/9 (new
+  `Builtin_model_names_get_one_inactive_placeholder_each`). All passed, so no `origin/main` baseline was needed.
+- Stock install (read-only), every Data/Sim/ModHost test whose name has Elevation, Terrain, SiteFlatten, SurfaceQuery or LaunchSite, Install tier included:
+  Data 194/194, Sim 83/83, ModHost 21 passed, 4 skipped.
+- Quick tier: Data 1073/1073, Sim 5538/5538, ModHost.Native 757 passed, 10 skipped (three `Passed!` lines). `--no-incremental` builds of the sln and
+  `godot/`: 0 warnings.
+
+**Not done / seen:**
+- The pad reads "Splashed, Launch Pad" in the harness picture, and the sea is drawn right up to the pad: the Cape's ground is at the datum, the body is a
+  sea body, and the pad deck is about 3 m above it. Recorded in known-bugs (P2).
+- The picture's sky is a low sun although `-sun-elevation 70` was passed: the flag did not take on this run (not investigated).
+
 ## Fixes
 
 Slice 0 and slice A: see Outcome above.
+
+Slice D: removed from known-bugs "Realism set: Kopernicus's home body fails in PostApply, so the planet pack shows its warning" (P1) and "Realism set: the
+home body's ground is Kerbin's elevation map, so the Cape pad reads 1,006 m sea level" (P2).

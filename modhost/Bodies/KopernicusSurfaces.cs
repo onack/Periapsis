@@ -71,8 +71,18 @@ public static class KopernicusSurfaces
         foreach (var config in system.Nodes.Where(n => n.Name == "Body"))
         {
             var name = Value(config, "name");
-            if (name is null || !ids.TryGetValue(name, out var id) || StockBodyConfigGenerator.BodyIdByName.ContainsKey(name))
+            if (name is null || !ids.TryGetValue(name, out var id))
                 continue;
+            if (StockBodyConfigGenerator.BodyIdByName.ContainsKey(name))
+            {
+                // Plan 2332 slice D: a stock-named body keeps its stock surface, unless the pack takes the stock height map away and brings its own
+                // (the realism set's home body and its moon): then its terrain (only) replaces the stored map, so the ground is the pack's planet.
+                if (RemovesStockHeightMap(config)
+                    && ReadTerrain(id, name, config, textures, skippedMods, warnings, ref heightMaps) is { } own
+                    && own.Terms.Any(t => t is HeightMapTerm))
+                    result.Add(new BodySurface(id, name) { Terrain = own });
+                continue;
+            }
             var properties = config.Nodes.FirstOrDefault(n => n.Name == "Properties");
             var radius = properties is null ? null : Double(properties, "radius");
             var terrain = ReadTerrain(id, name, config, textures, skippedMods, warnings, ref heightMaps);
@@ -111,6 +121,13 @@ public static class KopernicusSurfaces
                 case "VertexHeightMap":
                 {
                     var path = Value(mod, "map");
+                    // Plan 2332 slice D: a loose uncompressed DDS in GameData (the realism set's 16-bit maps) is read at its full depth.
+                    if (path is not null && textures.LoadLooseHeight(path) is { } loose)
+                    {
+                        terms.Add(new HeightMapTerm(order, loose.Width, loose.Height, loose.Values, Double(mod, "offset") ?? 0, Double(mod, "deformity") ?? 0));
+                        heightMaps++;
+                        break;
+                    }
                     var image = path is null ? null : textures.Load(path);
                     if (image is null)
                     {
@@ -161,6 +178,17 @@ public static class KopernicusSurfaces
             }
         }
         return terms.Count == 0 ? null : new ProceduralBodyTerrain(id, terms);
+    }
+
+    /// <summary>The body's template drops the stock height map (<c>removeAllPQSMods = true</c>, or <c>PQSMod_VertexHeightMap</c> in <c>removePQSMods</c>).</summary>
+    private static bool RemovesStockHeightMap(ConfigNode config)
+    {
+        if (config.Nodes.FirstOrDefault(n => n.Name == "Template") is not { } template)
+            return false;
+        if (Bool(template, "removeAllPQSMods") == true)
+            return true;
+        return Value(template, "removePQSMods") is { } list
+            && list.Split(',').Any(m => m.Trim() == "PQSMod_VertexHeightMap");
     }
 
     private static (double, double)? ParseKey(string text)
@@ -358,8 +386,11 @@ public static class KopernicusSurfaces
         private readonly List<(string Prefix, string BundlePath)> _bundles = new();
         private readonly Dictionary<string, (BundleFile File, Dictionary<string, BundleObject> Entries)?> _open = new(StringComparer.OrdinalIgnoreCase);
 
+        private readonly string _root;
+
         public TextureSource(ConfigDatabase database)
         {
+            _root = database.Root;
             foreach (var loader in database.TopLevel(TextureLoaderNode))
                 foreach (var b in loader.Node.Nodes.Where(n => n.Name == "AssetBundle"))
                     if (Value(b, "prefix") is { } prefix && Value(b, "bundle") is { } bundle)
@@ -367,6 +398,64 @@ public static class KopernicusSurfaces
         }
 
         public List<string> Missing { get; } = new();
+
+        /// <summary>
+        /// Plan 2332 slice D: a height map that is a loose DDS file under GameData, uncompressed luminance of 8 or 16 bits or 32-bit colour (its red
+        /// channel), as 16-bit values in the file's row order, which is the bundle's (row 0 the south: the engine loads the raw rows bottom up, so a
+        /// pack's DDS stores the south first) [C: read north first, the realism set's Cape pad sat on -3,967 m, the sea off the west coast at 28.6 S; south
+        /// first it is a few metres up]. Null for anything else.
+        /// </summary>
+        public (int Width, int Height, ushort[] Values)? LoadLooseHeight(string path)
+        {
+            var file = Path.Combine(_root, path.Replace('\\', '/').Replace('/', Path.DirectorySeparatorChar));
+            if (!file.EndsWith(".dds", StringComparison.OrdinalIgnoreCase) || !File.Exists(file))
+                return null;
+            using var stream = File.OpenRead(file);
+            using var reader = new BinaryReader(stream);
+            if (stream.Length < 128 || reader.ReadUInt32() != 0x20534444)
+                return null;
+            stream.Position = 12;
+            var height = reader.ReadInt32();
+            var width = reader.ReadInt32();
+            stream.Position = 80;
+            var flags = reader.ReadUInt32();
+            stream.Position = 88;
+            var bits = reader.ReadInt32();
+            var redMask = reader.ReadUInt32();
+            const uint fourCc = 0x4, luminance = 0x20000, rgb = 0x40;
+            if ((flags & fourCc) != 0 || width <= 0 || height <= 0)
+                return null;
+            int bytesPer;
+            if ((flags & luminance) != 0 && bits is 8 or 16)
+                bytesPer = bits / 8;
+            else if ((flags & rgb) != 0 && bits == 32)
+                bytesPer = 4;
+            else
+                return null;
+            var count = (long)width * height;
+            if (stream.Length < 128 + count * bytesPer)
+                return null;
+            stream.Position = 128;
+            var raw = reader.ReadBytes((int)(count * bytesPer));
+            var values = new ushort[count];
+            var redShift = bytesPer == 4 ? System.Numerics.BitOperations.TrailingZeroCount(redMask == 0 ? 0xFF0000u : redMask) : 0;
+            for (var y = 0; y < height; y++)
+            {
+                var src = (long)y * width;
+                var dst = src;
+                for (var x = 0; x < width; x++)
+                {
+                    var i = (src + x) * bytesPer;
+                    values[dst + x] = bytesPer switch
+                    {
+                        2 => (ushort)(raw[i] | raw[i + 1] << 8),
+                        1 => (ushort)(raw[i] * 257),
+                        _ => (ushort)(((BitConverter.ToUInt32(raw, (int)i) >> redShift) & 0xFF) * 257),
+                    };
+                }
+            }
+            return (width, height, values);
+        }
 
         public BundleTextures.Decoded? Load(string path)
         {

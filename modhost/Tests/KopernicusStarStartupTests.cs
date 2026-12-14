@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 Onack and the Periapsis contributors
+using System.Linq;
 using UnityEngine;
 using Xunit;
 
@@ -46,6 +47,23 @@ public sealed class KopernicusStarStartupTests
         Assert.True(count > 0);
         StockSystemPrefab.MakeStockIvaSun();
         Assert.Equal(count, Resources.FindObjectsOfTypeAll<IVASun>().Length);
+    }
+
+    [Fact]
+    public void Builtin_model_names_get_one_inactive_placeholder_each()
+    {
+        // Plan 2332 slice D: a planet pack's BUILTIN/<name> model is looked up among the loaded objects by name; each name gets one empty, inactive object.
+        var root = new ConfigNode("Kopernicus");
+        var station = root.AddNode("Body").AddNode("PQS").AddNode("Mods").AddNode("City2");
+        station.AddValue("model", "BUILTIN/p2332-dish");
+        station.AddValue("other", "BUILTIN/p2332-dish");
+        root.AddNode("Body").AddValue("mainTex", "BUILTIN/p2332-ground");
+        root.AddNode("Body").AddValue("model", "Pack/own-model");
+        Assert.Equal(2, StockSystemPrefab.MakeBuiltinModelPlaceholders(new[] { root }));
+        var dish = Resources.FindObjectsOfTypeAll<GameObject>().Single(g => g.name == "p2332-dish");
+        Assert.False(dish.activeSelf);
+        Assert.Equal(0, StockSystemPrefab.MakeBuiltinModelPlaceholders(new[] { root }));
+        Assert.DoesNotContain(Resources.FindObjectsOfTypeAll<GameObject>(), g => g.name == "Pack/own-model");
     }
 
     [Fact]

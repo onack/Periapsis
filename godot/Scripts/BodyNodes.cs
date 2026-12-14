@@ -772,7 +772,7 @@ public sealed class BodyNodes
         var radius = body.RadiusMetres > 0 ? body.RadiusMetres : 1000f;
         // Plan 347: a body with procedural terrain has its typical ground above the nominal radius; the far globe is sized to it so it neither sinks into the
         // terrain nor leaves a gap when the terrain takes over.
-        if (_sampler?.GetProceduralTerrain(body.Id) is { } procedural && !BodyElevationSampler.BodyMapNames.ContainsKey(body.Id))
+        if (_sampler?.GetProceduralTerrain(body.Id) is { } procedural && !_sampler.UsesStoredMaps(body.Id))
             radius += (float)Math.Max(0.0, procedural.MeanMetres());
         var sphere = new SphereMesh
         {

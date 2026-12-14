@@ -47,6 +47,9 @@ public sealed class BodyElevationCatalog
     /// <summary>Plan 1646: planet pack bodies with a sea (<see cref="BodySurface.HasOcean"/>); empty without a pack.</summary>
     public IReadOnlyCollection<int> OceanBodyIds { get; private init; } = Array.Empty<int>();
 
+    /// <summary>Plan 2332 slice D: bodies whose terrain comes from a planet pack (a stored map of the same body is replaced by it); empty without a pack.</summary>
+    public IReadOnlyCollection<int> PackTerrainBodyIds { get; private init; } = Array.Empty<int>();
+
     /// <summary>
     /// The CPU-side elevation query, built on first use from <see cref="Bindings"/> and <see cref="Decals"/>. There is one
     /// instance per catalogue, so anything registered on it (site flattens, terrain detail) is seen by every reader.
@@ -72,7 +75,13 @@ public sealed class BodyElevationCatalog
                     RegisterSmallMoonFlats(sampler);
                     RegisterSmallBodyTopographies(sampler);
                     foreach (var (bodyId, terrain) in ProceduralTerrains)
-                        sampler.SetProceduralTerrain(bodyId, terrain);
+                    {
+                        // Plan 2332 slice D: a pack terrain for a body with stored maps (the realism set's home body) replaces them.
+                        if (PackTerrainBodyIds.Contains(bodyId) && BodyElevationSampler.BodyMapNames.ContainsKey(bodyId))
+                            sampler.ReplaceStoredMaps(bodyId, terrain);
+                        else
+                            sampler.SetProceduralTerrain(bodyId, terrain);
+                    }
                     foreach (var bodyId in OceanBodyIds)
                         sampler.SetOcean(bodyId);
                     _sampler = sampler;
@@ -393,7 +402,8 @@ public sealed class BodyElevationCatalog
                     biomes = (biomes ?? BiomeCatalogue.FromMaps(Array.Empty<(int, string, BiomeMapData)>())).With(modBiomes);
                 log?.Invoke($"[Periapsis] Planet pack surfaces: {surfaces.Count} bodies, {surfaces.Values.Count(s => s.Terrain is not null)} with terrain, {modBiomes.Count} with biome maps");
             }
-            return new BodyElevationCatalog(bindings, decals, biomes, procedural) { OceanBodyIds = oceans };
+            var packTerrain = surfaces.Values.Where(s => s.Terrain is not null).Select(s => s.BodyId).ToArray();
+            return new BodyElevationCatalog(bindings, decals, biomes, procedural) { OceanBodyIds = oceans, PackTerrainBodyIds = packTerrain };
         }
         catch (Exception ex)
         {

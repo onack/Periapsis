@@ -27,11 +27,11 @@ public sealed class RssLaunchSiteTests
         RssBodySystemTests.Catalogue().Bodies.Values.Single(b => b.Name == "Kerbin");
 
     /// <summary>The set's elevation sampler (its planet pack's height maps, read through the installed body sources).</summary>
-    private static BodyElevationSampler Sampler()
+    private static BodyElevationSampler Sampler(System.Collections.Generic.List<string>? log = null)
     {
         NativeBodySources.Install();
         var root = RssCorpus.Root() ?? throw new InvalidOperationException("no realism corpus (" + RssCorpus.Variable + ")");
-        var catalogue = BodyElevationCatalog.Load(root);
+        var catalogue = BodyElevationCatalog.Load(root, log is null ? null : log.Add, log is null ? null : log.Add);
         return catalogue?.Sampler ?? throw new InvalidOperationException("no elevation catalogue for the realism set");
     }
 
@@ -51,21 +51,26 @@ public sealed class RssLaunchSiteTests
     }
 
     /// <summary>
-    /// The pad stands on the set's ground: the ground under it is the set's terrain (not the datum), and the pad's deck is the install's height above
-    /// it (within 1 m).
+    /// The pad stands on the set's ground: the ground under it is the set's own height map (the pad under 50 m above sea level, as the Cape is), and the
+    /// pad's deck is the install's height above it (within 1 m).
     /// </summary>
     [RssCorpusFact]
     public void The_pad_is_on_the_sets_terrain_at_the_height_above_it_the_install_gives()
     {
         var home = Home();
-        var sampler = Sampler();
+        var log = new System.Collections.Generic.List<string>();
+        var sampler = Sampler(log);
         Assert.True(sampler.HasTerrain(home.Id), "the set's home body has no terrain");
         var pad = DemoFreePlaySession.ResolvePadBodyFixedPosition(home, sampler);
         var (latitude, elevationLongitude, _) = BodyFixedFrame.ToElevationSpherical(pad.Normalized);
         var ground = SurfaceQuery.GroundRadius(home, sampler, latitude, elevationLongitude);
         var altitude = pad.Magnitude - ground;
         Assert.True(Math.Abs(altitude - DemoFreePlaySession.StockPadHeightAbovePlateauMetres) < 1.0, $"pad {altitude:F3} m above the ground");
-        Assert.True(Math.Abs(ground - home.EquatorialRadius!.Value) > 0.5, "the ground under the pad is the datum, not the set's terrain");
+        // The ground is the set's own height map: the Cape is a few metres above sea level. The stock home map put the pad about 1,000 m up (slice D).
+        var seaLevel = pad.Magnitude - home.EquatorialRadius!.Value;
+        Assert.True(seaLevel > 0.0 && seaLevel < 50.0, $"pad {seaLevel:F1} m above sea level, the Cape is a few metres; " +
+            string.Join(" / ", log.Where(l => l.Contains("planet pack surfaces", StringComparison.OrdinalIgnoreCase))));
+        Assert.False(sampler.UsesStoredMaps(home.Id), "the home body's ground is still the stock map");
     }
 
     /// <summary>
