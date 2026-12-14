@@ -41,7 +41,9 @@ public sealed class ModLoadCensusTests
         if (Environment.GetEnvironmentVariable("PERIAPSIS_CENSUS_OUT") is { Length: > 0 } file)
             File.WriteAllText(file, NativeLoadCensus.Format(rows, missing, int.MaxValue));
 
-        Assert.Equal(Directory.GetFiles(gameData, "*.dll", SearchOption.AllDirectories).Length, rows.Count);
+        // Plan 2332 slice J: a DLL that needs a newer game (the burst mod's KSPBurst.zRetooled.dll) is left out, as the original's loader leaves it out.
+        Assert.Equal(Directory.GetFiles(gameData, "*.dll", SearchOption.AllDirectories).Length, rows.Count + NativeLoadCensus.LastNotStarted.Count);
+        Assert.DoesNotContain(rows, r => (r.Error ?? "").Contains("FileLoadException", StringComparison.Ordinal));
         // The mods this layer already runs load whole and compile whole (plans 1610 to 1619).
         foreach (var dll in new[] { "DMagic.dll", "NearFutureElectrical.dll", "NearFutureSolar.dll" })
         {

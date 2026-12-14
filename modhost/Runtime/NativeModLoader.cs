@@ -364,6 +364,13 @@ public sealed class NativeModLoader
             dlls.Remove(path);
             loader.Failures.Add(new NativeTypeFailure(Path.GetFileName(path), "", "not loaded: it needs " + missingDependency + ", which is not installed", FolderOfPath(gameData, path)));
         }
+        // Plan 2332 slice J: a DLL that declares it needs a newer game than the host presents is not started, as the original's loader does not start
+        // it (the burst mod's rewritten "*.zRetooled.dll" copies name game version 1.13.0; the copy beside it of the same assembly name is the one used).
+        foreach (var (path, needs) in NeedsNewerGame(dlls))
+        {
+            dlls.Remove(path);
+            loader.Failures.Add(new NativeTypeFailure(Path.GetFileName(path), "", "not loaded: it needs game version " + needs + " (KSPAssemblyDependency), above the " + HostGameVersion + " the host presents", FolderOfPath(gameData, path)));
+        }
         // Plan 1806: a second DLL of an assembly name already listed is reported once and not loaded (it would throw FileLoadException in the shared context).
         foreach (var (path, first) in SameNameDuplicates(dlls))
         {
@@ -497,6 +504,64 @@ public sealed class NativeModLoader
             && Directory.GetFiles(gameData, "ModuleManager*.dll").Any(p => string.Equals(AssemblyNameOf(p), "ModuleManager", StringComparison.Ordinal)))
             names.Add("ModuleManager");
         return names;
+    }
+
+    /// <summary>Plan 2332 slice J: the game version the host presents (<c>Versioning</c>'s major, minor and revision).</summary>
+    public static Version HostGameVersion => new(Versioning.version_major, Versioning.version_minor, Versioning.Revision);
+
+    /// <summary>
+    /// Plan 2332 slice J: the DLLs of <paramref name="dlls"/> whose <c>KSPAssemblyDependency("KSP", ...)</c> names a game version above
+    /// <see cref="HostGameVersion"/>, with that version. The original's loader reports such a dependency as not met and does not start the DLL [C: the
+    /// realism corpus's own log lists the four <c>*.zRetooled.dll</c> copies as missing dependency 'KSP' V1.13.0, and their plain copies without it].
+    /// </summary>
+    public static IReadOnlyList<(string Path, Version Needs)> NeedsNewerGame(IReadOnlyList<string> dlls)
+    {
+        var host = HostGameVersion;
+        var held = new List<(string, Version)>();
+        foreach (var path in dlls)
+        {
+            if (GameVersionNeeded(path) is { } needs && needs > host)
+                held.Add((path, needs));
+        }
+        return held;
+    }
+
+    /// <summary>Plan 2332 slice J: the highest game version a DLL's <c>KSPAssemblyDependency("KSP", major, minor[, revision])</c> attributes name, or null.</summary>
+    public static Version? GameVersionNeeded(string path)
+    {
+        try
+        {
+            using var pe = new System.Reflection.PortableExecutable.PEReader(File.OpenRead(path));
+            if (!pe.HasMetadata)
+                return null;
+            var md = System.Reflection.Metadata.PEReaderExtensions.GetMetadataReader(pe);
+            if (!md.IsAssembly)
+                return null;
+            Version? best = null;
+            var names = new NativeLoadCensus.Names(md);
+            foreach (var h in md.GetAssemblyDefinition().GetCustomAttributes())
+            {
+                var ca = md.GetCustomAttribute(h);
+                if (ca.Constructor.Kind != System.Reflection.Metadata.HandleKind.MemberReference)
+                    continue;
+                var parent = md.GetMemberReference((System.Reflection.Metadata.MemberReferenceHandle)ca.Constructor).Parent;
+                if (parent.Kind != System.Reflection.Metadata.HandleKind.TypeReference
+                    || md.GetString(md.GetTypeReference((System.Reflection.Metadata.TypeReferenceHandle)parent).Name) != "KSPAssemblyDependency")
+                    continue;
+                var args = ca.DecodeValue(names).FixedArguments;
+                if (args.Length < 3 || args[0].Value is not string name || !string.Equals(name, "KSP", StringComparison.Ordinal))
+                    continue;
+                var parts = args.Skip(1).Select(a => a.Value is int i ? i : 0).ToArray();
+                var version = new Version(parts[0], parts[1], parts.Length > 2 ? parts[2] : 0);
+                if (best is null || version > best)
+                    best = version;
+            }
+            return best;
+        }
+        catch (Exception)
+        {
+            return null;
+        }
     }
 
     /// <summary>Plan 1648: a DLL's own assembly name from its metadata, or null when it cannot be read.</summary>

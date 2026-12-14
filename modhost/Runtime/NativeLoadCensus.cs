@@ -49,6 +49,9 @@ public static class NativeLoadCensus
     /// <summary>Plan 1634: the last run's methods the JIT could not compile: "dll, type::method, why" (the census counted them; now it names them).</summary>
     public static List<string> LastFailedMethods { get; } = new();
 
+    /// <summary>Plan 2332 slice J: the DLLs the last <see cref="Run"/> left out because they need a newer game (file, tab, the version).</summary>
+    public static List<string> LastNotStarted { get; } = new();
+
     /// <summary>
     /// Plan 1635: the last run's overrides that do not match the stand-in they override, found from metadata before any type loads: "dll, type::method, why".
     /// A mod method that overrides (virtual, reusing its slot) a stand-in base method of the same name and parameter count must find that method virtual and
@@ -162,6 +165,14 @@ public static class NativeLoadCensus
         if (install is not null && Periapsis.ModHost.Native.Game.ModWriteOverlay.IsProtected(install))
             gameData = Path.Combine(Periapsis.ModHost.Native.Game.ModWriteOverlay.Seed(install, Directory.GetFileSystemEntries(gameData).Select(Path.GetFileName).Where(n => n is not null).Select(n => n!)), "GameData");
         var dlls = Directory.GetFiles(gameData, "*.dll", SearchOption.AllDirectories).OrderBy(p => p, StringComparer.OrdinalIgnoreCase).ToList();
+        // Plan 2332 slice J: a DLL that needs a newer game is not started by the original's loader nor by the host (NeedsNewerGame), so it is not loaded
+        // here either: the burst mod's "*.zRetooled.dll" copies share their assembly name with the plain copies and failed with FileLoadException.
+        LastNotStarted.Clear();
+        foreach (var (path, needs) in NativeModLoader.NeedsNewerGame(dlls))
+        {
+            dlls.Remove(path);
+            LastNotStarted.Add(Path.GetFileName(path) + "\tneeds game version " + needs);
+        }
         var bySimple = dlls.GroupBy(p => Path.GetFileNameWithoutExtension(p), StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
         var context = new NativeModLoadContext("modhost-census", bySimple);
         var rows = new List<NativeCensusRow>();

@@ -521,6 +521,32 @@ FerramAerospaceFromDll 12/12. Warnings `--no-incremental`: `Periapsis.sln` 0, `g
 passed, 10 skipped. Still muted in the burn (other slices): `VesselModuleRotationRO`, `KJRManager`, `HSClobberer`, `RSSRunwayFix`, `AdjustableCoMShifter`,
 `RSSWatchDog`, FAR flight GUI, Kopernicus runtime, SmokeScreen `ReadSizeCurve`.
 
+## Outcome: slice J (branch `2332J-retooled-copies`, not pushed): the burst mod's rewritten copies
+
+**Which copy the original uses.** [C, log] The realism corpus's own `KSP.log` (the original's run) lists both files of each pair, and each
+`*.zRetooled.dll` declares `KSPAssemblyDependency 'KSP' V1.13.0`, which the plain copies do not. Its loader then reports
+"has not met dependency 'KSP' V1.13.0" for `KSPBurst.zRetooled`, `KSPTextureLoader.zRetooled`, and for the retooled `Kopernicus` and
+`Kopernicus.BurstPQS` (their `KSPAssembly` name is the plain one's), so it does not start them: the plain copy is the one used. Both copies of each pair
+have the same assembly name and version (`KSPBurst` 1.7.4.15, `Kopernicus` 1.0.257.0, `Kopernicus.BurstPQS` 1.0.0.0, `KSPTextureLoader` 1.0.47.0).
+
+**Change.** `NativeModLoader.NeedsNewerGame` / `GameVersionNeeded` read a DLL's `KSPAssemblyDependency("KSP", ...)` attributes from its metadata; a
+DLL naming a game version above the one the host presents (`HostGameVersion`, `Versioning` 1.12.5) is not loaded and is reported once as
+"not loaded: it needs game version 1.13.0 ..." (the original's rule, not a file-name rule). The runtime list already kept the plain copy by the
+plan 1806/1832 tie rule; the census (`NativeLoadCensus.Run`) loaded every file and threw `FileLoadException` for the four copies. It now leaves them out
+too and lists them in `LastNotStarted`.
+
+**Numbers.** Realism census (`RssCorpusLoadTests`, private copy): before, 52 rows with 4 `FileLoadException` rows of 0 types; after, 48 rows,
+`TOTAL dlls loaded 48/48; types 5665/5702; methods 57849/58798`, 4 not started (`KSPBurst.zRetooled.dll`, `Kopernicus.BurstPQS.zRetooled.dll`,
+`Kopernicus.zRetooled.dll`, `KSPTextureLoader.zRetooled.dll`, each "needs game version 1.13.0"). Plain copies: `KSPBurst.dll` 58/58 types, 172/173
+methods; `Kopernicus.dll` 641/641, 9796/9823; `Kopernicus.BurstPQS.dll` 9/43, 11/17 (its `BurstPQS` dependency is absent in the original too);
+`KSPTextureLoader.dll` 568/568, 1884/1942. Modtest census (`ModLoadCensusTests`, private copy): its one retooled copy (`KSPBurst.zRetooled.dll`) is
+left out, 117/117 DLLs counted (118 files), 0 `FileLoadException` rows; the other rows are unchanged.
+
+**Tests.** `RetooledAssemblyTests` (quick, 3: two DLLs of one assembly name written with the metadata writer; one loaded, no `FileLoadException`, the
+1.13.0 copy reported), `PluginDataDllsTests` 16/16 together with it; `RssCorpusLoadTests` 1/1 (realism copy); `ModLoadCensusTests` 4/4 and
+`KspBurstToolchainTests` 1/1 (modtest copy). Quick tier: Data 1073/1073, Sim 5538/5538, ModHost.Native 761 passed, 9 skipped. `--no-incremental`
+builds of the sln and `godot/`: 0 warnings.
+
 ## Fixes
 
 Slice 0 and slice A: see Outcome above.
