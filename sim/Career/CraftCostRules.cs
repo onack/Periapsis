@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 Onack and the Periapsis contributors
+using Periapsis.Data.Config;
 using Periapsis.Data.Craft;
 using Periapsis.Data.Parts;
 using Periapsis.Sim.Craft;
@@ -24,7 +25,23 @@ public static class PartCostRules
         return sum;
     }
 
-    /// <summary>The cost of a part with empty tanks: its cost less its full content, plus the variant's delta; never below zero.</summary>
+    /// <summary>
+    /// Plan 2361: the value of the part's full tanks as the editor holds them, with the kept craft modules (a DLL mod's tanks count, <see cref="EditorPartResources"/>).
+    /// With no provider it is <see cref="FullResourceValue(PartDefinition, IReadOnlyDictionary{string, double}?)"/> exactly.
+    /// </summary>
+    public static double FullContentValue(PartDefinition part, IReadOnlyDictionary<string, double>? unitCosts, IReadOnlyList<ConfigNode>? kept)
+    {
+        var sum = 0.0;
+        foreach (var spec in EditorPartResources.Of(part, kept))
+            sum += spec.MaxAmount * UnitCost(unitCosts, spec.Name);
+        return sum;
+    }
+
+    /// <summary>
+    /// The cost of a part with empty tanks: its cost less its full content, plus the variant's delta; never below zero. The content is the config's
+    /// <c>RESOURCE</c> nodes only (plan 2361): RealFuels' tanks are not in the config cost (<c>Jumping Flea</c>'s booster: cost 200, no config resource,
+    /// a full RF tank worth 2,110), so they are added on top in <see cref="CraftCostRules"/>, never subtracted here.
+    /// </summary>
     public static double Dry(PartDefinition part, string? variant, IReadOnlyDictionary<string, double>? unitCosts) =>
         System.Math.Max(0.0, (part.Cost ?? 0.0) - FullResourceValue(part, unitCosts)) + VariantDelta(part, variant);
 
@@ -48,7 +65,7 @@ public static class PartCostRules
 }
 
 /// <summary>One part of a craft for costing: its name, its variant, what its tanks hold (null: full) and the funds the items stored in its slots are worth (plan 447, joins the dry cost).</summary>
-public readonly record struct CostedPart(string PartName, string? Variant, IReadOnlyDictionary<string, double>? Amounts, double Items = 0.0, IReadOnlyDictionary<string, string>? B9Choices = null); // plan 678: the B9 subtypes the part is set to (module id to saved text; null: the defaults)
+public readonly record struct CostedPart(string PartName, string? Variant, IReadOnlyDictionary<string, double>? Amounts, double Items = 0.0, IReadOnlyDictionary<string, string>? B9Choices = null, IReadOnlyList<ConfigNode>? Kept = null); // plan 678: the B9 subtypes the part is set to (module id to saved text; null: the defaults); plan 2361: the kept craft modules (a DLL mod's tanks, when Amounts is null)
 
 /// <summary>The cost of a craft (plan 415): what it is without fuel, the fuel and other contents, and the launch clamps' share of the total.</summary>
 /// <param name="Dry">Cost with empty tanks, variants included.</param>
@@ -89,7 +106,7 @@ public static class CraftCostRules
             def = def.WithB9Choices(p.B9Choices); // plan 678: the cost and content of the saved subtypes
             var partDry = PartCostRules.Dry(def, p.Variant, unitCosts) + p.Items;
             var content = p.Amounts is null
-                ? PartCostRules.FullResourceValue(def, unitCosts)
+                ? PartCostRules.FullContentValue(def, unitCosts, p.Kept)
                 : PartCostRules.ResourceValue(p.Amounts, unitCosts);
             dry += partDry;
             resources += content;
@@ -125,11 +142,12 @@ public static class CraftCostRules
         if (entry.LaunchSettings?.ResourceFills is { } fills && definition is not null)
         {
             var map = new Dictionary<string, double>(StringComparer.Ordinal);
-            foreach (var spec in CraftResourceBuilder.ParseResourceNodes(definition.SourceNode))
+            // Plan 2361: the tanks the editor holds (a DLL mod's tanks with the config's), not the config's RESOURCE nodes alone.
+            foreach (var spec in EditorPartResources.Of(definition, entry.KeptModules))
                 map[spec.Name] = fills.TryGetValue(spec.Name, out var fill) ? System.Math.Max(0.0, System.Math.Min(spec.MaxAmount, fill)) : spec.MaxAmount;
             amounts = map;
         }
-        return new CostedPart(entry.PartName, entry.LaunchSettings?.SelectedVariant, amounts, items, b9);
+        return new CostedPart(entry.PartName, entry.LaunchSettings?.SelectedVariant, amounts, items, b9, entry.KeptModules);
     }
 
     /// <summary>The cost of a craft file's text: each part's own <c>RESOURCE</c> amounts (else the definition's full tanks) and its saved variant.</summary>
@@ -195,7 +213,7 @@ public static class CraftCostRules
                 : vessel.Inventory is not null ? new Dictionary<string, double>() : null;
             string? stored = null;
             vessel.InventoryStates?.TryGetValue(part.PartInstanceId, out stored);
-            parts.Add(new CostedPart(part.PartName, variant, amounts, Periapsis.Sim.Inventory.EditorInventory.ItemsCost(stored, lookup), B9PartSwitch.ChoicesOf(part.KeptModules)));
+            parts.Add(new CostedPart(part.PartName, variant, amounts, Periapsis.Sim.Inventory.EditorInventory.ItemsCost(stored, lookup), B9PartSwitch.ChoicesOf(part.KeptModules), part.KeptModules));
         }
         return Compute(parts, lookup, unitCosts);
     }
