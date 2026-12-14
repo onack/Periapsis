@@ -56,7 +56,20 @@ public sealed partial class ContractEngine
     public CareerRewards Rewards => _rewards;
 
     /// <summary>What the generator reads of the game; null (no offers are made) until the session sets it.</summary>
-    public Func<ContractWorldInfo?> World { get; set; } = () => null;
+    /// <remarks>Plan 2355 slice B: every read of the world also sets the tuning's home radius (the distance shares scale by it), so the generator and the pricing read the home body the session has.</remarks>
+    public Func<ContractWorldInfo?> World
+    {
+        get => () =>
+        {
+            var world = _world();
+            if (world?.Home is { } home)
+                _tuning.HomeRadiusMetres = home.Radius;
+            return world;
+        };
+        set => _world = value;
+    }
+
+    private Func<ContractWorldInfo?> _world = () => null;
 
     /// <summary>Puts a stranded person in space for a rescue; null disables rescue offers' acceptance.</summary>
     public IContractHost? Host { get; set; }

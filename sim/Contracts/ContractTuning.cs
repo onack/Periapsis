@@ -147,8 +147,25 @@ public sealed class ContractTuning
     /// <summary>Plan 589: the largest loose ground radius, metres (far away, 50 km and beyond; owner: 2-3 km is fine when far).</summary>
     public double SurveyGroundRadiusMaxMetres { get; set; } = 2_500.0;
 
-    /// <summary>A waypoint nearer the launch site than this (metres along the surface) is always loose, with the normal reward: it is easy to reach precisely.</summary>
-    public double SurveyPreciseMinDistanceMetres { get; set; } = 30_000.0;
+    /// <summary>
+    /// Plan 2355 slice B [H]: a waypoint nearer the launch site than this share of the home body's radius (surface distance) is always loose, with the normal reward. Stock 0.05 R = 30,000 m.
+    /// </summary>
+    public double SurveyPreciseMinDistanceRadiusFraction { get; set; } = 0.05;
+
+    /// <summary>Plan 2355 slice B: the home body's radius the distance shares scale by (metres). The engine sets it from the home body; stock 600,000 m.</summary>
+    public double HomeRadiusMetres { get; set; } = 600_000.0;
+
+    /// <summary>The precise minimum distance in metres on the current home body.</summary>
+    public double SurveyPreciseMinMetres => SurveyPreciseMinDistanceRadiusFraction * HomeRadiusMetres;
+
+    /// <summary>The precise full distance in metres on the current home body.</summary>
+    public double SurveyPreciseFullMetres => SurveyPreciseFullDistanceRadiusFraction * HomeRadiusMetres;
+
+    /// <summary>The field-research travel near distance in metres on the current home body.</summary>
+    public double FieldResearchTravelNearMetres => FieldResearchTravelNearRadiusFraction * HomeRadiusMetres;
+
+    /// <summary>The field-research travel far distance in metres on the current home body.</summary>
+    public double FieldResearchTravelFarMetres => FieldResearchTravelFarRadiusFraction * HomeRadiusMetres;
 
     /// <summary>Beyond the minimum distance, the chance that a waypoint is the precise type.</summary>
     public double SurveyPreciseChance { get; set; } = 0.5;
@@ -156,11 +173,11 @@ public sealed class ContractTuning
     /// <summary>The reward factor (funds, science and reputation) of a precise waypoint just past the minimum distance.</summary>
     public double SurveyPreciseRewardMultiplier { get; set; } = 2.0;
 
-    /// <summary>The reward factor of a precise waypoint at or beyond <see cref="SurveyPreciseFullDistanceMetres"/>, and at a body with no known launch site.</summary>
+    /// <summary>The reward factor of a precise waypoint at or beyond <see cref="SurveyPreciseFullMetres"/>, and at a body with no known launch site.</summary>
     public double SurveyPreciseMaxRewardMultiplier { get; set; } = 3.0;
 
-    /// <summary>The distance from the launch site at which the precise reward factor reaches its maximum, metres.</summary>
-    public double SurveyPreciseFullDistanceMetres { get; set; } = 300_000.0;
+    /// <summary>The distance from the launch site at which the precise reward factor reaches its maximum, as a share of the home body's radius (stock 0.5 R = 300,000 m).</summary>
+    public double SurveyPreciseFullDistanceRadiusFraction { get; set; } = 0.5;
 
     /// <summary>How many prestige steps (stars) a contract with a precise waypoint is raised above its normal prestige, capped at the highest.</summary>
     public int SurveyPreciseStarBonus { get; set; }
@@ -298,11 +315,11 @@ public sealed class ContractTuning
     /// <summary>Plan 801 (<c>[H]</c>): home body, in space high.</summary>
     public double FieldResearchHomeSpaceHigh { get; set; } = 1.0;
 
-    /// <summary>Plan 801 (owner design choice, <c>[H]</c>): distance from the launch site at or under which a surface line has no travel bonus (metres).</summary>
-    public double FieldResearchTravelNearMetres { get; set; } = 15_000.0;
+    /// <summary>Plan 801 (owner design choice, <c>[H]</c>): distance from the launch site, as a share of the home body's radius, at or under which a surface line has no travel bonus (stock 0.025 R = 15,000 m).</summary>
+    public double FieldResearchTravelNearRadiusFraction { get; set; } = 0.025;
 
-    /// <summary>Plan 801 (<c>[H]</c>): distance at which the travel factor reaches its maximum (metres; about a third of the home body's half circumference).</summary>
-    public double FieldResearchTravelFarMetres { get; set; } = 1_200_000.0;
+    /// <summary>Plan 801 (<c>[H]</c>): distance, as a share of the home body's radius, at which the travel factor reaches its maximum (stock 2 R = 1,200,000 m, about a third of the stock half circumference).</summary>
+    public double FieldResearchTravelFarRadiusFraction { get; set; } = 2.0;
 
     /// <summary>Plan 801 (<c>[H]</c>): the travel factor of a surface line at or beyond the far distance (1 at or under the near one, linear between). 3 x 0.2 = 0.6 stays under home space low (0.8).</summary>
     public double FieldResearchTravelMaxFactor { get; set; } = 3.0;
@@ -367,11 +384,11 @@ public sealed class ContractTuning
         new ContractTuningRow("surveyGroundRadiusPerMetre", SurveyGroundRadiusPerMetre, "[H]", "Plan 589, owner design choice: a loose ground waypoint's radius is clamp(this x distance from the space centre, min, max)."),
         new ContractTuningRow("surveyGroundRadiusMinMetres", SurveyGroundRadiusMinMetres, "[H]", "Plan 589: smallest loose ground radius (near the space centre)."),
         new ContractTuningRow("surveyGroundRadiusMaxMetres", SurveyGroundRadiusMaxMetres, "[H]", "Plan 589: largest loose ground radius (far away; owner: 2-3 km)."),
-        new ContractTuningRow("surveyPreciseMinDistanceMetres", SurveyPreciseMinDistanceMetres, "[H]", "Plan 483:a survey waypoint nearer the launch site than this is always loose with the normal reward."),
+        new ContractTuningRow("surveyPreciseMinDistanceRadiusFraction", SurveyPreciseMinDistanceRadiusFraction, "[H]", "Plan 483, scaled by the home radius (plan 2355): a survey waypoint nearer the launch site than this share of the home body's radius is always loose with the normal reward (0.05 R = 30 km at stock)."),
         new ContractTuningRow("surveyPreciseChance", SurveyPreciseChance, "[H]", "Plan 483:past the minimum distance, how often a waypoint is the precise type."),
         new ContractTuningRow("surveyPreciseRewardMultiplier", SurveyPreciseRewardMultiplier, "[H]", "Plan 483:funds, science and reputation factor of a precise waypoint just past the minimum distance, rising to the maximum at the full distance."),
         new ContractTuningRow("surveyPreciseMaxRewardMultiplier", SurveyPreciseMaxRewardMultiplier, "[H]", "Plan 483:the precise reward factor at the full distance and at a body with no launch site."),
-        new ContractTuningRow("surveyPreciseFullDistanceMetres", SurveyPreciseFullDistanceMetres, "[H]", "Plan 483:distance from the launch site at which the precise reward factor is at its maximum."),
+        new ContractTuningRow("surveyPreciseFullDistanceRadiusFraction", SurveyPreciseFullDistanceRadiusFraction, "[H]", "Plan 483, scaled by the home radius (plan 2355): distance from the launch site, as a share of the home body's radius, at which the precise reward factor is at its maximum (0.5 R = 300 km at stock)."),
         new ContractTuningRow("surveyPreciseStarBonus", SurveyPreciseStarBonus, "[H]", "Plan 483:a survey with a precise waypoint shows this many more stars (prestige steps) than a loose one."),
         new ContractTuningRow("buildCrew", BuildCrew[ContractPrestige.Exceptional], "[H]", "Crew capacity of a new station or outpost: 2, 4 or 6 by prestige. The data names the request kinds, not the numbers. Owner observation."),
         new ContractTuningRow("buildCapabilities", BuildCapabilities[ContractPrestige.Exceptional], "[H]", "How many of antenna, docking port and power a new station or outpost needs: 1, 2 or 3 by prestige."),

@@ -96,11 +96,11 @@ public sealed partial class ContractGenerator
 
     /// <summary>
     /// Plan 483: the type of a survey waypoint <paramref name="distanceMetres"/> from the launch site (null: no site known, treated as far) and its reward factor. Near the site only the loose type with the normal
-    /// reward; beyond <see cref="ContractTuning.SurveyPreciseMinDistanceMetres"/> the precise type, with probability <see cref="ContractTuning.SurveyPreciseChance"/>, paying a factor that rises with the distance.
+    /// reward; beyond <see cref="ContractTuning.SurveyPreciseMinMetres"/> the precise type, with probability <see cref="ContractTuning.SurveyPreciseChance"/>, paying a factor that rises with the distance.
     /// </summary>
     public (bool Precise, double RewardMultiplier) ChooseSurveyType(double? distanceMetres, ContractRandom rng)
     {
-        if (distanceMetres is { } near && near < _tuning.SurveyPreciseMinDistanceMetres)
+        if (distanceMetres is { } near && near < _tuning.SurveyPreciseMinMetres)
             return (false, 1.0);
         if (rng.NextDouble() >= _tuning.SurveyPreciseChance)
             return (false, 1.0);
@@ -112,8 +112,8 @@ public sealed partial class ContractGenerator
     {
         if (distanceMetres is not { } d)
             return _tuning.SurveyPreciseMaxRewardMultiplier;
-        var span = _tuning.SurveyPreciseFullDistanceMetres - _tuning.SurveyPreciseMinDistanceMetres;
-        var t = span > 0.0 ? System.Math.Clamp((d - _tuning.SurveyPreciseMinDistanceMetres) / span, 0.0, 1.0) : 1.0;
+        var span = _tuning.SurveyPreciseFullMetres - _tuning.SurveyPreciseMinMetres;
+        var t = span > 0.0 ? System.Math.Clamp((d - _tuning.SurveyPreciseMinMetres) / span, 0.0, 1.0) : 1.0;
         return _tuning.SurveyPreciseRewardMultiplier + t * (_tuning.SurveyPreciseMaxRewardMultiplier - _tuning.SurveyPreciseRewardMultiplier);
     }
 

@@ -127,8 +127,8 @@ public sealed class ContractPricing
     {
         if (metres is not { } d)
             return 1.5;
-        var span = _tuning.SurveyPreciseFullDistanceMetres - _tuning.SurveyPreciseMinDistanceMetres;
-        var t = span > 0.0 ? System.Math.Clamp((d - _tuning.SurveyPreciseMinDistanceMetres) / span, 0.0, 1.0) : 1.0;
+        var span = _tuning.SurveyPreciseFullMetres - _tuning.SurveyPreciseMinMetres;
+        var t = span > 0.0 ? System.Math.Clamp((d - _tuning.SurveyPreciseMinMetres) / span, 0.0, 1.0) : 1.0;
         return 1.0 + t;
     }
 

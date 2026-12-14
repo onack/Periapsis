@@ -151,7 +151,7 @@ public class Contracts426Tests
     [Fact]
     public void A_waypoint_completes_only_from_the_experiment_run_inside_its_range_and_band_and_pays_out()
     {
-        var f = Fixture(7, t => { t.SurveyPreciseMinDistanceMetres = 0.0; t.SurveyPreciseChance = 1.0; }); // the precise type: the data's 500 m
+        var f = Fixture(7, t => { t.SurveyPreciseMinDistanceRadiusFraction = 0.0; t.SurveyPreciseChance = 1.0; }); // the precise type: the data's 500 m
         var c = f.Offer(ContractTypes.Survey, x => x.Parameters[0].NeedsEva && x.Parameters[0].Band == WaypointBand.Ground);
         Assert.NotNull(c);
         f.Accept(c!);

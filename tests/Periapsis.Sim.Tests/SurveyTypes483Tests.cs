@@ -24,7 +24,7 @@ public class SurveyTypes483Tests
         var g = f.Engine.Generator;
         for (var salt = 0; salt < 200; salt++)
         {
-            var (precise, multiplier) = g.ChooseSurveyType(f.Tuning.SurveyPreciseMinDistanceMetres - 1.0, new ContractRandom(7, 1, salt));
+            var (precise, multiplier) = g.ChooseSurveyType(f.Tuning.SurveyPreciseMinMetres - 1.0, new ContractRandom(7, 1, salt));
             Assert.False(precise);
             Assert.Equal(1.0, multiplier, 9);
         }
@@ -41,10 +41,10 @@ public class SurveyTypes483Tests
                 precise++;
         Assert.InRange(precise, 1, 199);
         var t = f.Tuning;
-        Assert.Equal(t.SurveyPreciseRewardMultiplier, g.PreciseRewardMultiplier(t.SurveyPreciseMinDistanceMetres), 9);
-        Assert.Equal(t.SurveyPreciseMaxRewardMultiplier, g.PreciseRewardMultiplier(t.SurveyPreciseFullDistanceMetres * 2.0), 9);
+        Assert.Equal(t.SurveyPreciseRewardMultiplier, g.PreciseRewardMultiplier(t.SurveyPreciseMinMetres), 9);
+        Assert.Equal(t.SurveyPreciseMaxRewardMultiplier, g.PreciseRewardMultiplier(t.SurveyPreciseFullMetres * 2.0), 9);
         Assert.Equal(t.SurveyPreciseMaxRewardMultiplier, g.PreciseRewardMultiplier(null), 9);
-        var mid = g.PreciseRewardMultiplier((t.SurveyPreciseMinDistanceMetres + t.SurveyPreciseFullDistanceMetres) / 2.0);
+        var mid = g.PreciseRewardMultiplier((t.SurveyPreciseMinMetres + t.SurveyPreciseFullMetres) / 2.0);
         Assert.Equal((t.SurveyPreciseRewardMultiplier + t.SurveyPreciseMaxRewardMultiplier) / 2.0, mid, 9);
         Assert.True(mid > 1.0);
     }
@@ -98,7 +98,7 @@ public class SurveyTypes483Tests
         var sawLoose = false;
         for (var seed = 1; seed < 60; seed++)
         {
-            var f = new ContractFixture426(seed, t => { t.SurveyPreciseMinDistanceMetres = 0.0; t.SurveyGroundRadiusMinMetres = 1500.0; t.SurveyPreciseStarBonus = 1; }).WithProgress(progress);
+            var f = new ContractFixture426(seed, t => { t.SurveyPreciseMinDistanceRadiusFraction = 0.0; t.SurveyGroundRadiusMinMetres = 1500.0; t.SurveyPreciseStarBonus = 1; }).WithProgress(progress);
             var c = f.Offer(ContractTypes.Survey, x => x.Body == "Home");
             if (c is null)
                 continue;
