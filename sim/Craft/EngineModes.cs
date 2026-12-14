@@ -139,10 +139,21 @@ public static class EngineModes
         if (ExternalModules.Provider is null || !EngineModuleNames.HasSuppliedEngineCandidate(definition))
             return ListModes(definition);
 
+        // Plan 2332 (L2): the stage analysis and the spool read this every step; a flight part's modes are kept until the provider's
+        // flight state changes (ExternalModules.FlightStateGeneration), and a part read from the editor's numbers is not kept.
+        var byId = FlightModesCache.GetOrCreateValue(definition);
+        var generation = ExternalModules.FlightStateGeneration;
+        lock (byId)
+        {
+            if (byId.TryGetValue(partInstanceId, out var kept) && kept.Generation == generation)
+                return kept.Modes;
+        }
+
         var stock = DemoEngineModule.ParseAllStockEngines(definition);
         var engines = new List<StockEngineSpec>();
         var moduleIndex = -1;
         var stockIndex = 0;
+        var fromEditor = false;
         foreach (var child in definition.SourceNode.Nodes)
         {
             if (!string.Equals(child.Name, "MODULE", StringComparison.Ordinal))
@@ -158,18 +169,40 @@ public static class EngineModes
                     engines.Add(stock[stockIndex]);
                 stockIndex++;
             }
-            else if (name.StartsWith(EngineModuleNames.FamilyPrefix, StringComparison.Ordinal)
-                     && (ExternalModules.EngineStateOf(partInstanceId, moduleIndex) // Plan 2332 (K): a part the editor holds has no flight state: its definition's numbers
-                         ?? ExternalModules.EditorEngineStateOf(definition, moduleIndex)) is { } state)
+            else if (name.StartsWith(EngineModuleNames.FamilyPrefix, StringComparison.Ordinal))
             {
+                // Plan 2332 (K): a part the editor holds has no flight state: its definition's numbers
+                var flight = ExternalModules.EngineStateOf(partInstanceId, moduleIndex);
+                fromEditor |= flight is null;
+                var state = flight ?? ExternalModules.EditorEngineStateOf(definition, moduleIndex);
+                if (state is null)
+                    continue;
                 engines.Add(DllEngineSpec(child, state));
             }
         }
 
+        IReadOnlyList<StockEngineSpec> modes;
         if (!TryReadMultiMode(definition, out var mm) || mm is null)
-            return engines.Count == 0 ? engines : new[] { engines[0] };
-        return SelectMultiMode(definition, engines);
+            modes = engines.Count == 0 ? engines : new[] { engines[0] };
+        else
+            modes = SelectMultiMode(definition, engines);
+
+        if (!fromEditor)
+        {
+            lock (byId)
+            {
+                if (byId.Count >= 256)
+                    byId.Clear(); // a bound on the part instances kept for one definition (a session's parts come and go)
+                byId[partInstanceId] = new FlightModes(generation, modes);
+            }
+        }
+        return modes;
     }
+
+    private sealed record FlightModes(int Generation, IReadOnlyList<StockEngineSpec> Modes);
+
+    /// <summary>Plan 2332 (L2): the modes of a flight part per definition and part instance, valid for one flight-state generation (see <see cref="ListModesFor"/>).</summary>
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<PartDefinition, Dictionary<string, FlightModes>> FlightModesCache = new();
 
     /// <summary>
     /// Plan 2332 (F2): the engine a supplied module runs as, from its provider state: thrust (kN, zero while flamed out), the vacuum and sea-level specific

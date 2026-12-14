@@ -936,7 +936,9 @@ public sealed partial class DemoFreePlaySession
         try
         {
             provider.SetGuiPassDue(_externalGuiPassDue); // plan 2169: one GUI pass a rendered frame, not one a tick
+            ExternalModules.MarkFlightStateChanged(); // plan 2332 (L2): the vessel states loaded above and the step below change what an engine reads
             provider.Step(seconds, views.Select(v => v.View).ToList());
+            ExternalModules.MarkFlightStateChanged();
         }
         finally
         {

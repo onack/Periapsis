@@ -786,6 +786,9 @@ thrust-to-weight for the overhaul booster. The install test read the numbers, so
 - Cost, not measured: `StampEngineSpool` now calls `TryParseEngine` for every engine part each frame, and for a DLL engine that is `ListModesFor`, which
   is not cached (it parses the definition's modules). Stock craft are unchanged (`ListModes` is cached). A per-frame cost for a DLL engine part is open:
   a cache keyed by the definition and module index, like `EditorEngineStateOf`, is the fix if a harness run shows it.
+- Fixed (L2): `ListModesFor` keeps a DLL part's modes per definition and instance until `ExternalModules.FlightStateGeneration` changes (a provider
+  step, a new provider); a flight-state-free read is not kept. Provider engine-state lookups for 60 steps of a lit, locked engine: 480 before, 60 after
+  (one per provider step; a live flag cannot be kept longer, as flameout and ignition change in a step). Test `A_supplied_engine_is_read_from_its_provider_once_not_every_frame_of_an_idle_craft`.
 
 ### Slice M — `MM_PATCH_LOOP` (reaction-wheel torques, multi-plume engines)
 

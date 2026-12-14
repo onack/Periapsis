@@ -98,6 +98,7 @@ public static class ExternalModules
         set
         {
             _provider = value;
+            FlightStateGeneration++;
             EditorEngineCache = new(); // Plan 2332 (K): the editor engine states belong to the provider that read them
             Periapsis.Data.Parts.ModuleSupport.ExternallyKept = value is null ? null : value.SuppliesModule;
             Periapsis.Data.Parts.ModuleSupport.ExternallySupplied = value is null ? null : value.SuppliesModule; // plan 1801: the boot report
@@ -120,6 +121,16 @@ public static class ExternalModules
 
     /// <summary>Plan 2332 (F1): the engine state of a supplied module of a flight part (see <see cref="IExternalModuleProvider.EngineState"/>); null without a provider.</summary>
     public static ExternalEngineState? EngineStateOf(string partId, int moduleIndex) => Provider?.EngineState(partId, moduleIndex);
+
+    /// <summary>
+    /// Plan 2332 (L2): counts the moments the flight state a supplied module reports may have changed: a new provider, and the session's provider step (before
+    /// and after it). A value read from <see cref="EngineStateOf"/> is valid until the next count, so a reader may keep it for that long (the engine's
+    /// rated numbers and its live flags alike). Bumped by the session; nothing else in the sim writes a module's state between two steps.
+    /// </summary>
+    public static int FlightStateGeneration { get; private set; }
+
+    /// <summary>Plan 2332 (L2): the session marks a provider step (see <see cref="FlightStateGeneration"/>).</summary>
+    public static void MarkFlightStateChanged() => FlightStateGeneration++;
 
     /// <summary>
     /// Plan 2332 (K): the engine a supplied module of <paramref name="definition"/> runs as in the editor, in its default configuration (see

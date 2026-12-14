@@ -86,12 +86,22 @@ public class ExternalEngineTests : IDisposable
 
         public bool SuppliesModule(string moduleName) => moduleName == "ModuleEnginesRF";
 
-        public void Step(double seconds, IReadOnlyList<ExternalVesselState> vessels)
-        {
-        }
+        /// <summary>Plan 2332 (L2): the provider steps the session ran (the engine state changes between them, not within one).</summary>
+        public int StepCalls { get; private set; }
 
-        public ExternalEngineState? EngineState(string partId, int moduleIndex) =>
-            ReadsFlight && moduleIndex == 0 ? Engine() : null;
+        public void Step(double seconds, IReadOnlyList<ExternalVesselState> vessels) => StepCalls++;
+
+        /// <summary>Plan 2332 (L2): the session steps the flight while this is true (a provider of addons and scenarios; the native host's is true too).</summary>
+        public bool WantsFlightSteps => true;
+
+        /// <summary>Plan 2332 (L2): the flight lookups the sim made (<see cref="EngineState"/>), for the per-frame call count.</summary>
+        public int EngineStateCalls { get; private set; }
+
+        public ExternalEngineState? EngineState(string partId, int moduleIndex)
+        {
+            EngineStateCalls++;
+            return ReadsFlight && moduleIndex == 0 ? Engine() : null;
+        }
     }
 
     /// <summary>Plan 2332 (K): the engine of <see cref="EngineConfig"/> without its own 2 t tank, for the editor's stage analysis (the draft carries the tank).</summary>
@@ -276,6 +286,25 @@ public class ExternalEngineTests : IDisposable
         Assert.True(s.TryGetPrimaryAltitudes(out var radar, out _));
         Assert.True(radar > start + 10.0, $"radar {start} -> {radar} m");
         Assert.True(s.ThrustForceNewtons > 500_000);
+    }
+
+    [Fact]
+    public void A_supplied_engine_is_read_from_its_provider_once_not_every_frame_of_an_idle_craft()
+    {
+        // Plan 2332 (L2): the spool stamp of a supplied engine re-parsed its spec from the provider every frame. A lit engine at
+        // throttle zero (a locked booster, so it is in the thruster groups) steps 60 frames; the provider's flight lookup must not
+        // repeat for each of them.
+        var provider = new RfEngine { ThrottleLocked = true };
+        ExternalModules.Provider = provider;
+        var (s, _) = StagedPadCraftAtThrottleZero();
+        var before = provider.EngineStateCalls;
+        var stepsBefore = provider.StepCalls;
+        for (var i = 0; i < 60; i++)
+            s.Step(0.05);
+        var calls = provider.EngineStateCalls - before;
+        var steps = provider.StepCalls - stepsBefore;
+        // One lookup of the one engine per provider step (its state changes only in a step), not one per frame or per call.
+        Assert.True(steps > 0 && calls <= steps, $"{calls} provider engine-state lookups for {steps} provider steps (one supplied engine)");
     }
 
     [Fact]
