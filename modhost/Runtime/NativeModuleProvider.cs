@@ -6143,17 +6143,18 @@ public sealed partial class NativeModuleProvider : IExternalModuleProvider, IExt
         KopernicusStarDiagnostics.Describe("spawn end");
     }
 
-    private NativeWorld EnsureWorld(ExternalPartRequest request) => EnsureWorld(request.Experiments, request.Bodies);
+    private NativeWorld EnsureWorld(ExternalPartRequest request) => EnsureWorld(request.Experiments, request.Bodies, request.BodyShownNames);
 
-    private NativeWorld EnsureWorld(Periapsis.Data.Science.ExperimentCatalogue? experiments, Periapsis.Sim.Science.BodyScienceTable? bodies)
+    private NativeWorld EnsureWorld(Periapsis.Data.Science.ExperimentCatalogue? experiments, Periapsis.Sim.Science.BodyScienceTable? bodies, System.Func<string, string?>? shownNames = null)
     {
         if (_world is not null)
         {
             _world.SupplyScience(experiments, bodies);
+            _world.SupplyBodyNames(shownNames);
             return _world;
         }
         // Plan 2098: the start is an enumerator so the head can advance it a few mods a frame (StartWorldSteps); every other caller runs it to the end here.
-        var steps = EnsureWorldSteps(experiments, bodies);
+        var steps = EnsureWorldSteps(experiments, bodies, shownNames);
         while (steps.MoveNext())
         {
         }
@@ -6207,17 +6208,19 @@ public sealed partial class NativeModuleProvider : IExternalModuleProvider, IExt
         public void Dispose() => _inner.Dispose();
     }
 
-    private IEnumerator<ExternalStartStep> EnsureWorldSteps(Periapsis.Data.Science.ExperimentCatalogue? experiments, Periapsis.Sim.Science.BodyScienceTable? bodies)
+    private IEnumerator<ExternalStartStep> EnsureWorldSteps(Periapsis.Data.Science.ExperimentCatalogue? experiments, Periapsis.Sim.Science.BodyScienceTable? bodies, System.Func<string, string?>? shownNames = null)
     {
         if (_world is not null)
         {
             _world.SupplyScience(experiments, bodies);
+            _world.SupplyBodyNames(shownNames);
             yield break;
         }
         yield return new ExternalStartStep(ExternalStartPhase.Starting, "", 0, 0); // plan 2099: the mod host's own set-up (the world, its vessel modules, the air) runs next
         var database = Directory.Exists(_gameData) ? ConfigDatabase.ForInstall(Path.GetDirectoryName(_gameData)!) : null;
         _world = new NativeWorld(experiments, bodies, database,
             string.Equals(_pluginGameData, _gameData, StringComparison.Ordinal) ? null : Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(_pluginGameData)));
+        _world.SupplyBodyNames(shownNames); // plan 2353: before any mod reads a body's display name
         Periapsis.ModHost.Native.Engine.EngineRuntime.PeriapsisBeforeDisable = GiveLauncherFallback; // plan 2024
         var runtime = _world.Runtime;
         runtime.LogSink = (k, t) => Emit(k.ToString(), t, runtime.PeriapsisLastException);

@@ -1451,6 +1451,9 @@ public sealed record ExternalPartRequest(PartDefinition Definition, string PartI
     /// </summary>
     public IReadOnlyList<Periapsis.Data.Config.ConfigNode>? CraftModules { get; init; }
 
+    /// <summary>Plan 2353: the session's internal body name → shown name lookup (a planet pack's display names), or null: a mod's <c>displayName</c> of a body is its internal name.</summary>
+    public System.Func<string, string?>? BodyShownNames { get; init; }
+
     /// <summary>
     /// A part's definition by name, for the parts a module's saved state names (a KIS container's items, from the craft or a saved flight): their prefabs are
     /// made before the part loads (the item's icon reads its prefab's icon model). Null where the session has none.

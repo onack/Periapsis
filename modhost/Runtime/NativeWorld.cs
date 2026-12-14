@@ -35,6 +35,7 @@ public sealed class NativeWorld
 {
     private ExperimentCatalogue? _experiments;
     private BodyScienceTable? _bodies;
+    private Func<string, string?>? _bodyShownNames;
     private readonly ConfigDatabase? _database;
 
     /// <summary>Plan 2185: the install root (the folder holding <c>GameData</c>) the database was read from, or null without one: a part's model is read from it.</summary>
@@ -47,6 +48,25 @@ public sealed class NativeWorld
         _experiments ??= experiments;
         _bodies ??= bodies;
     }
+
+    /// <summary>
+    /// Plan 2353: the internal body name → shown name map of the session (a planet pack's display names). Supplied with the science data; a body made
+    /// before it arrives is renamed now. Only <c>displayName</c> changes: the internal <c>bodyName</c> stays the identity the mods look bodies up by.
+    /// </summary>
+    public void SupplyBodyNames(Func<string, string?>? shownNames)
+    {
+        if (shownNames is null)
+            return;
+        _bodyShownNames = shownNames;
+        foreach (var body in FlightGlobals.fetch.bodies)
+        {
+            if (body is not null && body.bodyName is { } name)
+                body.bodyDisplayName = ShownNameOf(name);
+        }
+    }
+
+    /// <summary>Plan 2353: the name a mod reads for the body with internal name <paramref name="name"/> (unchanged when the session has no shown name for it).</summary>
+    public string ShownNameOf(string name) => _bodyShownNames?.Invoke(name) is { Length: > 0 } shown ? shown : name;
 
     /// <param name="pluginRoot">Plan 1642: the root the mods see (<c>KSPUtil.ApplicationRootPath</c>) when it is not the content's (a copy of the mods'
     /// folders over a read-only install); null: the database's root.</param>
@@ -295,8 +315,9 @@ public sealed class NativeWorld
         var body = new GameObject(name).AddComponent<CelestialBody>();
         body.bodyName = name;
         // Plan 2054: the display name a mod reads (a drop-down of bodies takes its option texts from it) was empty, so SystemHeat's body list had 32 blank
-        // options. The stand-in's bodies are named in English as the stock game names them, so the display name is the name.
-        body.bodyDisplayName = name;
+        // options. The stand-in's bodies are named in English as the stock game names them, so the display name is the name; plan 2353: the session's
+        // shown name when a planet pack renames it (bodyName stays the internal name).
+        body.bodyDisplayName = ShownNameOf(name);
         // Plan 1798: a stock body's scaled-space colour map is the main texture of its scaled renderer (SCANsat's visual map reads it).
         if (body.scaledBody?.GetComponent<ScaledSpaceFader>() is { } fader)
         {

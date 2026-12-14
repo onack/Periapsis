@@ -501,6 +501,7 @@ public sealed partial class DemoFreePlaySession
                     ScienceExperiments, ScienceBodies, ExperimentModulesOf(p.PartName), vesselKey, VesselNameOf(index))
                 {
                     CraftModules = p.KeptModules,
+                    BodyShownNames = ShownBody, // plan 2353: a mod reads a body's shown name (its displayName)
                     DefinitionOf = DefinitionOf, // the items a saved container holds need their prefabs before it loads
                     // Plan 1659: the part tree, stage and fuel links (a mod's staging simulation reads them in flight as in the editor).
                     ParentPartId = p.ParentInstanceId,
