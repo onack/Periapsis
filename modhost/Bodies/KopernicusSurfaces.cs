@@ -77,10 +77,15 @@ public static class KopernicusSurfaces
             {
                 // Plan 2332 slice D: a stock-named body keeps its stock surface, unless the pack takes the stock height map away and brings its own
                 // (the realism set's home body and its moon): then its terrain (only) replaces the stored map, so the ground is the pack's planet.
-                if (RemovesStockHeightMap(config)
+                // Plan 2355 slice D: its own biome map (with the pack's biome names) replaces the stock biomes the same way, whatever the terrain does.
+                var stockTerrain = RemovesStockHeightMap(config)
                     && ReadTerrain(id, name, config, textures, skippedMods, warnings, ref heightMaps) is { } own
-                    && own.Terms.Any(t => t is HeightMapTerm))
-                    result.Add(new BodySurface(id, name) { Terrain = own });
+                    && own.Terms.Any(t => t is HeightMapTerm)
+                    ? own : null;
+                var stockProperties = config.Nodes.FirstOrDefault(n => n.Name == "Properties");
+                var stockBiomes = stockProperties is null ? null : ReadBiomes(name, stockProperties, textures, warnings);
+                if (stockTerrain is not null || stockBiomes is not null)
+                    result.Add(new BodySurface(id, name) { Terrain = stockTerrain, Biomes = stockBiomes });
                 continue;
             }
             var properties = config.Nodes.FirstOrDefault(n => n.Name == "Properties");
@@ -467,9 +472,100 @@ public static class KopernicusSurfaces
                 if (Open(bundlePath) is { } open && open.Entries.TryGetValue(normal.ToLowerInvariant(), out var obj))
                     return BundleTextures.Decode(open.File, obj);
             }
+            // Plan 2355 slice D: the pack's biome and colour maps are loose uncompressed DDS files under GameData (not in a bundle).
+            if (LoadLooseColour(path) is { } loose)
+                return loose;
             Missing.Add(path);
             return null;
         }
+
+        /// <summary>
+        /// Plan 2355 slice D: a loose uncompressed DDS colour map (no FourCC, 32-bit RGB or RGBA masks, or 8/24-bit luminance/RGB), as RGBA bytes in the
+        /// file's row order: the same order <see cref="LoadLooseHeight"/> reads, which is the bundle's (row 0 the south) [C: the realism set's biome
+        /// maps are stored that way]. Null for anything else, including a file that is not there.
+        /// </summary>
+        public BundleTextures.Decoded? LoadLooseColour(string path)
+        {
+            var file = Path.Combine(_root, path.Replace('\\', '/').Replace('/', Path.DirectorySeparatorChar));
+            if (!file.EndsWith(".dds", StringComparison.OrdinalIgnoreCase) || !File.Exists(file))
+                return null;
+            using var stream = File.OpenRead(file);
+            using var reader = new BinaryReader(stream);
+            if (stream.Length < 128 || reader.ReadUInt32() != 0x20534444)
+                return null;
+            stream.Position = 12;
+            var height = reader.ReadInt32();
+            var width = reader.ReadInt32();
+            stream.Position = 80;
+            var flags = reader.ReadUInt32();
+            stream.Position = 88; // the FourCC at 84 is not used: these files have none
+            var bits = reader.ReadInt32();
+            var redMask = reader.ReadUInt32();
+            var greenMask = reader.ReadUInt32();
+            var blueMask = reader.ReadUInt32();
+            var alphaMask = reader.ReadUInt32();
+            const uint fourCc = 0x4, alphaPixels = 0x1, luminance = 0x20000, rgb = 0x40;
+            if ((flags & fourCc) != 0 || width <= 0 || height <= 0)
+                return null;
+            int bytesPer;
+            if (bits == 32 && (flags & rgb) != 0)
+                bytesPer = 4;
+            else if (bits == 24 && (flags & rgb) != 0)
+                bytesPer = 3;
+            else if (bits is 8 or 16 && (flags & luminance) != 0)
+                bytesPer = bits / 8;
+            else
+                return null;
+            var count = (long)width * height;
+            if (stream.Length < 128 + count * bytesPer)
+                return null;
+            stream.Position = 128;
+            var raw = reader.ReadBytes((int)(count * bytesPer));
+            var rgba = new byte[count * 4];
+            var hasAlpha = (flags & alphaPixels) != 0 && alphaMask != 0;
+            for (var i = 0L; i < count; i++)
+            {
+                var o = i * 4;
+                var at = i * bytesPer;
+                if (bytesPer == 4)
+                {
+                    var v = BitConverter.ToUInt32(raw, (int)at);
+                    rgba[o] = Channel(v, redMask);
+                    rgba[o + 1] = Channel(v, greenMask);
+                    rgba[o + 2] = Channel(v, blueMask);
+                    rgba[o + 3] = hasAlpha ? Channel(v, alphaMask) : (byte)255;
+                }
+                else if (bytesPer == 3)
+                {
+                    rgba[o] = raw[at + 2];
+                    rgba[o + 1] = raw[at + 1];
+                    rgba[o + 2] = raw[at];
+                    rgba[o + 3] = 255;
+                }
+                else
+                {
+                    // Luminance: grey, 8 or 16 bits (the high byte).
+                    var grey = bytesPer == 1 ? raw[at] : raw[at + 1];
+                    rgba[o] = rgba[o + 1] = rgba[o + 2] = grey;
+                    rgba[o + 3] = 255;
+                }
+            }
+            return new BundleTextures.Decoded(width, height, RgbaFormat, rgba);
+        }
+
+        /// <summary>One colour channel of a packed 32-bit pixel under its mask, scaled to 8 bits; a zero mask gives 0.</summary>
+        private static byte Channel(uint pixel, uint mask)
+        {
+            if (mask == 0)
+                return 0;
+            var shift = System.Numerics.BitOperations.TrailingZeroCount(mask);
+            var max = mask >> shift;
+            var value = (pixel & mask) >> shift;
+            return max == 255 ? (byte)value : (byte)Math.Clamp(Math.Round(value * 255.0 / max), 0, 255);
+        }
+
+        /// <summary>Unity's RGBA32 texture format number, as <see cref="BundleTextures.Decoded.Format"/> records it.</summary>
+        private const int RgbaFormat = 4;
 
         private (BundleFile File, Dictionary<string, BundleObject> Entries)? Open(string bundlePath)
         {
