@@ -952,6 +952,44 @@ The booster's flag with 91.8 kN of `finalThrust` is not a flameout. An ullage fa
 - `docs/plans/owner-test-list.md`, `[Original + mods: realism set]`: in the original, does a burning solid motor's part window show a flameout, and
   does MechJeb's autostage drop a solid stage that is still burning?
 
+#### Amendment N2a (2026-12-14): the sim must re-read a reported flameout
+
+**Correction.** The written N2 change does not reach 0 N. The Haiku implementation in `C:\tmp\w2332n2` measured `FlameOut` true and the right status,
+but the engine kept 22,488 N of applied thrust. The earlier probe's 0 N did not come from the rule. The sim reads `FlameOut` only in
+`EngineModes.DllEngineSpec` (`sim/Craft/EngineModes.cs:225`, thrust 0 while flamed out), and that spec is built only when the thruster is rebuilt
+(`RecomputeThrusterFromActivated`). Nothing rebuilds it when the mod's flameout changes, because `DropEnginesTheModsShutDown` drops an engine only on
+`Ignited == false`, and an ullage failure leaves `EngineIgnited` true. In the probe, the craft's guessed part positions most likely made something else
+rebuild the thruster: the engine broke off a few steps later. That is a probe artefact; the measurement is not evidence for the rule.
+
+**Original's behaviour** (the fuel mod's IL, read for N2): after an ullage failure the engine stays activated (`EngineIgnited` true), gives no thrust
+(its `ignited` is false, so the throttle is 0 and `finalThrust` is 0), and posts its message. Throttling to zero runs the "off" branch of
+`IgnitionUpdate`, which sets `reignitable = true` and `UnFlameout`; the next throttle-up is a new ignition attempt that spends an ignition. So the sim must
+**not** drop the engine from the activated set. It must give no thrust while the reported `FlameOut` is true, as a stock flameout does, and give thrust
+again when it clears.
+
+**Change** (in addition to N2; one file):
+- `sim/Presentation/DemoFreePlaySession.ExternalModules.cs`:
+  - Add a field beside `DropEnginesTheModsShutDown`: `private readonly HashSet<string> _modFlamedOut = new(StringComparer.Ordinal);`.
+  - In the per-part loop of `DropEnginesTheModsShutDown`, also note `flamedOut` (any supplied module's state with `FlameOut: true`). After the module
+    loop, `if (flamedOut ? _modFlamedOut.Add(partId) : _modFlamedOut.Remove(partId)) flameChanged = true;`.
+  - When nothing was dropped, return only after `if (flameChanged) RecomputeThrusterFromActivated();`. When something was dropped, the existing rebuild
+    covers it.
+  - The rebuild re-reads the specs, because `MarkFlightStateChanged()` already ran after `provider.Step`. With no change the step allocates nothing and
+    does not rebuild.
+  - Update the method's summary: "a reported flameout gives no thrust until it clears; the part stays activated".
+  - Clear the set where the session's flight is reset, if there is such a place; stale ids are harmless (they are only compared with lit parts).
+
+**Test change**: in `A_liquid_engine_the_fuel_mod_flames_out_for_ullage_stays_out_and_gives_no_thrust`, assert `AppliedThrustNewtons < 1` from step 2
+after the forced writes (`if (i >= 1)`). Step 1 still applies the previous thrust, because the provider steps after the sim's thrust for that tick.
+Keep the `FlameOut` and status asserts on every step.
+
+**Measured** with N2 (the Haiku diff of `C:\tmp\w2332n2`) plus this change, on a private realism copy:
+- Ullage test: step 1 22,488.3 N, steps 2 to 10 0.0 N, `FlameOut` true, status `Vapor in feed line`, still `Ignited` (activated). Passes.
+- `ExternalEngineStateTests` 10 of 10 with the step-2 assert. The booster burns at the pad (364,185 N, also at physics warp 2). The raw-flag test reads
+  `flameout` true, `finalThrust` 93 kN, `FlameOut` false.
+- Still to run by the implementer: the quick tier, the modtest-copy runs listed in N2, and a relight check. Throttle to 0 for one step, then back to 1:
+  the mod's `IgnitionUpdate` re-ignites; with `ignitions` 0 it refuses and the N drop path takes the part out. Add that as an assertion if cheap.
+
 ## Next slices, second batch (diagnosis 2026-12-14 on `origin/main` 416ec762, branch `2332-next-slices-2`, plan only)
 
 Items 4 and 7 of the ranked list. Read on the code and the shared realism copy's files (read only); no test was run for this diagnosis.
