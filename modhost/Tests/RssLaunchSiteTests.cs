@@ -52,7 +52,7 @@ public sealed class RssLaunchSiteTests
 
     /// <summary>
     /// The pad stands on the set's ground: the ground under it is the set's own height map (the pad under 50 m above sea level, as the Cape is), and the
-    /// pad's deck is the install's height above it (within 1 m).
+    /// pad's deck is the install's height above it (within 1 m). No site flatten is registered here: this is the natural ground (plan 2341 raises the site).
     /// </summary>
     [RssCorpusFact]
     public void The_pad_is_on_the_sets_terrain_at_the_height_above_it_the_install_gives()
@@ -71,6 +71,30 @@ public sealed class RssLaunchSiteTests
         Assert.True(seaLevel > 0.0 && seaLevel < 50.0, $"pad {seaLevel:F1} m above sea level, the Cape is a few metres; " +
             string.Join(" / ", log.Where(l => l.Contains("planet pack surfaces", StringComparison.OrdinalIgnoreCase))));
         Assert.False(sampler.UsesStoredMaps(home.Id), "the home body's ground is still the stock map");
+    }
+
+    /// <summary>
+    /// Plan 2341: with the space-centre flatten the session registers (the set's <c>repositionRadiusOffset = 53</c> and decal radius 10 km), the site
+    /// stands on raised ground: the pad 53 m plus the deck's 4.85 m above the datum (within 1 m), and the drawn ground under the pad is above the sea,
+    /// so the craft reads landed, not splashed (the splashed test is drawn ground at least <c>DeepWaterMetres</c> under the sea plane).
+    /// </summary>
+    [RssCorpusFact]
+    public void The_site_stands_on_raised_ground_at_the_sets_offset_and_the_pad_is_not_over_water()
+    {
+        var home = Home();
+        Assert.Equal(53.0, home.SpaceCentreGroundMetres ?? double.NaN, 6);
+        Assert.Equal(10000.0, home.SpaceCentreSiteRadiusMetres ?? double.NaN, 6);
+        var radius = home.EquatorialRadius!.Value;
+        var sampler = Sampler();
+        sampler.AddSiteFlatten(DemoFreePlaySession.CreateSpaceCentreSiteFlatten(home.Id, radius, DemoFreePlaySession.PadGeodetic(home),
+            home.SpaceCentreGroundMetres, home.SpaceCentreSiteRadiusMetres));
+        var pad = DemoFreePlaySession.ResolvePadBodyFixedPosition(home, sampler);
+        var seaLevel = pad.Magnitude - radius;
+        var expected = 53.0 + DemoFreePlaySession.StockPadHeightAbovePlateauMetres;
+        Assert.True(Math.Abs(seaLevel - expected) < 1.0, $"pad {seaLevel:F2} m above sea level, expected {expected:F2}");
+        var (latitude, elevationLongitude, _) = BodyFixedFrame.ToElevationSpherical(pad.Normalized);
+        var drawn = SurfaceQuery.DrawnGroundRadius(home, sampler, latitude, elevationLongitude) - radius;
+        Assert.True(drawn > 40.0, $"drawn ground under the pad {drawn:F2} m above the sea; the craft would read splashed");
     }
 
     /// <summary>

@@ -255,7 +255,8 @@ public sealed partial class DemoFreePlaySession
     /// </para>
     /// </summary>
     public static BodyElevationSampler.SiteFlatten CreateSpaceCentreSiteFlatten(
-        int bodyId, double bodyRadiusMetres, (double LatitudeDegrees, double LongitudeDegrees)? site = null)
+        int bodyId, double bodyRadiusMetres, (double LatitudeDegrees, double LongitudeDegrees)? site = null,
+        double? groundMetres = null, double? siteRadiusMetres = null)
     {
         if (bodyRadiusMetres <= 0)
             throw new ArgumentException(
@@ -270,17 +271,24 @@ public sealed partial class DemoFreePlaySession
             1.0);
         var (latitude, longitude, _) = BodyFixedFrame.ToElevationSpherical(direction);
 
+        // Plan 2341: a planet pack's space centre gives the decal's radius; the site blends back by it (the levelled core keeps the stock
+        // inner radius, or half the decal when that is smaller).
+        var outer = siteRadiusMetres is double r && r > 0 ? r : SiteFlattenOuterRadiusMetres;
+        var inner = System.Math.Min(SiteFlattenInnerRadiusMetres, outer * 0.5);
         return new BodyElevationSampler.SiteFlatten(
             BodyId: bodyId,
             LatitudeRadians: latitude,
             LongitudeRadians: longitude,
             BodyRadiusMetres: bodyRadiusMetres,
-            InnerRadiusMetres: SiteFlattenInnerRadiusMetres,
-            OuterRadiusMetres: SiteFlattenOuterRadiusMetres,
-            // No pinned height any more (plan 066): the space-centre decal puts land under the site,
+            InnerRadiusMetres: inner,
+            OuterRadiusMetres: outer,
+            // No pinned height on the stock body (plan 066): the space-centre decal puts land under the site,
             // so the slab takes the natural elevation at its centre, as it was designed to. The
-            // interim 115 m pin (plan 059) held the site over open sea.
-            RenderDropMetres: SiteTerrainRenderDropMetres);
+            // interim 115 m pin (plan 059) held the site over open sea. Plan 2341: a planet pack's space
+            // centre pins it at its repositionRadiusOffset (the realism set's Cape: 53 m), where the
+            // pack's own height map has the site at sea level.
+            RenderDropMetres: SiteTerrainRenderDropMetres,
+            CentreElevationMetres: groundMetres);
     }
 
     /// <summary>

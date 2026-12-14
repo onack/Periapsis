@@ -58,6 +58,18 @@ public readonly record struct BodyRecord(
     public (double LatitudeDegrees, double LongitudeDegrees)? SpaceCentre { get; init; }
 
     /// <summary>
+    /// Plan 2341: the height (m above the datum) of the levelled ground the space centre stands on, when the planet pack's <c>SpaceCenter</c> gives one
+    /// (its <c>repositionRadiusOffset</c>). Null for the stock home body, whose levelled site takes the natural ground at its centre.
+    /// </summary>
+    public double? SpaceCentreGroundMetres { get; init; }
+
+    /// <summary>
+    /// Plan 2341: the radius (m) of the planet pack's space-centre decal (its <c>SpaceCenter</c> <c>radius</c>): the levelled site blends back to the natural
+    /// ground by it. Null for the stock home body.
+    /// </summary>
+    public double? SpaceCentreSiteRadiusMetres { get; init; }
+
+    /// <summary>
     /// Visual atmosphere parameters (plan 240, docs/16 §9). Present only for a body that has both an atmosphere
     /// shell in the install and an <see cref="AtmosphereTopAltitude"/>. Null for every other body, including the star.
     /// </summary>

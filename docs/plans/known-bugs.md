@@ -26,12 +26,6 @@ player meets often; **P3** cosmetic, rare, or waiting on an owner check. Work P1
 
 ## P2 — slow or wrong, met often
 
-### Realism set: the craft on the Cape pad reads "Splashed" and the sea is drawn up to the pad (plan 2332 slice D) - [verified]
-With the set's own height map (slice D) the Cape's ground is at the datum of a sea body, and the pad deck stands about 3 m above it: `-harness pad-idle`
-on the realism copy shows sea level 3 m, radar 3 m, the situation "Splashed, Launch Pad" and water drawn right around the pad. The set's `SpaceCenter`
-gives `repositionRadiusOffset = 53` and a `MapDecal` (`heightMapDeformity = 80`, `absolute = true`, `radius = 10000`); neither is read here [H: they
-raise the site in the original]. Fix: read the set's space-centre decal (or offset) into the pad flatten, then check the situation is landed.
-
 ### Stage press with a 600-part craft: press frames of 20 to 130 ms (plans 2306, 2307, 2326) - [verified]
 
 In `-harness launch` with `PERIAPSIS_LAUNCH_STAGE_EVERY=2` (601 parts, stock install), each stage press is followed by frames of 20 to 130 ms

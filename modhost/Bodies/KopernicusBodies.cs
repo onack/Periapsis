@@ -392,7 +392,8 @@ public sealed class KopernicusBodies : IBodySystemSource
 
     /// <summary>
     /// Plan 2332 (slice H): the body's <c>SpaceCenter</c> node (Kopernicus's space centre place: <c>latitude</c>, <c>longitude</c>, degrees) becomes the
-    /// catalogue's space centre, where the sim puts the pad. The node's other keys (the site decal, the reorientation) are not read.
+    /// catalogue's space centre, where the sim puts the pad. Plan 2341: its <c>repositionRadiusOffset</c> and decal <c>radius</c> become the levelled site's
+    /// height and extent. The reorientation and the decal's own height map are not read.
     /// </summary>
     private static void ApplySpaceCentre(BodyBuild b, ICollection<string> warnings)
     {
@@ -403,6 +404,12 @@ public sealed class KopernicusBodies : IBodySystemSource
         {
             Set(b.Node, StockBodyConfigGenerator.SpaceCentreLatitudeKey, F(lat));
             Set(b.Node, StockBodyConfigGenerator.SpaceCentreLongitudeKey, F(lon));
+            // Plan 2341: the site's ground height (the PQSCity's height above the sphere) and the decal's radius. The decal's own height map is a
+            // built-in texture we do not read; the site is levelled at the city's height instead [H: the original's decal flattens to about it].
+            if (Double(s, "repositionRadiusOffset") is double ground)
+                Set(b.Node, StockBodyConfigGenerator.SpaceCentreGroundKey, F(ground));
+            if (Double(s, "radius") is double decalRadius && decalRadius > 0)
+                Set(b.Node, StockBodyConfigGenerator.SpaceCentreSiteRadiusKey, F(decalRadius));
         }
         else
             warnings.Add($"[Periapsis] planet pack: body '{b.Name}' SpaceCenter has no latitude and longitude in range, the stock pad is kept");

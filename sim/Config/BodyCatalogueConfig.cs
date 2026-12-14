@@ -255,6 +255,9 @@ public static class BodyCatalogueConfig
         if (TryGetDouble(node, Periapsis.Data.Scene.StockBodyConfigGenerator.SpaceCentreLatitudeKey, out var spaceLat)
             && TryGetDouble(node, Periapsis.Data.Scene.StockBodyConfigGenerator.SpaceCentreLongitudeKey, out var spaceLon))
             spaceCentre = (spaceLat, spaceLon);
+        // Plan 2341: the space centre's ground height and decal radius (same source).
+        double? spaceGround = TryGetDouble(node, Periapsis.Data.Scene.StockBodyConfigGenerator.SpaceCentreGroundKey, out var g) ? g : null;
+        double? spaceRadius = TryGetDouble(node, Periapsis.Data.Scene.StockBodyConfigGenerator.SpaceCentreSiteRadiusKey, out var sr) && sr > 0 ? sr : null;
 
         var record = new BodyRecord(id, mu, soi, parentId, radius, ephemeris, rotPeriod, rotPhase)
         {
@@ -263,6 +266,8 @@ public static class BodyCatalogueConfig
             MapColour = mapColour,
             WarpAltitudeLimits = warpLimits,
             SpaceCentre = spaceCentre,
+            SpaceCentreGroundMetres = spaceCentre is null ? null : spaceGround,
+            SpaceCentreSiteRadiusMetres = spaceCentre is null ? null : spaceRadius,
             AtmosphereTopAltitude = atmosphereTop,
             AtmosphereVisual = atmosphereVisual,
         };

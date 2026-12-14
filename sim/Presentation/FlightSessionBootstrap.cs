@@ -139,7 +139,8 @@ public static class FlightSessionBootstrap
                 // The convention conversion this needs is subtle enough that it lives in tested sim code — see
                 // CreateSpaceCentreSiteFlatten for the geodetic-vs-elevation-map longitude trap it exists to avoid.
                 var pad = DemoFreePlaySession.PadGeodetic(kscBody);
-                var flatten = DemoFreePlaySession.CreateSpaceCentreSiteFlatten(bodyId, kscRadius, pad);
+                var flatten = DemoFreePlaySession.CreateSpaceCentreSiteFlatten(bodyId, kscRadius, pad,
+                    kscBody.SpaceCentreGroundMetres, kscBody.SpaceCentreSiteRadiusMetres);
                 sampler.AddSiteFlatten(flatten);
                 // Plan 256: procedural relief on top of the elevation map. Registered with the flatten so it never exists
                 // without the site that keeps it off the pad.

@@ -133,6 +133,12 @@ public static class StockBodyConfigGenerator
     /// <summary>Plan 2332 (slice H): a planet pack body's space centre, geodetic longitude in degrees (see <see cref="SpaceCentreLatitudeKey"/>).</summary>
     public const string SpaceCentreLongitudeKey = "spaceCentreLongitude";
 
+    /// <summary>Plan 2341: a planet pack body's space-centre ground height above the datum, metres (its <c>SpaceCenter</c>'s <c>repositionRadiusOffset</c>).</summary>
+    public const string SpaceCentreGroundKey = "spaceCentreGround";
+
+    /// <summary>Plan 2341: a planet pack body's space-centre decal radius, metres (its <c>SpaceCenter</c>'s <c>radius</c>).</summary>
+    public const string SpaceCentreSiteRadiusKey = "spaceCentreSiteRadius";
+
     private static IReadOnlyDictionary<string, double[]> LoadWarpLimits(string? kspDataDirectory)
     {
         var empty = new Dictionary<string, double[]>(StringComparer.Ordinal);
