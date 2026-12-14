@@ -53,6 +53,9 @@ public partial class FlightIntegrator : VesselModule
         fDeltaTimeRecip = 1.0 / fDeltaTime;
         partRef = vessel.parts.Count > 0 ? vessel.parts[0] : null;
         partCount = vessel.parts.Count;
+        // Plan 2359 (slice A): the flow constants the host wrote before this step are the "before" of the thermal step's mod hooks.
+        PeriapsisCoefficientBefore = convectiveCoefficient;
+        PeriapsisThermoRan = false;
         foreach (var part in vessel.parts)
         {
             if (part == null)
@@ -60,6 +63,9 @@ public partial class FlightIntegrator : VesselModule
             part.machNumber = mach;
             UpdateAerodynamics(part);
         }
+        // Plan 2359 (slice A): the stock order, aerodynamics then heat, so the heating mod's pre-hook (through the flight-integrator mod's override) edits the
+        // constants before the base records them.
+        UpdateThermodynamics();
     }
 
     /// <summary>
@@ -91,7 +97,17 @@ public partial class FlightIntegrator : VesselModule
         part.bodyLiftScalar = (float)part.dynamicPressurekPa * part.bodyLiftMultiplier;
     }
 
-    protected virtual void UpdateThermodynamics() { }
+    /// <summary>
+    /// Plan 2359 (slice A): the stock thermal step, which integrates nothing (our sim integrates heat). It records what the flow constants are after the
+    /// step's mod hooks ran (a heating mod's pre-hook, through the flight-integrator mod's override, edits them first): the external temperature and the
+    /// convective coefficient's factor against the value the host wrote (<see cref="PeriapsisCoefficientBefore"/>). The provider reads the record.
+    /// </summary>
+    protected virtual void UpdateThermodynamics()
+    {
+        PeriapsisExternalAfter = externalTemperature;
+        PeriapsisCoefficientAfter = convectiveCoefficient;
+        PeriapsisThermoRan = true;
+    }
     protected virtual void UpdateThermalGraph() { }
     protected virtual void UpdateConduction() { }
     protected virtual void UpdateCompoundParts() { }

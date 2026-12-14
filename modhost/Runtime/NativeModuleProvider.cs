@@ -2680,6 +2680,17 @@ public sealed partial class NativeModuleProvider : IExternalModuleProvider, IExt
             // Plan 1631: the air density there (kg/m³) from that pressure and the vessel's air temperature, by the stand-in body's gas law [P]; each part
             // gets the vessel's (SmokeScreen's emission reads it).
             vessel.atmDensity = vessel.mainBody != null && v.StaticPressureKpa > 0 ? vessel.mainBody.GetDensity(v.StaticPressureKpa, vessel.externalTemperature) : 0.0;
+            // Plan 2359 (slice A): our thermal flow into the vessel's flight integrators, after the density above (which reads the air temperature). The step's
+            // FixedUpdate runs after this write (Step ends with the world tick). The vessel's external temperature is the shock value the heating mods read.
+            if (v.ThermalFlowIn is { } thermalIn)
+            {
+                _thermalFlowSent[v.VesselKey] = thermalIn;
+                vessel.externalTemperature = thermalIn.RecoveryKelvin;
+                foreach (var integrator in vessel.gameObject.GetComponents<FlightIntegrator>())
+                    WriteThermalFlow(integrator, thermalIn);
+            }
+            else
+                _thermalFlowSent.Remove(v.VesselKey);
             // Plan 1665: the airflow as our atmosphere has it (density, Mach, surface velocity in the world's axes), so the aerodynamics mod's model reads
             // the air our own aerodynamics reads. The frame velocity carries the surface velocity (the parts' bodies stay still, Krakensbane).
             if (v.Active)

@@ -1010,6 +1010,13 @@ public interface IExternalModuleProvider
     ExternalAeroForces? TakeAeroForces(string vesselKey) => null;
 
     /// <summary>
+    /// Plan 2359 (slice A): the heating change a provider's mods made to vessel <paramref name="vesselKey"/> in the last step, read at the start of the next
+    /// thermal step: the external (shock) temperature the mods set and the factor they put on the convective coefficient. Null when the mods changed
+    /// neither (bit-equal values), or when no mod heats it. Default: null.
+    /// </summary>
+    ExternalThermalFlow? ThermalFlowOverride(string vesselKey) => null;
+
+    /// <summary>
     /// Plan 1794: the forces the provider's mods apply to their bodies on loaded vessel <paramref name="vesselKey"/> in the last step (a DLL engine's thrust
     /// through <c>Rigidbody.AddForce</c>): the summed force (N) and torque (N m) about the vessel's assembly origin, in its assembly frame, as
     /// <see cref="TakeAeroForces"/> gives the aerodynamics. Unlike the aerodynamics, the load is applied whether or not <see cref="ExternalModules.ReplaceAerodynamics"/>
@@ -1577,6 +1584,12 @@ public sealed record ExternalVesselState(string BodyName, bool BodyHasAtmosphere
     public IReadOnlyDictionary<string, double> PartTemperatures { get; init; } = new Dictionary<string, double>();
 
     /// <summary>
+    /// Plan 2359 (slice A): the flow the sim's thermal step uses for the vessel this step (the air and shock temperatures, our convective coefficient, the
+    /// density, speed and Mach number), so a heating mod's flight integrator reads what our model reads. Null in vacuum and on vessels not in the air.
+    /// </summary>
+    public ExternalThermalFlowIn? ThermalFlowIn { get; init; }
+
+    /// <summary>
     /// Plan 1615: for a landed vessel, how far the ground (terrain or the pad deck, our contact radius) lies below <see cref="BodyRelativePosition"/>, metres;
     /// NaN when the vessel is not landed or the ground is not known (a ray cast then finds nothing under it).
     /// </summary>
@@ -2121,6 +2134,19 @@ public sealed class ExternalAeroPartBuffer
         System.Array.Clear(TorqueAboutOrigin, 0, PartIds.Length * 3);
     }
 }
+
+/// <summary>
+/// Plan 2359 (slice A): the flow the sim gave a vessel's heating mods at the start of a step: the ambient and recovery temperatures (K), our convective
+/// coefficient (W m^-2 K^-1), the air density (kg m^-3), speed (m/s), Mach number and the static and dynamic pressures (kPa).
+/// </summary>
+public sealed record ExternalThermalFlowIn(double AmbientKelvin, double RecoveryKelvin, double CoefficientWm2K, double Density, double Speed,
+    double Mach, double StaticPressureKpa, double DynamicPressureKpa);
+
+/// <summary>
+/// Plan 2359 (slice A): what a provider's heating mods changed in the flow of one vessel: the external temperature (K) they left and the factor
+/// (after / before) on the convective coefficient. The sim applies it to its own recovery temperature and coefficient (plan 2359 slice B).
+/// </summary>
+public sealed record ExternalThermalFlow(double ExternalKelvin, double CoefficientMultiplier);
 
 /// <summary>Plan 1799: the sim's measurement of one wheel collider's part after a step (<see cref="IExternalModuleProvider.ReportWheelContacts"/>).</summary>
 public sealed record ExternalWheelContact(string PartId, bool Grounded, double RevolutionsPerMinute);

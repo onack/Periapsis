@@ -52,8 +52,9 @@ public partial class TimeWarp
 
 /// <summary>
 /// Plan 2332 slice E3: the flight integrator's per-step air state and thermal steps that the heating mod (RealHeat.dll) and the flight-integrator mod
-/// (ModularFlightIntegrator.dll) read and override (census of both DLLs). Load only: nothing writes the fields and the steps are no-ops; our sim
-/// integrates heat itself. Heating through the flight-integrator mod is a later plan.
+/// (ModularFlightIntegrator.dll) read and override (census of both DLLs). Plan 2359 (slice A): the host writes the flow constants from our thermal flow
+/// before each step (<c>NativeModuleProvider</c>, <c>ThermalFlowIn</c>), the stock step calls <c>UpdateThermodynamics</c> after the aerodynamics, and the
+/// record fields below carry what the constants are after the mods' hooks. Our sim still integrates heat itself.
 /// </summary>
 public partial class FlightIntegrator
 {
@@ -66,6 +67,14 @@ public partial class FlightIntegrator
     public double dynamicPressurekPa;
     public double staticPressurekPa;
     public double spd;
+    /// <summary>Plan 2359 (host only): <see cref="convectiveCoefficient"/> as the host wrote it before this step's hooks.</summary>
+    public double PeriapsisCoefficientBefore;
+    /// <summary>Plan 2359 (host only): <see cref="externalTemperature"/> after this step's hooks (set by the base thermal step).</summary>
+    public double PeriapsisExternalAfter;
+    /// <summary>Plan 2359 (host only): <see cref="convectiveCoefficient"/> after this step's hooks (set by the base thermal step).</summary>
+    public double PeriapsisCoefficientAfter;
+    /// <summary>Plan 2359 (host only): true once the thermal step ran in this step (the record fields are then this step's).</summary>
+    public bool PeriapsisThermoRan;
 
     protected virtual void SetSkinThermalMass(Part part) { }
     protected virtual void PrecalcConduction(PartThermalData ptd) { }
