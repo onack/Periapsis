@@ -519,13 +519,17 @@ public sealed partial class ContractGenerator
         kinds.Add("Specific");
         var kind = rng.Pick(kinds);
 
+        // Plan 2355 slice A [P]: AltitudeDifficulty is the share of the body's sphere of influence that the highest
+        // orbit may reach (the realism pack's ContractModifier.cfg comments on its 10x home body: 0.009 = "LEO to MEO",
+        // 0.05 = "MEO to HEO", 0.6 = "550,000km"). A body without a finite sphere (the star) keeps the 3 R cap.
         var floor = body.AtmosphereTop > 0 ? body.AtmosphereTop : 0.0;
         var minAlt = floor + 0.1 * body.Radius;
-        var maxAlt = System.Math.Max(minAlt * 1.5, System.Math.Min(3.0 * body.Radius, 0.2 * body.SphereOfInfluence));
-        var reach = prestige switch { ContractPrestige.Trivial => 0.35, ContractPrestige.Significant => 0.7, _ => 1.0 };
-        var u = rng.NextDouble() * reach;
-        var periapsis = minAlt + (maxAlt - minAlt) * u * u;
         var altDifficulty = def.Number(prestige + "AltitudeDifficulty", 0.2);
+        var soi = body.SphereOfInfluence;
+        var reachLimit = double.IsFinite(soi) && soi > minAlt ? soi : 3.0 * body.Radius;
+        var maxAlt = System.Math.Max(minAlt * 1.5, minAlt + altDifficulty * (reachLimit - minAlt));
+        var u = rng.NextDouble();
+        var periapsis = minAlt + (maxAlt - minAlt) * u * u;
         var incDifficulty = def.Number(prestige + "InclinationDifficulty", 0.2);
         var apoapsis = periapsis * (1.0 + altDifficulty * rng.NextDouble());
         var inclination = kind switch

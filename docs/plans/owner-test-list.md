@@ -15,6 +15,13 @@ listed here. Delete an item once it is confirmed (or move a failure to `known-bu
 
 An item that needs both games has two tags. Our own reading is given in the item when an agent already measured it.
 
+## Contracts
+
+- `[Original, no mods]` Plan 2355 (slice A): at the space centre, note the periapsis and apoapsis of about ten satellite offers of each
+  star's orbit on the home body (Trivial, Significant and Exceptional, all three if the board offers them). Our build now draws the
+  periapsis up to about 16,800 km for a trivial offer, where it used to stop near 715 km; the stock `Contracts.cfg` reads the difficulty as a
+  share of the body's sphere of influence (our reading, [P]). Say whether the original's offers reach that far or stay low.
+
 ## Mods
 
 - `[Original + mods: RSS/RO set]` Plan 2332: in the original with the realism set (`ksp-rss-copy`'s folders), open the assembly building and
