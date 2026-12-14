@@ -158,7 +158,7 @@ public sealed partial class DemoFreePlaySession
             return actions;
         }
 
-        var isEngine = IsEnginePartByName(partName);
+        var isEngine = IsEnginePartByName(partName, partInstanceId);
         var isParachute = _parachuteDataByPartName is not null && _parachuteDataByPartName.ContainsKey(partName);
         var isDecoupler = _decouplerPartNames is not null && _decouplerPartNames.Contains(partName);
         var isDockingPort = DockingMagnet.IsDockingPort(partName);
@@ -186,7 +186,7 @@ public sealed partial class DemoFreePlaySession
         if (isEngine || isParachute || isDecoupler || isFairing)
         {
             var alreadyActivated = entry.ActivatedPartIds?.Contains(partInstanceId) ?? false;
-            if (isEngine && alreadyActivated && !EngineAllowsShutdown(partName))
+            if (isEngine && alreadyActivated && !EngineAllowsShutdown(partName, partInstanceId, entry))
             {
                 // Plan 411: allowShutdown = False (a solid booster): once lit it burns to empty, so no Shutdown action is offered.
             }
@@ -276,8 +276,8 @@ public sealed partial class DemoFreePlaySession
             actions.Add(new PartAction(
                 ActionThrustLimit,
                 Txt.Get("#PERI_act_thrust_limit", ((int)(currentLimit * 100)).ToString(System.Globalization.CultureInfo.InvariantCulture)),
-                isControlled && !EngineThrottleLocked(partName),
-                !isControlled ? ActionText.NotControlled : EngineThrottleLocked(partName) ? Txt.Get("#PERI_act_set_in_editor") : null));
+                isControlled && !EngineThrottleLocked(partName, partInstanceId, entry),
+                !isControlled ? ActionText.NotControlled : EngineThrottleLocked(partName, partInstanceId, entry) ? Txt.Get("#PERI_act_set_in_editor") : null));
         }
 
         // Engine mode (plan 092): only on a part with a MultiModeEngine module and two engine modules.
@@ -940,9 +940,9 @@ public sealed partial class DemoFreePlaySession
         var entry = World.Vessels[vesselIndex];
         if (entry.ActivatedPartIds is not { } current || !current.Contains(partInstanceId))
             return Txt.Get("#PERI_act_not_running");
-        if (!IsEnginePartByName(PartNameOf(entry, partInstanceId)))
+        if (!IsEnginePartByName(PartNameOf(entry, partInstanceId), partInstanceId))
             return "not an engine";
-        if (!EngineAllowsShutdown(PartNameOf(entry, partInstanceId)))
+        if (!EngineAllowsShutdown(PartNameOf(entry, partInstanceId), partInstanceId, entry))
             return Txt.Get("#PERI_act_cannot_shut_down");
         var activated = new HashSet<string>(current, StringComparer.Ordinal);
         activated.Remove(partInstanceId);
@@ -1670,20 +1670,38 @@ public sealed partial class DemoFreePlaySession
     }
 
     /// <summary>Plan 411: the engine cfg's <c>allowShutdown</c> (default true); false for a solid booster.</summary>
-    private bool EngineAllowsShutdown(string? partName) => !EngineSpecOf(partName, out var spec) || spec.AllowShutdown;
+    private bool EngineAllowsShutdown(string? partName, string partInstanceId, WorldVessel entry) =>
+        !EngineSpecOf(partName, partInstanceId, entry, out var spec) || spec.AllowShutdown;
 
     /// <summary>Plan 411: the engine cfg's <c>throttleLocked</c>; true for a solid booster (the throttle never moves it).</summary>
-    private bool EngineThrottleLocked(string? partName) => EngineSpecOf(partName, out var spec) && spec.ThrottleLocked;
+    private bool EngineThrottleLocked(string? partName, string partInstanceId, WorldVessel entry) =>
+        EngineSpecOf(partName, partInstanceId, entry, out var spec) && spec.ThrottleLocked;
 
-    private bool EngineSpecOf(string? partName, out StockEngineSpec spec)
+    /// <summary>
+    /// The engine of the part instance's selected mode (plan 2332 L: a supplied DLL engine's state too, see <see cref="DemoEngineModule.TryParseEngine"/>).
+    /// </summary>
+    private bool EngineSpecOf(string? partName, string partInstanceId, WorldVessel entry, out StockEngineSpec spec)
     {
         spec = null!;
         if (_partCatalogueByName is null || string.IsNullOrEmpty(partName) || !_partCatalogueByName.TryGetValue(partName, out var def))
             return false;
-        if (!DemoEngineModule.TryParseStockEngine(def, out var parsed) || parsed is null)
+        if (!DemoEngineModule.TryParseEngine(def, partInstanceId, ActiveEngines.IsSecondary(entry.EngineModes, partInstanceId), out var parsed) || parsed is null)
             return false;
         spec = parsed;
         return true;
+    }
+
+    /// <summary>
+    /// Plan 2332 (L): whether a part instance is an engine: a stock engine, or a DLL engine the provider supplies to it (as the session's
+    /// <c>IsEnginePart</c> counts it, plan 2332 G). Without the supplied engine the part window offers no shutdown, throttle or activation for it.
+    /// </summary>
+    private bool IsEnginePartByName(string partName, string partInstanceId)
+    {
+        if (_partCatalogueByName is null || string.IsNullOrEmpty(partName) || !_partCatalogueByName.TryGetValue(partName, out var def))
+            return false;
+        if (DemoEngineModule.TryParseEngine(def, partInstanceId, false, out var engine) && engine is not null && engine.VacuumIspSeconds > 0)
+            return true;
+        return DemoEngineModule.TryFindOnPart(def, out var demoSpec) && demoSpec.IspSeconds > 0;
     }
 
     private bool IsEnginePartByName(string partName)

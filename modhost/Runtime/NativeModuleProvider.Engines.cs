@@ -59,7 +59,12 @@ public sealed partial class NativeModuleProvider
         var propellants = new List<PropellantEntry>();
         foreach (var propellant in engine.propellants)
             propellants.Add(new PropellantEntry(propellant.name, propellant.ratio, propellant.ignoreForIsp));
+        // Plan 2332 (L): the throttle lock and the shutdown rule are the module's own fields (the config's throttleLocked, allowShutdown).
         return new ExternalEngineState(engine.maxThrust, engine.minThrust, keys, propellants, engine.EngineIgnited, engine.flameout, null,
-            engine.engineID, engine.engineType.ToString());
+            engine.engineID, engine.engineType.ToString())
+        {
+            ThrottleLocked = engine.throttleLocked,
+            AllowShutdown = engine.allowShutdown,
+        };
     }
 }

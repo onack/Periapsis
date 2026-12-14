@@ -10510,7 +10510,7 @@ Periapsis.Sim.Diagnostics.FrameProfiler.Lap("hud.manoeuvre", ref lapH);
         {
             if (part.PartName is null || !activated.Contains(part.PartInstanceId)
                 || !_partCatalogueByName.TryGetValue(part.PartName, out var def)
-                || !DemoEngineModule.TryParseStockEngine(def, out var spec) || spec is null || !(spec.ThrottleLocked || spec.Rpm is not null)) // plan 1484: an engine with a rotor model winds up at zero throttle too
+                || !DemoEngineModule.TryParseEngine(def, part.PartInstanceId, ActiveEngines.IsSecondary(entry.EngineModes, part.PartInstanceId), out var spec) || spec is null || !(spec.ThrottleLocked || spec.Rpm is not null)) // plan 1484: an engine with a rotor model winds up at zero throttle too (plan 2332 L: a supplied engine's lock too)
                 continue;
             found = true;
             break;
@@ -10559,8 +10559,8 @@ Periapsis.Sim.Diagnostics.FrameProfiler.Lap("hud.manoeuvre", ref lapH);
                     (hoverTarget, holdSpec) = hoverHold;
                 var hovering = holdSpec is not null;
                 if (part.PartName is null || !_partCatalogueByName.TryGetValue(part.PartName, out var def)
-                    || !DemoEngineModule.TryParseStockEngine(
-                        def, ActiveEngines.IsSecondary(entry.EngineModes, part.PartInstanceId), out var spec)
+                    || !DemoEngineModule.TryParseEngine( // plan 2332 L: a supplied engine's throttle lock reaches the spool too
+                        def, part.PartInstanceId, ActiveEngines.IsSecondary(entry.EngineModes, part.PartInstanceId), out var spec)
                     || spec is null
                     || (spec.AccelerationRate is null && spec.DecelerationRate is null && !spec.ThrottleLocked && !hovering))
                     continue;

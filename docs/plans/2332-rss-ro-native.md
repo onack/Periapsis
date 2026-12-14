@@ -760,6 +760,33 @@ thrust-to-weight for the overhaul booster. The install test read the numbers, so
 - Quick tier; `ExternalEngineStateTests`, `RealFuelsFromDllTests` (realism); private modtest copy `TweakScaleSrbThrustTests`, `B9JetEngineTests`,
   `DeployableEnginesFromDllTests` if present (any DLL engine).
 
+**Outcome: slice L (done; branch `2332l-throttle-lock` on slice K `ba9f0a02`, not pushed).** A DLL engine keeps its throttle lock and shutdown rule.
+- Code: `ExternalEngineState` gets init properties `ThrottleLocked` and `AllowShutdown` (true by default); `NativeModuleProvider.EngineStateOf` reads
+  the module's `throttleLocked` and `allowShutdown`; `EngineModes.DllEngineSpec` passes them to the `StockEngineSpec`; `DemoFreePlaySession`'s locked-engine
+  scan and `StampEngineSpool` read the engine with `TryParseEngine` (instance id and the secondary flag), so a supplied locked engine spools to full.
+  `DebrisBurn` already used `TryParseEngine`, so it is unchanged.
+- Deviations, both measured: (1) the plan named only `EngineSpecOf`, but `PartActions.IsEnginePartByName` was stock-only, so a DLL engine was not an
+  engine in the part window at all (no Shutdown, Thrust limit or Activate action, and the shutdown executor refused it as "not an engine"). The check is
+  now instance-aware, as `DemoFreePlaySession.IsEnginePart` already is (plan 2332 G). Without it the "no shutdown" test passes vacuously (its control
+  offers no action). (2) The quick fixture needed a command part (plan 727: a lone engine has partial control and refuses a stage press, the booster
+  test's note) and `physicsConfig` (`DemoFreePlayRotationTests.MinimalPhysics()`): without it the flat physics path leaves the applied-thrust register at
+  zero while the tank drains (400 units to 316 in the first second, rated thrust 533 kN, altitude 105 m), so `AppliedThrustNewtons`, `IsThrusting` and
+  `BurningEnginePartIds` read zero for a burning engine. The new fixture is staged only, so the existing quick tests keep their path.
+- Quick (`ExternalEngineTests`, 11 of 11, 3 new): a locked engine is not lit by the throttle; a stage press with the throttle at zero keeps it above
+  400 kN after 1 s (533 kN rated, 240/260 of it at sea level); the unlocked control gives no thrust at zero throttle; with `AllowShutdown = false` no
+  Shutdown action after lighting, and with it on the action is there.
+- Install (realism copy, `ExternalEngineStateTests`, new `The_overhaul_booster_is_throttle_locked_and_burns_its_tank_with_the_throttle_at_zero`):
+  `throttleLocked` True, `allowShutdown` False for `solidBooster_v2`. A stage press at throttle zero burns the tank: first applied thrust 364,185 N
+  against 362,200 N expected (533.34 kN x 200/294.4 at sea level, +0.6 %), peak 501,228 N on the climb, HTPB 12,824.8 to 0 in 116.1 s.
+- Counts: quick tier Data 1087 of 1087, Sim 5548 of 5548, ModHost.Native 765 of 775 (10 skipped, as slice K). Realism copy: `ExternalEngineStateTests`
+  and `RealFuelsFromDllTests` 7 of 7. Modtest copy (one class at a time): `B9JetEngineTests` 1 of 1, `TweakScaleSrbThrustTests` 1 of 1,
+  `EngineProbeTests` 11 of 11, `DeployableEnginesFromDllTests` 1 of 1. Sim install tier, modtest copy as the install: `SrbFlight411Tests`,
+  `SrbStaging411Tests`, `TwrWithSolidBoosters1519Tests` 8 of 8. Build `--no-incremental`: solution 0 warnings, 0 errors; `godot/Periapsis.Godot.csproj`
+  0 warnings, 0 errors.
+- Cost, not measured: `StampEngineSpool` now calls `TryParseEngine` for every engine part each frame, and for a DLL engine that is `ListModesFor`, which
+  is not cached (it parses the definition's modules). Stock craft are unchanged (`ListModes` is cached). A per-frame cost for a DLL engine part is open:
+  a cache keyed by the definition and module index, like `EditorEngineStateOf`, is the fix if a harness run shows it.
+
 ### Slice M — `MM_PATCH_LOOP` (reaction-wheel torques, multi-plume engines)
 
 **Cause.** [C, oracle + count] No code reads `MM_PATCH_LOOP` (`grep` finds it in no `.cs`): an edit statement whose body holds it runs once and leaves the

@@ -1345,7 +1345,14 @@ public sealed record ExternalEditorCraft(string Name, bool Hangar, IReadOnlyList
 /// is the module's ignition (ours lights it: the sim's staging, plan 1622). <paramref name="IgnitionsLeft"/> is null when the module has no ignition count.
 /// </summary>
 public sealed record ExternalEngineState(double MaxThrustKn, double MinThrustKn, IReadOnlyList<(double Time, double Isp)> IspKeys,
-    IReadOnlyList<PropellantEntry> Propellants, bool Ignited, bool FlameOut, int? IgnitionsLeft, string? EngineId, string EngineType);
+    IReadOnlyList<PropellantEntry> Propellants, bool Ignited, bool FlameOut, int? IgnitionsLeft, string? EngineId, string EngineType)
+{
+    /// <summary>Plan 2332 (L): the module's <c>throttleLocked</c> (a solid booster: the throttle never moves it, it burns at full thrust once lit).</summary>
+    public bool ThrottleLocked { get; init; }
+
+    /// <summary>Plan 2332 (L): the module's <c>allowShutdown</c> (false: once lit it cannot be shut down).</summary>
+    public bool AllowShutdown { get; init; } = true;
+}
 
 /// <summary>
 /// Plan 1761: a part's size, mass and resource capacities as its modules leave them. <paramref name="ScaleRatio"/> is the factor the part is resized by

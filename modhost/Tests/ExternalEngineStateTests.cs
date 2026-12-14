@@ -147,6 +147,46 @@ public sealed class ExternalEngineStateTests
     }
 
     /// <summary>
+    /// Plan 2332 (L): the booster's module reports its throttle lock (<c>throttleLocked</c>), and a stage press lights it with the throttle at zero: it burns
+    /// its whole tank at the pad's thrust (the rated 533 kN times Isp(sea) / Isp(vacuum), as the burn test above), so the lock reaches the sim's spool.
+    /// </summary>
+    [ModFact("RealSolarSystem", "RealismOverhaul", Set = "rss")]
+    public void The_overhaul_booster_is_throttle_locked_and_burns_its_tank_with_the_throttle_at_zero()
+    {
+        WithBoosterOnPad((provider, s) =>
+        {
+            ExternalEngineState? state = null;
+            for (var index = 0; index < 64 && state is null; index++)
+                state = provider.EngineState(BoosterPartId, index);
+            Assert.NotNull(state);
+            _out.WriteLine($"throttleLocked {state!.ThrottleLocked}, allowShutdown {state.AllowShutdown}");
+            Assert.True(state.ThrottleLocked, "the booster's module does not report its throttle lock");
+
+            var start = Htpb(s);
+            Assert.True(start > 1000.0, $"HTPB at spawn {start} units");
+            // The stage press lights the booster with the throttle at zero; the lock holds it at full thrust.
+            s.SetControls(s.CurrentControls with { Throttle = 0.0, StageRequested = true });
+            s.Step(0.05);
+            s.SetControls(s.CurrentControls with { StageRequested = false });
+            double firstApplied = 0, peakApplied = 0, seconds = 0;
+            for (var i = 0; i < 6000 && Htpb(s) > 1e-6; i++)
+            {
+                s.Step(0.05);
+                seconds += 0.05;
+                var applied = s.AppliedThrustNewtons;
+                if (firstApplied <= 0 && applied > 0)
+                    firstApplied = applied;
+                peakApplied = System.Math.Max(peakApplied, applied);
+            }
+            var left = Htpb(s);
+            _out.WriteLine($"throttle 0: first applied {firstApplied:0} N, peak {peakApplied:0} N, HTPB {start} -> {left} after {seconds:0.0} s");
+            Assert.True(left < 1e-3 * start, $"HTPB left {left} of {start} at throttle zero");
+            var seaLevel = CacheMaxThrustKn * 1000.0 * 200.0 / 294.4;
+            Assert.True(System.Math.Abs(firstApplied / seaLevel - 1.0) < 0.1, $"applied thrust at the pad {firstApplied} N, expected about {seaLevel} N");
+        }, BurnCraft);
+    }
+
+    /// <summary>
     /// Plan 2332 (K): the editor reads the booster's engine from a throwaway editor part, with no flight part: the module's numbers (533.34 kN, the vacuum
     /// and sea-level Isp keys 294.4 and 200), and the stage delta-v and thrust-to-weight of a draft probe core on the booster (stage 0).
     /// </summary>

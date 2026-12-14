@@ -190,7 +190,7 @@ public static class EngineModes
         var tvtn = module.GetValues("thrustVectorTransformName") is { Count: > 0 } tv && tv[0].Trim().Length > 0 ? tv[0].Trim() : null;
         return new StockEngineSpec(
             state.FlameOut ? 0.0 : state.MaxThrustKn, vac, sea, tvtn, state.Propellants, state.EngineType,
-            EngineId: state.EngineId);
+            EngineId: state.EngineId, ThrottleLocked: state.ThrottleLocked, AllowShutdown: state.AllowShutdown);
     }
 
     /// <summary>The mode choice of a multi-mode part over its engines in file order (plan 092): the primary and secondary by engineID, else file order.</summary>

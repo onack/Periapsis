@@ -63,6 +63,12 @@ public class ExternalEngineTests : IDisposable
         /// <summary>Plan 2332 (K): false makes <see cref="EditorEngineState"/> read nothing (the negative control: today's editor).</summary>
         public bool ReadsEditor { get; init; } = true;
 
+        /// <summary>Plan 2332 (L): the module's <c>throttleLocked</c> as the provider reports it (a solid booster: true).</summary>
+        public bool ThrottleLocked { get; init; }
+
+        /// <summary>Plan 2332 (L): the module's <c>allowShutdown</c> as the provider reports it (false: no shutdown).</summary>
+        public bool AllowShutdown { get; init; } = true;
+
         public IExternalPart? CreatePart(ExternalPartRequest request) => null;
 
         /// <summary>The engine a part definition runs as in the editor: the same numbers as the flight part (533.3418 kN, a fixed mass flow).</summary>
@@ -72,7 +78,11 @@ public class ExternalEngineTests : IDisposable
         private ExternalEngineState Engine() =>
             new(533.3418, 0, new List<(double Time, double Isp)> { (0, 260), (1, 240) },
                 new List<PropellantEntry> { new("SolidFuel", 1.0) }, Ignited: true, FlameOut: FlameOut, IgnitionsLeft: null,
-                EngineId: "Engine", EngineType: "SolidFuel");
+                EngineId: "Engine", EngineType: "SolidFuel")
+            {
+                ThrottleLocked = ThrottleLocked,
+                AllowShutdown = AllowShutdown,
+            };
 
         public bool SuppliesModule(string moduleName) => moduleName == "ModuleEnginesRF";
 
@@ -167,7 +177,25 @@ public class ExternalEngineTests : IDisposable
         Assert.True(System.Math.Abs(row.ThrustToWeightRatio) < 1e-9, $"TWR {row.ThrustToWeightRatio}");
     }
 
+    /// <summary>Plan 2332 (L): a probe core (a <c>ModuleCommand</c> that needs no crew) for the staged craft: a lone engine has only partial control and cannot stage.</summary>
+    private const string PodConfig = """
+        PART
+        {
+            name = rfPodTest
+            title = Test RF Probe Core
+            category = Pods
+            mass = 0.1
+            MODULE
+            {
+                name = ModuleCommand
+            }
+        }
+        """;
+
     private static PartCatalogue Catalogue() => PartCatalogue.FromText(EngineConfig);
+
+    /// <summary>The catalogue of a staged craft: the engine and its probe core (a catalogue that models command parts judges a craft without one as lost).</summary>
+    private static PartCatalogue StagedCatalogue() => PartCatalogue.FromText(EngineConfig + "\n" + PodConfig);
 
     private static SimpleThruster? Burn()
     {
@@ -213,21 +241,27 @@ public class ExternalEngineTests : IDisposable
     }
 
     /// <summary>A pad session of the engine and its propellant, with the provider set.</summary>
-    private static DemoFreePlaySession PadCraft()
+    private static DemoFreePlaySession PadCraft(bool staged = false)
     {
-        var catalogue = Catalogue();
+        var catalogue = staged ? StagedCatalogue() : Catalogue();
         var densities = CraftResourceBuilder.DensityMap(ResourceDefinitionConfig.ParseAll(DensityText));
         var dir = Path.Combine(TestTemp.Root, "periapsis-2332f-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(dir);
         var path = Path.Combine(dir, "rf.craft");
-        File.WriteAllText(path, "ship = Rf Test\nversion = periapsis-test\ntype = VAB\n\nPART\n{\n\tpart = rfEngineTest_1\n\tpos = 0,0,0\n\trot = 0,0,0,1\n}\n");
+        // Plan 2332 (L): a staged part lights on a stage press (istg = 0, as the solid booster craft of plan 411 has it).
+        var stage = staged ? "\tistg = 0\n\tdstg = 0\n" : "";
+        // The pod is in no stage (istg = -1, as the plan 411 craft's command pod is), so the engine's stage 0 is the craft's first press.
+        var pod = staged ? "\nPART\n{\n\tpart = rfPodTest_2\n\tpos = 0,1,0\n\trot = 0,0,0,1\n\tistg = -1\n}\n" : "";
+        File.WriteAllText(path, "ship = Rf Test\nversion = periapsis-test\ntype = VAB\n\nPART\n{\n\tpart = rfEngineTest_1\n\tpos = 0,0,0\n\trot = 0,0,0,1\n" + stage + "}\n" + pod);
         return DemoFreePlaySession.Create(
             bodyId: 2,
             bodiesConfigText: TestCraftHelper.TestBodiesText,
             spawnOnPad: true,
             externalCraftPath: path,
             externalPartCatalogue: catalogue,
-            externalResourceDensities: densities);
+            externalResourceDensities: densities,
+            // Plan 2332 (L): a staged craft needs the attitude dynamics, which write the applied thrust (without a physics config the flat path reads zero).
+            physicsConfig: staged ? DemoFreePlayRotationTests.MinimalPhysics() : null);
     }
 
     [Fact]
@@ -255,5 +289,62 @@ public class ExternalEngineTests : IDisposable
             s.Step(0.05);
         Assert.True(s.TryGetPrimaryAltitudes(out var radar, out _));
         Assert.True(System.Math.Abs(radar - start) < 0.5, $"radar {start} -> {radar} m");
+    }
+
+    /// <summary>Plan 2332 (L): the staged, locked engine's thrust with the throttle at zero, after one second (the control: the unlocked engine's).</summary>
+    private static (DemoFreePlaySession Session, string Engine) StagedPadCraftAtThrottleZero()
+    {
+        var s = PadCraft(staged: true);
+        var engine = s.World.Vessels[DemoFreePlaySession.PrimaryVesselIndex].AssemblyParts!.First(p => p.PartName == "rfEngineTest").PartInstanceId;
+        s.SetControls(s.CurrentControls with { Throttle = 0.0, StageRequested = true });
+        for (var i = 0; i < 20; i++)
+            s.Step(0.05);
+        return (s, engine);
+    }
+
+    [Fact]
+    public void A_throttle_locked_supplied_engine_lights_only_when_staged_and_keeps_full_thrust_at_throttle_zero()
+    {
+        ExternalModules.Provider = new RfEngine { ThrottleLocked = true };
+        var s = PadCraft(staged: true);
+        var engine = s.World.Vessels[DemoFreePlaySession.PrimaryVesselIndex].AssemblyParts!.First(p => p.PartName == "rfEngineTest").PartInstanceId;
+        // The throttle alone lights nothing: a locked engine waits for its stage press.
+        s.SetControls(s.CurrentControls with { Throttle = 1.0 });
+        for (var i = 0; i < 20; i++)
+            s.Step(0.05);
+        Assert.DoesNotContain(engine, s.BurningEnginePartIds);
+        Assert.True(s.AppliedThrustNewtons < 1.0, $"thrust {s.AppliedThrustNewtons} N without staging");
+
+        // The stage press lights it with the throttle at zero; the lock holds it at full thrust (533 kN rated, 240/260 of it at sea level).
+        s.SetControls(s.CurrentControls with { Throttle = 0.0, StageRequested = true });
+        for (var i = 0; i < 20; i++)
+            s.Step(0.05);
+        Assert.Contains(engine, s.BurningEnginePartIds);
+        Assert.True(s.AppliedThrustNewtons > 400_000.0, $"thrust {s.AppliedThrustNewtons} N at throttle 0 after 1 s");
+    }
+
+    [Fact]
+    public void An_unlocked_supplied_engine_staged_at_throttle_zero_gives_no_thrust()
+    {
+        // The negative control: the same staged engine without the lock follows the throttle, so zero throttle is zero thrust.
+        ExternalModules.Provider = new RfEngine();
+        var (s, _) = StagedPadCraftAtThrottleZero();
+        Assert.True(s.AppliedThrustNewtons < 1.0, $"thrust {s.AppliedThrustNewtons} N at throttle 0");
+    }
+
+    [Fact]
+    public void A_supplied_engine_that_cannot_shut_down_offers_no_shutdown_once_lit()
+    {
+        ExternalModules.Provider = new RfEngine { ThrottleLocked = true, AllowShutdown = false };
+        var (s, engine) = StagedPadCraftAtThrottleZero();
+        Assert.Contains(engine, s.BurningEnginePartIds);
+        Assert.DoesNotContain(s.GetAvailableActions(DemoFreePlaySession.PrimaryVesselIndex, engine),
+            a => a.ActionId == DemoFreePlaySession.ActionShutdownEngine);
+
+        // The control: the same lit engine with allowShutdown on offers the shutdown.
+        ExternalModules.Provider = new RfEngine { ThrottleLocked = true };
+        var (open, openEngine) = StagedPadCraftAtThrottleZero();
+        Assert.Contains(open.GetAvailableActions(DemoFreePlaySession.PrimaryVesselIndex, openEngine),
+            a => a.ActionId == DemoFreePlaySession.ActionShutdownEngine);
     }
 }
