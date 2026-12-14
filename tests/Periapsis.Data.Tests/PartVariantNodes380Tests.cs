@@ -194,7 +194,8 @@ MODULE
         }
         _out.WriteLine($"attN agreement with the saved variant bound: {agree} of {scored}");
         foreach (var x in misses) _out.WriteLine("  miss " + x);
-        Assert.True(scored >= 1000, $"only {scored} joints scored");
+        // 964 since 2026-12-11, when the owner took the M2X craft out of the install's Ships (plan 2339 cause 3); over 1,000 before.
+        Assert.True(scored >= 960,$"only {scored} joints scored");
         Assert.Empty(misses);
     }
 }

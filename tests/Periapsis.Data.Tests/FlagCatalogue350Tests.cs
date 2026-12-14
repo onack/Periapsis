@@ -102,8 +102,10 @@ public class FlagCatalogue350Tests : IDisposable
         // 198 named / 15 unresolved when first measured; the install's saves/ folder holds the owner's own crafts and grows
         // (plan 512: 207 named by 2026-10-22), so the counts are floors (the 15 first measured named only
         // Mk2Expansion/Agencies/IA, Mk3Expansion/Agencies/AI and Squad/Flags/esa_dark_blue; an owner craft may name another missing image).
-        Assert.True(named >= 198, $"{named} crafts name a flag");
-        Assert.True(unresolved.Count >= 15, $"{unresolved.Count} unresolved");
+        // 2026-12-11: the owner took the M2X craft out of the install's Ships (plan 2339 cause 3); 191 named since.
+        Assert.True(named >= 191, $"{named} crafts name a flag");
+        // 8 unresolved since the same change (the seven that went named the Mk2 expansion's agency flag).
+        Assert.True(unresolved.Count >= 8, $"{unresolved.Count} unresolved");
         _ = unresolved.Distinct().OrderBy(u => u, StringComparer.Ordinal).ToArray();
         Assert.All(unresolved, u => Assert.Equal(FlagCatalogue.DefaultUrl, catalogue.UrlOrDefault(u)));
 

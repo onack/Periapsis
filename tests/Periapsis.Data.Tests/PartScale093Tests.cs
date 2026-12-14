@@ -122,7 +122,9 @@ PART
         _out.WriteLine($"attN agreement: {agree} of {scored} scored, {skipped} skipped, {misses.Count} misses");
         foreach (var x in misses) _out.WriteLine($"  miss {x.Part} {x.Node} variants={x.Variants}");
 
-        Assert.True(agree >= 1028, $"only {agree} of {scored} attN values agree");
+        // 1,028 agreed of 1,037 before 2026-12-11, when the owner took the Mk2 expansion's M2X craft out of the install's Ships
+        // (plan 2339 cause 3): 960 of 964 since, the four misses all variant-moved bottom nodes.
+        Assert.True(agree >= 960,$"only {agree} of {scored} attN values agree");
         Assert.All(misses, x =>
         {
             Assert.Equal("bottom", x.Node);
