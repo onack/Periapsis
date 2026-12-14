@@ -2604,6 +2604,7 @@ public sealed partial class NativeModuleProvider : IExternalModuleProvider, IExt
                     : Vector3.zero;
                 vessel.obt_velocity = new Vector3d(obt.x, obt.y, obt.z);
                 vessel.obt_speed = vessel.obt_velocity.magnitude;
+                vessel.perturbation = Perturbation(vessel, v.VesselKey); // plan 2332 (E3)
                 var r = v.BodyRelativePosition;
                 var rm = System.Math.Sqrt(r.X * r.X + r.Y * r.Y + r.Z * r.Z);
                 if (rm > 1.0)
@@ -2631,6 +2632,14 @@ public sealed partial class NativeModuleProvider : IExternalModuleProvider, IExt
                 state.Z = (float)input.Z;
             }
             vessel.staticPressurekPa = v.StaticPressureKpa; // plan 1622
+            // Plan 2332 (E3): the air temperature at the vessel (the body's temperature curve at its altitude; the background temperature out of the air),
+            // and the external temperature equal to it [H: no shock heating]. The engine-solver mod builds its intake air from pressure and this
+            // temperature; it was 0 K, the density P / (R T) infinite, the solver's thrust NaN, and the booster flamed out on its first powered step.
+            var airTemperature = vessel.mainBody != null ? vessel.mainBody.GetTemperature(vessel.altitude) : 0.0;
+            if (!(airTemperature > PhysicsGlobals.SpaceTemperature))
+                airTemperature = PhysicsGlobals.SpaceTemperature;
+            vessel.atmosphericTemperature = airTemperature;
+            vessel.externalTemperature = airTemperature;
             // Plan 1631: the air density there (kg/m³) from that pressure and the vessel's air temperature, by the stand-in body's gas law [P]; each part
             // gets the vessel's (SmokeScreen's emission reads it).
             vessel.atmDensity = vessel.mainBody != null && v.StaticPressureKpa > 0 ? vessel.mainBody.GetDensity(v.StaticPressureKpa, vessel.externalTemperature) : 0.0;
@@ -6822,6 +6831,25 @@ public sealed partial class NativeModuleProvider : IExternalModuleProvider, IExt
 
     /// <summary>Plan 1725: a vessel's angular momentum in its own frame, L = MOI ∘ ω (the inertia diagonal in that frame), as MechJeb's VesselState reads it.</summary>
     public static Vector3 AngularMomentum(Vector3 moi, Vector3 omega) => new(moi.x * omega.x, moi.y * omega.y, moi.z * omega.z);
+
+    /// <summary>Plan 2332 (E3): the last step's orbital velocity of each vessel, by key, for <see cref="Perturbation"/>.</summary>
+    private readonly Dictionary<string, Vector3d> _lastObtVelocity = new(StringComparer.Ordinal);
+
+    /// <summary>
+    /// Plan 2332 (E3): <c>Vessel.perturbation</c>, the acceleration less gravity in world axes: the change of <c>obt_velocity</c> over the physics step,
+    /// less the gravity at the vessel (<c>FlightGlobals.getGeeForceAtPosition</c>). The first step of a vessel has no previous velocity: gravity's
+    /// opposite, what a craft held still reads [P]. The fuel mod's ullage step settles the propellant along it.
+    /// </summary>
+    private Vector3d Perturbation(Vessel vessel, string key)
+    {
+        var gravity = vessel.mainBody != null ? FlightGlobals.getGeeForceAtPosition(vessel.GetWorldPos3D(), vessel.mainBody) : Vector3d.zero;
+        var velocity = vessel.obt_velocity;
+        var dt = (double)TimeWarp.fixedDeltaTime;
+        var had = _lastObtVelocity.TryGetValue(key, out var last);
+        _lastObtVelocity[key] = velocity;
+        var acceleration = had && dt > 1e-6 ? (velocity - last) / dt : Vector3d.zero;
+        return acceleration - gravity;
+    }
 
     /// <summary>One part's DLL modules as the session sees them.</summary>
     private sealed class NativePart : IExternalPart

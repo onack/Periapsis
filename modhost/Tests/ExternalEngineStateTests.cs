@@ -83,7 +83,7 @@ public sealed class ExternalEngineStateTests
             s.Step(0.05);
             s.SetControls(s.CurrentControls with { StageRequested = false });
             Assert.True(s.TryGetPrimaryAltitudes(out var startAltitude, out _));
-            double peak = 0, firstThrust = 0, seconds = 0;
+            double peak = 0, firstThrust = 0, seconds = 0, firstApplied = 0, peakApplied = 0;
             var burning = 0.0;
             var highest = startAltitude;
             for (var i = 0; i < 6000 && Htpb(s) > 1e-6; i++)
@@ -94,6 +94,11 @@ public sealed class ExternalEngineStateTests
                 var thrust = s.IsThrusting ? s.ThrustForceNewtons : 0.0;
                 if (firstThrust <= 0 && thrust > 0)
                     firstThrust = thrust;
+                // Slice E3: the force the step applied, at the ambient pressure (a fixed mass flow, the Isp from the atmosphere curve).
+                var applied = s.AppliedThrustNewtons;
+                if (firstApplied <= 0 && applied > 0)
+                    firstApplied = applied;
+                peakApplied = System.Math.Max(peakApplied, applied);
                 peak = System.Math.Max(peak, thrust);
                 if (thrust > 0)
                     burning += 0.05;
@@ -105,7 +110,7 @@ public sealed class ExternalEngineStateTests
                     for (var index = 0; index < 64 && st is null; index++)
                         st = provider.EngineState(BoosterPartId, index);
                     _out.WriteLine($"step {i}: thrust {thrust} N, HTPB {Htpb(s)}, ignited {st?.Ignited}, flameOut {st?.FlameOut}, throttle {s.CurrentControls.Throttle}, " +
-                        $"applied {s.AppliedThrottle}, alt {(s.TryGetPrimaryAltitudes(out var a, out _) ? a : double.NaN):0.0}, landed {s.IsLanded}");
+                        $"applied {s.AppliedThrottle}, force {s.AppliedThrustNewtons:0} N, alt {(s.TryGetPrimaryAltitudes(out var a, out _) ? a : double.NaN):0.0}, landed {s.IsLanded}");
                 }
             }
             var left = Htpb(s);
@@ -113,16 +118,29 @@ public sealed class ExternalEngineStateTests
                 s.Step(0.05);
             var after = s.IsThrusting;
             _out.WriteLine($"first thrust {firstThrust} N, peak {peak} N, burning {burning:0.0} s of {seconds:0.0} s, HTPB {start} -> {left}, " +
-                $"highest altitude {startAltitude:0} -> {highest:0} m, thrusting after empty {after}");
+                $"highest altitude {startAltitude:0} -> {highest:0} m, thrusting after empty {after}, applied force first {firstApplied:0} N, peak {peakApplied:0} N");
             var report = provider.ExceptionReport();
-            foreach (var m in (report.GetType().GetProperty("muted")!.GetValue(report) as IEnumerable<string>)!.Where(m => m.Contains("RealFuels", StringComparison.Ordinal)))
+            var muted = (report.GetType().GetProperty("muted")!.GetValue(report) as IEnumerable<string>)!.ToArray();
+            foreach (var m in muted)
                 _out.WriteLine("  muted: " + m);
+            foreach (var key in new[] { "top", "digest" })
+                foreach (var m in (report.GetType().GetProperty(key)!.GetValue(report) as IEnumerable<string>)!)
+                    _out.WriteLine($"  {key}: " + m);
+            // Slice E3: the fuel mod's tank, ullage and engine steps run clean through the whole burn (none of them throws and is muted).
+            var mutedRealFuels = muted.Where(m => m.Contains("ModuleFuelTanks.FixedUpdate", StringComparison.Ordinal)
+                || m.Contains("UllageModule.FixedUpdate", StringComparison.Ordinal) || m.Contains("ModuleEnginesRF.FixedUpdate", StringComparison.Ordinal)).ToArray();
+            Assert.True(mutedRealFuels.Length == 0, "muted: " + string.Join("; ", mutedRealFuels));
             Assert.True(firstThrust > 0 && System.Math.Abs(firstThrust / (CacheMaxThrustKn * 1000.0) - 1.0) < 0.1, $"first thrust {firstThrust} N");
             Assert.True(burning > 0.9 * seconds, $"burning {burning} s of {seconds} s");
             Assert.True(left < 1e-3 * start, $"HTPB left {left} of {start}");
             // Unguided, the craft climbs and then tips over (no autopilot here): the check is that it climbed, not where it is at burnout.
             Assert.True(highest > startAltitude + 1000.0, $"highest altitude {startAltitude} -> {highest} m");
             Assert.False(after, "still thrusting after the tank is empty");
+            // Slice E3: at the pad (1 atm) a fixed mass flow gives the rated thrust times Isp(sea) / Isp(vacuum) = 533 x 200 / 294.4 kN; it grows as the air
+            // thins on the climb (the original's engine rule: the flow is fixed, the Isp follows the pressure).
+            var seaLevel = CacheMaxThrustKn * 1000.0 * 200.0 / 294.4;
+            Assert.True(System.Math.Abs(firstApplied / seaLevel - 1.0) < 0.1, $"applied thrust at the pad {firstApplied} N, expected about {seaLevel} N");
+            Assert.True(peakApplied > 1.1 * firstApplied, $"applied thrust did not grow with altitude: {firstApplied} -> {peakApplied} N");
         }, BurnCraft);
     }
 

@@ -914,6 +914,10 @@ public sealed class NativeWorld
             {
                 var m = (VesselModule)v.gameObject.AddComponent(t);
                 m.vessel = v;
+                // Plan 2332 (E3): the vessel's own list of its modules (Vessel.vesselModules), as the original keeps it. The fuel mod's tank module finds
+                // its flight integrator there at its start; the list stayed empty, and its physics step read a null integrator every frame.
+                if (!v.vesselModules.Contains(m))
+                    v.vesselModules.Add(m);
                 m.enabled = Runs(m, v);
                 // Plan 1673: a module added to a vessel whose load was already seen hears the load now (RefreshVesselModuleActivation reports a load
                 // change only). A flight entered from the editor saw the vessel loaded before the flight attached the modules, so the aerodynamics

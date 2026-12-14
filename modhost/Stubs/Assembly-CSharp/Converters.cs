@@ -94,9 +94,12 @@ public partial class FloatCurve : IConfigNode
         }
     }
 
-    public float minTime => _keys.Count == 0 ? 0f : _keys[0].Time;
+    // Plan 2332 (E3): an empty curve has no range: its minimum time is float.MaxValue and its maximum float.MinValue (the running bounds' seeds), so a
+    // mod's "maxTime >= 0" test for "has keys" is false. Both were 0, and the fuel mod's engine read its empty throttle curve as a curve evaluating to
+    // 0: the solid booster's throttle target was 0 and it never burned [P: the seeds; the test is the mod's own].
+    public float minTime => _keys.Count == 0 ? float.MaxValue : _keys[0].Time;
 
-    public float maxTime => _keys.Count == 0 ? 0f : _keys[_keys.Count - 1].Time;
+    public float maxTime => _keys.Count == 0 ? float.MinValue : _keys[_keys.Count - 1].Time;
 
     public void Add(float time, float value) => Insert((time, value, 0f, 0f, false));
 
@@ -159,6 +162,9 @@ public partial class FloatCurve : IConfigNode
         var n = _keys.Count;
         if (n == 0)
             return 0f;
+        // Plan 2332 (E3): NaN is below and above no key, and the key search below found none (an index of -1 that threw). NaN in, NaN out [P].
+        if (float.IsNaN(time))
+            return float.NaN;
         if (time <= _keys[0].Time)
             return _keys[0].Value;
         if (time >= _keys[n - 1].Time)

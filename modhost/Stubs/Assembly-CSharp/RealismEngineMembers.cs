@@ -94,14 +94,17 @@ public partial class ModuleEngines
         return massPerUnitSum > 0 ? (float)(maxFuelFlow * propellant.ratio / massPerUnitSum) : 0f;
     }
 
-    /// <summary>Flameout with a message; <paramref name="statusOnly"/> sets the status line alone, <paramref name="forced"/> also stops ignition [H].</summary>
-    public virtual void Flameout(string message, bool statusOnly, bool forced)
+    /// <summary>
+    /// Flameout with a message; <paramref name="statusOnly"/> sets the status line alone. The third flag is whether the flameout effect plays (none is
+    /// drawn here). Plan 2332 (E3): it was read as "also stop the ignition", which un-ignited the engine for good; the engine-solver mod flames an engine
+    /// out on the step it lights (its throttle has not spooled yet) and clears the flameout on the next (<c>SetUnflameout</c>), and the fuel mod clears
+    /// <c>EngineIgnited</c> itself where it means to [P: the published signature's third parameter is the effect flag; the rest from the mods' IL].
+    /// </summary>
+    public virtual void Flameout(string message, bool statusOnly, bool showFX)
     {
         if (!statusOnly)
             flameout = true;
         status = message ?? "";
-        if (forced)
-            EngineIgnited = false;
     }
 
     /// <summary>Clears a flameout; <paramref name="statusOnly"/> sets the status line alone [H].</summary>
@@ -122,9 +125,23 @@ public partial class ModuleEngines
     {
     }
 
-    /// <summary>The solver's propellant status refresh; the sim reads the propellants directly [H].</summary>
+    /// <summary>
+    /// The solver's propellant status refresh: each propellant's amount and capacity across the vessel (<see cref="Part.GetConnectedResourceTotals(int,
+    /// out double, out double, bool)"/>, the sim's pool). Plan 2332 (E3): it was empty, so a solver engine read 0 of 0 and its thrust-curve ratio was
+    /// 0/0 = NaN; the curve's evaluation then threw every step and the engine's step was muted [P: the stock refresh fills these two totals].
+    /// </summary>
     public virtual void UpdatePropellantStatus(bool force)
     {
+        if (part == null || propellants == null)
+            return;
+        foreach (var p in propellants)
+        {
+            if (p == null)
+                continue;
+            part.GetConnectedResourceTotals(p.id, out var amount, out var capacity);
+            p.totalResourceAvailable = amount;
+            p.totalResourceCapacity = capacity;
+        }
     }
 
     /// <summary>The solver's throttle refresh; the spool runs in <c>FixedUpdate</c> [H].</summary>

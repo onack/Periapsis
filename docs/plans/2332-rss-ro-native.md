@@ -467,6 +467,37 @@ so a DLL engine is listed in part info and counted. `PlaneType` and `Contracts` 
 - Each `ModuleEngines` query in `ListModesFor` for a DLL engine is uncached (it reads the flight state every call); not measured.
 - The stand-in list is partial (see above); the modtest Install tier was not run (the stand-ins and `IsEngine` touch shared modhost code).
 
+## Outcome: slice E3, first part (the booster's burn runs the fuel mod clean; branch `2332e3-thermal` on slice G `9de17f6c`, not pushed)
+
+**Goal check: met.** During `ExternalEngineStateTests.The_overhaul_booster_burns_its_own_tank_at_533_kN_until_the_fuel_is_gone` (realism copy) no
+`ModuleFuelTanks.FixedUpdate`, `UllageModule.FixedUpdate` or `ModuleEnginesRF.FixedUpdate` throw is muted; the test now asserts it. Before: all three muted
+(the burn itself ran only because the muted engine never flamed out). Causes found from the throw sites and the DLLs' IL (method bodies read with
+`System.Reflection`, tokens resolved; no source), each fixed on our side:
+- `ModuleFuelTanks.FixedUpdate` NRE: the module finds its flight integrator in `Vessel.vesselModules` at its start, and the host never filled that list.
+  `NativeWorld.EnsureVesselModules` now adds each attached module to it.
+- `UllageModule.FixedUpdate`: missing `Vessel.perturbation` and `TimeWarp.MaxPhysicsRate` (new `modhost/Stubs/Assembly-CSharp/FlightIntegratorMembers.cs`).
+  `perturbation` is written by the host each step (`NativeModuleProvider.Perturbation`: change of `obt_velocity` over the step less gravity) [P].
+- `ModuleEnginesRF.FixedUpdate` (index out of range "after 30 frames"): `ModuleEngines.UpdatePropellantStatus` was empty, so each propellant read 0 of 0
+  and the thrust-curve ratio was NaN; `FloatCurve.Evaluate(NaN)` then threw. The refresh now fills `totalResourceAvailable`/`Capacity` from the vessel's
+  pool, and `Evaluate(NaN)` returns NaN.
+- Once the engine step ran, three more host faults stopped the burn (they were hidden while it was muted): the vessel's air temperature was 0 K (the
+  solver's intake density infinite; now the body's temperature at the altitude, floor `PhysicsGlobals.SpaceTemperature`, written to
+  `atmosphericTemperature` and `externalTemperature`); `ModuleEngines.Flameout`'s third flag was read as "un-ignite" (it is the effect flag; the solver
+  flames an engine out on the step it lights and clears it next step); an empty `FloatCurve`'s `minTime`/`maxTime` were 0 (now `float.MaxValue`/`MinValue`,
+  so the mod's "has keys" test is false; its empty throttle curve gave a throttle target of 0).
+
+**Thrust against pressure.** The flat 533 kN was the nameplate (`ThrustForceNewtons`); the sim already applies a fixed mass flow with Isp from the
+atmosphere curve. Measured `AppliedThrustNewtons`: 364,185 N at the pad (533,342 x 200 / 294.4 = 362,325 expected, 0.5 %), 408,817 N at 2.0 km, 484,454 N at
+7.5 km, peak 501,228 N. The test asserts the pad value within 10 % and growth over 10 %. Burn 116.0 s of 116.1 s, HTPB 12,824.8 -> 0, highest 9,698 m.
+
+**Checks.** Realism copy: `ExternalEngineStateTests` + `RealFuelsFromDllTests` 5 of 5 (`KopernicusRuntimeTests` is not on this branch). Modtest copy
+(private), one class at a time: `VesselModuleTests` 4/4, `FarFlightTests` 13/13, `B9JetEngineTests` 1/1, `FarReentryTests` + `TweakScaleSrbThrustTests`
+10/10 (all pass, so no `origin/main` comparison was run). Warnings `--no-incremental`: `Periapsis.sln` 0, `godot` 0. Quick tier: Data 1073/1073, Sim 5543/5543, ModHost.Native 756 passed, 10 skipped (three `Passed!` lines).
+
+**Not done.** The task doc's census members for `RealHeat.dll`/`ModularFlightIntegrator.dll` (`FlightIntegrator` fields and methods, `OcclusionCone`,
+`VesselPrecalculate.SetLandedPosRot`, `ModuleAblator.ablativeAmount`) were not added; the census lines were not re-run. Still muted in the burn:
+`SolverEngines.DeferredEngineExhaustDamage.FixedUpdate` (missing method). Not rebased onto `origin/main` (slice G not there yet).
+
 ## Fixes
 
 Slice 0 and slice A: see Outcome above.
