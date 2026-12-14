@@ -191,6 +191,44 @@ in a Debug build of the stubs. The time is not asserted. The earlier stall's cos
   0 errors. Quick tier: Data 1093 passed, ModHost.Native 776 passed and 10 skipped, Sim 5587 passed, 0 failed (three `Passed!` lines).
   Sweep (`CurveStandInTests`, `FloatCurve`, `Curve`, `RealFuels`, `FlightIntegratorThermalTests`, `ExternalThermalFlowTests`): 13 passed,
   3 skipped, 0 failed.
+- Slice H (2026-12-14, Amendment 2): `RealismReentryHeatingTests` installs the native body sources, asserts the session's body radius is
+  above 6,000 km, and enters from 120 km at 7,800 m/s inertial on -2 degrees. Private copy (`C:\tmp\2359h-rss`), `PERIAPSIS_MODHOST_NATIVE=1`,
+  `PERIAPSIS_RSS_CORPUS` set, one process per fact: full set passed; without RealHeat passed (destroyed at t 192 s). `RealHeatFromDllTests`: 4 passed.
+  Build `Periapsis.sln --no-incremental`: 0 warnings, 0 errors. Quick tier: three `Passed!` lines (Data 1093, ModHost.Native 776 passed 10 skipped,
+  Sim 5587; 0 failed).
+
+  Full set (per second in the table; the run ended at t 377 s, not destroyed; first and last rows shown):
+
+  | t (s) | alt (km) | speed (m/s) | shield skin K (limit 2350) | pod interior K (limit 448) | flux (kW/m2) | ablator (fraction) | recovery K |
+  |---|---|---|---|---|---|---|---|
+  | 0 | 120.0 | 7385 | 282 | 282 | 0.1 | 39.1 (100 %) | 375 |
+  | 6 | 118.4 | 7387 | 296 | 282 | 4.8 | 39.1 (100 %) | 5772 |
+  | 60 | 103.5 | 7401 | 420 | 282 | 24.7 | 39.1 (100 %) | 5641 |
+  | 120 | 86.7 | 7370 | 1118 | 284 | 503.8 | 38.9 (99 %) | 5599 |
+  | 186 | 67.7 | 6770 | 1454 | 293 | 1473.8 | 36.8 (94 %) | 5318 |
+  | 201 | 63.1 | 6306 | 1467 | 295 | 1518.5 | 36.1 (92 %) | 5105 |
+  | 246 | 48.4 | 3645 | 1118 | 304 | 450.3 | 34.5 (88 %) | 3383 |
+  | 306 | 28.7 | 658 | 482 | 313 | -3.0 | 34.3 (88 %) | 438 |
+  | 377 | 11.8 | 211 | 277 | 318 | -7.2 | 34.3 (88 %) | 243 |
+
+  Peaks: shield skin 1,469 K, pod interior 318 K, shield flux 1,527.6 kW/m2, peak recovery 5,787 K, ablator 87.8 % left at the end.
+
+  Without RealHeat (same start; rows line up by time; first, peak and last rows shown; destroyed at t 192 s, altitude 66 km):
+
+  | t (s) | alt (km) | speed (m/s) | shield skin K (limit 2350) | pod interior K (limit 448) | flux (kW/m2) | ablator (fraction) | recovery K |
+  |---|---|---|---|---|---|---|---|
+  | 0 | 120.0 | 7385 | 284 | 282 | 201.4 | 39.1 (100 %) | 27514 |
+  | 6 | 118.4 | 7387 | 782 | 282 | 218.4 | 39.1 (100 %) | 27510 |
+  | 81 | 97.7 | 7402 | 1360 | 288 | 1140.5 | 37.9 (97 %) | 27466 |
+  | 141 | 80.8 | 7308 | 1963 | 299 | 4453.6 | 33.1 (85 %) | 26781 |
+  | 188 | 67.1 | 6714 | 2332 | 313 | 7877.8 | 23.9 (61 %) | 22659 |
+  | 192 | 65.9 | 6602 | 2329 | 314 | 7834.6 | 22.9 (59 %) | 21922 (destroyed) |
+
+  Peaks: shield skin 2,332 K (limit 2,350), pod interior 314 K, shield flux 7,877.8 kW/m2, peak recovery 27,514 K.
+
+  Reading: the full set's peak recovery (5,787 K) is a fifth of the control's (27,514 K), and the peak flux is about five times higher without
+  RealHeat (7,878 against 1,528 kW/m2). The full set's flux is above the 0.5 to 1 MW/m2 order of a Gemini return, within the 10 MW/m2 bound (recorded,
+  not tuned). The 1,528 kW/m2 peak is a result of the realism set's flow; it is recorded here, not tuned.
 
 ## Amendment (2026-12-14, diagnosis of the D value and the E stall)
 

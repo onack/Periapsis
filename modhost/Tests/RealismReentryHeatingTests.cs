@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 Onack and the Periapsis contributors
 using Periapsis.Data.Content;
+using Periapsis.ModHost.Native.Bodies;
 using Periapsis.Sim.Frames;
 using Periapsis.Sim.Math;
 using Periapsis.Sim.Physics;
@@ -12,11 +13,13 @@ using Xunit.Abstractions;
 namespace Periapsis.ModHost.Native.Tests;
 
 /// <summary>
-/// Plan 2359 (slice E): a realism capsule (a Mk1 pod with the Gemini-rated LEO heat shield, <c>RO_LEOHeatShield125m</c>, which the realism overhaul gives
-/// <c>heatShieldTag = Gemini</c>) comes in from 100 km at 7,600 m/s on a -1.5 degree path, held retrograde, under the realism set. The sim's thermal model
-/// takes the heating mods' flow (slices A, B). Each run prints a per-second table (altitude, speed, shield skin and pod interior temperatures, the shield's
-/// convective flux, ablator units) and the peaks. The full set and the set without <c>RealHeat</c> are two tests, one run per process (their mod contexts
-/// stay loaded), so the negative control prints its own numbers. Install tier, rss set.
+/// Plan 2359 (slice E, amended in slice H): a realism capsule (a Mk1 pod with the Gemini-rated LEO heat shield, <c>RO_LEOHeatShield125m</c>, which the
+/// realism overhaul gives <c>heatShieldTag = Gemini</c>) comes in from 120 km at 7,800 m/s inertial on a -2 degree path, held retrograde, under the realism
+/// set on the set's Earth (the native body sources are installed first; a stock-body fallback fails the radius assert). The sim's thermal model takes the
+/// heating mods' flow (slices A, B). Each run prints a per-second table (altitude, speed, shield skin and pod interior temperatures, the shield's
+/// convective flux, ablator units, the shield's recovery temperature) and the peaks. The full set and the set without <c>RealHeat</c> are two tests, one run
+/// per process (their mod contexts stay loaded), so the negative control prints its own numbers; the full set asserts survival and limits, the control
+/// asserts the heating the comparison is for (recovery above 15,000 K, flux above 2,000 kW/m2) and may be destroyed. Install tier, rss set.
 /// </summary>
 [Collection("NativeWorld")]
 [Trait("Tier", "Install")]
@@ -50,6 +53,7 @@ public sealed class RealismReentryHeatingTests : IDisposable
         if (!withRealHeat)
             folders = folders.Where(f => !f.Equals("RealHeat", StringComparison.OrdinalIgnoreCase)).ToArray();
         using var mods = ModSelectionScope.Set(new ModSet(folders));
+        NativeBodySources.Install(); // the set's planet pack; without it the session flies on the stock home body (plan 2359 amendment 2)
         var provider = new NativeModuleProvider(root, folders);
         ExternalModules.Provider = provider;
         var dir = Path.Combine(CorpusCopy.RunRoot, "2359-reentry-" + Guid.NewGuid().ToString("N")[..8]);
@@ -62,16 +66,17 @@ public sealed class RealismReentryHeatingTests : IDisposable
         _out.WriteLine($"[2359 E] mods: {(withRealHeat ? "full realism set" : "without RealHeat")}; {folders.Length} folders; part count {session.ExternalPartCount}");
 
         Assert.True(session.TryPrimaryPhys(out var phys, out var body));
+        Assert.True(body.EquatorialRadius > 6_000_000, $"the session flies on {body.Name} (radius {body.EquatorialRadius:F0} m), not the realism set's Earth");
         var radius = body.EquatorialRadius!.Value;
         var theta = body.RotationAngleAt(session.UniversalTime);
         var up = BodyFixedFrame.FromInertial(phys.Position, theta).Normalized;
         var east = Vec3.Cross(Vec3.UnitZ, up).Normalized;
         if (east.SqrMagnitude < 0.5)
             east = Vec3.UnitY;
-        var gamma = -1.5 * Math.PI / 180;
+        var gamma = -2.0 * Math.PI / 180;
         var vdir = (east * Math.Cos(gamma) + up * Math.Sin(gamma)).Normalized;
-        var position = BodyFixedFrame.ToInertial(up * (radius + 100_000), theta);
-        var velocity = BodyFixedFrame.ToInertial(vdir * 7600.0, theta) + BodyFixedFrame.SurfaceVelocity(position, body.RotationPeriod);
+        var position = BodyFixedFrame.ToInertial(up * (radius + 120_000), theta);
+        var velocity = BodyFixedFrame.ToInertial(vdir * 7800.0, theta); // inertial speed: no surface velocity added
         session.SetPrimaryPhysics(new PhysicsState(phys.DominantBodyId, position, velocity, session.UniversalTime, phys.Mass));
 
         var rows = new List<Row>();
@@ -115,8 +120,18 @@ public sealed class RealismReentryHeatingTests : IDisposable
             + $"run ended at t {rows.LastOrDefault()?.T:F0} s, crashed {session.IsCrashed}");
 
         Assert.NotEmpty(rows);
-        Assert.False(session.IsCrashed, "the capsule was destroyed in the entry");
         Assert.NotNull(first);
+        if (!withRealHeat)
+        {
+            // The negative control: the stock heating at these speeds. It may be destroyed; the comparison needs the heating, not the survival.
+            var peakRecovery = rows.Max(x => x.Recovery);
+            _out.WriteLine($"[2359 H] without RealHeat: peak recovery {peakRecovery:F0} K, peak shield flux {peakFlux:F1} kW/m2; "
+                + (session.IsCrashed ? $"destroyed at t {rows.LastOrDefault()?.T:F0} s" : "not destroyed"));
+            Assert.True(peakRecovery > 15_000, $"peak recovery temperature {peakRecovery:F0} K is not above 15,000 K");
+            Assert.True(peakFlux > 2_000, $"peak shield flux {peakFlux:F0} kW/m2 is not above 2,000 kW/m2");
+            return;
+        }
+        Assert.False(session.IsCrashed, "the capsule was destroyed in the entry");
         Assert.True(peakSkin < first!.ShieldSkinLimit, $"shield skin peak {peakSkin:F0} K is above its limit {first.ShieldSkinLimit:F0} K");
         Assert.True(peakInterior < first.PodLimit, $"pod interior peak {peakInterior:F0} K is above its limit {first.PodLimit:F0} K");
         Assert.True(minAblator < 1.0 - 1e-6, "the shield's ablator was not used");
