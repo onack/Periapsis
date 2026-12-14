@@ -4,6 +4,7 @@ using Periapsis.Data.Content;
 using Periapsis.Sim.Craft;
 using Periapsis.Sim.Presentation;
 using Periapsis.Sim.World;
+using Periapsis.Testing;
 using Xunit.Abstractions;
 
 namespace Periapsis.ModHost.Native.Tests;
@@ -127,7 +128,7 @@ public sealed class ExternalEngineStateTests
 
     private static string RssRootOrThrow() => RealFuelsFromDllTests.RssRoot()!;
 
-    [RssCorpusFact]
+    [ModFact("RealSolarSystem", "RealismOverhaul", Set = "rss")]
     public void The_overhaul_booster_engine_reports_the_max_thrust_its_module_was_given()
     {
         WithBoosterOnPad((provider, _) =>
@@ -144,7 +145,7 @@ public sealed class ExternalEngineStateTests
         });
     }
 
-    [RssCorpusFact]
+    [ModFact("RealSolarSystem", "RealismOverhaul", Set = "rss")]
     public void The_sim_burns_the_overhaul_booster_engine_at_its_reported_thrust()
     {
         WithBoosterOnPad((_, s) =>

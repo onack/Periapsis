@@ -8,6 +8,7 @@ using Periapsis.Sim.Bodies;
 using Periapsis.Sim.Frames;
 using Periapsis.Sim.Math;
 using Periapsis.Sim.Presentation;
+using Periapsis.Testing;
 using Xunit;
 
 namespace Periapsis.ModHost.Native.Tests;

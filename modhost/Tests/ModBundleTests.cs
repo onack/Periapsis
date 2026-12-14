@@ -225,7 +225,7 @@ public sealed class ModBundleTests : IDisposable
     }
 
     /// <summary>Plan 1628: SCANsat reads the flight band as the third non-public instance field of the survey parameter (its own IL, measured).</summary>
-    [Fact]
+    [ModFact("FerramAerospaceResearch", "DynamicBatteryStorage", "SystemHeat", "SCANsat")]
     public void Survey_parameter_flight_band_is_the_third_non_public_field()
     {
         var fields = typeof(FinePrint.Contracts.Parameters.SurveyWaypointParameter).GetFields(System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);

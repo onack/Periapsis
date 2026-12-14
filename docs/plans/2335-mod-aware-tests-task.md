@@ -56,7 +56,7 @@ For each class: add `internal static readonly string[] Needs = { ... };`, replac
 
 ## Slice 8 — `ModGateShapeTests` (install-free, runs on GitHub)
 
-- [ ] `modhost/Tests/ModGateShapeTests.cs`: reflect over the test assembly; for every class with `Trait Tier=Install` and a static
+- [x] `modhost/Tests/ModGateShapeTests.cs`: reflect over the test assembly; for every class with `Trait Tier=Install` and a static
   `Needs` field, every `[Fact]`/`[Theory]`-derived attribute on its methods is `ModFact`/`ModTheory` and names the same folders as `Needs`
   (order-insensitive). No attribute type named `*CorpusFact*` remains. Negative control: a nested fixture class with a mismatch is
   reported by the checker method (call the checker on it directly; keep it out of discovery).
@@ -64,11 +64,11 @@ For each class: add `internal static readonly string[] Needs = { ... };`, replac
 
 ## Slice 9 — `tools/ModCoverage`
 
-- [ ] New console `tools/ModCoverage/ModCoverage.csproj` (`net8.0`, not in the test projects) + `Program.cs` (licence header): argument =
+- [x] New console `tools/ModCoverage/ModCoverage.csproj` (`net8.0`, not in the test projects) + `Program.cs` (licence header): argument =
   results folder. Reads every `*.trx` (System.Xml), groups `UnitTestResult` by class (from `TestDefinitions`), counts passed/failed/skipped,
   parses `mod-skip: missing ...` from skip messages; reads `ModCorpora`-named variables and lists each present set's `GameData` entry
   names (names only, no paths). Writes `<folder>/mod-coverage.md` with the sections of plan decision 2 and prints the one summary line.
-- [ ] Add it to `Periapsis.sln`. A unit test is not needed beyond: `tests/Periapsis.Data.Tests/ModCoverageTests.cs` feeding a tiny
+- [x] Add it to `Periapsis.sln`. A unit test is not needed beyond: `tests/Periapsis.Data.Tests/ModCoverageTests.cs` feeding a tiny
   hand-written `.trx` (in the test, under `TestTemp.Root`) and asserting the summary line — only if the tool's parse is a library method;
   keep `Program.cs` thin.
 - **Check:** run `ModAssemblyTypesTests` and `RssCorpusLoadTests` with `--logger trx --results-directory C:\tmp\w2335-cov\r1`, then the tool;
@@ -76,17 +76,17 @@ For each class: add `internal static readonly string[] Needs = { ... };`, replac
 
 ## Slice 10 — docs
 
-- [ ] New `docs/plans/needs-mod-run.md`: purpose (open items only, delete when run), the line format, section "Sets per machine" with this
+- [x] New `docs/plans/needs-mod-run.md`: purpose (open items only, delete when run), the line format, section "Sets per machine" with this
   machine's `modtest` and `rss` folder names from the slice-9 output, and the first items: `HangarExtenderFromDllTests`,
   `ProceduralFairingsFromDllTests` (other machine), `KpbsConverterTests`, `KpbsFromDllTests`, `ModelObjectVisibilityTests` (needs
   `PlanetaryBaseInc`).
-- [ ] `docs/43-mod-compatibility.md`: new section 6 "Testing across mod sets and machines" holding all the rules (plan's draft text,
+- [x] `docs/43-mod-compatibility.md`: new section 6 "Testing across mod sets and machines" holding all the rules (plan's draft text,
   decisions 1 to 4, the class-to-folders table from the plan, the `ModCoverage` commands, the merge-rule table, `needs-mod-run.md`, odd/even
   plan numbers). This is the one home of these rules.
-- [ ] `docs/plans/orchestrator-guide.md`: plan-number paragraph says "odd/even, see docs/43 section 6"; "read `needs-mod-run.md` at
+- [x] `docs/plans/orchestrator-guide.md`: plan-number paragraph says "odd/even, see docs/43 section 6"; "read `needs-mod-run.md` at
   session start". Pointers only, no copy of the rules.
-- [ ] `modhost/README.md`: one line pointing to docs/43 section 6. `docs/00-project-plan.md`: check the item with numbers.
-- [ ] Do **not** edit `AGENTS.md`; the one-line reference is in the plan for the owner.
+- [x] `modhost/README.md`: one line pointing to docs/43 section 6. `docs/00-project-plan.md`: check the item with numbers.
+- [x] Do **not** edit `AGENTS.md`; the one-line reference is in the plan for the owner.
 
 ## Slice 11 — orchestrator's acceptance (not a delegate's)
 

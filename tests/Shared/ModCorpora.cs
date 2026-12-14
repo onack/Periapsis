@@ -44,6 +44,9 @@ public static class ModCorpora
 public sealed class ModFactAttribute : FactAttribute
 {
     private readonly string[] _folders;
+
+    /// <summary>The folders this attribute names (plan 2335: <c>ModGateShapeTests</c> checks them against the class's <c>Needs</c>).</summary>
+    public string[] Folders => _folders;
     private string? _set;
 
     public ModFactAttribute(params string[] folders)
@@ -70,6 +73,9 @@ public sealed class ModFactAttribute : FactAttribute
 public sealed class ModTheoryAttribute : TheoryAttribute
 {
     private readonly string[] _folders;
+
+    /// <summary>The folders this attribute names (plan 2335: <c>ModGateShapeTests</c> checks them against the class's <c>Needs</c>).</summary>
+    public string[] Folders => _folders;
     private string? _set;
 
     public ModTheoryAttribute(params string[] folders)

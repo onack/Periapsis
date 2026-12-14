@@ -9,6 +9,8 @@ only what the orchestrator does; it doesn't repeat those.
 
 ## 1. Start of the day
 
+- Read `docs/plans/needs-mod-run.md` (open mod-test runs this machine can do; plan 2335). The rules are in `docs/43-mod-compatibility.md` section 6.
+
 1. Ask the owner for **today's weekly-usage cap**, e.g. "today's max is 50 %", if they haven't given one.
 2. Check usage with `get_usage`. Note the weekly percent and the 5-hour window.
 3. Do not pull or build in the main checkout: the owner tests there and updates it themself (owner, 2026-11-07). Only when
@@ -161,7 +163,7 @@ Worktree: git -C <repo> worktree add -b NNN-<slug> C:\tmp\wNNN<x> origin/main (n
 copy the .nupkg files of <repo>/godot/.nuget-local into the worktree's godot/.nuget-local with one copy command. That
 folder is tracked (it holds a README), so it always exists: copying the folder itself nests it as
 godot/.nuget-local/.nuget-local (most agents did on 2026-10-22 and 2026-10-26); never stage a nested .nuget-local. Take the next free plan number
-(check git log origin/main and docs/plans); renumber on a collision. Number plans one by one, with no gaps (owner, 2026-11-01: from about
+(check git log origin/main and docs/plans); renumber on a collision. Number plans one by one within your parity, odd or even (`docs/43-mod-compatibility.md` section 6, plan 2335), with no gaps (owner, 2026-11-01: from about
 plan 800 orchestrators stepped by 10, then 100, to leave room for follow-up slices; that was a habit, not a rule). A follow-up slice of a
 plan simply takes the next free number too. Every plan number that is merged has a plan doc (`docs/plans/NNN-<slug>.md`, plus its task
 doc when the change is non-trivial), even a small fix: never brief an agent "no plan doc needed" (owner, 2026-11-01: plans 930 to 990

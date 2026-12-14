@@ -9,6 +9,7 @@ using Periapsis.Data.Parts;
 using Periapsis.Data.Tests;
 using Periapsis.Sim.Presentation;
 using Periapsis.Sim.Resources;
+using Periapsis.Testing;
 using Xunit;
 using Xunit.Abstractions;
 
@@ -30,17 +31,6 @@ public class SolarPanelSurfaceModelTests
     private const double FaceToleranceMetres = 0.02;
 
     /// <summary>A test that reads a modded copy: it runs when <c>PERIAPSIS_MOD_CORPUS</c> names one, and is reported skipped otherwise.</summary>
-    private sealed class ModCorpusFactAttribute : FactAttribute
-    {
-        public const string Variable = "PERIAPSIS_MOD_CORPUS";
-
-        public ModCorpusFactAttribute()
-        {
-            if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable(Variable)))
-                Skip = $"{Variable} is not set (the modded copy to read)";
-        }
-    }
-
     private static readonly IReadOnlyDictionary<string, SunCatcherSurface.NodePose> NoPoses = new Dictionary<string, SunCatcherSurface.NodePose>();
 
     private static List<((double X, double Y, double Z) A, (double X, double Y, double Z) B, (double X, double Y, double Z) C)> DrawnTriangles(
@@ -178,11 +168,10 @@ public class SolarPanelSurfaceModelTests
         AssertSamplesOnDrawnFace(cat.ByName[Panel], root, "stock 1x6", _out);
     }
 
-    [ModCorpusFact]
+    [ModFact("ReStock")]
     public void Plan1720_the_ReStock_1x6_samples_lie_on_its_drawn_face_and_outside_the_mounting_tank()
     {
-        var corpus = Environment.GetEnvironmentVariable(ModCorpusFactAttribute.Variable)!;
-        var root = corpus;
+        var root = ModTier.RootRequired("ReStock");
         var cat = PartCatalogue.FromDirectory(Path.Combine(root, "GameData")).Catalogue;
         var panel = cat.ByName[Panel];
         Assert.Equal("ReStock", panel.ModelOrigin); // the patch swapped the stock model for ReStock's

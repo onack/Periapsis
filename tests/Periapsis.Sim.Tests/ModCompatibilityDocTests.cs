@@ -1,28 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 Onack and the Periapsis contributors
 using Periapsis.Sim.Docs;
+using Periapsis.Testing;
 using Xunit;
 
 namespace Periapsis.Sim.Tests;
 
-/// <summary>A test that runs only when <c>PERIAPSIS_MOD_CORPUS</c> names a mod test copy (a folder holding <c>GameData</c>); otherwise it reports Skipped.</summary>
-public sealed class ModCorpusFactAttribute : FactAttribute
-{
-    public ModCorpusFactAttribute()
-    {
-        if (ModCompatibilityDocTests.CorpusRoot() is null)
-            Skip = "PERIAPSIS_MOD_CORPUS does not name a mod test copy (a folder with GameData)";
-    }
-}
-
 /// <summary>Plan 1477: docs/43-mod-compatibility.md. Fix a stale table with <c>tools/modding-doc.ps1 -Mods &lt;copy-root&gt; -Write</c>.</summary>
 public class ModCompatibilityDocTests
 {
-    internal static string? CorpusRoot()
-    {
-        var root = Environment.GetEnvironmentVariable("PERIAPSIS_MOD_CORPUS");
-        return root is not null && Directory.Exists(Path.Combine(root, "GameData")) ? root : null;
-    }
 
     private static string DocPath()
     {
@@ -81,10 +67,10 @@ public class ModCompatibilityDocTests
 
     /// <summary>The census of the owner's mod copy: the committed table equals what the copy gives, and no folder lacks a note.</summary>
     [Trait("Tier", "Install")] // plan 2218: reads the whole mod copy (20 s)
-    [ModCorpusFact]
+    [ModFact(Set = "modtest")]
     public void The_committed_table_matches_the_census_of_the_mod_copy()
     {
-        var rows = ModCompatibilityDoc.Census(CorpusRoot()!);
+        var rows = ModCompatibilityDoc.Census(ModTier.RootRequiredIn("modtest"));
         Assert.NotEmpty(rows);
         Assert.True(!ModCompatibilityDoc.IsStale(File.ReadAllText(DocPath()), rows),
             "docs/43-mod-compatibility.md is stale; run tools/modding-doc.ps1 -Mods <copy-root> -Write");

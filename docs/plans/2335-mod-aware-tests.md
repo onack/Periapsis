@@ -220,4 +220,38 @@ The draft of section 6's core text (slice 10 writes it into `docs/43`):
 
 ## Outcome
 
-(to be filled in by the implementing branch)
+Slices 1 to 11 done on branch `2335-mod-aware-tests`, not pushed. Slices 5 to 7 did not compile on the branch as handed over
+(four files still named `RssCorpusFact`/`TacCorpusFact` or lacked `using Periapsis.Testing`); fixed here.
+
+**Verification (slice 5 to 7, Install tier, `modhost/Tests`, `PERIAPSIS_MODHOST_NATIVE=1`, both copies, `PERIAPSIS_KSP_INSTALL` set):**
+- origin/main (3aa8b19f, newer than the branch's base): 370 total, 350 passed, 2 failed, 18 skipped.
+- branch: 372 total, 347 passed, 2 failed, 23 skipped.
+- Both failures are on both sides, not caused by slices 5 to 7: `ProceduralPartsFromDllTests.Placed_decoupler_sits_on_its_parent_node_with_no_offset`,
+  `ModLoadCensusTests.Every_corpus_dll_is_counted_with_its_denominators`.
+- Per class, nothing that passed on main fails on the branch. Two real changes, both correct:
+  - `NuclearThermalEngineFromDllTests` (5 tests): on main they passed without running (the gate was on DMagic, then a silent return).
+    On the branch they skip with `mod-skip: missing GameData/KerbalAtomics, GameData/CryoTanks`, because the modtest copy here lacks those packs.
+    Not in this plan's table before this run; added to `docs/43` section 6 and `docs/plans/needs-mod-run.md`.
+  - `EveOverlayTests`: 4 to 6 passes (the two extra were silent passes on main).
+- Both mod variables unset (branch, 372 tests): 9 passed, 363 skipped, 0 failed. Every skip is `mod-skip:` except one test with an
+  owner-decision skip (`AlarmClockModTests.The_stock_alarm_clock_disabler_turns_ours_off`, plan 1807), which is an explicit Skip.
+- Earlier run with `--blame-hang-timeout` off stalled after about 355 log lines (no progress for over 30 minutes). Run with
+  `--blame-hang-timeout 120s` finished in 1 h 7 min. Which test hangs was not identified.
+
+**Coverage (slice 11 summary, branch run, before the gate-shape and `Set` edits):** `mod coverage: 80 classes ran, 6 skipped (missing
+CryoTanks, FShangarExtender, KerbalAtomics, PlanetaryBaseInc, ProceduralFairings, ProceduralFairings-ForEverything)`.
+The 6 skipped classes are the five the plan named plus NuclearThermal. The commit label shows the working tree's HEAD (`6355891a`) because the tool runs `git rev-parse` in the current directory.
+
+**Other items**
+- Slice 8: `ModGateShapeTests` (3 tests) passes; breaking one `Needs` makes it fail (checked, then reverted).
+  Its first run found three real gate defects, fixed: two plain `[Fact]` tests in classes with `Needs` (`ModBundleTests`,
+  `ModuleManagerLoaderTests.Timing_manager_...`) are now `[ModFact]`. `EditorShipTests`'s SCANsat test names one folder more than `Needs`.
+  The shape check allows a superset (a test may name extra folders, never fewer). This loosens the plan's "same folders" rule: owner decision.
+- Slice 9: `tools/ModCoverage` added to `Periapsis.sln`. Its `GameData` token and set listing were checked on the three-class trx run.
+- Slice 10: `docs/plans/needs-mod-run.md` (sets per machine, the five classes from the plan, NuclearThermal, the ProceduralFairings
+  note from the task); `docs/43-mod-compatibility.md` section 6 with the rules and the class table; orchestrator guide and `modhost/README.md` pointers.
+  `AGENTS.md` untouched; the one-line reference is for the owner. `docs/00-project-plan.md` has no 2335 item to tick.
+- Quick tier: three `Passed!` lines (Data 1084, Sim 5538, ModHost.Native 757 passed, 10 skipped).
+- Warnings: `dotnet build Periapsis.sln --no-incremental`: 0 Warning(s), 0 Error(s).
+- Not done: slice 11's whole-tier acceptance on the merged result (orchestrator's); ModCoverage unit test (optional); a commit on the
+  other machine's side (plan numbers, even parity).

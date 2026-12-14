@@ -124,3 +124,88 @@ When a plan changes a mod's standing, change its note and regenerate in the same
 ## 5. Open bugs
 
 This page lists no bugs. The open bugs of mods (modded part visuals and the rest) are in `docs/plans/known-bugs.md`; modules that are not built yet are queued in `docs/plans/backlog/mod-support-queue.md`.
+
+## 6. Testing across mod sets and machines (plan 2335)
+
+**Mod tests name their mods.** A test that reads a mod uses `[ModFact("<GameData folder>", ...)]` or `[ModTheory(...)]` (`tests/Shared/ModCorpora.cs`)
+and reads the root with `ModTier.RootRequired(<same folders>)`; a class keeps the folders once in `internal static readonly string[] Needs`.
+Never a per-mod gate attribute (`*CorpusFact`) and never a plain `[Fact]` that returns early. `ModGateShapeTests` (install-free, runs on GitHub)
+fails when a class's gates and its `Needs` differ, or when a per-mod gate comes back.
+
+**Mod sets.** `ModCorpora.Sets` lists the named copies: `modtest` (`PERIAPSIS_MOD_CORPUS`) and `rss` (`PERIAPSIS_RSS_CORPUS`). A test runs on the first
+set holding every folder it names, then on the reference install, or on the set it pins (`Set = "rss"`). Otherwise it reports Skipped with the fixed text
+`mod-skip: missing GameData/<folder>, ... in every set (modtest: <present|unset>, rss: <present|unset>)` (or `in set <name>` when pinned).
+
+**Coverage report.** After a run, `dotnet test Periapsis.sln --filter "Tier=Install" --logger trx --results-directory <out>` then
+`dotnet run --project tools/ModCoverage -- <out>`. It writes `<out>/mod-coverage.md` (sets by GameData folder names only, per-class ran/skipped counts,
+the missing folders of each skipped class) and prints one summary line, `mod coverage: N classes ran, M skipped (missing ...)`. The tool reads results and
+never decides pass or fail. The merge commit or the plan Outcome quotes that line.
+
+**Merge rule.** A change is checked by the paths it touches (`git diff --stat origin/main`):
+
+| Paths touched | Mod tests that can break | Run before push |
+|---|---|---|
+| `modhost/Stubs/**`, `modhost/Runtime/**`, `modhost/Game/**`, `data/Content/**`, `data/Config/**`, `sim/Presentation/FlightSessionBootstrap*`, `sim/**/External*` | all mod tests | the whole Install tier with every set the machine has (both variables in one run), then `ModCoverage` |
+| one mod's own test class or stand-ins (e.g. `modhost/Stubs/*/KAS*`, `KasFromDllTests*`) | that mod's classes (table below) | `--filter` on those classes, then `ModCoverage` on that output |
+| `godot/**`, docs, `sim/` outside the rows above | none of the mod tests | quick tier and targeted tests |
+
+When in doubt, use the first row. A class that skips for a folder this machine lacks goes on `docs/plans/needs-mod-run.md` (one line, with the
+commit or plan number). The machine that has the folder runs those classes on the current `main`, deletes the line on a pass, and opens a plan or a
+`known-bugs.md` entry on a failure.
+
+**Plan numbers.** This machine (the modtest and RSS copies) takes odd numbers; the other machine takes even ones. Each takes the next free number of its
+parity above the largest on `origin/main` after a fetch. A collision found at push renumbers the later plan.
+
+**Class-to-folders table** (from plan 2335; the `Needs` field of each class is the source, update both in the same change):
+
+| Class(es) | Gate before plan 2335 | Needs (GameData folders) | modtest copy | rss copy |
+|---|---|---|---|---|
+| AlarmClockModTests | ModCorpusFact | 000_Harmony, 000_ClickThroughBlocker, 001_ToolbarControl, TriggerTech | yes | no |
+| B9AnimationFromDllTests | ModCorpusFact | B9AnimationModules | yes | no |
+| B9JetEngineTests, SmokeScreenEffectsTests | ModCorpusFact | B9AnimationModules, SmokeScreen (+ B9_Aerospace, Firespitter) | yes | no |
+| B9PartSwitchFromDllTests | ModCorpusFact | B9PartSwitch | yes | no |
+| BurstStandInTests | ModCorpusFact | 000_KSPBurst | yes | yes* |
+| ContractConfiguratorTests | ModCorpusFact | 000_Harmony, ContractConfigurator, SCANsat | yes | no |
+| CustomBarnKitFromDllTests | ModCorpusFact | ModuleManager.4.2.3.dll, CustomBarnKit | yes | no |
+| DMagicFromDllTests, DMagicLaserFlightTests, DMagicSeismicTests, FlightHookTests, NativeFlightWorldTests | ModCorpusFact | DMagicOrbitalScience | yes | no |
+| DeployableEnginesFromDllTests | ModCorpusFact | DeployableEngines, NearFutureAeronautics | yes | no |
+| EditorDllActionTests | ModCorpusFact | DMagicOrbitalScience, NearFutureElectrical | yes | no |
+| EditorShipTests, VesselModuleTests | ModCorpusFact | CommunityCategoryKit, DynamicBatteryStorage, NearFutureElectrical | yes | no |
+| EveOverlayTests | plain [Fact], early return | BoulderCo | yes | no |
+| FarChuteAndLaunchTests, FarFlightTests, FarFlightWindowTests, FarReentryTests | ModCorpusFact | FerramAerospaceResearch, ModularFlightIntegrator, KSPCommunityFixes, ModuleManager.4.2.3.dll | yes | no (MM 4.3.0) |
+| FerramAerospaceFromDllTests | ModCorpusFact | same as FAR above | yes | no (MM 4.3.0) |
+| FirespitterFromDllTests, FirespitterPartsFromDllTests, FirespitterWheelFromDllTests, WheelColliderPrewarmTests | ModCorpusFact | Firespitter | yes | no |
+| FlightComputerModsTests | ModCorpusFact | 000_Harmony, 000_ClickThroughBlocker, 001_ToolbarControl, MechJeb2, KerbalEngineer | yes | no |
+| MechJebFuelFlowJobTests | ModCorpusFact | 000_Harmony, 000_ClickThroughBlocker, 001_ToolbarControl, MechJeb2 | yes | no |
+| HangarExtenderFromDllTests | HangarExtenderCorpusFact | FShangarExtender, 000_Harmony, 000_ClickThroughBlocker, 001_ToolbarControl | **no** | no |
+| KasFromDllTests (5 partial files) | KasCorpusFact | KAS | yes | no |
+| KisCarryClick, KisEditorContainer, KisGroundItem, KisInventoryFromDll, KisInventoryGuiIl, KisLiveCargoMass, KisTab, KerbalFigureStandIn | KisCorpusFact (checks KAS/Plugins) | KIS, KAS | yes | no |
+| KerbalActuatorsFromDllTests | ModCorpusFact | WildBlueIndustries | yes | no |
+| KerbalChangelogWindowTests | ModCorpusFact | KerbalChangelog | yes | yes* |
+| KpbsConverterTests, KpbsFromDllTests, ModelObjectVisibilityTests | KpbsCorpusFact | PlanetaryBaseInc | **no** | no |
+| KspeHierarchyTests | private CorpusFact | TweakScale | yes | no |
+| ModBundleTests | ModCorpusFact | FerramAerospaceResearch, DynamicBatteryStorage, SystemHeat, SCANsat | yes | no |
+| ModGuiWindowTests, ModToolbarTests, NearFutureCapacitorTests, NearFutureReactorTests | ModCorpusFact | NearFutureElectrical | yes | no |
+| ModLoadCensusTests, ModAssemblyTypesTests, ModScenarioTests, ModSetRoundTripTests, BundleTextureTests, RestrictedBinaryFormatTests, StandInGetTypesTests | ModCorpusFact | the whole modtest set (census of every mod present) | yes | no |
+| ModSetEditorTests | ModCorpusFact | 000_Harmony, ReStock | yes | no |
+| ModuleManagerLoaderTests | ModCorpusFact | ModuleManager.4.2.3.dll | yes | no (4.3.0) |
+| NativeModListNamesTests | OracleFact | 999_KSP-Recall | yes | no |
+| NearFutureColorChangerFromDllTests | ModCorpusFact | NearFutureSpacecraft | yes | no |
+| NearFuturePropulsionFlightTests | ModCorpusFact | NearFuturePropulsion | yes | no |
+| NearFutureSolarFromDllTests | ModCorpusFact | NearFutureSolar | yes | no |
+| PatchOracle669Tests | OracleFact | any GameData + ModuleManager.ConfigCache (asserts modtest numbers) | yes | partly (3 facts fail, plan 2332) |
+| PlanetPackTests | plain [Fact], early return | OPM, Kopernicus | yes | no |
+| ProceduralFairingsFromDllTests | ProceduralFairingsCorpusFact | ProceduralFairings, ProceduralFairings-ForEverything, ROUtils, KSPCommunityFixes, ModuleManager.4.2.3.dll | **no** | no |
+| ProceduralPartsFromDllTests | ProceduralPartsCorpusFact | ProceduralParts, ROUtils, KSPCommunityFixes, ModuleManager.4.2.3.dll | yes | no |
+| RasterPropMonitorTests | ModCorpusFact | 000_Harmony, B9_Aerospace, JSI | yes | no |
+| RssBodySystemTests, RssCorpusLoadTests | RssCorpusFact | RealSolarSystem, RealismOverhaul | no | yes |
+| ScansatFlightTests | ModCorpusFact | SCANsat | yes | no |
+| SharedLibraryModsTests | ModCorpusFact | 000_ClickThroughBlocker, 001_ToolbarControl | yes | yes* |
+| SystemHeatFromDllTests | ModCorpusFact | SystemHeat, NearFutureElectrical | yes | no |
+| TacEvaSuit, TacLifeSupportFlight, TacLifeSupportFromDll, TacRecyclersFlight, TacUnloadedCraftFlight | TacCorpusFact | ThunderAerospace, REPOSoftTech | yes | no |
+| TweakScaleFromDllTests | TweakScaleCorpusFact | TweakScale, ModuleManager.4.2.3.dll | yes | no |
+| TweakScaleSrbThrustTests | plain [Fact], early return | TweakScale | yes | no |
+| NuclearThermalEngineFromDllTests | ModCorpusFact (on DMagic, then silent return) | KerbalAtomics, CryoTanks, B9PartSwitch, DeployableEngines | **no** | no |
+| CorpusUnchangedTests | ModCorpusFact | any corpus | yes | yes (once gated on "any") |
+
+`*` = the realism copy holds the folders, but the gate before plan 2335 looked only at the modtest variable.

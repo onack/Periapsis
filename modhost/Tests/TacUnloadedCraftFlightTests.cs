@@ -418,7 +418,7 @@ public sealed class TacUnloadedCraftFlightTests : IDisposable
     /// Plan 2333: a refill of an unloaded craft's tank is in the craft's proto snapshot after the next step, which is what the mods read. The craft stays unloaded
     /// (A is out of the load range while B is flown). The mods' return of a hibernated person on the refill is a separate matter (known-bugs): it needs the craft loaded.
     /// </summary>
-    [TacCorpusFact]
+    [ModFact("ThunderAerospace", "REPOSoftTech")]
     public void A_refilled_unloaded_craft_has_the_refill_in_its_proto_snapshot_after_one_step()
     {
         using var mods = ModSelectionScope.Set(ModSet.ParseArgument(string.Join(",", Mods)));

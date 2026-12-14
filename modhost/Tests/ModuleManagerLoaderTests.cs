@@ -23,7 +23,7 @@ public sealed class ModuleManagerLoaderTests : IDisposable
 
     public void Dispose() => ExternalModules.Provider = null;
 
-    [Fact]
+    [ModFact("ModuleManager.4.2.3.dll")]
     public void Timing_manager_runs_its_callbacks_at_their_stages_around_fixed_update()
     {
         var order = new List<string>();

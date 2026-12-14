@@ -374,3 +374,5 @@ Hangar Extender runs from its own DLL. When the editor scene starts the host mak
 ## Nuclear thermal engines and cryogenic tanks (plan 2345)
 
 Kerbal Atomics is configs only; its engines run on the sim's own engine, generator and alternator code, with B9PartSwitch, DeployableEngines and CryoTanks from their DLLs. An alternator with a negative rate is a draw in proportion to thrust (the engines' -2 EC/s against their +2 EC/s generator). CryoTanks' cooling draws its configured charge and, switched off, its tanks boil off at the config rate. The engines' heat glow (`FXModuleThrottleEffects`) is not driven (known-bugs). Tests `NuclearThermalEngineFromDllTests`, `ElectricalSystem076Tests.Alternator_WithNegativeRate_DrawsInProportionToThrust`.
+
+**Mod tests and mod sets (plan 2335):** a test that reads a mod is `[ModFact("<folder>", ...)]`; the rules for running them across two machines are in `docs/43-mod-compatibility.md` section 6.
