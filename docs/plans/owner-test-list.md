@@ -62,3 +62,6 @@ An item that needs both games has two tags. Our own reading is given in the item
   mod counts; say what the original does). (b) An ullage engine lit in free fall without settling: how often it fails to ignite or flames out
   over ten tries. (c) An `ignitions = 0` first-stage engine on the pad with and without launch clamps: does it light, and what does the status
   line say.
+- `[Original + mods: realism set]` Plan 2332 slice N2: does a burning solid motor's part window show a flameout while it burns (ours: no, the booster
+  keeps its thrust), and does MechJeb's autostage drop a solid stage that is still burning? Report what the original shows at the first step of the burn
+  and at the end of the burn.

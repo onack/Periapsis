@@ -69,7 +69,9 @@ public sealed partial class NativeModuleProvider
             propellants.Add(new PropellantEntry(propellant.name, propellant.ratio, propellant.ignoreForIsp));
         // Plan 2332 (L): the throttle lock and the shutdown rule are the module's own fields (the config's throttleLocked, allowShutdown).
         // Plan 2332 (N): the mod's ignition count (its own field, null when it has none or the count is below 0) and its status line.
-        return new ExternalEngineState(engine.maxThrust, engine.minThrust, keys, propellants, engine.EngineIgnited, engine.flameout, IgnitionsLeftOf(engine),
+        // Plan 2332 (N2): the solver mods leave `flameout` set on a throttle-locked engine from its ignition tick while it burns (slice N2); their thrust is
+        // `finalThrust`, so an engine is flamed out only when its flag is set and it gives no thrust.
+        return new ExternalEngineState(engine.maxThrust, engine.minThrust, keys, propellants, engine.EngineIgnited, engine.flameout && engine.finalThrust <= 0f, IgnitionsLeftOf(engine),
             engine.engineID, engine.engineType.ToString())
         {
             ThrottleLocked = engine.throttleLocked,

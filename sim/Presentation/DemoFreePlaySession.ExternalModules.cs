@@ -286,9 +286,15 @@ public sealed partial class DemoFreePlaySession
     }
 
     /// <summary>
+    /// Plan 2332 (N2a): the lit engines whose DLL module reports a flameout, so the thruster gives no thrust for them (the spec reads it only when rebuilt).
+    /// </summary>
+    private readonly HashSet<string> _modFlamedOut = new(StringComparer.Ordinal);
+
+    /// <summary>
     /// Plan 2332 (N): the mod's own ignition result stands. An engine the sim lit this step (its part in <paramref name="ignited"/>, not held) whose DLL module the
-    /// mod shut down (no ignitions left, a refused ignition, a flameout) leaves the controlled vessel's activated set, as a shutdown from the part window does, so
+    /// mod shut down (no ignitions left, a refused ignition) leaves the controlled vessel's activated set, as a shutdown from the part window does, so
     /// it gives no thrust and the stage readout shows it off. Its status line is posted once, when it has one. A multi-mode part is left as it is (Outcome).
+    /// Plan 2332 (N2a): a reported flameout gives no thrust until it clears; the part stays activated, and the thruster is rebuilt when a flameout starts or clears.
     /// </summary>
     private void DropEnginesTheModsShutDown(IReadOnlyCollection<string> ignited)
     {
@@ -298,22 +304,34 @@ public sealed partial class DemoFreePlaySession
         if (entry.ActivatedPartIds is not { Count: > 0 } activated)
             return;
         List<(string PartId, string? Status)>? dropped = null;
+        var flameChanged = false;
         foreach (var partId in ignited)
         {
             if (!activated.Contains(partId) || !_partCatalogueByName.TryGetValue(PartNameOf(entry, partId), out var definition) || EngineModes.TryReadMultiMode(definition, out _))
                 continue;
+            var flamedOut = false;
             foreach (var moduleIndex in SuppliedEngineIndicesOf(definition))
             {
                 var state = ExternalModules.EngineStateOf(partId, moduleIndex);
+                if (state is null)
+                    continue;
+                if (state.FlameOut)
+                    flamedOut = true;
                 if (state is { Ignited: false })
                 {
                     (dropped ??= new()).Add((partId, state.Status));
                     break;
                 }
             }
+            if (flamedOut ? _modFlamedOut.Add(partId) : _modFlamedOut.Remove(partId))
+                flameChanged = true;
         }
         if (dropped is null)
+        {
+            if (flameChanged)
+                RecomputeThrusterFromActivated();
             return;
+        }
         var next = new HashSet<string>(activated, StringComparer.Ordinal);
         foreach (var (partId, status) in dropped)
         {

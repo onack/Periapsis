@@ -2706,7 +2706,7 @@ public sealed partial class NativeModuleProvider : IExternalModuleProvider, IExt
                         if (module is ModuleEngines engine)
                             SyncWantedIgnition(engine, lit && (multi is null || multi.PeriapsisRunning == engine));
                     // Plan 1686: a running engine ours finds no fuel for is flamed out (an autopilot's autostage drops a stage whose engines are).
-                    // Plan 2332 (N): the flameout stays as plan 1686 wrote it (see SyncStarvedFlameout: a mod's own flameout is not yet kept).
+                    // Plan 2332 (N2): the host sets the flameout only for the starvation it wrote, and a mod's own flameout stands (see SyncStarvedFlameout).
                     var starved = lit && v.StarvedParts.Contains(p.PartId);
                     foreach (var (module, _) in p.Host.Modules)
                         if (module is ModuleEngines e)
@@ -2876,15 +2876,23 @@ public sealed partial class NativeModuleProvider : IExternalModuleProvider, IExt
             SwitchEngine(engine);
     }
 
+    /// <summary>Plan 2332 (N2): the engines whose flameout the host set for starvation (its own write, cleared when the fuel comes back; cleared with the part).</summary>
+    private readonly HashSet<ModuleEngines> _hostStarved = new();
+
     /// <summary>
-    /// Plan 1686 (unchanged by slice N): a lit engine's flameout is its starvation, written each step. Plan 2332 (N) meant a mod's own flameout to stand; it does not
-    /// yet: the overhaul's booster flames out in its first step (its module sets <c>flameout</c> with no status line) and never clears it, so the booster never
-    /// burns (ExternalEngineStateTests, three tests). Until the mod's flameout is understood, the host still writes it each step.
+    /// Plan 1686, kept by plan 2332 (N2): a lit engine the host finds starved is flamed out, and the host clears only the flameout it set itself. A flameout the
+    /// mod set stands: the solver mods flag a throttle-locked engine from its ignition tick while it burns (the overhaul's booster, slice N2), and the host no
+    /// longer overwrites it each step. An engine that is not starved and not flamed out by the host is left as the mod has it.
     /// </summary>
-    private static void SyncStarvedFlameout(ModuleEngines engine, bool starved)
+    private void SyncStarvedFlameout(ModuleEngines engine, bool starved)
     {
-        if (engine.EngineIgnited)
-            engine.flameout = starved;
+        if (starved && engine.EngineIgnited)
+        {
+            engine.flameout = true;
+            _hostStarved.Add(engine);
+        }
+        else if (!starved && _hostStarved.Remove(engine))
+            engine.flameout = false;
     }
 
     private readonly Dictionary<string, ExternalAeroForces> _aeroLoads = new(StringComparer.Ordinal);
@@ -7380,7 +7388,10 @@ public sealed partial class NativeModuleProvider : IExternalModuleProvider, IExt
             // Plan 2332 (N): the part's engine modules leave the host's ignition record with it.
             foreach (var (module, _) in _host.Modules)
                 if (module is ModuleEngines engine)
+                {
                     _provider._wantLit.Remove(engine);
+                    _provider._hostStarved.Remove(engine);
+                }
             // Plan 2254: the part's entry of the flight part tree goes with it; a stale entry listed a replaced craft's part beside the resumed one.
             foreach (var key in _provider._flightParts.Where(e => ReferenceEquals(e.Value.Part, _host.Part)).Select(e => e.Key).ToList())
                 _provider._flightParts.Remove(key);

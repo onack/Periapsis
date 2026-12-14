@@ -149,8 +149,8 @@ public partial class ModuleEngines
     {
     }
 
-    /// <summary>Asks for propellant; the draw is the sim's own, so the whole request is granted [H].</summary>
-    public virtual double RequestPropellant(double request) => request;
+    /// <summary>Asks for propellant; the draw is the sim's own, so the fraction met is always full (1) [H]. A starved engine is flamed out by the host (plan 1686), not here (N2: the solver reads this fraction as lastPropellantFraction, and the booster's 0.0023 of one tick read as starved).</summary>
+    public virtual double RequestPropellant(double request) => 1.0;
 }
 
 // ---- the stand-in engine solver's part members --------------------------------------------------------------------------------------------

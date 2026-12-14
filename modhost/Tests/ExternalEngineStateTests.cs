@@ -369,4 +369,131 @@ public sealed class ExternalEngineStateTests
                 Assert.Equal(1, s.Messages.NewestFirst().Count(m => m.Body == state.Status));
         }, TinyTimCraft);
     }
+
+    /// <summary>
+    /// Plan 2332 (N2): a liquid engine (the stock LV-909 under the realism set) on a stock fuel tank, its tank and engine in stage 0, a probe core on top.
+    /// Positions follow the stock attach nodes (the tank's top and bottom, the engine's top); nothing breaks off on the pad.
+    /// </summary>
+    private const string LiquidCraft = "ship = L Engine\nversion = periapsis-test\ntype = VAB\n\n"
+        + "PART\n{\n\tpart = probeCoreHex.v2_100\n\tpos = 0,1.5,0\n\trot = 0,0,0,1\n\tlink = fuelTank_1\n\tattN = bottom,fuelTank_1_0|0|0\n}\n\n"
+        + "PART\n{\n\tpart = fuelTank_1\n\tpos = 0,0.6,0\n\trot = 0,0,0,1\n\tistg = 0\n\tlink = liquidEngine3.v2_2\n\tattN = top,probeCoreHex.v2_100_0|0|0\n"
+        + "\tattN = bottom,liquidEngine3.v2_2_0|0|0\n\tRESOURCE\n\t{\n\t\tname = Kerosene\n\t\tamount = 400\n\t\tmaxAmount = 400\n\t}\n"
+        + "\tRESOURCE\n\t{\n\t\tname = LqdOxygen\n\t\tamount = 600\n\t\tmaxAmount = 600\n\t}\n}\n\n"
+        + "PART\n{\n\tpart = liquidEngine3.v2_2\n\tpos = 0,-0.4,0\n\trot = 0,0,0,1\n\tistg = 0\n\tattN = top,fuelTank_1_0|0|0\n}\n";
+
+    /// <summary>Plan 2332 (N2): sets a field of a module (or of its base classes) by reflection; the fuel mod's own private state is written by the test.</summary>
+    private static void SetModuleField(object module, string name, object value)
+    {
+        for (var type = module.GetType(); type is not null; type = type.BaseType)
+        {
+            var field = type.GetField(name, System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+            if (field is not null)
+            {
+                field.SetValue(module, value);
+                return;
+            }
+        }
+        throw new InvalidOperationException($"{module.GetType().FullName} has no field {name}");
+    }
+
+    /// <summary>
+    /// Plan 2332 (N2): a liquid engine the fuel mod flames out for ullage (the feed line's vapour) gives no thrust from then on, and the host does not clear its
+    /// flameout. Negative control: before slice N2 the host's starved write cleared the flag and <c>FlameOut</c> read false.
+    /// </summary>
+    [ModFact("RealSolarSystem", "RealismOverhaul", Set = "rss")]
+    public void A_liquid_engine_the_fuel_mod_flames_out_for_ullage_stays_out_and_gives_no_thrust()
+    {
+        WithBoosterOnPad((provider, s) =>
+        {
+            var id = s.World.Vessels[DemoFreePlaySession.PrimaryVesselIndex].AssemblyParts!.First(p => p.PartName == "liquidEngine3_v2").PartInstanceId;
+            for (var i = 0; i < 5; i++)
+                s.Step(0.05);
+            s.SetControls(s.CurrentControls with { Throttle = 1.0, StageRequested = true });
+            s.Step(0.05);
+            s.SetControls(s.CurrentControls with { StageRequested = false });
+            var steps = 0;
+            for (; steps < 60 && s.AppliedThrustNewtons <= 0; steps++)
+                s.Step(0.05);
+            _out.WriteLine($"lit after {steps + 1} steps: applied {s.AppliedThrustNewtons:0} N");
+            Assert.True(s.AppliedThrustNewtons > 0, $"the liquid engine gives no thrust before the ullage failure: {s.AppliedThrustNewtons} N");
+            for (var i = 0; i < 10; i++)
+                s.Step(0.05);
+
+            // The ullage failure, as the fuel mod's own code writes it: the engine's ignition is lost and it flames out with the vapour message.
+            var module = provider.ModulesOf(id).Single(m => m.GetType().Name == "ModuleEnginesRF");
+            SetModuleField(module, "ignited", false);
+            SetModuleField(module, "reignitable", false);
+            SetModuleField(module, "ullageOK", false);
+            ((ModuleEngines)module).Flameout("Vapor in feed line", false, true);
+            for (var i = 0; i < 10; i++)
+            {
+                s.Step(0.05);
+                var state = EngineStateOf(provider, id)!;
+                _out.WriteLine($"after ullage step {i + 1}: applied {s.AppliedThrustNewtons:0.0} N, flameOut {state.FlameOut}, status '{state.Status}', ignited {state.Ignited}");
+                // Step 1 still applies the previous thrust: the provider steps after the sim's thrust for that tick (plan 2332 N2a).
+                if (i >= 1)
+                    Assert.True(s.AppliedThrustNewtons < 1.0, $"thrust {s.AppliedThrustNewtons} N after an ullage flameout, step {i + 1}");
+                Assert.True(state.FlameOut, $"the ullage flameout is not reported, step {i + 1}");
+                Assert.Equal("Vapor in feed line", state.Status);
+            }
+        }, LiquidCraft);
+    }
+
+    /// <summary>
+    /// Plan 2332 (N2): the solver mod sets the booster's raw <c>flameout</c> at its ignition tick and leaves it set while the booster burns; the engine state
+    /// reads that as no flameout, because the booster gives thrust (<c>finalThrust</c>).
+    /// </summary>
+    [ModFact("RealSolarSystem", "RealismOverhaul", Set = "rss")]
+    public void The_overhaul_booster_keeps_its_raw_flameout_flag_while_it_burns_and_is_not_flamed_out()
+    {
+        WithBoosterOnPad((provider, s) =>
+        {
+            s.SetControls(s.CurrentControls with { Throttle = 1.0, StageRequested = true });
+            s.Step(0.05);
+            s.SetControls(s.CurrentControls with { StageRequested = false });
+            var steps = 0;
+            for (; steps < 40 && s.AppliedThrustNewtons <= 0; steps++)
+                s.Step(0.05);
+            Assert.True(s.AppliedThrustNewtons > 0, $"the booster gives no thrust: {s.AppliedThrustNewtons} N");
+            var module = provider.ModulesOf(BoosterPartId).Single(m => m.GetType().Name == "ModuleEnginesRF") as ModuleEngines;
+            Assert.NotNull(module);
+            // The solver writes finalThrust in its own tick, a step after the sim's first thrust: sample the burn from a few steps on.
+            for (var i = 0; i < 10; i++)
+            {
+                s.Step(0.05);
+                var state = EngineStateOf(provider, BoosterPartId)!;
+                _out.WriteLine($"booster burn step {i + 1}: raw flameout {module!.flameout}, finalThrust {module.finalThrust:0} N, FlameOut {state.FlameOut}, applied {s.AppliedThrustNewtons:0} N");
+                Assert.True(module.flameout, "the booster's own flameout flag is not set (the rule's reason is gone)");
+                Assert.False(state.FlameOut, $"the burning booster reads as flamed out, step {i + 1}");
+            }
+        }, BurnCraft);
+    }
+
+    /// <summary>
+    /// Plan 2332 (N2): the booster burns at physics warp 2x as it does at 1x: the host's flameout rule does not see it as flamed out while it gives thrust, and
+    /// the thrust stays at the pad's value through a stretch of the burn.
+    /// </summary>
+    [ModFact("RealSolarSystem", "RealismOverhaul", Set = "rss")]
+    public void The_overhaul_booster_burns_at_physics_warp_two_without_a_flameout()
+    {
+        WithBoosterOnPad((provider, s) =>
+        {
+            s.SetControls(s.CurrentControls with { Throttle = 1.0, StageRequested = true });
+            s.Step(0.05, 2.0);
+            s.SetControls(s.CurrentControls with { StageRequested = false });
+            var steps = 0;
+            for (; steps < 80 && s.AppliedThrustNewtons <= 0; steps++)
+                s.Step(0.05, 2.0);
+            Assert.True(s.AppliedThrustNewtons > 0, $"the booster gives no thrust at warp 2: {s.AppliedThrustNewtons} N");
+            var lowest = double.MaxValue;
+            for (var i = 0; i < 200; i++)
+            {
+                s.Step(0.05, 2.0);
+                lowest = System.Math.Min(lowest, s.AppliedThrustNewtons);
+                Assert.False(EngineStateOf(provider, BoosterPartId)!.FlameOut, $"the booster reads as flamed out at warp 2, step {i + 1}");
+            }
+            _out.WriteLine($"warp 2: first applied {steps} steps in, lowest applied over 200 steps {lowest:0} N");
+            Assert.True(lowest > 0.9 * (CacheMaxThrustKn * 1000.0 * 200.0 / 294.4), $"thrust fell to {lowest} N at warp 2");
+        }, BurnCraft);
+    }
 }
