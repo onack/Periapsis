@@ -40,6 +40,14 @@ public sealed partial class FlightWaypointMarkers : Control
     /// <summary>The markers placed at the last <see cref="Update"/> (for the harness).</summary>
     public IReadOnlyList<Marker> Markers => _markers;
 
+    /// <summary>
+    /// Plan 2355 slice E(c): the text of a flight marker: the label, the name and the distance, and the altitude a waypoint asks for (plan 587). The harness reads it here
+    /// when the marker is off the screen.
+    /// </summary>
+    public static string MarkerText(ContractWaypointTarget waypoint, double distance) =>
+        waypoint.Label + " " + waypoint.Name + "   " + DistanceText(distance)
+        + (waypoint.MarkerAltitudeMetres is double height ? "   at " + DistanceText(height) + " altitude" : "");
+
     /// <summary>The distance text: metres under a kilometre, else kilometres.</summary>
     public static string DistanceText(double metres) =>
         metres < 1000.0 ? metres.ToString("0", CultureInfo.InvariantCulture) + " m" : (metres / 1000.0).ToString("0.0", CultureInfo.InvariantCulture) + " km";
@@ -93,8 +101,7 @@ public sealed partial class FlightWaypointMarkers : Control
             _markers.Add(new Marker(
                 waypoint.ContractId.ToString(CultureInfo.InvariantCulture) + "_" + waypoint.ParameterId.ToString(CultureInfo.InvariantCulture),
                 screen,
-                waypoint.Label + " " + waypoint.Name + "   " + DistanceText(distance)
-                    + (waypoint.MarkerAltitudeMetres is double height ? "   at " + DistanceText(height) + " altitude" : ""),
+                MarkerText(waypoint, distance),
                 distance <= waypoint.RangeMetres,
                 _session.TargetWaypoint is { } target && target.ContractId == waypoint.ContractId && target.ParameterId == waypoint.ParameterId));
         }

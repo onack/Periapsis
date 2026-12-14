@@ -131,6 +131,9 @@ public sealed partial class MissionControlCheck
         WaitSeconds(0.5);
     }
 
+    /// <summary>The resource the station check's small fuel line asks for (plan 2355 slice E(b)): the first one the primary vessel holds.</summary>
+    private string _stationResource = "LiquidFuel";
+
     /// <summary>Plan 756: a station contract on the pad: its craft lines are live (some tick, the type and the orbit do not); "Rename vessel" in a command part's window sets the name and type, and the type line ticks.</summary>
     private void BuildStationLineSteps()
     {
@@ -139,6 +142,10 @@ public sealed partial class MissionControlCheck
         {
             var book = Session.Contracts!.Book;
             var home = Session.Contracts!.HomeBody ?? "Kerbin";
+            // Plan 2355 slice E(b): the resource the primary vessel actually holds (the realism set's tanks hold other propellants than LiquidFuel).
+            var resource = Session.BuildResourceSummary().Rows.FirstOrDefault(r => !r.IsElectricCharge && r.WholeAmount > 1.0)?.Name ?? "LiquidFuel";
+            _report["stationResource"] = resource;
+            _stationResource = resource;
             var contract = new Contract
             {
                 Id = book.NextId++, TypeName = ContractTypes.Station, Body = home, State = ContractState.Active, Prestige = ContractPrestige.Significant,
@@ -153,13 +160,13 @@ public sealed partial class MissionControlCheck
             });
             contract.Parameters.Add(new ContractParameter
             {
-                Id = 2, Kind = ParameterKind.HasResource, ResourceName = "LiquidFuel", Amount = 1.0,
-                TitleKey = ContractTextKeys.ResourceParameter, TitleArgs = new List<string> { "1", "Liquid fuel", "station" },
+                Id = 2, Kind = ParameterKind.HasResource, ResourceName = resource, Amount = 1.0,
+                TitleKey = ContractTextKeys.ResourceParameter, TitleArgs = new List<string> { "1", resource, "station" },
             });
             contract.Parameters.Add(new ContractParameter
             {
-                Id = 3, Kind = ParameterKind.HasResource, ResourceName = "LiquidFuel", Amount = 900000.0,
-                TitleKey = ContractTextKeys.ResourceParameter, TitleArgs = new List<string> { "900,000", "Liquid fuel", "station" },
+                Id = 3, Kind = ParameterKind.HasResource, ResourceName = resource, Amount = 900000.0,
+                TitleKey = ContractTextKeys.ResourceParameter, TitleArgs = new List<string> { "900,000", resource, "station" },
             });
             book.AssignNumber(contract);
             book.Contracts.Add(contract);
@@ -177,7 +184,7 @@ public sealed partial class MissionControlCheck
             _report["stationGreen"] = tracker.GreenLines.ToArray();
             Check(tracker.Lines.Any(l => l.Contains("Vessel type: station", StringComparison.Ordinal)), "the vessel type must be a line of its own");
             Check(tracker.Lines.Any(l => l.Contains("[ ]", StringComparison.Ordinal) && l.Contains("In orbit of", StringComparison.Ordinal)), "the orbit line must wait on the pad");
-            Check(tracker.GreenLines.Any(l => l.Contains("Liquid fuel", StringComparison.Ordinal)), "the small fuel line must tick from what is aboard, whatever the type");
+            Check(tracker.GreenLines.Any(l => l.Contains(_stationResource, StringComparison.Ordinal)), "the small fuel line must tick from what is aboard, whatever the type");
             Check(!tracker.GreenLines.Any(l => l.Contains("Vessel type", StringComparison.Ordinal)), "the type line must wait while the vessel is a ship");
             Check(Fits(tracker), "the tracker must fit on screen");
             Shot("station-lines-pad.png");

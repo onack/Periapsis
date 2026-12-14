@@ -158,7 +158,9 @@ public sealed partial class MissionControlCheck
         Do(() =>
         {
             var home = HomeBody();
-            var deserts = Session.Biomes!.BiomesOf(home.Id).First(b => b.Name == "Deserts");
+            // Plan 2355 slice E(a): the stock "Deserts", or on another home body its first biome (the pack's names differ).
+            var allBiomes = Session.Biomes!.BiomesOf(home.Id).ToList();
+            var deserts = allBiomes.Any(b => b.Name == "Deserts") ? allBiomes.First(b => b.Name == "Deserts") : allBiomes.First();
             id = Offer(NewAreaContract(home.Name ?? "", deserts.DisplayName));
             Check(Session.AcceptContract(id) is null, "the area contract must be accepted");
             Flight.FlightHud!.ContractTracker!.Visible = false;
@@ -203,7 +205,28 @@ public sealed partial class MissionControlCheck
         Do(() =>
         {
             var home = HomeBody();
-            var deserts = Session.Biomes!.BiomesOf(home.Id).First(b => b.Name == "Deserts");
+            // Plan 2355 slice E(a): the stock home's "Deserts" by name. Another home body (a planet pack's biomes carry their own names) takes the first
+            // biome with more landed than splashed cells; with none, the first biome, and the water-share line is skipped (reported).
+            var biomes = Session.Biomes!.BiomesOf(home.Id).ToList();
+            var stockIndex = biomes.FindIndex(b => b.Name == "Deserts");
+            var stock = stockIndex >= 0;
+            var deserts = stock ? biomes[stockIndex] : biomes.First();
+            var dryFound = stock;
+            if (!stock)
+            {
+                foreach (var candidate in biomes)
+                {
+                    var probe = new ContractArea(home.Name ?? "", candidate.DisplayName, ContractAreaSituation.Splashed);
+                    var wetProbe = ContractAreaMap.Build(Session.ElevationSampler!, Session.Biomes!, home.Id, probe)!;
+                    var dryProbe = ContractAreaMap.Build(Session.ElevationSampler!, Session.Biomes!, home.Id, probe with { Situation = ContractAreaSituation.Landed })!;
+                    if (dryProbe.CellCount > wetProbe.CellCount)
+                    {
+                        deserts = candidate;
+                        dryFound = true;
+                        break;
+                    }
+                }
+            }
             var splashed = new ContractArea(home.Name ?? "", deserts.DisplayName, ContractAreaSituation.Splashed);
             var landed = splashed with { Situation = ContractAreaSituation.Landed };
             var whole = splashed with { Situation = ContractAreaSituation.Any };
@@ -212,9 +235,16 @@ public sealed partial class MissionControlCheck
             var all = ContractAreaMap.Build(Session.ElevationSampler!, Session.Biomes!, home.Id, whole)!;
             centre = MeanDirection(wet);
             _report["areaCells"] = new { wet = wet.CellCount, dry = dry.CellCount, whole = all.CellCount, width = wet.Width, height = wet.Height };
-            Check(wet.CellCount > 0, "the deserts must have splashed cells in our terrain (plan 792)");
+            _report["areaBiome"] = new { name = deserts.Name, displayName = deserts.DisplayName, stock, waterShareChecked = stock || dryFound };
+            if (stock)
+                Check(wet.CellCount > 0, "the deserts must have splashed cells in our terrain (plan 792)");
             Check(wet.CellCount + dry.CellCount == all.CellCount, $"splashed ({wet.CellCount}) and landed ({dry.CellCount}) cells must add up to the whole biome ({all.CellCount})");
-            Check(wet.CellCount < dry.CellCount / 50, "the desert's water must be a small share of its ground");
+            if (stock)
+                Check(wet.CellCount < dry.CellCount / 50, "the desert's water must be a small share of its ground");
+            else if (dryFound)
+                Check(wet.CellCount < dry.CellCount, $"the home body's dry biome '{deserts.DisplayName}' must have more ground than water");
+            else
+                _report["areaWaterShareSkipped"] = "the home body has no dry biome (no biome has more landed than splashed cells), so the water-share line is not checked";
 
             _areaId = Offer(NewAreaContract(home.Name ?? "", deserts.DisplayName));
             _areaPlainId = Offer(NewAreaContract(home.Name ?? "", null));

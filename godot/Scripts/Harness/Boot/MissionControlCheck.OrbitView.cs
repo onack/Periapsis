@@ -21,8 +21,9 @@ public sealed partial class MissionControlCheck
         Do(() =>
         {
             var contract = NewOrbitContract(HomeBody().Name ?? "");
-            contract.Parameters[0].PeriapsisAltitude = 160_000;
-            contract.Parameters[0].ApoapsisAltitude = 280_000;
+            // Plan 2355 slice E(d): from the home body (its atmosphere top and radius), as the stock 160 to 280 km.
+            contract.Parameters[0].PeriapsisAltitude = HomeAltitude(0.2);
+            contract.Parameters[0].ApoapsisAltitude = HomeAltitude(0.35);
             contract.Parameters[0].InclinationDegrees = 120; // retrograde
             _orbitViewId = Offer(contract);
             Check(Session.AcceptContract(_orbitViewId) is null, "the satellite contract must be accepted");

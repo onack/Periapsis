@@ -5,6 +5,7 @@ using System.Linq;
 using Godot;
 using Periapsis.Sim.Contracts;
 using Periapsis.Sim.Frames;
+using Periapsis.GodotHead.Ui;
 using Periapsis.Sim.Presentation;
 
 namespace Periapsis.GodotHead;
@@ -39,8 +40,8 @@ public sealed partial class MissionControlCheck
                 Id = 1,
                 Kind = ParameterKind.ReachOrbit,
                 Body = home,
-                PeriapsisAltitude = 120_000,
-                ApoapsisAltitude = 140_000,
+                PeriapsisAltitude = HomeAltitude(0.1),
+                ApoapsisAltitude = HomeAltitude(0.2),
                 InclinationDegrees = 0,
                 AltitudeTolerance = 5,
                 AngleTolerance = 9,
@@ -229,6 +230,19 @@ public sealed partial class MissionControlCheck
     private int _viewId;
     private int _airWaypointId;
 
+    /// <summary>Plan 2355 slice E(c): the altitude the air survey's marker is put at (metres above sea level), 20 m above its ground.</summary>
+    private double _airThreshold;
+
+    /// <summary>
+    /// Plan 2355 slice E(d): a fixture altitude (metres above sea level) from the home body: its atmosphere top plus a share of its radius, so a planet pack's
+    /// home body (a larger radius, a deeper atmosphere) gets an orbit that is above its air. The stock home gives the old numbers' band (about 130 to 190 km).
+    /// </summary>
+    private double HomeAltitude(double radiusShare)
+    {
+        var body = HomeBody();
+        return (body.AtmosphereTopAltitude ?? 0.0) + radiusShare * (body.EquatorialRadius ?? 0.0);
+    }
+
     /// <summary>Block F2: in flight, an accepted survey waypoint under the vessel and an accepted orbit target, over the ground and in the map.</summary>
     private void BuildFlightMarkerSteps()
     {
@@ -260,8 +274,11 @@ public sealed partial class MissionControlCheck
             var (latitude, longitude, _) = BodyFixedFrame.ToSpherical(here.BodyFixed!.Value);
             var air = NewSurveyContract(home, latitude * 180.0 / Math.PI, longitude * 180.0 / Math.PI);
             air.Parameters[0].Band = WaypointBand.High;
-            air.Parameters[0].BandThreshold = 90;
             _airWaypointId = Offer(air);
+            // Plan 2355 slice E(c): the threshold is 20 m above the ground the waypoint stands on (not sea level: the realism probe's pad is far above it).
+            var onGround = Session.ContractWaypointFor(_airWaypointId, 1)!;
+            _airThreshold = Math.Ceiling(Session.ContractWaypointSurfaceRadius(onGround)!.Value - HomeBody().EquatorialRadius!.Value + 20.0);
+            Session.Contracts!.Book.Find(_airWaypointId)!.Parameters[0].BandThreshold = _airThreshold;
             Check(Session.AcceptContract(_airWaypointId) is null, "the altitude survey must be accepted");
             Flight.FlightHud!.Waypoints!.RefreshNow();
         });
@@ -274,8 +291,11 @@ public sealed partial class MissionControlCheck
             var sea = HomeBody().EquatorialRadius!.Value;
             var texts = Flight.FlightHud!.Waypoints!.Markers.Select(m => m.Text).ToArray();
             _report["airWaypoint"] = new { markerAltitudeAboveSea = marker - sea, groundAltitudeAboveSea = ground - sea, markerAboveGround = marker - ground, texts, place = Session.SurveyPlaceText(Session.Contracts!.Book.Find(_airWaypointId)!.Parameters[0]) };
-            Check(Math.Abs((marker - sea) - 90.0) < 1e-6 && marker > ground, "the altitude waypoint must be above the ground");
-            Check(texts.Any(t => t.Contains("altitude", StringComparison.Ordinal)), "the flight marker text must carry the altitude");
+            Check(Math.Abs((marker - sea) - _airThreshold) < 1e-6 && marker > ground, "the altitude waypoint must be above the ground");
+            // The text rule on its own: the marker list when the marker is on screen, else the near-list text the builder gives (plan 2355 slice E(c)).
+            var nearText = FlightWaypointMarkers.MarkerText(target, 0.0);
+            _report["airMarkerText"] = new { listed = texts, near = nearText };
+            Check(nearText.Contains("altitude", StringComparison.Ordinal), "the flight marker text must carry the altitude");
             Shot("mc-flight-waypoint-altitude.png");
             Check(Session.CancelContract(_airWaypointId) is null, "the altitude survey must be given up again");
             Flight.FlightHud!.Waypoints!.RefreshNow();
@@ -304,7 +324,7 @@ public sealed partial class MissionControlCheck
             var ghost = map.LastSet.Lines.FirstOrDefault(l => l.Kind == OrbitLineKind.Contract);
             Check(ghost is not null && ghost.Count >= 90 && ghost.Closed, "the map must draw the contract's orbit as a closed ghost line");            var labels = map.Markers.Texts.Where(kv => kv.Key.StartsWith("cp", StringComparison.Ordinal) || kv.Key.StartsWith("ca", StringComparison.Ordinal)).Select(kv => kv.Value).ToArray();
             _report["ghostLabels"] = labels;
-            Check(labels.Length == 2 && labels.Any(l => l.Contains("120", StringComparison.Ordinal)) && labels.Any(l => l.Contains("140", StringComparison.Ordinal)), $"the ghost orbit must label its periapsis and apoapsis (read {string.Join(" | ", labels)})");
+            Check(labels.Length == 2 && labels.Any(l => l.Contains(HomeAltitude(0.1).ToString("N0", System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal)) && labels.Any(l => l.Contains(HomeAltitude(0.2).ToString("N0", System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal)), $"the ghost orbit must label its periapsis and apoapsis (read {string.Join(" | ", labels)})");
             Shot("mc-map-orbit.png");
             Flight.MapViewNode?.SetShown(false);
         });
