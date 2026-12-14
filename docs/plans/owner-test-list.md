@@ -25,6 +25,10 @@ An item that needs both games has two tags. Our own reading is given in the item
   site (we keep it: the set's Earth template does not remove it), and are the island airfield and the mobile pads (Cove, Glacier Lake,
   Mahi Mahi, Crater) gone from the map and from the launch list (we remove them: the template's `removePQSMods` lists `PQSCity[IslandAirfield]`
   and `PQSCity2`, which takes every geodetic object)? Our build's launch list on the home body should show the pad and KSC2 only.
+- `[Original + mods: Kopernicus, RealSolarSystem, RealismOverhaul (no KSC Switcher)]` Plan 2351: in the assembly building, open the craft
+  picker's launch-site list. Is the second space centre's pad (KSC2) offered, and where is it on the map? The realism set leaves it at its
+  stock place, in the Pacific, so it may be offered in open ocean. Expect the pad and the runway at Cape Canaveral; report whether the second
+  pad appears and where. No change until you answer: the default is to keep what the original does.
 
 - `[Periapsis + mods: TAC Life Support]` Plan 2311/2312: put a pod with food, water and oxygen on the pad, lift off, then cut the power (or
   let it run out) and time the death of the crew from the moment the charge reaches zero. Expect the mod's own limit of 7200 s without power
