@@ -134,3 +134,14 @@ fake-provider test can drive it.
 `DllEngineReadersTests` + `DllTanksAndEnginesTests` together (9 tests, 4.9 min): 9 of 9 passed. Aeris 3A definition 1, stager 1; 25 of 54
 crafts loaded; Jumping Flea draft resources 1,700.56; Space Station Core 126,807.15; staging flag no provider false, provider set true. The
 mismatch did not come back in either run (2 of 2 clean).
+
+## Outcome
+
+Merged: slices A, C, D, E. **Slice B was implemented (87492930) and reverted** before merge.
+
+- A: the editor engine cache stores an answer only while it is still the current provider's cache. The race test also passes on `origin/main` single-threaded (the window between the two reads holds no user code), so it guards the rule rather than reproducing the one-off mismatch.
+- B, reverted: with the stager asking the definition reader for supplied-engine candidates, `DllEngineReadersTests` on the realism set crashed the test host before any test finished (alone, and with the other mod classes; 40 min timeout, "Test host process crashed"). The same six classes without B: 24 of 24 in 9 min 33 s. This is the second time a stager change here ran the test host away (plan 2361 F). B needs a new attempt that measures the test host's working set first; no RSS/RO craft stages wrongly today (diagnosis above: 25 of 25 agree).
+- C: `NativeModuleProvider.LoaderFailure` is set when the mod load falls back to an empty loader (2 of 2 tests).
+- D: `CraftPartAmounts` prices and weighs a saved craft by the draft's rule (both `OfCraftText`). Realism set: Jumping Flea saved-craft units 1,700.56 = draft; mass 3.3157 t = draft (the 39.5 kg gap was the draft's dry-mass overrides, now in `DryTonnes`). Stock census: 5 of 50 `Ships` crafts change, all because the saved `maxAmount` exceeds the config tank (capacity clamp); every changed craft now equals its draft cost and mass. Clamp kept (orchestrator decision: launch charge matches the editor); original's behaviour on the owner test list.
+- E: `ContractPartModules.AnyUnlockedWithModuleType`, 4 install-free tests.
+- Checks on the merged tree (A, C, D, E): sln and godot 0 warnings; quick tier Data 1095, ModHost 778 (10 skipped), Sim 5604 (with B; B's 4 tests removed by the revert); Install tier Data 240 (12 skipped), Sim 733 (16 skipped); realism mod classes (ExternalEngineState, RealFuelsFromDll, DllTanksAndEngines, DllEngineReaders, ExternalModulesCache, NativeModuleProviderLoader) 24 of 24.

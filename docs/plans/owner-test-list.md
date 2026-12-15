@@ -22,6 +22,13 @@ An item that needs both games has two tags. Our own reading is given in the item
   periapsis up to about 16,800 km for a trivial offer, where it used to stop near 715 km; the stock `Contracts.cfg` reads the difficulty as a
   share of the body's sphere of influence (our reading, [P]). Say whether the original's offers reach that far or stay low.
 
+## Career
+
+- `[Original, no mods]` Plan 2363 (slice D): in career, launch the stock `Dynawing` (or `Slim Shuttle`) from the hangar and note the funds
+  charged. Its craft file stores more monopropellant in some RCS tanks than the part holds (e.g. a long radial tank saved at 150 against a
+  capacity of 50). We now cap each tank at the part's capacity, so the launch charge equals the editor's price (Dynawing 36,397 instead of
+  36,797; Slim Shuttle 8,693.5 instead of 9,023.5). Say whether the original charges the capped or the saved amount.
+
 ## Mods
 
 - `[Original + mods: RSS/RO set]` Plan 2332: in the original with the realism set (`ksp-rss-copy`'s folders), open the assembly building and
