@@ -265,6 +265,8 @@ public sealed partial class NativeModuleProvider : IExternalModuleProvider, IExt
             catch (Exception e)
             {
                 Log?.Invoke("Error", "the mods did not load, the rest of the game runs without them: " + e.GetType().Name + ": " + e.Message);
+                // Plan 2363 C: kept for the boot report and tests. Set once; the load is not retried (the original does not retry either).
+                LoaderFailure = e.GetType().Name + ": " + e.Message;
                 _loader = new NativeModLoader();
             }
             // Plan 2258: the mods' methods are compiled on a worker now, so the scene start does not wait for the JIT.
@@ -280,6 +282,19 @@ public sealed partial class NativeModuleProvider : IExternalModuleProvider, IExt
 
     private readonly object _loaderGate = new();
     private System.Threading.Tasks.Task<NativeModLoader>? _loaderWarmUp;
+
+    /// <summary>
+    /// Plan 2363 C: the loader's failure, when <see cref="LoadedLoader"/> could not load the enabled mods and kept an empty loader instead (the
+    /// message of the exception); null when the load succeeded or has not run. The boot log carries the same text as an Error line.
+    /// </summary>
+    public string? LoaderFailure { get; private set; }
+
+    /// <summary>Plan 2363 C: a test's seam, the load the first <see cref="LoadedLoader"/> takes in place of <see cref="NativeModLoader.Load"/>.</summary>
+    internal void UseLoaderLoadForTest(System.Threading.Tasks.Task<NativeModLoader> load)
+    {
+        lock (_loaderGate)
+            _loaderWarmUp = load;
+    }
 
     /// <summary>
     /// Plan 2238: starts the load of the enabled mods' DLLs on a worker, so that a session's first query of a mod's part module (the bootstrap's wheel data,
