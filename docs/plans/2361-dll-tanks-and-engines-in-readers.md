@@ -152,3 +152,28 @@ users) must stay green.
 - RO stock tanks that hold nothing by default, and stock crafts' `LiquidFuel`/`Oxidizer` amounts on RF tanks (data, not a reader).
 - The RN/FASA crafts (their parts are not installed in this corpus).
 - Effects and heat for DLL engines (RealPlume/RealHeat own them).
+
+## Outcome (slices A and B)
+
+**Slice A, the open cost question.** `solidBooster.sm.v2` (the Jumping Flea booster, stand-in `solidBooster_sm_v2`) has no `RESOURCE`
+node in its config and a config cost of 200. Its full RealFuels tank is worth 2,110 cost units at HTPB 1.8585. So the config cost does not
+include the tank, which is the plan's first branch: `Dry` keeps the config list, and the module's tank content is added on top
+(`PartCostRules.FullContentValue`, `CostedPart.Kept`). The `ModuleFuelTanks` stand-in is an `IPartCostModifier`, but its `GetModuleCosts`
+returned 0 at both `defaultCost` 0 and 200 on the pad stand-in, so no `CostDelta` is needed. `[H]` for a tank with a non-empty tank cost
+modifier; the measurement is on the empty pad stand-in.
+
+**Numbers (realism set, native host, measured 2026-12-15):**
+
+| Reader | Before | After |
+|---|---|---|
+| Jumping Flea resource units, unit cost 1 (`CraftCostRules.OfDraft`) | 0 | 1,700.56 (booster HTPB 1,135.56 and mk1 pod CO2 515) |
+| Jumping Flea facility resource mass (`FacilityLimitRules.OfDraft`) | 0 kg | about 2,010 kg (HTPB 1,135.56 at 1.77 kg/unit) |
+| Jumping Flea editor observation HTPB (`ContractObservationOfDraft`) | 0 | 1,135.56 |
+| Space Station Core resource units, unit cost 1 | 1,600 | within 1 % of 126,807 |
+
+Corrections to the plan's figures: the booster's HTPB is 1,135.56 units, and the plan's 1,701 is the craft's priced units (1,700.56: HTPB,
+the mk1 pod's CO2 515, and 50 units not attributed here). The 2,011 kg matches the HTPB alone at the realism set's density, 0.00177 t per unit.
+
+**Not in this change:** `OfCraftText` (a saved craft's text) still reads the craft's own `RESOURCE` nodes. Jumping Flea's booster
+carries `SolidFuel 140` there, not the RF tank's HTPB, so a saved-craft cost read differs from the draft cost. That is the craft writer
+path (slice E's area) and is left as it is.
