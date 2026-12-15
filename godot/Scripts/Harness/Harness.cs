@@ -580,7 +580,8 @@ public sealed class Harness
                 ["t"] = Round(_simSeconds, 2),
                 ["alt"] = _session.TryGetPrimaryAltitudes(out var launchRadar, out _) ? Round(launchRadar, 2) : null,
                 ["vs"] = Round(launchHud.VerticalSpeedMetresPerSecond, 2),
-                ["thrustN"] = Round(_session.ThrustForceNewtons, 0), // plan 2367: thrust of the activated engines now (0 before the first press)
+                ["thrustN"] = Round(_session.ThrustForceNewtons, 0), // plan 2367: vacuum-rated thrust of the activated engines (0 before the first press); not the force at sea level
+                ["appliedThrustN"] = Round(_session.AppliedThrustNewtons, 0), // plan 2369: the force the last powered step applied (Isp at the local pressure, throttle)
                 ["clampHeld"] = _session.IsClampHeld,
                 ["pitch"] = Round(launchHud.PitchDegrees, 1),
                 ["roll"] = Round(launchHud.RollDegrees, 1),

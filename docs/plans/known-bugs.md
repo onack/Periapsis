@@ -132,11 +132,6 @@ Not measured on a player's path: how much of the menu's read-ahead (config datab
 ### TAC: food and water deaths on an unloaded craft are not tested (plan 2328)
 - The craft dies of air toxicity first (CO2 at 80,000 s), so food and water cannot be reached without a CO2 control in the fixture.
 
-### Stock Two-Stage Lander stays on the pad at 240 kN of thrust (plan 2367) - [verified]
-- `-harness launch` without mods: the press fires four LV-909 class engines, the session reports 240,000 N, and the craft (11,410 kg total,
-  about 112 kN weight) stays at 8.2 m with vertical speed 0 from t = 1.5 to 30 s, `rejectedPhysicsSteps` 0. The thrust arithmetic does not
-  explain it (plan 2367 Outcome, slice A). Not measured: whether the force reaches the body, the leg contacts, the propellant flow.
-
 ### Deferred: its scene-load method stops at the first missing Unity member, 28 names are absent (plan 2367) - [verified]
 - With `zzz_Deferred` loaded, `Deferred.Deferred.OnSceneLoaded` throws a MissingMethodException at each scene load (the first one now is
   `Shader.SetGlobalTexture(string, Texture)`), so Deferred's lighting does not run. `modil --refs "UnityEngine."` over Deferred.dll names 28
