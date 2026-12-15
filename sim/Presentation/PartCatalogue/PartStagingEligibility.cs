@@ -183,12 +183,18 @@ public static class PartStagingEligibility
     private static ModuleFlags ReadFlags(PartDefinition p)
     {
         var flags = new ModuleFlags();
+        // Plan 2363 (B): a definition a provider may supply an engine for takes its engine family's answer from the definition reader (the answer the
+        // flight and the editor read), not from the module's name alone: a name and a reader can disagree. Stock names still decide alone.
+        var candidate = Periapsis.Sim.Craft.EngineModuleNames.HasSuppliedEngineCandidate(p);
+        var suppliedEngine = candidate && Periapsis.Sim.Craft.DemoEngineModule.TryParseDefinitionEngine(p, false, out var spec) && spec is not null
+            && spec.VacuumIspSeconds > 0;
         foreach (var node in StageActionModules(p))
         {
             // Plan 1522: a mod's module that does a stock module's job counts as that module (ModuleFamilies).
             var name = Periapsis.Data.Parts.Modules.ModuleFamilies.Resolve(GetModuleName(node));
             // Plan 2332 (G): a DLL engine (the engine family, a provider supplies it) is an engine and a stage action like the stock ones.
-            var engine = EngineModuleNames.Contains(name) || Periapsis.Sim.Craft.EngineModuleNames.IsEngine(name);
+            var familyModule = name.StartsWith(Periapsis.Sim.Craft.EngineModuleNames.FamilyPrefix, StringComparison.Ordinal);
+            var engine = EngineModuleNames.Contains(name) || (candidate && familyModule && suppliedEngine);
             flags.Engine |= engine;
             var staged = !StagingDisabledByModule(node);
             // Plan 1844: a renamed launch clamp (ReStock's) is a clamp by its tower transforms, as the clamp reader says (LaunchClampData.IsClampModuleNode): it
