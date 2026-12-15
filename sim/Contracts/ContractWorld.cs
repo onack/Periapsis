@@ -137,7 +137,8 @@ public sealed record ContractWorldInfo(
     Func<IReadOnlyList<ContractComet>>? Comets = null,
     Func<IReadOnlyList<string>>? ObjectBodies = null,
     Func<bool>? HasUnlockedCrewSeat = null,
-    Func<bool>? EvaAllowed = null)
+    Func<bool>? EvaAllowed = null,
+    Func<string, bool>? UnlockedPartModuleType = null)
 {
     /// <summary>Plan 1515: false when crew may not go outside yet (the astronaut complex level); true when the game is not asked (a fixture). A person cannot be rescued without it. [H]: the install's contract config states no such rule.</summary>
     public bool EvaUnlocked => EvaAllowed?.Invoke() ?? true;

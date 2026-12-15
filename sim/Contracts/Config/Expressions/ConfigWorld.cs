@@ -126,6 +126,9 @@ public sealed class ConfigWorld
     /// <summary>True when an unlocked part carries the module named.</summary>
     public Func<string, bool>? ModuleUnlocked { get; set; }
 
+    /// <summary>Plan 2361 (E): true when an unlocked part carries a module of the type named (<c>partModuleType = Engine</c>: the module class and its subclasses).</summary>
+    public Func<string, bool>? ModuleTypeUnlocked { get; set; }
+
     /// <summary>True when the part named is unlocked.</summary>
     public Func<string, bool>? PartUnlocked { get; set; }
 
@@ -193,6 +196,7 @@ public sealed class ConfigWorld
         TerrainHeight = info.TerrainHeightAt,
         PartHasModule = info.PartHasModule,
         ModuleUnlocked = info.UnlockedPartHasModule,
+        ModuleTypeUnlocked = info.UnlockedPartModuleType,
         PartUnlocked = info.PartUnlocked,
         CapabilityUnlocked = info.HasUnlockedCapability,
         SpaceThresholdOf = body => info.Find(body)?.AtmosphereTop ?? 0.0,

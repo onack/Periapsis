@@ -492,7 +492,25 @@ public sealed partial class DemoFreePlaySession
             ContractCometsNow,
             ContractObjectBodiesNow,
             UnlockedCrewSeat,
-            () => LimitsOf(FacilityBuildings.AstronautComplex).Eva != false);
+            () => LimitsOf(FacilityBuildings.AstronautComplex).Eva != false,
+            UnlockedPartModuleType);
+    }
+
+    /// <summary>
+    /// Plan 2361 (E): a part the player has unlocked carries a module of the type named (<c>partModuleType = Engine</c>: an engine of any kind, a stock
+    /// engine or a DLL one the provider supplies, read as <see cref="DemoEngineModule.TryParseDefinitionEngine"/> reads it).
+    /// </summary>
+    private bool UnlockedPartModuleType(string type)
+    {
+        if (type != "Engine" || TechParts is not { } catalogue)
+            return false;
+        foreach (var part in catalogue.Parts)
+        {
+            if (!part.HiddenFromCatalogue && PartAvailability.IsUnlocked(part)
+                && DemoEngineModule.TryParseDefinitionEngine(part, false, out var engine) && engine is not null && engine.VacuumIspSeconds > 0)
+                return true;
+        }
+        return false;
     }
 
     /// <summary>Plan 814: the height of the ground above the datum at a point of <paramref name="bodyName"/> (latitude and longitude in degrees, body-fixed), metres; null without terrain data for it.</summary>

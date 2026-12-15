@@ -681,10 +681,13 @@ public static class EditorAssemblyDraftCraftWriter
     /// </summary>
     private static string? GetEngineModuleName(PartDefinition def)
     {
+        // Plan 2361 (E): a DLL engine's module (the engine family, which the provider gives an editor state) is the module the limit is written to.
+        var moduleIndex = -1;
         foreach (var node in def.SourceNode.Nodes)
         {
             if (!string.Equals(node.Name, "MODULE", StringComparison.Ordinal))
                 continue;
+            moduleIndex++;
             var names = node.GetValues("name");
             if (names.Count == 0)
                 continue;
@@ -692,6 +695,9 @@ public static class EditorAssemblyDraftCraftWriter
             if (string.Equals(name, "ModuleEngines", StringComparison.Ordinal)
                 || string.Equals(name, "ModuleEnginesFX", StringComparison.Ordinal))
                 return name;
+            if (name.StartsWith(Periapsis.Sim.Craft.EngineModuleNames.FamilyPrefix, StringComparison.Ordinal)
+                && Periapsis.Sim.World.ExternalModules.EditorEngineStateOf(def, moduleIndex) is not null)
+                return name.Trim();
         }
         return null;
     }
@@ -816,9 +822,11 @@ public static class EditorAssemblyDraftCraftWriter
 
     private static bool IsStageAction(PartDefinition def)
     {
+        // Plan 2361 (E): an engine the provider supplies (a DLL engine) is a stage action too, as the stager has it (PartStagingEligibility.IsEngine).
         return HasModule(def, "ModuleEngines")
             || HasModule(def, "ModuleEnginesFX")
             || HasModule(def, "MultiModeEngine")
+            || Periapsis.Sim.Presentation.PartStagingEligibility.IsEngine(def)
             || HasModule(def, "ModuleDecouple")
             || HasModule(def, "ModuleAnchoredDecoupler")
             || IsLaunchClamp(def)

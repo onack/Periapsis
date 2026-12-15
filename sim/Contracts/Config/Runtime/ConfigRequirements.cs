@@ -115,6 +115,9 @@ public static class ConfigRequirements
             {
                 var type = Text(node, evaluator, "partModuleType");
                 var capability = type switch { "Antenna" => "antenna", "Dock" => "dock", "Generator" => "power", _ => "" };
+                // Plan 2361 (E): an engine is any engine module (the stock ones and a DLL engine), not the exact name "ModuleEngine" that no part has.
+                if (type == "Engine" && world.ModuleTypeUnlocked is { } engineUnlocked)
+                    return engineUnlocked(type);
                 return capability.Length > 0 ? world.CapabilityUnlocked?.Invoke(capability) ?? false : world.ModuleUnlocked?.Invoke("Module" + type) ?? false;
             }
             case "Facility":

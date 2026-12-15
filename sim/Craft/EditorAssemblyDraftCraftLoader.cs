@@ -1016,8 +1016,11 @@ public static class EditorAssemblyDraftCraftLoader
                     hasAny = true;
                 }
 
-                // Engine thrust limit: ModuleEngines, ModuleEnginesFX
-                if (moduleName is "ModuleEngines" or "ModuleEnginesFX")
+                // Engine thrust limit: ModuleEngines, ModuleEnginesFX, and a DLL engine module of the family (plan 2361 (E): the writer's name for it)
+                if (moduleName is "ModuleEngines" or "ModuleEnginesFX"
+                    || (moduleName.StartsWith(Periapsis.Sim.Craft.EngineModuleNames.FamilyPrefix, StringComparison.Ordinal)
+                        && catalogue.TryGet(part.GetPartName(), out var engineDefinition) && engineDefinition is not null
+                        && DemoEngineModule.TryParseDefinitionEngine(engineDefinition, false, out _)))
                 {
                     var pctValues = node.GetValues("thrustPercentage");
                     if (pctValues.Count > 0
