@@ -111,6 +111,42 @@ public sealed class DllTanksAndEnginesTests
         });
     }
 
+    /// <summary>Plan 2361 slice B: Jumping Flea's facility mass counts the RealFuels tank: 0 kg before (the config's resources only), 2,010 kg after (HTPB).</summary>
+    [ModFact("RealSolarSystem", "RealismOverhaul", Set = "rss")]
+    public void Facility_mass_counts_the_rf_tank()
+    {
+        WithRssPad((root, _) =>
+        {
+            var data = InstallDataCache.For(root);
+            var catalogue = data.Parts.Value!;
+            var draft = LoadVab(root, "Jumping Flea", catalogue);
+            var lookup = new Func<string, PartDefinition?>(n => catalogue.TryGet(n, out var d) ? d : null);
+            var densities = data.Densities.Value!;
+            var dry = FacilityLimitRules.OfDraft(draft, lookup, new Dictionary<string, double>(StringComparer.Ordinal)).MassTonnes;
+            var full = FacilityLimitRules.OfDraft(draft, lookup, densities).MassTonnes;
+            var resourceKg = (full - dry) * 1000.0;
+            _out.WriteLine($"Jumping Flea facility mass: dry {dry:F3} t, with resources {full:F3} t, resources {resourceKg:F1} kg");
+            Assert.InRange(resourceKg, 2010.0 * 0.99, 2010.0 * 1.01);
+        });
+    }
+
+    /// <summary>Plan 2361 slice B: the contract editor's observation of Jumping Flea holds the RealFuels tank's HTPB (1,135.56 units).</summary>
+    [ModFact("RealSolarSystem", "RealismOverhaul", Set = "rss")]
+    public void Editor_observation_holds_the_rf_tank()
+    {
+        WithRssPad((root, session) =>
+        {
+            var catalogue = InstallDataCache.For(root).Parts.Value!;
+            var draft = LoadVab(root, "Jumping Flea", catalogue);
+            var observation = session.ContractObservationOfDraft(draft);
+            Assert.NotNull(observation);
+            var resources = observation!.Resources ?? new Dictionary<string, double>(StringComparer.Ordinal);
+            var htpb = resources.TryGetValue("HTPB", out var units) ? units : 0.0;
+            _out.WriteLine($"editor observation HTPB {htpb:F2}");
+            Assert.InRange(htpb, JumpingFleaHtpbUnits * 0.99, JumpingFleaHtpbUnits * 1.01);
+        });
+    }
+
     /// <summary>Space Station Core's RealFuels tanks: 1,600 units before slice A (the config's), 126,807 live (plan 2361, measured 2026-12-14).</summary>
     [ModFact("RealSolarSystem", "RealismOverhaul", Set = "rss")]
     public void Cost_counts_the_rf_tanks_of_space_station_core()

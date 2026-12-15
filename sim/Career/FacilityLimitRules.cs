@@ -133,11 +133,12 @@ public static class FacilityLimitRules
             if (e.LaunchSettings?.ResourceFills is { } fills && def is not null)
             {
                 var map = new Dictionary<string, double>(System.StringComparer.Ordinal);
-                foreach (var spec in CraftResourceBuilder.ParseResourceNodes(def.SourceNode))
+                // Plan 2361: the tanks the editor holds, with a DLL mod's (EditorPartResources), not the config's RESOURCE nodes alone.
+                foreach (var spec in EditorPartResources.Of(def, e.KeptModules))
                     map[spec.Name] = fills.TryGetValue(spec.Name, out var fill) ? System.Math.Max(0.0, System.Math.Min(spec.MaxAmount, fill)) : spec.MaxAmount;
                 amounts = map;
             }
-            mass += dry + ResourceTonnes(def, amounts, densitiesKgPerUnit);
+            mass += dry + ResourceTonnes(def, amounts, densitiesKgPerUnit, e.KeptModules);
         }
         return new CraftLimitStats(count, mass, null);
     }
@@ -176,14 +177,15 @@ public static class FacilityLimitRules
         return new CraftLimitStats(count, mass, null);
     }
 
-    private static double ResourceTonnes(PartDefinition? def, IReadOnlyDictionary<string, double>? amounts, IReadOnlyDictionary<string, double>? densities)
+    /// <summary>The tonnes of a part's resources: <paramref name="amounts"/>, or the full tanks the editor holds with the kept craft modules (plan 2361) when null.</summary>
+    private static double ResourceTonnes(PartDefinition? def, IReadOnlyDictionary<string, double>? amounts, IReadOnlyDictionary<string, double>? densities, IReadOnlyList<Periapsis.Data.Config.ConfigNode>? kept = null)
     {
         if (def is null || densities is null)
             return 0.0;
         var tonnes = 0.0;
         if (amounts is null)
         {
-            foreach (var spec in CraftResourceBuilder.ParseResourceNodes(def.SourceNode))
+            foreach (var spec in EditorPartResources.Of(def, kept))
                 tonnes += spec.MaxAmount * Density(densities, spec.Name) / 1000.0;
         }
         else

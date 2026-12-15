@@ -251,7 +251,8 @@ public sealed partial class DemoFreePlaySession
                 continue;
             foreach (var capability in ContractModules.CapabilitiesOf(definition))
                 caps.Add(capability);
-            foreach (var spec in CraftResourceBuilder.ParseResourceNodes(definition.SourceNode))
+            // Plan 2361: the tanks the editor holds, with a DLL mod's (EditorPartResources), not the config's RESOURCE nodes alone.
+            foreach (var spec in EditorPartResources.Of(definition, e.KeptModules))
             {
                 var held = e.LaunchSettings?.ResourceFills is { } fills && fills.TryGetValue(spec.Name, out var fill) ? System.Math.Max(0.0, System.Math.Min(spec.MaxAmount, fill)) : spec.MaxAmount;
                 resources[spec.Name] = (resources.TryGetValue(spec.Name, out var before) ? before : 0.0) + held;
