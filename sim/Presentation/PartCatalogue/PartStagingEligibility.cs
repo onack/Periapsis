@@ -151,33 +151,56 @@ public static class PartStagingEligibility
         return values.Count > 0 && string.Equals(values[0].Trim(), "false", StringComparison.OrdinalIgnoreCase);
     }
 
-    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<PartDefinition, ModuleFlags> FlagsByDefinition = new();
+    /// <summary>
+    /// Plan 2361 (F): the flags of one definition, kept with the provider generation they were read under: a provider set after the flags were read
+    /// (the flags of a DLL engine need its state) makes them stale, so they are read again.
+    /// </summary>
+    private sealed class FlagsEntry
+    {
+        public FlagsEntry(int generation, ModuleFlags flags)
+        {
+            Generation = generation;
+            Flags = flags;
+        }
+
+        public int Generation { get; }
+        public ModuleFlags Flags { get; }
+    }
+
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<PartDefinition, FlagsEntry> FlagsByDefinition = new();
 
     private static ModuleFlags FlagsOf(PartDefinition part)
     {
         Guard.ThrowIfNull(part);
-        return FlagsByDefinition.GetValue(part, static p =>
+        var generation = Periapsis.Sim.World.ExternalModules.ProviderGeneration;
+        if (FlagsByDefinition.TryGetValue(part, out var kept) && kept.Generation == generation)
+            return kept.Flags;
+        var flags = ReadFlags(part);
+        FlagsByDefinition.AddOrUpdate(part, new FlagsEntry(generation, flags));
+        return flags;
+    }
+
+    private static ModuleFlags ReadFlags(PartDefinition p)
+    {
+        var flags = new ModuleFlags();
+        foreach (var node in StageActionModules(p))
         {
-            var flags = new ModuleFlags();
-            foreach (var node in StageActionModules(p))
-            {
-                // Plan 1522: a mod's module that does a stock module's job counts as that module (ModuleFamilies).
-                var name = Periapsis.Data.Parts.Modules.ModuleFamilies.Resolve(GetModuleName(node));
-                // Plan 2332 (G): a DLL engine (the engine family, a provider supplies it) is an engine and a stage action like the stock ones.
-                var engine = EngineModuleNames.Contains(name) || Periapsis.Sim.Craft.EngineModuleNames.IsEngine(name);
-                flags.Engine |= engine;
-                var staged = !StagingDisabledByModule(node);
-                // Plan 1844: a renamed launch clamp (ReStock's) is a clamp by its tower transforms, as the clamp reader says (LaunchClampData.IsClampModuleNode): it
-                // releases on its stage like the stock one. Without this the clamp held the craft on the pad after its stage fired.
-                var clamp = Periapsis.Data.Parts.LaunchClampData.IsClampModuleNode(node);
-                flags.Decoupler |= clamp || DecouplerModuleNames.Contains(name);
-                flags.StagedDecoupler |= staged && (clamp || DecouplerModuleNames.Contains(name));
-                flags.Parachute |= ParachuteModuleNames.Contains(name);
-                flags.StageAction |= staged && (clamp || engine || StageActionModuleNames.Contains(name));
-                flags.Compound |= Periapsis.Data.Parts.LinkedMeshData.IsLinkedMeshNode(node);
-            }
-            return flags;
-        });
+            // Plan 1522: a mod's module that does a stock module's job counts as that module (ModuleFamilies).
+            var name = Periapsis.Data.Parts.Modules.ModuleFamilies.Resolve(GetModuleName(node));
+            // Plan 2332 (G): a DLL engine (the engine family, a provider supplies it) is an engine and a stage action like the stock ones.
+            var engine = EngineModuleNames.Contains(name) || Periapsis.Sim.Craft.EngineModuleNames.IsEngine(name);
+            flags.Engine |= engine;
+            var staged = !StagingDisabledByModule(node);
+            // Plan 1844: a renamed launch clamp (ReStock's) is a clamp by its tower transforms, as the clamp reader says (LaunchClampData.IsClampModuleNode): it
+            // releases on its stage like the stock one. Without this the clamp held the craft on the pad after its stage fired.
+            var clamp = Periapsis.Data.Parts.LaunchClampData.IsClampModuleNode(node);
+            flags.Decoupler |= clamp || DecouplerModuleNames.Contains(name);
+            flags.StagedDecoupler |= staged && (clamp || DecouplerModuleNames.Contains(name));
+            flags.Parachute |= ParachuteModuleNames.Contains(name);
+            flags.StageAction |= staged && (clamp || engine || StageActionModuleNames.Contains(name));
+            flags.Compound |= Periapsis.Data.Parts.LinkedMeshData.IsLinkedMeshNode(node);
+        }
+        return flags;
     }
 
     /// <summary>True if <paramref name="part"/> carries an engine module (see <see cref="EngineModuleNames"/>).</summary>

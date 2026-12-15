@@ -92,6 +92,9 @@ public static class ExternalModules
     /// The provider in use, or null (default: none). Plan 1616: while one is set, the craft nodes of the modules it supplies are kept with the part
     /// (<see cref="Periapsis.Data.Parts.ModuleSupport.ExternallyKept"/>), so a field edited in the editor reaches the flight.
     /// </summary>
+    /// <summary>Plan 2361 (F): counts the provider changes (a set, including to null). Readers that keep an answer read from the provider (a part's staging flags) keep it with this count and read again when it moved.</summary>
+    public static int ProviderGeneration { get; private set; }
+
     public static IExternalModuleProvider? Provider
     {
         get => _provider;
@@ -99,6 +102,7 @@ public static class ExternalModules
         {
             _provider = value;
             FlightStateGeneration++;
+            ProviderGeneration++;
             EditorEngineCache = new(); // Plan 2332 (K): the editor engine states belong to the provider that read them
             Periapsis.Data.Parts.ModuleSupport.ExternallyKept = value is null ? null : value.SuppliesModule;
             Periapsis.Data.Parts.ModuleSupport.ExternallySupplied = value is null ? null : value.SuppliesModule; // plan 1801: the boot report
