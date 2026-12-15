@@ -169,6 +169,9 @@ namespace UnityEngine
     {
         public static int vSyncCount { get; set; } = 1;
 
+        /// <summary>Plan 2367: the pixel light count Deferred sets at its scene load (kept, not applied: the head owns the lights).</summary>
+        public static int pixelLightCount { get; set; } = 4;
+
         /// <summary>Plan 1845: the shadow projection and distance Kopernicus's ShadowMan sets at start (kept, not applied: the head owns the GPU) [H].</summary>
         public static ShadowProjection shadowProjection { get; set; } = ShadowProjection.CloseFit;
 

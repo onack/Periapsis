@@ -183,6 +183,10 @@ public partial class Part
 
 public partial class PhysicsGlobals
 {
+    /// <summary>Plan 2367: whether the stock thermal data display is on (RealismOverhaul's CoM shifter reads it each frame). Off: the stand-in draws no
+    /// thermal readout [H].</summary>
+    public static bool ThermalDataDisplay => false;
+
     /// <summary>
     /// The joint drive force the original's part joints use (the joint mod builds its own joints with it). Not a <c>Physics.cfg</c> key in the reference
     /// install [H: unlimited, so a joint built with it holds; the stand-in's joints between parts of one vessel do not reach the sim anyway].

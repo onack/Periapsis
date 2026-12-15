@@ -77,4 +77,12 @@ public partial class GameSettings
     public static float SOUND_NORMALIZER_RESPONSIVENESS = GameSettingsValues.Float("SOUND_NORMALIZER_RESPONSIVENESS", 16f);
 
     public static int SOUND_NORMALIZER_SKIPSAMPLES = GameSettingsValues.Int("SOUND_NORMALIZER_SKIPSAMPLES", 0);
+
+    /// <summary>Plan 2367: the light quality and the stock reflection probe's settings Deferred reads (the install's values; a read was a
+    /// MissingFieldException in its scene-load and start methods).</summary>
+    public static int LIGHT_QUALITY = GameSettingsValues.Int("LIGHT_QUALITY", 8);
+
+    public static int REFLECTION_PROBE_REFRESH_MODE = GameSettingsValues.Int("REFLECTION_PROBE_REFRESH_MODE", 0);
+
+    public static int REFLECTION_PROBE_TEXTURE_RESOLUTION = GameSettingsValues.Int("REFLECTION_PROBE_TEXTURE_RESOLUTION", 1);
 }

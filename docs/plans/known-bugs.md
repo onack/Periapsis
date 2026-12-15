@@ -132,6 +132,25 @@ Not measured on a player's path: how much of the menu's read-ahead (config datab
 ### TAC: food and water deaths on an unloaded craft are not tested (plan 2328)
 - The craft dies of air toxicity first (CO2 at 80,000 s), so food and water cannot be reached without a CO2 control in the fixture.
 
+### Stock Two-Stage Lander stays on the pad at 240 kN of thrust (plan 2367) - [verified]
+- `-harness launch` without mods: the press fires four LV-909 class engines, the session reports 240,000 N, and the craft (11,410 kg total,
+  about 112 kN weight) stays at 8.2 m with vertical speed 0 from t = 1.5 to 30 s, `rejectedPhysicsSteps` 0. The thrust arithmetic does not
+  explain it (plan 2367 Outcome, slice A). Not measured: whether the force reaches the body, the leg contacts, the propellant flow.
+
+### Deferred: its scene-load method stops at the first missing Unity member, 28 names are absent (plan 2367) - [verified]
+- With `zzz_Deferred` loaded, `Deferred.Deferred.OnSceneLoaded` throws a MissingMethodException at each scene load (the first one now is
+  `Shader.SetGlobalTexture(string, Texture)`), so Deferred's lighting does not run. `modil --refs "UnityEngine."` over Deferred.dll names 28
+  members the stand-in lacks (by name; `Camera.get_activeTexture`, `get_allowHDR`, `get_cameraToWorldMatrix`, `get_stereoActiveEye`, `set_renderingPath`,
+  `Light.set_spotAngle`, `RenderSettings.set_ambientMode`, `set_defaultReflectionMode`, `Shader.SetGlobalColor/Float/Int/Matrix`, `CommandBuffer.SetGlobal*`,
+  `XRSettings.get_eyeTexture*`, `Texture.set_dimension`, and others). `modil --sigs <Owner::Member>` gives each signature.
+
+### RealFuels: nine engine configurations fail at `SetupFX` on a CONFIG node with no `name` (plan 2367) - [verified]
+- In the realism run, `RealFuels.ModuleEngineConfigsBase.<SetupFX>b__66_0` throws NullReferenceException 9 times. The lambda is
+  `configs.Where(x => x.GetValue("name") != configuration)`, so a CONFIG node in `configs` has no `name` value. `OnLoad` makes those nodes with
+  `new ConfigNode("CONFIG")` and `CopyTo`, so the nameless node is in the source node. The only nameless CONFIG block in the install's cfg text is
+  `RealismOverhaul/RO_SuggestedMods/Knes/KNES_Ariane.cfg:51`, under `@PART[Knes_*]` patches for parts that are not installed, so it is not the source
+  here [H]. Not located. The effect on the Diana's flight is none measured (altitude at 30 s 2,500.27 m with and without the fix of plan 2367 slice C).
+
 ### Realism set: a craft flight under RealHeat stalls in its first steps in the test host (plan 2359) - [reported]
 - Measured in the test host, not in the game: with the realism set loaded, a Mk1 pod with a heat shield at 100 km (plan 2359's realism entry)
   sits in its first craft steps with low CPU and no step completing; the probe that steps a capsule at 60 km (`The_heating_hook_edits_the_flow`)

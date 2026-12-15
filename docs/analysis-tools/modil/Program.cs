@@ -258,5 +258,82 @@ if (mode == "--refs")
     foreach (var h in hits) Console.WriteLine(h);
     return 0;
 }
+// Plan 2367: --sigs <substring> prints every member reference whose "Owner::Member" contains the substring, with its full signature (--refs prints only
+// the names, and a missing member's exception names the signature the call needs).
+if (mode == "--sigs")
+{
+    var sigs = new SortedSet<string>(StringComparer.Ordinal);
+    var types = new SigTypes();
+    foreach (var mrh in md.MemberReferences)
+    {
+        var mr = md.GetMemberReference(mrh);
+        var owner = mr.Parent.Kind == HandleKind.TypeReference ? types.GetTypeFromReference(md, (TypeReferenceHandle)mr.Parent, 0) : mr.Parent.Kind.ToString();
+        var member = md.GetString(mr.Name);
+        var full = owner + "::" + member;
+        if (!full.Contains(needle, StringComparison.OrdinalIgnoreCase))
+            continue;
+        if (mr.GetKind() == MemberReferenceKind.Method)
+        {
+            var sig = mr.DecodeMethodSignature(types, null);
+            sigs.Add(sig.ReturnType + " " + full + "(" + string.Join(", ", sig.ParameterTypes) + ")");
+        }
+        else
+        {
+            sigs.Add("field " + mr.DecodeFieldSignature(types, null) + " " + full);
+        }
+    }
+    foreach (var s in sigs) Console.WriteLine(s);
+    return 0;
+}
 Console.Error.WriteLine("unknown mode " + mode);
 return 1;
+
+// Plan 2367: the signature decoder of --sigs (names only; generic parameters as !n / !!n).
+sealed class SigTypes : ISignatureTypeProvider<string, object?>
+{
+    public string GetArrayType(string elementType, ArrayShape shape) => elementType + "[" + new string(',', Math.Max(0, shape.Rank - 1)) + "]";
+    public string GetByReferenceType(string elementType) => elementType + "&";
+    public string GetFunctionPointerType(MethodSignature<string> signature) => "fnptr";
+    public string GetGenericInstantiation(string genericType, ImmutableArray<string> typeArguments) => genericType + "<" + string.Join(", ", typeArguments) + ">";
+    public string GetGenericMethodParameter(object? genericContext, int index) => "!!" + index;
+    public string GetGenericTypeParameter(object? genericContext, int index) => "!" + index;
+    public string GetModifiedType(string modifier, string unmodifiedType, bool isRequired) => unmodifiedType;
+    public string GetPinnedType(string elementType) => elementType;
+    public string GetPointerType(string elementType) => elementType + "*";
+    public string GetPrimitiveType(PrimitiveTypeCode typeCode) => typeCode switch
+    {
+        PrimitiveTypeCode.Boolean => "System.Boolean",
+        PrimitiveTypeCode.Char => "System.Char",
+        PrimitiveTypeCode.SByte => "System.SByte",
+        PrimitiveTypeCode.Byte => "System.Byte",
+        PrimitiveTypeCode.Int16 => "System.Int16",
+        PrimitiveTypeCode.UInt16 => "System.UInt16",
+        PrimitiveTypeCode.Int32 => "System.Int32",
+        PrimitiveTypeCode.UInt32 => "System.UInt32",
+        PrimitiveTypeCode.Int64 => "System.Int64",
+        PrimitiveTypeCode.UInt64 => "System.UInt64",
+        PrimitiveTypeCode.Single => "System.Single",
+        PrimitiveTypeCode.Double => "System.Double",
+        PrimitiveTypeCode.String => "System.String",
+        PrimitiveTypeCode.Object => "System.Object",
+        PrimitiveTypeCode.Void => "System.Void",
+        PrimitiveTypeCode.IntPtr => "System.IntPtr",
+        PrimitiveTypeCode.UIntPtr => "System.UIntPtr",
+        _ => typeCode.ToString(),
+    };
+    public string GetSZArrayType(string elementType) => elementType + "[]";
+    public string GetTypeFromDefinition(MetadataReader reader, TypeDefinitionHandle handle, byte rawTypeKind)
+    {
+        var td = reader.GetTypeDefinition(handle);
+        var ns = td.Namespace.IsNil ? "" : reader.GetString(td.Namespace) + ".";
+        return ns + reader.GetString(td.Name);
+    }
+    public string GetTypeFromReference(MetadataReader reader, TypeReferenceHandle handle, byte rawTypeKind)
+    {
+        var tr = reader.GetTypeReference(handle);
+        var ns = tr.Namespace.IsNil ? "" : reader.GetString(tr.Namespace) + ".";
+        return ns + reader.GetString(tr.Name);
+    }
+    public string GetTypeFromSpecification(MetadataReader reader, object? genericContext, TypeSpecificationHandle handle, byte rawTypeKind) =>
+        reader.GetTypeSpecification(handle).DecodeSignature(this, genericContext);
+}

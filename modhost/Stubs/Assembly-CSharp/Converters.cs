@@ -68,6 +68,10 @@ public partial class FloatCurve : IConfigNode
     /// whenever the keys change (<see cref="Insert"/>, <see cref="Load"/>, the <c>Curve</c> setter).</summary>
     public AnimationCurve fCurve = new AnimationCurve();
 
+    /// <summary>Plan 2367: the separators the stock config parser splits a curve's key string with (ROUtils' <c>HermiteCurve.Load</c> reads it;
+    /// a missing member threw at each load of a curve, 8 times in the realism run). Kept; the stand-in's own parser does not read it.</summary>
+    public static char[] delimiters = { ' ', ',' };
+
     public FloatCurve()
     {
     }

@@ -426,6 +426,16 @@ public partial class ModuleRCS : PartModule
             thrusterTransforms.AddRange(part.FindModelTransforms(thrusterTransformName));
         thrustForces = new float[thrusterTransforms.Count];
     }
+
+    /// <summary>Plan 2367: the definitions of the propellants this block burns (RealFuels' <c>ClearRCSPropellants</c> clears and refills its list from them).</summary>
+    public List<PartResourceDefinition> GetConsumedResources()
+    {
+        var defs = new List<PartResourceDefinition>();
+        foreach (var p in propellants)
+            if (p.resourceDef is { } def)
+                defs.Add(def);
+        return defs;
+    }
 }
 
 /// <summary>Plan 1621: a reaction-control block with a named effect.</summary>

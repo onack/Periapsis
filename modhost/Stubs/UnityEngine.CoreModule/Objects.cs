@@ -133,6 +133,9 @@ namespace UnityEngine
 
         public T[] GetComponents<T>() => Owner == null ? Array.Empty<T>() : Owner.GetComponents<T>();
 
+        /// <summary>Plan 2367: every component of this object of that type (the object's list; RealFuels' engine glow reads it through the component).</summary>
+        public Component[] GetComponents(Type type) => Owner == null ? Array.Empty<Component>() : Owner.GetComponents(type);
+
         /// <summary>
         /// Plan 1633: calls the method of that name on every behaviour of this object (script reference: SendMessage) (B9PartSwitch). A method with no
         /// parameters is called; one that takes parameters is skipped [P]. An exception is logged by the engine's guard.

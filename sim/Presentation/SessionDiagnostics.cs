@@ -31,7 +31,7 @@ public static class SessionDiagnostics
         var dryMass = inv?.DryMassKg ?? 0;
         var totalMass = inv?.TotalMassKg ?? 0;
         lines.Add($"[Periapsis] Craft diag: dryMass={dryMass:F2}kg totalMass={totalMass:F2}kg " +
-                  $"thrust={thrust:F1}N TWR={twr:F4} tanks={inv?.Tanks?.Count ?? 0}");
+                  $"spawnThrust={thrust:F1}N (before staging) TWR={twr:F4} tanks={inv?.Tanks?.Count ?? 0}");
         if (inv != null)
         {
             foreach (var tank in inv.Tanks)

@@ -185,6 +185,11 @@ public sealed class Harness
     private bool _stageRequested;
     private readonly double _stageEverySeconds = double.TryParse(System.Environment.GetEnvironmentVariable("PERIAPSIS_LAUNCH_STAGE_EVERY"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var every) ? every : 0.0;
     private int _extraStages;
+    // Plan 2367: every stage press of the launch scenario (the first, the interval's, and the clamp re-presses), and the clamp re-presses alone.
+    private const int MaxClampRepresses = 3;
+    private int _stagePresses;
+    private int _clampRepresses;
+    private double _lastLaunchPressSeconds;
     private bool _started;
     private double _altitudeStart = double.NaN;
     private double _utStartWorld;
@@ -285,13 +290,27 @@ public sealed class Harness
         }
         if (_scenario != LaunchScenario) return;
         var stage = !_stageRequested && _simSeconds >= LaunchStageAtSeconds;
-        if (stage) _stageRequested = true;
+        if (stage)
+        {
+            _stageRequested = true;
+            _lastLaunchPressSeconds = _simSeconds;
+        }
         // Plan 391: PERIAPSIS_LAUNCH_STAGE_EVERY=<seconds> presses stage again every that many seconds after the first (a many-stage craft's ascent for profiling).
         if (!stage && _stageEverySeconds > 0 && _simSeconds >= LaunchStageAtSeconds + _stageEverySeconds * (_extraStages + 1))
         {
             stage = true;
             _extraStages++;
         }
+        // Plan 2367: without that interval, an RO craft whose clamps sit in a later stage than its engines (its first press lights the engines and the
+        // clamps hold it on the pad) is pressed again 1 s after the last press while the clamps still hold: at most 3 extra presses.
+        else if (!stage && _stageEverySeconds <= 0 && _stageRequested && _clampRepresses < MaxClampRepresses
+                 && _simSeconds >= _lastLaunchPressSeconds + 1.0 && _session.IsClampHeld)
+        {
+            stage = true;
+            _clampRepresses++;
+            _lastLaunchPressSeconds = _simSeconds;
+        }
+        if (stage) _stagePresses++;
         var previous = _session.CurrentControls;
         var steerPitch = LaunchSteer.Length == 3 && _simSeconds >= LaunchSteer[0] && _simSeconds < LaunchSteer[0] + LaunchSteer[1] ? LaunchSteer[2] : 0.0;
         var steerYaw = 0.0;
@@ -561,6 +580,8 @@ public sealed class Harness
                 ["t"] = Round(_simSeconds, 2),
                 ["alt"] = _session.TryGetPrimaryAltitudes(out var launchRadar, out _) ? Round(launchRadar, 2) : null,
                 ["vs"] = Round(launchHud.VerticalSpeedMetresPerSecond, 2),
+                ["thrustN"] = Round(_session.ThrustForceNewtons, 0), // plan 2367: thrust of the activated engines now (0 before the first press)
+                ["clampHeld"] = _session.IsClampHeld,
                 ["pitch"] = Round(launchHud.PitchDegrees, 1),
                 ["roll"] = Round(launchHud.RollDegrees, 1),
                 ["w"] = new[] { Round(w.X, 3), Round(w.Y, 3), Round(w.Z, 3) },
@@ -942,6 +963,7 @@ public sealed class Harness
             partLoadEndTorqueBodyNm = _session.LastPartLoad is { } partLoadTorque ? new[] { Round(partLoadTorque.TorqueBody.X), Round(partLoadTorque.TorqueBody.Y), Round(partLoadTorque.TorqueBody.Z) } : null,
             stageStart = _stageStart,
             stage = _session.CurrentStage,
+            stagePresses = _stagePresses, // plan 2367: stage presses of the launch scenario
             partCountStart = _partCountStart,
             partCount = PartCount(frame),
             wallFrameMeanMs = _wallMs.Count > 150 ? Round(_wallMs.Skip(150).Average(), 3) : (double?)null,

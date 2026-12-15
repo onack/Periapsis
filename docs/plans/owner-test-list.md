@@ -31,6 +31,9 @@ An item that needs both games has two tags. Our own reading is given in the item
 
 ## Mods
 
+- `[Original + mods: realism set]` Plan 2367 (slice B): load the forum craft `Diana Mk_ 1.craft` in the VAB with the realism set and read its
+  dry and wet mass in the part list or the craft's stats. Ours reads 2,569 kg dry and 48,446 kg wet at spawn. Write down the original's two
+  numbers; plan 2367's Outcome has ours.
 - `[Original + mods: RSS/RO set]` Plan 2332: in the original with the realism set (`ksp-rss-copy`'s folders), open the assembly building and
   write down (a) whether the stock Kerbal X is refused as missing parts (we refuse it: the overhaul deletes `liquidEngine2`), (b) the space
   centre's latitude shown on the pad (we expect about 28.6 N), (c) the title and description of the Tiny Tim booster as the part list shows

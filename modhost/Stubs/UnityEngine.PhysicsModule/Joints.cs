@@ -109,6 +109,12 @@ namespace UnityEngine
     {
     }
 
+    /// <summary>Plan 2367: a hinge joint (ROLib's rotating tank adds one with <c>AddComponent</c> and sets the base joint members on it). Kept; nothing
+    /// is held. It is not one of the joint kinds the native layer links vessels by (`NativeModuleProvider.VesselLinks`), so it joins nothing.</summary>
+    public partial class HingeJoint : Joint
+    {
+    }
+
     /// <summary>Plan 1751: a joint that pulls two bodies towards a rest distance (kept; nothing is pulled).</summary>
     public partial class SpringJoint : Joint
     {
