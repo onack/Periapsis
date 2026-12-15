@@ -42,7 +42,7 @@ public sealed partial class DemoFreePlaySession
                                 && (names[0] == "ModuleWheelMotor" || names[0] == "ModuleWheelMotorSteering"))
                                 _wheelMotorResult = true;
                         }
-                        if (DemoEngineModule.TryParseStockEngine(def, false, out var spec) && spec is not null
+                        if (DemoEngineModule.TryParseDefinitionEngine(def, false, out var spec) && spec is not null // plan 2361 (C): a supplied jet counts too
                             && spec.Propellants.Any(p => p.Name == IntakeAir.ResourceName))
                             _jetResult = true;
                     }

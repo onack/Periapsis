@@ -220,6 +220,23 @@ public static class DemoEngineModule
     }
 
     /// <summary>
+    /// Plan 2361 (C): the flight-part id of a definition read with no flight part (the editor, the catalogue, a contract's test of a part type). No flight
+    /// part has it, so a supplied engine is read from the provider's editor state (<see cref="ExternalModules.EditorEngineStateOf"/>).
+    /// </summary>
+    public const string EditorPartId = "\u0001editor";
+
+    /// <summary>
+    /// Plan 2361 (C): the engine of the selected mode of a part definition, without a part instance: a stock engine as
+    /// <see cref="TryParseStockEngine(PartDefinition, bool, out StockEngineSpec?)"/> gives it, else a DLL engine the provider supplies, read from its editor
+    /// state. Every reader that asks "what engine does this part type have" uses it; a flight reader with an instance uses <see cref="TryParseEngine"/>.
+    /// </summary>
+    public static bool TryParseDefinitionEngine(PartDefinition definition, bool runningSecondary, out StockEngineSpec? spec)
+    {
+        Guard.ThrowIfNull(definition);
+        return EngineModes.TryPickFor(definition, EditorPartId, runningSecondary, out spec);
+    }
+
+    /// <summary>
     /// Every stock engine module of a part in file order (plan 092), or only the first when
     /// <paramref name="firstOnly"/> (the cheap path for parts without modes). Parsing is the same either way.
     /// </summary>
@@ -509,7 +526,7 @@ public static class DemoEngineModule
         PartDefinition definition,
         IReadOnlyDictionary<string, double>? resourceDensities)
     {
-        if (!TryParseStockEngine(definition, out var spec) || spec is null)
+        if (!TryParseDefinitionEngine(definition, runningSecondary: false, out var spec) || spec is null) // plan 2361 (C): a supplied DLL engine's electric rate too
             return 0;
         if (spec.VacuumIspSeconds <= 0 || spec.MaxThrustNewtons <= 0)
             return 0;

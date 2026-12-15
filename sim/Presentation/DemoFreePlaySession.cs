@@ -2328,6 +2328,10 @@ public sealed partial class DemoFreePlaySession
     /// Plan 369: the lowest air thrust fraction across the lit jets of the primary (each at the last step's air, ignoring the flame-out,
     /// so a flamed-out engine still reads how thin the air is) and how many are flamed out; null without a lit jet.
     /// </summary>
+    /// <remarks>
+    /// Plan 2361 (C): stays on the stock reader (<c>TryParseStockEngine</c>) on purpose: the stock jet curves (<c>velCurve</c>/<c>atmCurve</c>) apply to
+    /// stock jets only; a DLL jet runs its own flameout (<see cref="ExternalEngineState"/>), which this rule must not touch.
+    /// </remarks>
     public JetAirInfo? BuildJetAir()
     {
         if (_partCatalogueByName is null || World.Vessels.Count <= PrimaryVesselIndex)
@@ -10291,7 +10295,8 @@ Periapsis.Sim.Diagnostics.FrameProfiler.Lap("hud.manoeuvre", ref lapH);
             if (part.PartName is null || !_partCatalogueByName.TryGetValue(part.PartName, out var def))
                 continue;
             var secondary = ActiveEngines.IsSecondary(entry.EngineModes, part.PartInstanceId);
-            if (!DemoEngineModule.TryParseStockEngine(def, secondary, out var spec) || spec is null
+            // Plan 2361 (C): a supplied DLL engine's readout too (its flight state, by the part instance)
+            if (!DemoEngineModule.TryParseEngine(def, part.PartInstanceId, secondary, out var spec) || spec is null
                 || spec.VacuumIspSeconds <= 0)
                 continue;
 
@@ -10332,6 +10337,9 @@ Periapsis.Sim.Diagnostics.FrameProfiler.Lap("hud.manoeuvre", ref lapH);
     /// when one flames out or relights while the throttle is up, and rebuild the thruster when the set changes. An engine that left
     /// the active set forgets its state.
     /// </summary>
+    /// <remarks>
+    /// Plan 2361 (C): the stock reader on purpose, as <see cref="BuildJetAir"/>: a DLL jet runs its own flameout (<see cref="ExternalEngineState"/>).
+    /// </remarks>
     private void StepJetFlameout(IReadOnlyList<CraftAssemblyPart> assemblyParts, WorldVessel entry)
     {
         _jetThrustScale.Clear();

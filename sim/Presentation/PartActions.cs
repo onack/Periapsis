@@ -1710,7 +1710,7 @@ public sealed partial class DemoFreePlaySession
             return false;
         if (!_partCatalogueByName.TryGetValue(partName, out var def))
             return false;
-        if (DemoEngineModule.TryParseStockEngine(def, out var stockSpec) && stockSpec is not null
+        if (DemoEngineModule.TryParseDefinitionEngine(def, false, out var stockSpec) && stockSpec is not null // plan 2361 (C): a supplied DLL engine too
             && stockSpec.VacuumIspSeconds > 0)
             return true;
         if (DemoEngineModule.TryFindOnPart(def, out var demoSpec) && demoSpec.IspSeconds > 0)

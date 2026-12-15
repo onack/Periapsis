@@ -676,7 +676,7 @@ public sealed partial class DemoFreePlaySession
     /// </summary>
     private bool ContractPartCanWork(string partName)
     {
-        if (PartDefinitionByName(partName) is not { } def || !DemoEngineModule.TryParseStockEngine(def, out var spec) || spec is null)
+        if (PartDefinitionByName(partName) is not { } def || !DemoEngineModule.TryParseDefinitionEngine(def, false, out var spec) || spec is null) // plan 2361 (C): a DLL jet needs its intake too
             return true;
         _intakeSpecsByPartName ??= BuildIntakeSpecs();
         foreach (var propellant in spec.Propellants)
