@@ -150,8 +150,11 @@ public static class CraftCostRules
         return new CostedPart(entry.PartName, entry.LaunchSettings?.SelectedVariant, amounts, items, b9, entry.KeptModules);
     }
 
-    /// <summary>The cost of a craft file's text: each part's own <c>RESOURCE</c> amounts (else the definition's full tanks) and its saved variant.</summary>
-    public static CraftCost OfCraftText(string craftText, Func<string, PartDefinition?> lookup, IReadOnlyDictionary<string, double>? unitCosts)
+    /// <summary>
+    /// The cost of a craft file's text: each part's tanks as the draft prices them (<see cref="CraftPartAmounts"/>, plan 2363 D: a DLL mod's tanks, the file's
+    /// amounts clamped to the tank, else full) and its saved variant. <paramref name="modules"/> is the catalogue's module table (null: no kept modules).
+    /// </summary>
+    public static CraftCost OfCraftText(string craftText, Func<string, PartDefinition?> lookup, IReadOnlyDictionary<string, double>? unitCosts, ModuleSupport? modules = null)
     {
         var document = CraftDocument.Parse(craftText);
         var parts = new List<CostedPart>(document.Parts.Count);
@@ -159,18 +162,9 @@ public static class CraftCostRules
         {
             var name = p.GetPartName();
             var def = lookup(name);
-            IReadOnlyDictionary<string, double>? amounts = null;
-            var hasInstance = false;
-            foreach (var child in p.ChildNodes)
-                if (string.Equals(child.Name, CraftResourceBuilder.ResourceNodeName, StringComparison.Ordinal))
-                    hasInstance = true;
-            if (hasInstance)
-            {
-                var map = new Dictionary<string, double>(StringComparer.Ordinal);
-                foreach (var spec in CraftResourceBuilder.ResourcesForInstance(p, def))
-                    map[spec.Name] = spec.Amount;
-                amounts = map;
-            }
+            var b9Saved = B9PartSwitch.SavedChoices(p.ChildNodes) is { Count: > 0 } b9Choices ? b9Choices : null;
+            // The draft prices the part as its saved subtype is (CostedPartOf), so its tanks are the subtype's.
+            var tanks = CraftPartAmounts.Of(p, def?.WithB9Choices(b9Saved), modules);
             string? variant = null;
             var items = 0.0;
             foreach (var child in p.ChildNodes)
@@ -183,7 +177,7 @@ public static class CraftCostRules
                 if (chosen.Count > 0 && !string.IsNullOrWhiteSpace(chosen[0]))
                     variant = chosen[0].Trim();
             }
-            parts.Add(new CostedPart(name, variant, amounts, items, B9PartSwitch.SavedChoices(p.ChildNodes) is { Count: > 0 } b9 ? b9 : null));
+            parts.Add(new CostedPart(name, variant, tanks.Amounts, items, b9Saved, tanks.Kept));
         }
         return Compute(parts, lookup, unitCosts);
     }

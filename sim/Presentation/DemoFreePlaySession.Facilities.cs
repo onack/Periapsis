@@ -166,7 +166,7 @@ public sealed partial class DemoFreePlaySession
     {
         if (!FacilityLimitsActive || TechParts is null)
             return null;
-        var stats = FacilityLimitRules.OfCraftText(craftText, PartDefinitionByName, ResourceDensitiesKgPerUnit);
+        var stats = FacilityLimitRules.OfCraftText(craftText, PartDefinitionByName, ResourceDensitiesKgPerUnit, TechParts is { } tech ? ModuleSupport.For(tech) : null);
         return stats is { } s ? LaunchFacilityRefusal(s, facility, site) : null;
     }
 
@@ -203,7 +203,7 @@ public sealed partial class DemoFreePlaySession
         }
         System.Collections.Generic.IReadOnlyList<FacilityViolation> violations = System.Array.Empty<FacilityViolation>();
         if (!revert && Facilities is { Leveled: true } levels && TechParts is not null
-            && FacilityLimitRules.OfCraftText(text, PartDefinitionByName, ResourceDensitiesKgPerUnit) is { } stats)
+            && FacilityLimitRules.OfCraftText(text, PartDefinitionByName, ResourceDensitiesKgPerUnit, TechParts is { } tech ? ModuleSupport.For(tech) : null) is { } stats)
             violations = FacilityLimitRules.Violations(levels, FacilityLimitRules.EditorBuildingOf(facility), FacilityLimitRules.SiteBuildingOf(site), stats);
         var locked = new System.Collections.Generic.List<(string Part, string Node)>();
         try

@@ -52,7 +52,8 @@ public sealed partial class DemoFreePlaySession
             return null;
         try
         {
-            return CraftCostRules.OfCraftText(craftText, PartDefinitionByName, ResourceUnitCosts);
+            // Plan 2363 D: the saved craft's tanks are read with the catalogue's kept-module table, as the draft's are.
+            return CraftCostRules.OfCraftText(craftText, PartDefinitionByName, ResourceUnitCosts, TechParts is { } tech ? ModuleSupport.For(tech) : null);
         }
         catch (Exception ex) when (ex is InvalidOperationException or ArgumentException or FormatException)
         {

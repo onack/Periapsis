@@ -144,7 +144,7 @@ public static class FacilityLimitRules
     }
 
     /// <summary>The stats of a craft file's text: its part count and launch mass (each part's own resource amounts, else the definition's full tanks). Null when the text is not a craft.</summary>
-    public static CraftLimitStats? OfCraftText(string craftText, System.Func<string, PartDefinition?> lookup, IReadOnlyDictionary<string, double>? densitiesKgPerUnit)
+    public static CraftLimitStats? OfCraftText(string craftText, System.Func<string, PartDefinition?> lookup, IReadOnlyDictionary<string, double>? densitiesKgPerUnit, ModuleSupport? modules = null)
     {
         CraftDocument document;
         try
@@ -163,16 +163,10 @@ public static class FacilityLimitRules
             if (LaunchClampData.HasClamp(def))
                 continue; // plan 1513: launch clamps are not counted
             count++;
-            IReadOnlyDictionary<string, double>? amounts = null;
-            var hasInstance = p.ChildNodes.Any(child => string.Equals(child.Name, CraftResourceBuilder.ResourceNodeName, System.StringComparison.Ordinal));
-            if (hasInstance)
-            {
-                var map = new Dictionary<string, double>(System.StringComparer.Ordinal);
-                foreach (var spec in CraftResourceBuilder.ResourcesForInstance(p, def))
-                    map[spec.Name] = spec.Amount;
-                amounts = map;
-            }
-            mass += (def?.MassTonnes ?? 0.0) + ResourceTonnes(def, amounts, densitiesKgPerUnit);
+            // Plan 2363 D: the tanks as the draft weighs them (CraftPartAmounts, the definition as the draft's OfDraft has it: not switched to the saved subtype).
+            var tanks = CraftPartAmounts.Of(p, def, modules);
+            // Plan 2363 D: the dry mass the draft has (a B9 subtype's, a mod's rescale or module mass), as CraftPartAmounts.DryTonnes reads it.
+            mass += (def is null ? 0.0 : CraftPartAmounts.DryTonnes(p, def, modules)) + ResourceTonnes(def, tanks.Amounts, densitiesKgPerUnit, tanks.Kept);
         }
         return new CraftLimitStats(count, mass, null);
     }

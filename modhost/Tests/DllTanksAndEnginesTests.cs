@@ -130,6 +130,35 @@ public sealed class DllTanksAndEnginesTests
         });
     }
 
+    /// <summary>
+    /// Plan 2363 (D): Jumping Flea's saved file is priced and weighed as its draft is. The file names <c>SolidFuel 140</c> on the booster (the stock
+    /// authoring); the booster's tank is the RealFuels HTPB, so the file's resource is dropped and the saved cost is the draft's (1,700.56 units at unit cost 1).
+    /// </summary>
+    [ModFact("RealSolarSystem", "RealismOverhaul", Set = "rss")]
+    public void Saved_craft_text_prices_and_weighs_the_rf_tank_as_the_draft_does()
+    {
+        WithRssPad((root, _) =>
+        {
+            var data = InstallDataCache.For(root);
+            var catalogue = data.Parts.Value!;
+            var text = File.ReadAllText(Path.Combine(root, "Ships", "VAB", "Jumping Flea.craft"));
+            var draft = LoadVab(root, "Jumping Flea", catalogue);
+            var lookup = new Func<string, PartDefinition?>(n => catalogue.TryGet(n, out var d) ? d : null);
+            var modules = Periapsis.Data.Parts.ModuleSupport.For(catalogue);
+            var units = UnitOfEachResource(data.UnitCosts.Value!);
+            var densities = data.Densities.Value!;
+
+            var draftUnits = CraftCostRules.OfDraft(draft, lookup, units).Resources;
+            var textUnits = CraftCostRules.OfCraftText(text, lookup, units, modules).Resources;
+            var draftMass = FacilityLimitRules.OfDraft(draft, lookup, densities).MassTonnes;
+            var textMass = FacilityLimitRules.OfCraftText(text, lookup, densities, modules)!.Value.MassTonnes;
+            _out.WriteLine($"Jumping Flea saved vs draft: units {textUnits:F2} vs {draftUnits:F2}, mass {textMass:F4} t vs {draftMass:F4} t");
+            Assert.True(System.Math.Abs(textUnits - draftUnits) < 0.01, "the saved craft prices what the draft prices");
+            Assert.True(System.Math.Abs(draftUnits - JumpingFleaUnits) < 0.01, "the draft's units are the measured 1,700.56");
+            Assert.True(System.Math.Abs(textMass - draftMass) < 0.001, "the saved craft weighs what the draft weighs");
+        });
+    }
+
     /// <summary>Plan 2361 slice B: the contract editor's observation of Jumping Flea holds the RealFuels tank's HTPB (1,135.56 units).</summary>
     [ModFact("RealSolarSystem", "RealismOverhaul", Set = "rss")]
     public void Editor_observation_holds_the_rf_tank()
