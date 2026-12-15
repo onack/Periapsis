@@ -103,7 +103,7 @@ public static class ExternalModules
             _provider = value;
             FlightStateGeneration++;
             ProviderGeneration++;
-            EditorEngineCache = new(); // Plan 2332 (K): the editor engine states belong to the provider that read them
+            _editorEngineScope = new EditorEngineScope(value); // Plan 2332 (K): the editor engine states belong to the provider that read them
             Periapsis.Data.Parts.ModuleSupport.ExternallyKept = value is null ? null : value.SuppliesModule;
             Periapsis.Data.Parts.ModuleSupport.ExternallySupplied = value is null ? null : value.SuppliesModule; // plan 1801: the boot report
             PartInfoLines.ExternalEngine = value is null ? null : SuppliedEngineOf; // plan 2361 (D): the catalogue card and sort read a DLL engine too
@@ -155,23 +155,41 @@ public static class ExternalModules
     /// </summary>
     public static ExternalEngineState? EditorEngineStateOf(PartDefinition definition, int moduleIndex)
     {
-        var provider = Provider;
+        // Plan 2363 (A): the provider and the cache it fills are read as one object. Read apart, a provider set between the two reads was asked and
+        // its answer stored in the new provider's cache.
+        var scope = _editorEngineScope;
+        var provider = scope.Provider;
         if (provider is null)
             return null;
-        var byIndex = EditorEngineCache.GetOrCreateValue(definition);
+        var byIndex = scope.Cache.GetOrCreateValue(definition);
         lock (byIndex)
         {
             if (byIndex.TryGetValue(moduleIndex, out var cached))
                 return cached;
         }
         var state = provider.EditorEngineState(definition, moduleIndex);
-        lock (byIndex)
-            byIndex[moduleIndex] = state;
+        // Stored only while the provider that answered is still the current one: a provider set during the call has its own cache.
+        if (ReferenceEquals(_editorEngineScope, scope))
+            lock (byIndex)
+                byIndex[moduleIndex] = state;
         return state;
     }
 
-    /// <summary>Plan 2332 (K): the editor engine states, per definition and module index (see <see cref="EditorEngineStateOf"/>); replaced when the provider changes.</summary>
-    private static System.Runtime.CompilerServices.ConditionalWeakTable<PartDefinition, Dictionary<int, ExternalEngineState?>> EditorEngineCache { get; set; } = new();
+    /// <summary>
+    /// Plan 2332 (K), plan 2363 (A): the editor engine states of one provider, per definition and module index (see <see cref="EditorEngineStateOf"/>). A new
+    /// one is made whenever the provider is set, so a cache never holds another provider's answers.
+    /// </summary>
+    private sealed class EditorEngineScope
+    {
+        public EditorEngineScope(IExternalModuleProvider? provider) => Provider = provider;
+
+        public IExternalModuleProvider? Provider { get; }
+
+        public System.Runtime.CompilerServices.ConditionalWeakTable<PartDefinition, Dictionary<int, ExternalEngineState?>> Cache { get; } = new();
+    }
+
+    /// <summary>The current editor engine scope (see <see cref="EditorEngineScope"/>); replaced with <see cref="Provider"/>.</summary>
+    private static EditorEngineScope _editorEngineScope = new(null);
 
     /// <summary>
     /// Plan 2110: <paramref name="definition"/> with its stack nodes where the provider's modules put them for a part that has no saved nodes yet (a part
