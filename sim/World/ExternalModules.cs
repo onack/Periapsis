@@ -102,7 +102,19 @@ public static class ExternalModules
             EditorEngineCache = new(); // Plan 2332 (K): the editor engine states belong to the provider that read them
             Periapsis.Data.Parts.ModuleSupport.ExternallyKept = value is null ? null : value.SuppliesModule;
             Periapsis.Data.Parts.ModuleSupport.ExternallySupplied = value is null ? null : value.SuppliesModule; // plan 1801: the boot report
+            PartInfoLines.ExternalEngine = value is null ? null : SuppliedEngineOf; // plan 2361 (D): the catalogue card and sort read a DLL engine too
         }
+    }
+
+    /// <summary>
+    /// Plan 2361 (D): the engine a provider supplies to a part definition, as the catalogue card reads it: its maximum thrust (kN) and vacuum and sea-level
+    /// specific impulses. The definition reader's engine (<see cref="DemoEngineModule.TryParseDefinitionEngine"/>), null when it has none.
+    /// </summary>
+    private static (double MaxThrustKn, double VacuumIsp, double SeaLevelIsp)? SuppliedEngineOf(PartDefinition definition)
+    {
+        if (!DemoEngineModule.TryParseDefinitionEngine(definition, false, out var spec) || spec is null || spec.VacuumIspSeconds <= 0)
+            return null;
+        return (spec.MaxThrustKiloNewtons, spec.VacuumIspSeconds, spec.SeaLevelIspSeconds);
     }
 
     /// <summary>

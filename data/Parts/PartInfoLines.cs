@@ -68,6 +68,14 @@ public static class PartInfoLines
 
         foreach (var module in node.Nodes.Where(n => n.Name == "MODULE"))
             AddModule(rows, module, node);
+        // Plan 2361 (D): a DLL engine the config does not describe as a stock engine module: its thrust and Isp lines, as the stock module's rows show them.
+        if (!EngineModules(part).Any() && ExternalEngine?.Invoke(part) is { } supplied)
+        {
+            rows.Add(new(T("#PERI_pi_thrust"), F(supplied.MaxThrustKn, 1) + " kN"));
+            rows.Add(new(T("#PERI_pi_isp"), supplied.SeaLevelIsp > 0
+                ? Txt.Get("#PERI_pi_isp_both", F(supplied.VacuumIsp, 0), F(supplied.SeaLevelIsp, 0))
+                : Txt.Get("#PERI_pi_isp_vac", F(supplied.VacuumIsp, 0))));
+        }
         var origin = part.Origin == Periapsis.Data.Content.ModOrigin.StockLabel
             ? part.ModelOrigin is { } art ? Txt.Get("#PERI_pi_origin_restyled", art) : T("#PERI_pi_origin_stock") // plan 1588: a stock part a mod redrew says so
             : part.Origin;
@@ -183,8 +191,15 @@ public static class PartInfoLines
             if (Number(module, "maxThrust") is { } thrust)
                 return thrust;
         }
-        return null;
+        return ExternalEngine?.Invoke(part) is { } supplied ? supplied.MaxThrustKn : null; // plan 2361 (D): a DLL engine's thrust
     }
+
+    /// <summary>
+    /// Plan 2361 (D): the engine a provider supplies to a part definition whose config has no stock engine module (a DLL engine such as the fuel mod's
+    /// <c>ModuleEnginesRF</c>): its maximum thrust in kN, its vacuum and sea-level specific impulses in seconds. Set by the provider (<c>ExternalModules.Provider</c>),
+    /// null without one, so a stock catalogue reads exactly as before. The stock config reads come first.
+    /// </summary>
+    public static Func<PartDefinition, (double MaxThrustKn, double VacuumIsp, double SeaLevelIsp)?>? ExternalEngine { get; set; }
 
     /// <summary>
     /// Plan 2074: the engine's vacuum specific impulse in seconds, the <c>atmosphereCurve</c> key at pressure 0 of the first engine module that has one, as the part
@@ -197,7 +212,7 @@ public static class PartInfoLines
             if (module.Nodes.FirstOrDefault(n => n.Name == "atmosphereCurve") is { } curve && CurveAt(curve, 0) is { } vac)
                 return vac;
         }
-        return null;
+        return ExternalEngine?.Invoke(part) is { } supplied ? supplied.VacuumIsp : null; // plan 2361 (D): a DLL engine's vacuum Isp
     }
 
     private static IEnumerable<ConfigNode> EngineModules(PartDefinition part) =>
