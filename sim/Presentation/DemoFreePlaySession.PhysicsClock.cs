@@ -91,6 +91,9 @@ public sealed partial class DemoFreePlaySession
     /// <summary>The physics rate in force now, Hz (the high or the low one; plan 1494).</summary>
     public double PhysicsRateHz => _rateGovernor.CurrentHz;
 
+    /// <summary>Plan 2365: the substeps of the current flight that <see cref="PhysicsStepGuard"/> refused (state put back). Zero when none was impossible.</summary>
+    public int RejectedPhysicsSteps => _flight?.RejectedSteps ?? 0;
+
     /// <summary>The high physics rate of this flight, Hz.</summary>
     public double PhysicsHighHz => _rateGovernor.HighHz;
 

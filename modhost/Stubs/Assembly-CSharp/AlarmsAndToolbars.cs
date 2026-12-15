@@ -346,6 +346,9 @@ public partial class GameSettings
     public static float UI_VOLUME = GameSettingsValues.Float("UI_VOLUME", 0.5f);
 
     public static KeyBinding THROTTLE_CUTOFF = new KeyBinding();
+
+    /// <summary>Plan 2365 (D): the stage key. RealChute's <c>RealChuteModule.get_PressedStage</c> reads it each frame; the stock default is Space [H].</summary>
+    public static KeyBinding LAUNCH_STAGES = new KeyBinding(UnityEngine.KeyCode.Space);
 }
 
 public static partial class GameEvents

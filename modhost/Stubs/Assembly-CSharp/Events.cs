@@ -284,6 +284,12 @@ public static partial class GameEvents
     /// <summary>Plan 1865 (KIS subscribes to it when its container window wakes): the editor's construction mode changes. Nothing fires it here [H].</summary>
     public static EventData<bool> OnEVAConstructionMode = new EventData<bool>("OnEVAConstructionMode");
 
+    /// <summary>Plan 2365 (D): a part is bought in the career's tech tree (RealFuels' entry-cost initializer subscribes to it at its start). Nothing fires it here [H].</summary>
+    public static EventData<AvailablePart> OnPartPurchased = new EventData<AvailablePart>("OnPartPurchased");
+
+    /// <summary>Plan 2365 (D): a part upgrade is bought (RealFuels subscribes at the same start, and its tank module fires it). Nothing else fires it here [H].</summary>
+    public static EventData<PartUpgradeHandler.Upgrade> OnPartUpgradePurchased = new EventData<PartUpgradeHandler.Upgrade>("OnPartUpgradePurchased");
+
     /// <summary>Plan 1865 (KIS's inventory module subscribes to it when it wakes): a crew transfer is selected. Nothing fires it here [H].</summary>
     public static EventData<CrewTransfer.CrewTransferData> onCrewTransferSelected = new EventData<CrewTransfer.CrewTransferData>("onCrewTransferSelected");
 

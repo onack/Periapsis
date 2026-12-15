@@ -273,3 +273,13 @@ public class KSPAssemblyDependency : Attribute
     // a property does not satisfy: MissingFieldException, the next failure after the Reverse member was added.
     public readonly string name;
 }
+
+/// <summary>Plan 2365 (D): the equal-major form of the dependency attribute, which a corpus assembly's attribute scan (Kopernicus's parser) names by type.</summary>
+[AttributeUsage(AttributeTargets.Assembly, AllowMultiple = true)]
+public class KSPAssemblyDependencyEqualMajor : KSPAssemblyDependency
+{
+    public KSPAssemblyDependencyEqualMajor(string name, int versionMajor, int versionMinor)
+        : base(name, versionMajor, versionMinor)
+    {
+    }
+}

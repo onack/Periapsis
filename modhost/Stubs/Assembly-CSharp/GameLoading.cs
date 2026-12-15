@@ -59,6 +59,10 @@ public class PartUpgradeHandler
     private readonly Dictionary<string, Upgrade> _upgrades = new Dictionary<string, Upgrade>(StringComparer.Ordinal);
     private bool _filled;
 
+    /// <summary>Plan 2365 (D): the upgrades, enumerated as the database holds them (RealFuels' <c>EntryCostDatabase.FillUpgradeList</c> walks them). Threw
+    /// MissingMethodException there (the method was absent) and the entry costs were lost.</summary>
+    public System.Collections.IEnumerator GetEnumerator() => ((System.Collections.IEnumerable)_upgrades.Values).GetEnumerator();
+
     /// <summary>Plan 2110: reads the database's <c>PARTUPGRADE</c> nodes (name, title, tech node).</summary>
     public void FillUpgrades()
     {
@@ -92,6 +96,9 @@ public class PartUpgradeHandler
         public string name = "";
         public string title = "";
         public string techRequired = "";
+
+        /// <summary>Plan 2365 (D): the upgrade's entry cost (RealFuels' entry-cost database reads and writes it: <c>ldfld ... entryCost : float</c>).</summary>
+        public float entryCost;
     }
 
     /// <summary>Plan 1633: an upgrade by name. The stand-in has none: null [H].</summary>
@@ -99,6 +106,12 @@ public class PartUpgradeHandler
 
     /// <summary>Plan 1633: whether an upgrade is unlocked. True [H: the host does not track upgrades; a sandbox game has every upgrade].</summary>
     public bool IsUnlocked(string name) => true;
+
+    /// <summary>Plan 2365 (D): marks an upgrade unlocked (RealFuels' <c>EntryCostDatabase.UpdateEntryCosts</c>). Nothing to store: every upgrade reads as
+    /// unlocked here [H].</summary>
+    public void SetUnlocked(string name, bool unlocked)
+    {
+    }
 }
 
 public class PartUpgradeManager

@@ -800,8 +800,18 @@ namespace Periapsis.ModHost.Native.Engine
                     PeriapsisGatedSends++;
                     continue;
                 }
-                if (Live(b))
+                if (!Live(b))
+                    continue;
+                // Plan 2365 (A1): an engine module's FixedUpdate applies its own thrust by Part.AddForce; that force is not the air's (Part.PeriapsisEngineForceScope).
+                PeriapsisEngineForceScope.Active = message == "FixedUpdate" && PeriapsisEngineForceScope.IsEngineForceModule(b);
+                try
+                {
                     Send(b, message, slots[i]);
+                }
+                finally
+                {
+                    PeriapsisEngineForceScope.Active = false;
+                }
             }
         }
 

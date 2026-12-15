@@ -64,7 +64,15 @@ string Resolve(int token)
         case HandleKind.MemberReference:
         {
             var mr = md.GetMemberReference((MemberReferenceHandle)h);
-            return ParentName(mr.Parent) + "::" + md.GetString(mr.Name);
+            var name = ParentName(mr.Parent) + "::" + md.GetString(mr.Name);
+            // Plan 2365: a field reference carries its declared type (FIELD sig 0x06), which a MissingFieldException matches on as well as the name.
+            var sig = md.GetBlobBytes(mr.Signature);
+            if (sig.Length > 1 && sig[0] == 0x06)
+            {
+                int sp = 1;
+                try { name += " : " + ReadType(sig, ref sp); } catch (Exception) { }
+            }
+            return name;
         }
         case HandleKind.FieldDefinition:
         {

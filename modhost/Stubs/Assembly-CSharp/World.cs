@@ -36,6 +36,9 @@ public partial class AvailablePart
     /// </summary>
     public string tags = "";
     public int entryCost { get; set; }
+
+    /// <summary>Plan 2365 (D): sets the entry cost (RealFuels' <c>EntryCostDatabase.UpdateEntryCost</c> calls it by name).</summary>
+    public void SetEntryCost(int cost) => entryCost = cost;
     public List<ModuleInfo> moduleInfos = new List<ModuleInfo>();
     public List<ResourceInfo> resourceInfos = new List<ResourceInfo>();
 
@@ -148,7 +151,9 @@ public partial class Part : MonoBehaviour, Periapsis.ModHost.Native.Engine.IPeri
     public int inverseStage;
     public List<ProtoCrewMember> protoModuleCrew = new List<ProtoCrewMember>();
     public ProtoPartSnapshot protoPartSnapshot;
-    public KSP.UI.Screens.ProtoStageIcon stackIcon;
+    // Plan 2365 (B): every part has its stage icon (its SetIconColor is a stored value only: the head draws its own staging stack). Null here made
+    // ModuleEnginesRF.Update throw on every frame with ullage simulated.
+    public KSP.UI.Screens.ProtoStageIcon stackIcon = new KSP.UI.Screens.ProtoStageIcon();
 
     public PartModuleList Modules => _modules;
 
@@ -2261,6 +2266,13 @@ public partial class UIPartActionController : MonoBehaviour
 /// </summary>
 public class UIPartActionResourceEditor : UIPartActionFieldItem
 {
+    /// <summary>
+    /// Plan 2365 (slice C): the amount's text. RealFuels' <c>FuelTank.UpdateAmount</c> reads it by name and type (<c>ldfld UIPartActionResourceEditor::resourceAmnt : TMPro.TextMeshProUGUI</c>
+    /// per <c>modil</c>; a field declared <c>TMP_Text</c> did not match and still threw "Field not found",
+    /// then <c>callvirt TMP_Text::set_text</c> with <c>KSPUtil.LocalizeNumber(..., "F1")</c>). Without the field the method failed to JIT and every
+    /// <c>FuelTank.set_amount</c> threw while the tank prefabs loaded.
+    /// </summary>
+    public TMPro.TextMeshProUGUI resourceAmnt;
 }
 
 /// <summary>Plan 1774: a row of a part window (the base of its fields and resource rows) [H: the host draws no part window].</summary>

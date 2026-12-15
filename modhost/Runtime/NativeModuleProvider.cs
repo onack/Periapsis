@@ -2996,7 +2996,10 @@ public sealed partial class NativeModuleProvider : IExternalModuleProvider, IExt
     /// Plan 1673: after a tick, the forces and torques the mods put on each stepped vessel's parts (<c>Part.AddForce</c>, <c>AddForceAtPosition</c>,
     /// <c>AddTorque</c>: the aerodynamics mod's part modules apply theirs so) are taken off the parts and summed: the force, and the torque about the
     /// world origin (the active vessel's assembly origin, plan 1617) with each part's force at its position. A vessel with no force and no torque has none.
-    /// Every mod's part forces count [H: only the aerodynamics mod adds any among the corpus mods this layer runs].
+    /// Every mod's part forces count, except an engine module's own thrust: plan 2365 corrected the earlier [H] ("only the aerodynamics mod adds any").
+    /// The engine solver mod applies its thrust by <c>Part.AddForceAtPosition</c> in its <c>FixedUpdate</c> (<c>modil SolverEngines.dll</c>), so the thrust
+    /// reached the sim twice: as our thruster group and inside this load, which then scaled it as aerodynamics. Those forces go to
+    /// <c>Part.PeriapsisEngineForce</c> (the scope <c>PeriapsisEngineForceScope.Active</c>, set by the host's send in <c>EngineRuntime</c>) and are not summed here.
     /// </summary>
     /// <summary>Plan 2062: the active vessel's per-part aero loads of the last step (kN, the host's world frame, one line a part), for the launch harness.</summary>
     public static readonly List<string> LastPartAeroLog = new();

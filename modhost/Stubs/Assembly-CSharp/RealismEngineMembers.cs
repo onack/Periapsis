@@ -45,7 +45,10 @@ public partial class ModuleEngines
 
     public float machHeatMult;
 
-    /// <summary>The thrust-curve readout a mod sets, 0 to 1 [H].</summary>
+    /// <summary>The thrust-curve readout a mod sets, 0 to 1 [H]. Plan 2365: a <c>[KSPField]</c> readout (label [H]), as <c>ModuleEnginesRF.Start</c> sets
+    /// <c>Fields["thrustCurveDisplay"].guiActive</c>: without the attribute the lookup was null and Start threw at <c>BaseField::set_guiActive</c> on every
+    /// engine (13 times in the lander run), after the <c>propellantReqMet</c> fix.</summary>
+    [KSPField(guiName = "Thrust Curve", guiUnits = "%", guiFormat = "F0")]
     public float thrustCurveDisplay;
 
     /// <summary>The mixture density of the propellants, set by the fuel mod [H].</summary>
@@ -56,7 +59,9 @@ public partial class ModuleEngines
     /// <summary>The sum of the propellant ratios, set by the solver [H].</summary>
     public double ratioSum;
 
-    /// <summary>Fraction of the requested propellant that was supplied this tick [H: full].</summary>
+    /// <summary>Fraction of the requested propellant that was supplied this tick [H: full]. Plan 2365: a <c>[KSPField]</c> (the original's readout), as
+    /// <c>ModuleEnginesRF.Start</c> reads it by name (<c>Fields["propellantReqMet"].group</c>): without the attribute the lookup is null and Start throws.</summary>
+    [KSPField(guiName = "Prop. Requirement Met", guiUnits = "%", guiFormat = "F1")]
     public float propellantReqMet = 1f;
 
     /// <summary>The flameout bar's level, 0 to 1 [H].</summary>
@@ -279,6 +284,9 @@ public partial class XKCDColors
 {
     // The survey's colour names (the public XKCD list) [H: the values are the names' published hex codes].
     public static Color DarkRed => H(0x840000);
+
+    /// <summary>Plan 2365 (D): the colour name RealChute's <c>ProceduralChute.Update</c> highlights a part with (the public XKCD hex code).</summary>
+    public static Color Dandelion => H(0xFDDC5C);
 
     public static Color LightMauve => H(0xc292a1);
 

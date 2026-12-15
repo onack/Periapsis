@@ -87,3 +87,7 @@ An item that needs both games has two tags. Our own reading is given in the item
   heat shield (`RO_LEOHeatShield125m`) from 100 km at about 7,600 m/s, on a shallow -1.5 degree path, nose held against the airflow. Write down the
   shield's peak skin temperature and when it peaks, the pod's peak interior temperature, and whether the shield's ablator is used up. Our entry
   (plan 2359's realism test) is skipped on this machine, so we have no numbers yet.
+- `[Original + mods: RSS/RO set]` Plan 2365: launch the stock Jumping Flea and the stock Two-Stage Lander from the pad in the original with the
+  realism set, full throttle, no steering. Write down for the Flea its burn time, apoapsis and how long it takes to come down; for the lander its
+  dry and wet mass in the assembly building (the fuel mod converts its tanks) and whether its engine lights or reports unstable propellant (ullage).
+  Our numbers will be in plan 2365's Outcome after its slices.

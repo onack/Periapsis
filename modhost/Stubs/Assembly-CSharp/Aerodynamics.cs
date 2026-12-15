@@ -3,6 +3,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using Periapsis.ModHost.Native.Engine;
 using UnityEngine;
 
 // Plan 1648 (ADR-020): the game names the aerodynamics mod binds to, from the census of its member references (plan 1620): drag cubes, the physics
@@ -197,23 +198,56 @@ public partial class Part
 
     public Vector3d PeriapsisTorque { get; private set; }
 
-    public void AddForce(Vector3d force) => PeriapsisForce += force;
+    /// <summary>
+    /// Plan 2365 (slice A1): set by the host while it sends <c>FixedUpdate</c> to an engine module (a <c>ModuleEngines</c> subclass, the engine solver mod's
+    /// <c>ModuleEnginesSolver</c>, or its exhaust push <c>DeferredEngineExhaustDamage</c>). Their <c>AddForce</c>/<c>AddForceAtPosition</c> is the engine's own
+    /// thrust, which our thruster group already flies, so it goes to <see cref="PeriapsisEngineForce"/> and not into the vessel's aerodynamic load. The
+    /// engine solver mod applies its thrust this way (<c>modil SolverEngines.dll</c>: <c>ModuleEngines.FixedUpdate</c> calls <c>AddForceAtPosition</c>).
+    /// </summary>
+    /// <summary>Plan 2365: the engine-scope forces since the last <see cref="PeriapsisTakeForces"/> (never read as aerodynamics).</summary>
+    public Vector3d PeriapsisEngineForce { get; private set; }
+
+    /// <summary>Plan 2365: the engine-scope torque (about the part's transform origin, as <see cref="PeriapsisTorque"/>) since the last take.</summary>
+    public Vector3d PeriapsisEngineTorque { get; private set; }
+
+    public void AddForce(Vector3d force)
+    {
+        if (PeriapsisEngineForceScope.Active)
+            PeriapsisEngineForce += force;
+        else
+            PeriapsisForce += force;
+    }
 
     public void AddForceAtPosition(Vector3d force, Vector3d position)
     {
+        if (PeriapsisEngineForceScope.Active)
+        {
+            PeriapsisEngineForce += force;
+            if (transform != null)
+                PeriapsisEngineTorque += Vector3d.Cross(position - (Vector3d)transform.position, force);
+            return;
+        }
         PeriapsisForce += force;
         if (transform != null)
             PeriapsisTorque += Vector3d.Cross(position - (Vector3d)transform.position, force);
     }
 
-    public void AddTorque(Vector3d torque) => PeriapsisTorque += torque;
+    public void AddTorque(Vector3d torque)
+    {
+        if (PeriapsisEngineForceScope.Active)
+            PeriapsisEngineTorque += torque;
+        else
+            PeriapsisTorque += torque;
+    }
 
-    /// <summary>The summed force and torque since the last call, then cleared.</summary>
+    /// <summary>The summed aerodynamic force and torque since the last call, then cleared. The engine-scope sums are discarded here too (plan 2365).</summary>
     public (Vector3d Force, Vector3d Torque) PeriapsisTakeForces()
     {
         var r = (PeriapsisForce, PeriapsisTorque);
         PeriapsisForce = default;
         PeriapsisTorque = default;
+        PeriapsisEngineForce = default;
+        PeriapsisEngineTorque = default;
         return r;
     }
 

@@ -501,6 +501,11 @@ public static class VesselAeroSampler
         string dragCubeLabel, IReadOnlyDictionary<string, LiftingSurfaceEntry>? liftingSurfacesByPartName, VesselDragOcclusion? dragOcclusion,
         Vec3 angularVelocityBody)
     {
+        // Plan 2365: a load measured below MinExternalLoadDynamicPressurePa (the pad, near-vacuum) cannot be scaled to a q-ratio sanely; the whole vessel is
+        // our own sample instead, the mod's load is not used at all.
+        if (external.DynamicPressurePa < MinExternalLoadDynamicPressurePa)
+            return Sample(orientation, velocityRelativeToAtmosphere, mach, density, comRelativeParts, dragCubesByPartName, physics, dragCubeLabel,
+                liftingSurfacesByPartName, dragOcclusion is null ? null : dragOcclusion with { ExternalAero = null }, null, null, angularVelocityBody);
         var modded = External(external, orientation, velocityRelativeToAtmosphere, density);
         if (dragOcclusion?.CubeOverrides is not { Count: > 0 } overrides || density <= 0)
             return modded;
@@ -545,11 +550,24 @@ public static class VesselAeroSampler
         return FromBody(load.ForceBody, load.TorqueBody, ExternalScale(load, velocityRelativeToAtmosphere, density), orientation, velocityRelativeToAtmosphere);
     }
 
-    /// <summary>Plan 2066: the scale of a hosted load computed at its dynamic pressure, to the sampled one (0 when there is no air or no speed).</summary>
+    /// <summary>
+    /// Plan 2365 (<c>[H]</c>): a hosted load recorded at a dynamic pressure below this is not scaled (see <see cref="ReplacedWithOwnedParts"/>). The
+    /// first Two-Stage Lander flight scaled a 9.7e-12 Pa load by a q ratio of 1e9 in the integrator's intermediate stages, and the craft reached 1e31 m/s.
+    /// </summary>
+    public const double MinExternalLoadDynamicPressurePa = 1.0;
+
+    /// <summary>
+    /// Plan 2365 (<c>[H]</c>): the largest q ratio a hosted load is scaled by. A load recorded at 1 kPa sampled at ten times its speed is taken at 4x, not 100x.
+    /// </summary>
+    public const double MaxExternalLoadScale = 4.0;
+
+    /// <summary>Plan 2066: the scale of a hosted load computed at its dynamic pressure, to the sampled one (0 when there is no air or no speed), capped at <see cref="MaxExternalLoadScale"/> (plan 2365).</summary>
     private static double ExternalScale(ExternalAeroLoad load, Vec3 velocityRelativeToAtmosphere, double density)
     {
         var speedSq = velocityRelativeToAtmosphere.SqrMagnitude;
-        return density <= 0 || speedSq <= 0 || load.DynamicPressurePa <= 0 ? 0.0 : 0.5 * density * speedSq / load.DynamicPressurePa;
+        if (density <= 0 || speedSq <= 0 || load.DynamicPressurePa < MinExternalLoadDynamicPressurePa)
+            return 0.0;
+        return System.Math.Min(MaxExternalLoadScale,0.5 * density * speedSq / load.DynamicPressurePa);
     }
 
     /// <summary>Plan 2066: a load in the CoM-relative body frame turned into the world's frame, scaled, and split into drag (along the airflow) and lift.</summary>

@@ -71,9 +71,30 @@ namespace KSP.UI.Screens
     {
     }
 
+    /// <summary>Plan 2365 (D): the tech tree window. RealismOverhaul's <c>DynamicPartHider</c> subscribes to its spawn event and hides parts by it; the host
+    /// never spawns it, so the event never fires [H].</summary>
+    public class RDTechTree : UnityEngine.MonoBehaviour
+    {
+        public static EventData<RDTechTree> OnTechTreeSpawn = new EventData<RDTechTree>("OnTechTreeSpawn");
+    }
+
     /// <summary>The editor's part search (its tag match kinds).</summary>
     public class BasePartCategorizer : UnityEngine.MonoBehaviour
     {
+        /// <summary>Plan 2365 (D): the radial tag list RealismOverhaul's <c>PartTagNuker</c> sets (empty here: the nuker's cosmetic tags are not drawn).</summary>
+        public static string[] radialTag = new string[0];
+
+        /// <summary>Plan 2365 (D): the surface tag list the same nuker sets (<c>stsfld ... srfTags : string[]</c>).</summary>
+        public static string[] srfTags = new string[0];
+
+        /// <summary>Plan 2365 (D): the size tag lists the nuker sets after the surface tags (each <c>string[]</c>).</summary>
+        public static string[] size4Tags = new string[0];
+        public static string[] size3Tags = new string[0];
+        public static string[] size2Tags = new string[0];
+        public static string[] size1p5Tags = new string[0];
+        public static string[] size1Tags = new string[0];
+        public static string[] size0Tags = new string[0];
+
         public enum MatchType
         {
             Contains = 0,

@@ -42,8 +42,10 @@ public sealed class FlightSession
         Vec3 lastRcsTorqueBodyFrame = default,
         Vec3 lastThrustApplicationPointBodyFrame = default,
         double[]? lastRcsTranslationFiringThrusters = null,
-        double[]? lastRcsTorqueFiringThrusters = null)
+        double[]? lastRcsTorqueFiringThrusters = null,
+        int rejectedSteps = 0)
     {
+        RejectedSteps = rejectedSteps;
         Mode = mode;
         Rails = rails;
         ActivePhysics = physicsState;
@@ -178,6 +180,12 @@ public sealed class FlightSession
     public double[]? LastRcsTorqueFiringThrusters { get; }
 
     /// <summary>
+    /// Plan 2365: the substeps of this flight that <see cref="PhysicsStepGuard"/> refused (their state was put back). Zero on a flight that never
+    /// produced an impossible step; the acceptance runs of plan 2365 must read zero.
+    /// </summary>
+    public int RejectedSteps { get; }
+
+    /// <summary>
     /// This session with <paramref name="attitude"/> substituted and everything else carried over.
     /// Used to seed rotational state onto a session created before an attitude was known, and to
     /// re-attach it across the surface-pinning rebuilds that would otherwise drop it.
@@ -190,7 +198,7 @@ public sealed class FlightSession
             LastLiftForceBodyFrame, LastLiftTorqueBodyFrame,
             LastReactionWheelTorqueBodyFrame, LastGimbalTorqueBodyFrame, LastRcsTorqueBodyFrame,
             LastThrustApplicationPointBodyFrame,
-            LastRcsTranslationFiringThrusters, LastRcsTorqueFiringThrusters);
+            LastRcsTranslationFiringThrusters, LastRcsTorqueFiringThrusters, RejectedSteps);
 
     /// <summary>
     /// This session with its physics state replaced and everything else (readouts, attitude, counters) carried over.
@@ -206,7 +214,7 @@ public sealed class FlightSession
             LastLiftForceBodyFrame, LastLiftTorqueBodyFrame,
             LastReactionWheelTorqueBodyFrame, LastGimbalTorqueBodyFrame, LastRcsTorqueBodyFrame,
             LastThrustApplicationPointBodyFrame,
-            LastRcsTranslationFiringThrusters, LastRcsTorqueFiringThrusters);
+            LastRcsTranslationFiringThrusters, LastRcsTorqueFiringThrusters, RejectedSteps);
 
     /// <summary>
     /// This session under another vessel name (plan 097: a resumed save's key becomes the display name);
@@ -222,7 +230,7 @@ public sealed class FlightSession
             LastLiftForceBodyFrame, LastLiftTorqueBodyFrame,
             LastReactionWheelTorqueBodyFrame, LastGimbalTorqueBodyFrame, LastRcsTorqueBodyFrame,
             LastThrustApplicationPointBodyFrame,
-            LastRcsTranslationFiringThrusters, LastRcsTorqueFiringThrusters);
+            LastRcsTranslationFiringThrusters, LastRcsTorqueFiringThrusters, RejectedSteps);
 
     public double UniversalTime => Mode == FlightMode.Rails
         ? Rails!.UniversalTime
@@ -710,6 +718,7 @@ public sealed class FlightSession
         var phys = session.ActivePhysics!.Value with { Mass = inventory.TotalMassKg };
         var inv = inventory;
         var coastSteps = session.ConsecutiveCoastSteps;
+        var rejectedSteps = session.RejectedSteps;
         var lastAExtra = Vec3.Zero;
         var currentAttitude = attitude ?? session.Attitude ?? default;
         var lastGimbalPitch = 0.0;
@@ -770,6 +779,8 @@ public sealed class FlightSession
         while (remaining > 0)
         {
             var dt = remaining < maxStep ? remaining : maxStep;
+            // Plan 2365 A3: the state a substep that PhysicsStepGuard refuses is put back to.
+            var stepStart = (phys, inv, currentAttitude, lastAExtra);
             var body = FindBody(bodies, phys.DominantBodyId);
             if (attitudeDynamicsActive)
             {
@@ -1059,6 +1070,16 @@ public sealed class FlightSession
                 lastThrustApplicationPointBodyFrame = Vec3.Zero;
             }
 
+            if (PhysicsStepGuard.Rejection(stepStart.phys, phys) is { } rejection)
+            {
+                // Plan 2365 A3: the first refused substep of a flight says what it was (the mass and the external load's pressure), then only counts.
+                if (rejectedSteps == 0)
+                    Console.Error.WriteLine($"[Periapsis] physics step rejected: {rejection}; mass {stepStart.inv.TotalMassKg:G6} kg, "
+                        + $"external load q {dragOcclusion?.ExternalAero?.DynamicPressurePa ?? 0:G3} Pa, the state of the substep is kept as it was");
+                rejectedSteps++;
+                (phys, inv, currentAttitude, lastAExtra) = stepStart;
+            }
+
             phys = RebindSoi(phys, bodies, bodyPositionsInertial, bodyVelocitiesInertial);
             phys = phys with { Mass = inv.TotalMassKg };
 
@@ -1091,7 +1112,8 @@ public sealed class FlightSession
             lastRcsTorqueBodyFrame,
             lastThrustApplicationPointBodyFrame,
             lastRcsTranslationFiringThrusters,
-            lastRcsTorqueFiringThrusters);
+            lastRcsTorqueFiringThrusters,
+            rejectedSteps);
 
         if (tryRailsHandoffWhenCoasting && session.Policy.IsCoasting(lastAExtra.Magnitude))
             session = session.TryHandoffToRails(bodies, lastAExtra);

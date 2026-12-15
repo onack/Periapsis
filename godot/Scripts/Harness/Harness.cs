@@ -932,6 +932,7 @@ public sealed class Harness
             utEndPhysics = _session.PrimaryPhysics is { } upe ? Round(upe.UniversalTime) : (double?)null,
             altitudeStartMetres = Round(_altitudeStart),
             altitudeEndMetres = Round(radar),
+            rejectedPhysicsSteps = _session.RejectedPhysicsSteps, // plan 2365: substeps the step guard refused (must be 0 on a launch that is right)
             verticalSpeedEndMetresPerSecond = Round(verticalSpeed),
             // Plan 1794: the craft's speed over the ground (the view's speed), its inventory mass and the load the mods' bodies put on it at the end.
             speedEndMetresPerSecond = _session.TryGetPrimaryViewSpeed(out var viewSpeed, out _) ? Round(viewSpeed) : (double?)null,
