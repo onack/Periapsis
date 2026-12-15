@@ -177,3 +177,12 @@ the mk1 pod's CO2 515, and 50 units not attributed here). The 2,011 kg matches t
 **Not in this change:** `OfCraftText` (a saved craft's text) still reads the craft's own `RESOURCE` nodes. Jumping Flea's booster
 carries `SolidFuel 140` there, not the RF tank's HTPB, so a saved-craft cost read differs from the draft cost. That is the craft writer
 path (slice E's area) and is left as it is.
+
+### Outcome of slices C to F (engines)
+
+- C: `DemoEngineModule.TryParseDefinitionEngine` is the one definition engine reader (engine readout, EC rate, part-name engine check, plane jet check, contract part intake); jet flameout and jet air stay on the stock reader. Realism set: readout 1 row (solidBooster_v2, 533.3 kN) where the stock reader found 0 engines in every craft; definition reader equals the stager on every craft that loads (25 of 54; the rest miss catalogue parts).
+- D: `PartInfoLines.ExternalEngine` (set by the provider) gives the catalogue card and the thrust/Isp sort a supplied engine's numbers; stock config reads first.
+- E: `partModuleType = Engine` asks the session (`ContractWorldInfo.UnlockedPartModuleType`); the writer stages a supplied engine (Jumping Flea booster sqor -1 before, 1 after) and writes its thrust limit, which the loader reads back (none before, 0.5 after).
+- F: the staging engine flag cache is keyed by `ExternalModules.ProviderGeneration`. A family-branch stager change was tried and reverted (test host grew to multiple GB).
+- Checks on the combined branch: sln and godot 0 warnings; quick tier Data 1095, ModHost 776 (10 skipped), Sim 5588; Install tier Data 240 (12 skipped), Sim 732 (16 skipped); realism-set classes ExternalEngineState, RealFuelsFromDll, DllTanksAndEngines, DllEngineReaders 21 of 21 (9 min, no runaway).
+- Open: the stager's family test still needs `Provider.SuppliesModule`, false for a DLL engine type no flight part has loaded (Aeris 3A AJE JetEngine: stager false, reader true, once; cause unknown). Ariane 5 and Montauk engine counts unchecked (parts not installed). No install-free test of the contract `Engine` path. A saved craft's cost (`OfCraftText`) still reads the craft's own stock RESOURCE nodes.
