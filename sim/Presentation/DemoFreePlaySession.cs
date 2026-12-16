@@ -6641,7 +6641,7 @@ Periapsis.Sim.Diagnostics.FrameProfiler.Lap("hud.manoeuvre", ref lapH);
             // is read from the world by LandDebris, so only that one is written here.
             if (touchedDown)
             {
-                World.ReplaceVessel(index, phys.ToRails(body.Mu, World.Vessels[index].Vessel.Name));
+                World.ReplaceVessel(index, PieceRails(index, phys, body));
                 grounded.Add(index);
             }
             else
@@ -6684,7 +6684,7 @@ Periapsis.Sim.Diagnostics.FrameProfiler.Lap("hud.manoeuvre", ref lapH);
         {
             if (!_unpacked.TryGetValue(index, out var phys))
                 continue;
-            World.ReplaceVessel(index, phys.ToRails(body.Mu, World.Vessels[index].Vessel.Name));
+            World.ReplaceVessel(index, PieceRails(index, phys, body));
         }
         Periapsis.Sim.Diagnostics.FrameProfiler.Lap("nb.replace", ref lapN);
 
@@ -11549,6 +11549,13 @@ Periapsis.Sim.Diagnostics.FrameProfiler.Lap("hud.manoeuvre", ref lapH);
         else
             World.SetLastEcAdvanceUt(PrimaryVesselIndex, currentUt);
     }
+
+    /// <summary>
+    /// Plan 2371: the rails record of an unpacked piece. A radial or nearly radial state (a piece dropping straight down) has no conic, and
+    /// <see cref="PhysicsState.ToRails"/> threw for it and ended the flight; this writes it with the smallest tangential nudge instead.
+    /// </summary>
+    private RailsVessel PieceRails(int index, PhysicsState phys, BodyRecord body) =>
+        phys.ToRailsAllowingRadial(body.Mu, World.Vessels[index].Vessel.Name);
 
     private static bool CanFormRails(PhysicsState? phys)
     {

@@ -1387,7 +1387,8 @@ public partial class Boot : Node3D
         if (harnessScenario == Harness.RailFitScenario)
             _railFitCheck =new RailFitCheck(_hud, _map, int.TryParse(ReadArg(args, "-rail-extra"), out var railExtra) ? railExtra : 0, () => _harness!.FinishNow(), SaveShot, outDir);
         if (harnessScenario == Harness.AscentScenario)
-            _ascentCheck = new AscentCheck(_session, _hud, _input, () => _harness!.FinishNow(), SaveShot, outDir, Log);
+            _ascentCheck = new AscentCheck(_session, _hud, _input, () => _harness!.FinishNow(), SaveShot, outDir, Log,
+                double.TryParse(ReadArg(args, "-ascent-apoapsis"), NumberStyles.Float, CultureInfo.InvariantCulture, out var ascentApoapsis) ? ascentApoapsis : (double?)null);
         if (ScansatFlightCheck.IsScenario(harnessScenario))
             _scansatFlightCheck = new ScansatFlightCheck(Periapsis.Sim.World.ExternalModules.Provider as Periapsis.ModHost.Native.NativeModuleProvider,
                 owner => _hud?.Rail?.ExternalButtons.FirstOrDefault(b => b.Model.Owner.Contains(owner, StringComparison.Ordinal)).Button,

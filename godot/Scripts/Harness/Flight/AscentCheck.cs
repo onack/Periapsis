@@ -31,7 +31,10 @@ namespace Periapsis.GodotHead;
 /// </remarks>
 public sealed class AscentCheck
 {
-    public const double TargetApoapsisMetres = 80_000.0;
+    /// <summary>Plan 2371 D: the apoapsis the scenario cuts the throttle at, above the atmosphere top by this margin (80 km on the stock body).</summary>
+    public const double AtmosphereApoapsisMarginMetres = 10_000.0;
+    /// <summary>Plan 2371 D: the apoapsis when the pad body has no atmosphere (and the stock body's 80 km).</summary>
+    public const double NoAtmosphereApoapsisMetres = 80_000.0;
     public const double KickAltitudeMetres = 600.0;
     /// <summary>The pitch programme reaches the horizon at this altitude: pitch = 90 deg times (1 - sqrt(altitude / this)).</summary>
     public const double HorizonAltitudeMetres = 45_000.0;
@@ -45,6 +48,10 @@ public sealed class AscentCheck
     public const double CoastWarp = 100.0;
     public const double StabilityToleranceMetres = 1_000.0;
     private const double LogEverySeconds = 10.0;
+    /// <summary>Plan 2371 B: the engines of a fired stage must burn this long after the press, or the ignition was refused.</summary>
+    public const double IgnitionSeconds = 3.0;
+    /// <summary>Plan 2371 B: the run fails when the simulated time does not move for this long (harness time).</summary>
+    public const double UtStallSeconds = 5.0;
 
     private enum Phase { Wait, Vertical, Turn, Coast, Circularise, Done }
 
@@ -56,6 +63,7 @@ public sealed class AscentCheck
     private readonly string _outDir;
     private readonly Action<string> _log;
     private readonly double _atmosphereTopMetres;
+    private readonly double _padMu, _padRadiusMetres;
     private readonly List<Dictionary<string, object?>> _samples = new();
     private readonly List<string> _events = new();
     private Phase _phase = Phase.Wait;
@@ -81,6 +89,56 @@ public sealed class AscentCheck
     private double _cutUt;
     private double? _cutApoapsis, _cutPeriapsis;
     private double? _coastedSeconds;
+    private SpinWindow? _spin;
+    private readonly List<Dictionary<string, object?>> _spinWindows = new();
+
+    /// <summary>Plan 2371 C: one window of low-thrust burning (the spin motors), with the body-frame rates across it.</summary>
+    private sealed class SpinWindow
+    {
+        private readonly double _startT, _startAltitude;
+        private readonly Vec3 _startOmega;
+        private double _endT, _endAltitude, _peak;
+        private Vec3 _endOmega;
+
+        public SpinWindow(double t, double altitude, Vec3 omega)
+        {
+            _startT = t;
+            _startAltitude = altitude;
+            _startOmega = omega;
+            _endT = t;
+            _endAltitude = altitude;
+            _endOmega = omega;
+            _peak = omega.Magnitude;
+        }
+
+        public void Extend(double t, double altitude, Vec3 omega)
+        {
+            _endT = t;
+            _endAltitude = altitude;
+            _endOmega = omega;
+            _peak = Math.Max(_peak, omega.Magnitude);
+        }
+
+        public Dictionary<string, object?> ToReport()
+        {
+            var end = new[] { _endOmega.X, _endOmega.Y, _endOmega.Z };
+            var dominant = Array.IndexOf(end.Select(Math.Abs).ToArray(), end.Select(Math.Abs).Max());
+            return new Dictionary<string, object?>
+            {
+                ["startT"] = Math.Round(_startT, 2),
+                ["endT"] = Math.Round(_endT, 2),
+                ["altitudeStartMetres"] = Math.Round(_startAltitude, 1),
+                ["altitudeEndMetres"] = Math.Round(_endAltitude, 1),
+                ["omegaStartBodyRadPerSecond"] = new[] { _startOmega.X, _startOmega.Y, _startOmega.Z }.Select(v => Math.Round(v, 5)).ToArray(),
+                ["omegaEndBodyRadPerSecond"] = end.Select(v => Math.Round(v, 5)).ToArray(),
+                ["peakRadPerSecond"] = Math.Round(_peak, 5),
+                ["dominantAxisAtEnd"] = dominant,
+            };
+        }
+    }
+    /// <summary>Plan 2371 B: the stage the last press fired (when it carried engines) and the harness time of the press, until its engines burn or leave.</summary>
+    private (int Stage, double PressT)? _ignitionWatch;
+    private double _utSeen = double.NaN, _utSinceT;
 
     /// <summary>True when the flight did not reach an orbit above the atmosphere (the exit code is then 1).</summary>
     public bool Failed { get; private set; }
@@ -91,7 +149,12 @@ public sealed class AscentCheck
     /// <summary>The periapsis the flight must clear: the atmosphere top plus a margin.</summary>
     public double TargetPeriapsisMetres => _atmosphereTopMetres + 3_000.0;
 
-    public AscentCheck(DemoFreePlaySession session, Hud hud, FlightInput input, Action finish, Action<string> saveShot, string outDir, Action<string> log)
+    /// <summary>The apoapsis the flight is cut at (plan 2371 D): the argument when given, else the pad body's atmosphere top plus the margin.</summary>
+    public double TargetApoapsisMetres { get; }
+
+    /// <param name="apoapsisMetres">The <c>-ascent-apoapsis</c> argument, or null to follow the pad body.</param>
+    public AscentCheck(DemoFreePlaySession session, Hud hud, FlightInput input, Action finish, Action<string> saveShot, string outDir, Action<string> log,
+        double? apoapsisMetres = null)
     {
         _session = session;
         _hud = hud;
@@ -100,13 +163,26 @@ public sealed class AscentCheck
         _saveShot = saveShot;
         _outDir = outDir;
         _log = log;
+        // Plan 2371 D: the stock body's numbers are the fallback (a body the catalogue gives no radius or atmosphere to).
         double top = 70_000.0;
+        double mu = 3.5316e12, radius = 600_000.0;
+        bool hasAtmosphere = false;
         foreach (var body in session.World.Bodies)
         {
-            if (body.Id == session.PadBodyId && body.AtmosphereTopAltitude is { } atmosphere)
+            if (body.Id != session.PadBodyId)
+                continue;
+            if (body.AtmosphereTopAltitude is { } atmosphere)
+            {
                 top = atmosphere;
+                hasAtmosphere = true;
+            }
+            mu = body.Mu;
+            radius = body.EquatorialRadius ?? radius;
         }
         _atmosphereTopMetres = top;
+        _padMu = mu;
+        _padRadiusMetres = radius;
+        TargetApoapsisMetres = apoapsisMetres ?? (hasAtmosphere ? top + AtmosphereApoapsisMarginMetres : NoAtmosphereApoapsisMetres);
         _startUt = session.UniversalTime;
     }
 
@@ -137,6 +213,17 @@ public sealed class AscentCheck
 
         if (_session.IsCrashed)
             Fail("the vessel crashed");
+        // Plan 2371 B: a lost command part ends the flight, and a frozen UT (the run hung for 4 minutes after "Command lost" with UT at 179.5)
+        // is a failure after 5 s of harness time, not a run that presses on until the wallclock limit.
+        if (_session.LastFlightEnd is { Cause: FlightEndCause.CommandLost })
+            Fail("command lost");
+        if (ut != _utSeen)
+        {
+            _utSeen = ut;
+            _utSinceT = t;
+        }
+        else if (t - _utSinceT >= UtStallSeconds)
+            Fail($"simulated time stopped at {ut:F1} s (UT unchanged for {UtStallSeconds:F0} s of harness time)");
 
         switch (_phase)
         {
@@ -180,7 +267,7 @@ public sealed class AscentCheck
             case Phase.Coast:
             {
                 // Warp up while there is time to the apoapsis, down again before it; the burn starts at BurnLeadSeconds to go.
-                var gravity = 3.5316e12 / Math.Pow(600_000.0 + altitude, 2.0);
+                var gravity = _padMu / Math.Pow(_padRadiusMetres + altitude, 2.0);
                 var secondsToApoapsis = vertical > 0 ? vertical / gravity : 0.0;
                 var target = WarpTarget(secondsToApoapsis, altitude);
                 SteerWarp(target, ref keys);
@@ -214,13 +301,54 @@ public sealed class AscentCheck
                 break;
         }
 
-        // Staging, as a player does it: when the stack's fuel bar of the stage that burns is empty, Space.
-        if (_phase is Phase.Vertical or Phase.Turn or Phase.Circularise && t - _lastStage > StageCooldownSeconds && StageDue(hud))
+        // Plan 2371 B: after a press, the engines of the stage that was fired must light within 3 s; if none of them burns the ignition was refused,
+        // and the stager does not press into the rest of the stack (the rule below would press every 1.5 s, into the payload).
+        if (_ignitionWatch is { } watch)
         {
+            var row = RowOf(hud, watch.Stage);
+            // Judged at the end of the window, not on the first burning frame: an engine the mod refuses (the realism core RD-100, ground start only)
+            // reads burning for one frame after the press and then goes out (run 2371i-out-4: row 1/0/1 the frame after, 1/0/0 and T/W 0 at 1.5 s).
+            if (row is not { } watched || watched.EngineCount == 0 || (t - watch.PressT >= IgnitionSeconds && watched.BurningEngineCount > 0))
+            {
+                // Still burning after the window, or the stage with its engines left the stack.
+                var state = row is { } shown ? $"eng={shown.EngineCount}/{shown.ActivatedEngineCount}/{shown.BurningEngineCount}" : "gone";
+                _log($"[Periapsis.Godot] ascent ignition watch stage {watch.Stage} cleared t={t:F1}: row {state}");
+                _ignitionWatch = null;
+            }
+            else if (t - watch.PressT >= IgnitionSeconds)
+            {
+                Fail($"engine refused ignition at stage {watch.Stage}: {watched.EngineCount} engine(s), {watched.ActivatedEngineCount} activated, none burning {IgnitionSeconds:F0} s after the press (stage fuel {watched.FuelFraction:F3})");
+            }
+        }
+
+        // Staging, as a player does it: when the stack's fuel bar of the stage that burns is empty, Space.
+        if (_phase is Phase.Vertical or Phase.Turn or Phase.Circularise && t - _lastStage > StageCooldownSeconds && _ignitionWatch is null && StageDue(hud))
+        {
+            var pressedStage = _session.CurrentStage;
             keys.Stage = true;
             _lastStage = t;
             _stagePresses++;
-            _events.Add($"t={t:F1}: stage (was {_session.CurrentStage}) at alt {altitude:F0} m");
+            _events.Add($"t={t:F1}: stage (was {pressedStage}) at alt {altitude:F0} m");
+            var rows = hud.StageStack is { } stack
+                ? string.Join("; ", stack.Select(r => $"s{r.Stage} eng={r.EngineCount}/{r.ActivatedEngineCount}/{r.BurningEngineCount} dec={r.DecouplerCount} fuel={r.FuelFraction:F3}"))
+                : "-";
+            _log($"[Periapsis.Godot] ascent stage press t={t:F1} was={pressedStage} thr={hud.Throttle:F2} tw={hud.ThrustToWeightRatio:F2} rows: {rows}");
+            if (RowOf(hud, pressedStage) is { EngineCount: > 0 })
+                _ignitionWatch = (pressedStage, t);
+        }
+
+        // Plan 2371 C: the spin motors' window, a stage that burns with the T/W under 0.2 (the main engines are far above it): the body-frame rates at its start
+        // and end, the peak rate across it. A window still open at the end of the flight is closed by Report().
+        var omega = _session.AngularVelocity;
+        if (hud.ThrustToWeightRatio < 0.2 && hud.StageStack?.Any(r => r.BurningEngineCount > 0) == true)
+        {
+            _spin ??= new SpinWindow(t, altitude, omega);
+            _spin.Extend(t, altitude, omega);
+        }
+        else if (_spin is { } closedSpin)
+        {
+            _spinWindows.Add(closedSpin.ToReport());
+            _spin = null;
         }
 
         if (!keys.Equals(_previousKeys))
@@ -334,6 +462,19 @@ public sealed class AscentCheck
         _hud.Readouts!.HoldButton(mode).EmitSignal(BaseButton.SignalName.Pressed);
     }
 
+    /// <summary>The stack row of one stage, or null when the stage has left the stack.</summary>
+    private static StageStackRow? RowOf(FlightHudSnapshot hud, int stage)
+    {
+        if (hud.StageStack is not { } rows)
+            return null;
+        foreach (var row in rows)
+        {
+            if (row.Stage == stage)
+                return row;
+        }
+        return null;
+    }
+
     /// <summary>True when the fuel bar of a stage that has burning engines is empty: the stage that burns will not burn again.</summary>
     private bool StageDue(FlightHudSnapshot hud)
     {
@@ -394,9 +535,13 @@ public sealed class AscentCheck
             && Math.Abs(fp - cp) < StabilityToleranceMetres && Math.Abs(fa - ca) < StabilityToleranceMetres && _coastedSeconds is >= StabilityCoastSeconds - 1.0;
         var pass = !_failed && _done && _finalPeriapsis is { } pe && pe > _atmosphereTopMetres && held && hud?.Situation == VesselSituation.Orbiting;
         Failed |= !pass;
+        var spinWindows = new List<Dictionary<string, object?>>(_spinWindows);
+        if (_spin is { } open)
+            spinWindows.Add(open.ToReport());
         return new Dictionary<string, object?>
         {
             ["atmosphereTopMetres"] = Math.Round(_atmosphereTopMetres, 1),
+            ["targetApoapsisMetres"] = Math.Round(TargetApoapsisMetres, 1),
             ["deltaVDeliveredMetresPerSecond"] = Math.Round(_thrustDeltaV, 1),
             ["deltaVRemainingVacuumEnd"] = hud is { } h1 ? Math.Round(h1.CraftTotalDeltaV, 1) : null,
             ["deltaVFlownTotal"] = hud is { } h2 ? Math.Round(_thrustDeltaV + h2.CraftTotalDeltaV, 1) : null,
@@ -420,6 +565,7 @@ public sealed class AscentCheck
             ["currentStageEnd"] = _session.CurrentStage,
             ["situationEnd"] = hud?.Situation.ToString(),
             ["events"] = _events,
+            ["spinWindows"] = spinWindows,
             ["samples"] = _samples,
             ["pass"] = pass,
         };
