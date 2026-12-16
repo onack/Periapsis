@@ -216,9 +216,32 @@ public static class ActiveEngines
         };
     }
 
+    /// <summary>Plan 2373 C: an engine part's push direction in its own model frame: the model's thrust transforms' (<see cref="Periapsis.Data.Parts.PartDefinition.EngineThrustAxis"/>), else +Y.</summary>
+    public static Vec3 PushAxisModel(PartDefinition def) =>
+        def.EngineThrustAxis is { } a ? new Vec3(a.X, a.Y, a.Z) : Vec3.UnitY;
+
+    /// <summary>Plan 2373 C: the push axes of a group's engines (<see cref="PushAxisModel"/>), or null when all are +Y (the usual stack, no list made).</summary>
+    private static IReadOnlyList<Vec3>? PushAxesOf(IReadOnlyList<CraftAssemblyPart> parts, IReadOnlyList<int> engineIndices, IReadOnlyDictionary<string, PartDefinition> partCatalogue)
+    {
+        Vec3[]? axes = null;
+        for (var e = 0; e < engineIndices.Count; e++)
+        {
+            if (!TryGetBound(partCatalogue, parts[engineIndices[e]], out var def) || def.EngineThrustAxis is null)
+                continue;
+            if (axes is null)
+            {
+                axes = new Vec3[engineIndices.Count];
+                for (var k = 0; k < axes.Length; k++)
+                    axes[k] = Vec3.UnitY;
+            }
+            axes[e] = PushAxisModel(def);
+        }
+        return axes;
+    }
+
     /// <summary>
     /// The vessel's thrust axis in the BODY frame (plan 089): the normalised sum, over the activated engines, of each
-    /// engine's limited thrust times its own +Y in body terms (<c>PartAxisToBody(LocalPose.Rotation, UnitY)</c>,
+    /// engine's limited thrust times its own push axis in body terms (plan 2373 C: the model's thrust transforms, <see cref="PushAxisModel"/>, +Y for most engines) (<c>PartAxisToBody(LocalPose.Rotation, UnitY)</c>,
     /// doc 23 section 2 rule 2). An engine pushes along its part +Y whatever the vessel's nose is, so a VAB stack
     /// (identity rotations) gives body +Z exactly and an SPH plane (engine +Y turned onto assembly +Z) gives body -Y.
     /// Returns body +Z when no engine counts or the weighted sum cancels (opposed engines).
@@ -276,7 +299,7 @@ public static class ActiveEngines
             if (thrustN <= 0)
                 continue;
 
-            var axis = CraftAssembly.PartAxisToBody(part.LocalPose.Rotation, Vec3.UnitY);
+            var axis = CraftAssembly.PartAxisToBody(part.LocalPose.Rotation, def.EngineThrustAxis is null ? Vec3.UnitY : part.Flipped(PushAxisModel(def)));
             weighted += axis * thrustN;
             totalThrustN += thrustN;
         }
@@ -406,16 +429,24 @@ public static class ActiveEngines
         public ThrusterGroup(
             SimpleThruster thruster,
             HashSet<int> feedTankIndices,
-            IReadOnlyList<int> enginePartIndices)
+            IReadOnlyList<int> enginePartIndices,
+            IReadOnlyList<Vec3>? enginePushAxes = null)
         {
             Thruster = thruster;
             FeedTankIndices = feedTankIndices;
             EnginePartIndices = enginePartIndices;
+            EnginePushAxes = enginePushAxes;
         }
 
         public SimpleThruster Thruster { get; }
         public HashSet<int> FeedTankIndices { get; }
         public IReadOnlyList<int> EnginePartIndices { get; }
+
+        /// <summary>
+        /// Plan 2373 C: each engine's push direction in its part's own model frame, parallel to <see cref="EnginePartIndices"/>
+        /// (<see cref="Periapsis.Data.Parts.PartDefinition.EngineThrustAxis"/>), or null when every engine pushes along its part +Y.
+        /// </summary>
+        public IReadOnlyList<Vec3>? EnginePushAxes { get; }
 
         /// <summary>
         /// Electric charge this group's burn costs over the current session step (plan 082): EC per kg x mass
@@ -651,7 +682,6 @@ public static class ActiveEngines
         // Plan 391: the feed graph depends only on the part list and the decoupler set, so it is built once per list (a split or a change of
         // fuel lines gives the vessel a new list) instead of on every call; the HUD and the stage analysis call this many times a frame.
         var graph = FeedGraph.For(parts, decouplerPartNames);
-        var sections = graph.Sections;
         Periapsis.Sim.Diagnostics.FrameProfiler.Lap("tg.sections", ref lapT);
 
         // Map part instance id → section index
@@ -667,7 +697,6 @@ public static class ActiveEngines
         // Fuel lines (plan 084): the sections whose tanks each section's engines can reach.
         var reach = graph.Reach;
         Periapsis.Sim.Diagnostics.FrameProfiler.Lap("tg.reach", ref lapT);
-        var dropStages = graph.DropStages;
         Periapsis.Sim.Diagnostics.FrameProfiler.Lap("tg.drop-stages", ref lapT);
 
         // Group activated engines by feed set: engines that reach the same sections share a group.
@@ -721,47 +750,96 @@ public static class ActiveEngines
             if (thruster is null)
                 continue;
 
-            // Collect feed tank indices: all tanks whose owner is in a section this group reaches. The set also carries the
-            // stage each tank is separated at, which orders the drain (plan 365).
-            var feedTanks = new FeedTankSet();
-            foreach (var sectionIdx in feedSections)
-            {
-                foreach (var partIdx in sections[sectionIdx])
-                {
-                    if (tanksByOwner.TryGetValue(parts[partIdx].PartInstanceId, out var owned))
-                    {
-                        feedTanks.UnionWith(owned);
-                        foreach (var tankIdx in owned)
-                            feedTanks.SetDropStage(tankIdx, dropStages[partIdx]);
-                    }
-                }
-            }
-
-            // IntakeAir is ALL_VESSEL (docs/09 section 1.6, plan 091): a jet draws it from any intake tank aboard, not only
-            // from the tanks of its own feed section. Every other resource keeps the section rule above.
-            if (inventory is not null && thruster.PropellantMix.Any(e => e.Name == IntakeAir.ResourceName))
-            {
-                for (var i = 0; i < inventory.Tanks.Count; i++)
-                {
-                    if (inventory.Tanks[i].Definition.Name == IntakeAir.ResourceName)
-                        feedTanks.Add(i);
-                }
-            }
-
-            // Fallback only when the inventory carries NO ownership at all (old saves, synthetic
-            // vessels): whole vessel. A section that simply owns no tanks must stay dry — falling
-            // back per section let an engine hung under a decoupler drink the other stage's fuel.
-            if (tanksByOwner.Count == 0 && inventory is not null)
-            {
-                for (var i = 0; i < inventory.Tanks.Count; i++)
-                    feedTanks.Add(i);
-            }
-
-            groups.Add(new ThrusterGroup(thruster, feedTanks, engineIndices));
+            var feedTanks = CollectFeedTanks(parts, graph, feedSections, tanksByOwner, inventory, thruster.PropellantMix.Any(e => e.Name == IntakeAir.ResourceName));
+            groups.Add(new ThrusterGroup(thruster, feedTanks, engineIndices, PushAxesOf(parts, engineIndices, partCatalogue)));
             Periapsis.Sim.Diagnostics.FrameProfiler.Lap("tg.feed-tanks", ref lapT);
         }
 
         return groups;
+    }
+
+    /// <summary>
+    /// Plan 2373 B: the feed of an engine that <see cref="BuildThrusterGroups"/> gave no group, because its thrust is zero (a hosted engine that is
+    /// flamed out reports a max thrust of 0, and a group needs a thrust). Its tanks are those its feed section reaches, as a group's would be; the
+    /// propellant names are the engine's own spec, not its live mix, so a flamed-out engine's stage reads its full tank as full. Null when the part is
+    /// not an engine on a feed section, or there is no inventory.
+    /// </summary>
+    public static (FeedTankSet Tanks, IReadOnlyList<string> Mix)? FeedWithoutThrust(
+        IReadOnlyList<CraftAssemblyPart> parts,
+        int partIndex,
+        IReadOnlyDictionary<string, PartDefinition> partCatalogue,
+        HashSet<string>? decouplerPartNames,
+        ResourceInventory? inventory)
+    {
+        if (parts is null || inventory is null || partIndex < 0 || partIndex >= parts.Count || partCatalogue is null || partCatalogue.Count == 0)
+            return null;
+        var part = parts[partIndex];
+        if (!TryGetBound(partCatalogue, part, out var def))
+            return null;
+        IReadOnlyList<string> mix;
+        if (DemoEngineModule.TryParseEngine(def, part.PartInstanceId, false, out var stockSpec) && stockSpec is not null && stockSpec.VacuumIspSeconds > 0)
+            mix = stockSpec.Propellants.Select(p => p.Name).ToArray();
+        else if (DemoEngineModule.TryFindOnPart(def, out var demoSpec) && demoSpec.IspSeconds > 0)
+            mix = new[] { demoSpec.Resource };
+        else
+            return null;
+
+        var graph = FeedGraph.For(parts, decouplerPartNames);
+        if (!graph.PartToSection.TryGetValue(part.PartInstanceId, out var sectionIdx))
+            return null;
+        var feedTanks = CollectFeedTanks(parts, graph, graph.Reach[sectionIdx], TanksByOwner(inventory), inventory, mix.Contains(IntakeAir.ResourceName));
+        return (feedTanks, mix);
+    }
+
+    /// <summary>
+    /// The tanks a group whose engines reach <paramref name="feedSections"/> draws from. The set carries the stage each tank is separated at, which orders
+    /// the drain (plan 365). Shared by <see cref="BuildThrusterGroups"/> and <see cref="FeedWithoutThrust"/>.
+    /// </summary>
+    private static FeedTankSet CollectFeedTanks(
+        IReadOnlyList<CraftAssemblyPart> parts,
+        FeedGraph graph,
+        int[] feedSections,
+        Dictionary<string, List<int>> tanksByOwner,
+        ResourceInventory? inventory,
+        bool drawsIntakeAir)
+    {
+        var sections = graph.Sections;
+        var dropStages = graph.DropStages;
+        // Collect feed tank indices: all tanks whose owner is in a section this group reaches.
+        var feedTanks = new FeedTankSet();
+        foreach (var sectionIdx in feedSections)
+        {
+            foreach (var partIdx in sections[sectionIdx])
+            {
+                if (tanksByOwner.TryGetValue(parts[partIdx].PartInstanceId, out var owned))
+                {
+                    feedTanks.UnionWith(owned);
+                    foreach (var tankIdx in owned)
+                        feedTanks.SetDropStage(tankIdx, dropStages[partIdx]);
+                }
+            }
+        }
+
+        // IntakeAir is ALL_VESSEL (docs/09 section 1.6, plan 091): a jet draws it from any intake tank aboard, not only
+        // from the tanks of its own feed section. Every other resource keeps the section rule above.
+        if (inventory is not null && drawsIntakeAir)
+        {
+            for (var i = 0; i < inventory.Tanks.Count; i++)
+            {
+                if (inventory.Tanks[i].Definition.Name == IntakeAir.ResourceName)
+                    feedTanks.Add(i);
+            }
+        }
+
+        // Fallback only when the inventory carries NO ownership at all (old saves, synthetic
+        // vessels): whole vessel. A section that simply owns no tanks must stay dry — falling
+        // back per section let an engine hung under a decoupler drink the other stage's fuel.
+        if (tanksByOwner.Count == 0 && inventory is not null)
+        {
+            for (var i = 0; i < inventory.Tanks.Count; i++)
+                feedTanks.Add(i);
+        }
+        return feedTanks;
     }
 
     /// <summary>

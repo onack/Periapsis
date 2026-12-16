@@ -100,30 +100,7 @@ public static class RcsData
                 // found no model for 6 of the 8 stock RCS parts, so no directions resolved and every nozzle fell back
                 // to the omnidirectional pool. The three legacy parts that use `mesh = x.mu` (relative to the config
                 // file's directory, which a PartDefinition does not carry) still resolve nothing.
-                var modelPath = FirstValue(def.SourceNode, "model");
-                if (string.IsNullOrEmpty(modelPath))
-                {
-                    foreach (var child in def.SourceNode.Nodes)
-                    {
-                        if (string.Equals(child.Name, "MODEL", StringComparison.Ordinal)
-                            && FirstValue(child, "model") is { Length: > 0 } inner)
-                        {
-                            modelPath = inner;
-                            break;
-                        }
-                    }
-                }
-
-                // Plan 148: the legacy `mesh = x.mu` key is relative to the declaring config's directory. With a known
-                // directory it becomes an absolute path; without one it stays unresolved (omnidirectional fallback).
-                if (string.IsNullOrEmpty(modelPath)
-                    && FirstValue(def.SourceNode, "mesh") is { Length: > 0 } mesh
-                    && !string.IsNullOrEmpty(def.ConfigDirectory))
-                {
-                    if (!mesh.EndsWith(".mu", StringComparison.OrdinalIgnoreCase))
-                        mesh += ".mu";
-                    modelPath = Path.Combine(def.ConfigDirectory, mesh.Trim());
-                }
+                var modelPath = ModelPathOf(def);
 
                 byName[def.JoinKey] = new RcsEntry(
                     def.JoinKey,
@@ -137,6 +114,78 @@ public static class RcsData
         }
 
         return byName;
+    }
+
+    /// <summary>
+    /// The part's first model path: the PART node's <c>model</c> key, else the first <c>MODEL</c> child's (plan 144), else the legacy <c>mesh = x.mu</c>
+    /// key made absolute against the declaring config's directory (plan 148); null when none resolves.
+    /// </summary>
+    internal static string? ModelPathOf(PartDefinition def)
+    {
+        var modelPath = FirstValue(def.SourceNode, "model");
+        if (string.IsNullOrEmpty(modelPath))
+        {
+            foreach (var child in def.SourceNode.Nodes)
+            {
+                if (string.Equals(child.Name, "MODEL", StringComparison.Ordinal)
+                    && FirstValue(child, "model") is { Length: > 0 } inner)
+                {
+                    modelPath = inner;
+                    break;
+                }
+            }
+        }
+
+        if (string.IsNullOrEmpty(modelPath)
+            && FirstValue(def.SourceNode, "mesh") is { Length: > 0 } mesh
+            && !string.IsNullOrEmpty(def.ConfigDirectory))
+        {
+            if (!mesh.EndsWith(".mu", StringComparison.OrdinalIgnoreCase))
+                mesh += ".mu";
+            modelPath = Path.Combine(def.ConfigDirectory, mesh.Trim());
+        }
+        return modelPath;
+    }
+
+    /// <summary>The full path of a model key: rooted as is, else under <c>GameData</c>, with <c>.mu</c> added when missing.</summary>
+    internal static string FullModelFilePath(string modelPath, string installRoot)
+    {
+        if (!modelPath.EndsWith(".mu", StringComparison.OrdinalIgnoreCase))
+            modelPath += ".mu";
+        return FullModelPath(modelPath, installRoot);
+    }
+
+    /// <summary>
+    /// Plan 2373: the model-frame direction of <paramref name="localAxis"/> of every leaf under the transforms named <paramref name="name"/> (hierarchy order),
+    /// carried up the chain with each link's scale and rotation (<see cref="CarryDirection"/>), normalised, NOT converted to the body frame; null when none is named so.
+    /// The model root's own rotation is not applied (a part loader does not apply it, docs/18 section 10.8 as corrected by plan 1588); its scale is.
+    /// </summary>
+    internal static List<Vec3d>? ModelAxesOf(ObjectNode root, string name, Vec3d localAxis)
+    {
+        var result = new List<Vec3d>();
+        var matched = false;
+        void Walk(ObjectNode node, List<ChainLink> chain, bool inside)
+        {
+            chain.Add(ReferenceEquals(node, root) ? LinkOf(node) with { Rotation = (0, 0, 0, 1) } : LinkOf(node));
+            var here = inside || string.Equals(node.Name, name, StringComparison.Ordinal);
+            if (here && !inside)
+                matched = true;
+            if (here && node.Children.Count == 0)
+            {
+                var d = CarryDirection(chain, localAxis);
+                var length = System.Math.Sqrt(d.X * d.X + d.Y * d.Y + d.Z * d.Z);
+                if (length > 1e-12)
+                    result.Add(new Vec3d(d.X / length, d.Y / length, d.Z / length));
+            }
+            else
+            {
+                foreach (var child in node.Children)
+                    Walk(child, chain, here);
+            }
+            chain.RemoveAt(chain.Count - 1);
+        }
+        Walk(root, new List<ChainLink>(), false);
+        return matched ? result : null;
     }
 
     /// <summary>First value for a key from a config node, or null when absent.</summary>

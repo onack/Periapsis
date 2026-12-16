@@ -381,6 +381,15 @@ public sealed class PartDefinition
     /// <summary>Plans 1484 and 1531: the wheel collider numbers read from the part's model (a mapped wheel's radius and travel), or null until a mod's <see cref="Mods.IPeriapsisMod.ResolvePartModels"/> read the model.</summary>
     public WheelModelGeometry? WheelModelGeometry { get; private set; }
 
+    /// <summary>
+    /// Plan 2373 C: the direction the engine pushes in the part's own model frame (the mean of its thrust transforms' local -Z, <see cref="EngineThrustAxisData"/>),
+    /// or null until the model was read or when the part has none; null means +Y.
+    /// </summary>
+    public Geometry.Vec3d? EngineThrustAxis { get; private set; }
+
+    /// <summary>Gives the definition its engine's push axis (plan 2373 C; called by <see cref="EngineThrustAxisData.Resolve"/>, or a test).</summary>
+    public void SetEngineThrustAxis(Geometry.Vec3d axis) => EngineThrustAxis = axis;
+
     /// <summary>Gives the definition its wheel's model geometry (plan 1484; called by a mod's <see cref="Mods.IPeriapsisMod.ResolvePartModels"/>).</summary>
     public void SetWheelModelGeometry(WheelModelGeometry geometry) => WheelModelGeometry = geometry;
 

@@ -493,6 +493,72 @@ public static class PoweredPhysics
         return weight > 0 ? sum / weight : null;
     }
 
+    /// <summary>
+    /// Plan 2373 C: the moment about the centre of mass (body frame) of <paramref name="thrustN"/> shared over the groups' engines as
+    /// <see cref="CentreOfThrustBody"/> shares it, each engine pushing along its own axis (<see cref="ActiveEngines.ThrusterGroup.EnginePushAxes"/>, turned by
+    /// its part's body-frame pose, a flipped part's axis reflected first; +Y when the group carries none). Null when no engine counts.
+    /// <paramref name="lineBody"/> is the direction the step flies the thrust along (body frame); when it is given and differs from the engines' own mean axis
+    /// (a gimbal deflection carried in the step's thrust direction), every engine's axis is turned by the turn from that mean onto it, so the deflection's
+    /// moment stays in (plan 1896 takes the gimbal's own torque out of the control torque for that reason).
+    /// </summary>
+    public static Vec3? ThrustMomentBody(
+        IReadOnlyList<ActiveEngines.ThrusterGroup>? groups, IReadOnlyList<CraftAssemblyPart> bodyFrameParts, double thrustN, Vec3? lineBody = null)
+    {
+        if (groups is null)
+            return null;
+        var n = bodyFrameParts.Count;
+        var mean = Vec3.Zero;
+        var weight = 0.0;
+        for (var pass = 0; pass < 2; pass++)
+        {
+            var turn = Quat.Identity;
+            if (pass == 1)
+            {
+                if (weight <= 0)
+                    return null;
+                if (lineBody is { } line && line.Magnitude > 1e-12 && mean.Magnitude > 1e-12)
+                {
+                    var from = mean.Normalized;
+                    var to = line.Normalized;
+                    var cross = Vec3.Cross(from, to);
+                    var sin = cross.Magnitude;
+                    if (sin > 1e-12)
+                        turn = Quat.FromAxisAngle(cross / sin, System.Math.Atan2(sin, Vec3.Dot(from, to)));
+                }
+            }
+            var moment = Vec3.Zero;
+            for (var g = 0; g < groups.Count; g++)
+            {
+                var engines = groups[g].EnginePartIndices;
+                if (engines.Count == 0)
+                    continue;
+                var axes = groups[g].EnginePushAxes;
+                var each = groups[g].Thruster.ThrustForceNewtons / engines.Count;
+                for (var e = 0; e < engines.Count; e++)
+                {
+                    var idx = engines[e];
+                    if ((uint)idx >= (uint)n)
+                        continue;
+                    var part = bodyFrameParts[idx];
+                    var local = axes is not null && e < axes.Count ? part.Flipped(axes[e]) : Vec3.UnitY;
+                    var axisBody = part.LocalPose.Rotation.Rotate(CraftAssembly.AssemblyToBodyPosition(local));
+                    if (pass == 0)
+                    {
+                        mean += axisBody * each;
+                        weight += each;
+                    }
+                    else
+                    {
+                        moment += Vec3.Cross(part.LocalPose.Position, turn.Rotate(axisBody) * each);
+                    }
+                }
+            }
+            if (pass == 1)
+                return moment * (thrustN / weight);
+        }
+        return null;
+    }
+
     /// <summary>Sum of the groups' thrust and mass flow as one thruster (plan 046).</summary>
     private static SimpleThruster CombineGroups(IReadOnlyList<ActiveEngines.ThrusterGroup> groups)
     {
@@ -744,10 +810,12 @@ public static class PoweredPhysics
         // deflected engine's torque (a 2 degree deflection gave 0.83 MN m against 0.41 MN m of r x F). Without a thrust
         // line to carry it (no engine groups), the gimbal torque stays in controlTorque.
         var burnTorque = controlTorque;
-        if (thrustN > 0 && CentreOfThrustBody(thrusterGroups, bodyFrameParts) is { } centreOfThrust)
+        // Plan 2373 C: each engine's own moment r x F along its own axis (its part's pose, and the model's cant where the thrust transform has one). One
+        // shared direction through one centre of thrust gave three tilted spin motors round a stage no roll at all: their tangential pushes cancel in the
+        // sum of forces, not in the sum of moments.
+        if (thrustN > 0 && ThrustMomentBody(thrusterGroups, bodyFrameParts, thrustN, attitude.Orientation.Inverse.Rotate(direction)) is { } moment)
         {
-            var directionBody = attitude.Orientation.Inverse.Rotate(direction);
-            burnTorque = controlTorque - gimbalTorque + Vec3.Cross(centreOfThrust, directionBody * thrustN);
+            burnTorque = controlTorque - gimbalTorque + moment;
         }
 
         var (thrustBurn, aeroBurn) = SplitExtraVesselAero(

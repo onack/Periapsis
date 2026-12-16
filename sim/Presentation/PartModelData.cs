@@ -167,6 +167,18 @@ public sealed record PartModelData(
             }
 
             Phase("dynamic nodes");
+            // Plan 2373 C: the direction each engine pushes, from its thrust transforms (a canted motor does not push along its part +Y).
+            if (!string.IsNullOrEmpty(installRoot))
+            {
+                try
+                {
+                    EngineThrustAxisData.Resolve(parts, installRoot);
+                }
+                catch (Exception)
+                {
+                    // An engine whose model cannot be read pushes along its part +Y.
+                }
+            }
             // Plans 1484 and 1531: the numbers an installed mod's modules take from the models (a wheel's radius and travel), read and handed to the definitions.
             if (!string.IsNullOrEmpty(installRoot))
             {

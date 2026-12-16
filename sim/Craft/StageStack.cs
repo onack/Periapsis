@@ -499,19 +499,35 @@ public static class StageStack
     {
         // Build thruster groups for this stage's engines (they share a feed section)
         var groups = ActiveEngines.BuildThrusterGroups(parts, enginePartIds, partCatalogue, decouplerPartNames, inventory);
-        if (groups.Count == 0)
-            return new FeedInfo(inventory!.Tanks.Count, owners, decouplerPartNames, partCatalogue, null, null);
 
         // Collect all tank indices from all groups
         var feedTanks = new HashSet<int>();
         var mixNames = new HashSet<string>(StringComparer.Ordinal);
+        var covered = new HashSet<string>(StringComparer.Ordinal);
         foreach (var g in groups)
         {
             feedTanks.UnionWith(g.FeedTankIndices);
             foreach (var entry in g.Thruster.IspPropellantMix)
                 mixNames.Add(entry.Name);
+            foreach (var engineIdx in g.EnginePartIndices)
+                covered.Add(parts[engineIdx].PartInstanceId);
         }
 
+        // Plan 2373 B: an engine with no group (zero thrust, a hosted engine flamed out) keeps its feed, so the stage's fuel bar does not depend on
+        // whether it is burning. Its tanks and propellants are those of its spec and feed section.
+        for (var i = 0; i < parts.Count; i++)
+        {
+            if (!enginePartIds.Contains(parts[i].PartInstanceId) || covered.Contains(parts[i].PartInstanceId))
+                continue;
+            if (ActiveEngines.FeedWithoutThrust(parts, i, partCatalogue, decouplerPartNames, inventory) is not { } fallback)
+                continue;
+            feedTanks.UnionWith(fallback.Tanks);
+            foreach (var name in fallback.Mix)
+                mixNames.Add(name);
+        }
+
+        if (mixNames.Count == 0)
+            return new FeedInfo(inventory!.Tanks.Count, owners, decouplerPartNames, partCatalogue, null, null);
         return new FeedInfo(inventory!.Tanks.Count, owners, decouplerPartNames, partCatalogue, feedTanks, mixNames);
     }
 

@@ -121,7 +121,7 @@ public sealed partial class DemoFreePlaySession
             if (!locked && throttle <= 0)
                 continue;
             var burn = locked
-                ? new ActiveEngines.ThrusterGroup(g.Thruster, g.FeedTankIndices, g.EnginePartIndices) { EffectiveThrottle = 1.0, FuelThrottle = 1.0 }
+                ? new ActiveEngines.ThrusterGroup(g.Thruster, g.FeedTankIndices, g.EnginePartIndices, g.EnginePushAxes) { EffectiveThrottle = 1.0, FuelThrottle = 1.0 }
                 : g;
             (stamped ??= new List<ActiveEngines.ThrusterGroup>(all.Count)).Add(burn);
             gate = System.Math.Max(gate, locked ? 1.0 : throttle);

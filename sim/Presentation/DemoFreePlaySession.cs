@@ -10628,7 +10628,7 @@ Periapsis.Sim.Diagnostics.FrameProfiler.Lap("hud.manoeuvre", ref lapH);
                     stamped.Add(groups[k]);
             }
             var effective = weightSum > 0 ? System.Math.Clamp(weighted / weightSum, 0.0, 1.0) : 0.0;
-            stamped.Add(new ActiveEngines.ThrusterGroup(g.Thruster, g.FeedTankIndices, g.EnginePartIndices)
+            stamped.Add(new ActiveEngines.ThrusterGroup(g.Thruster, g.FeedTankIndices, g.EnginePartIndices, g.EnginePushAxes)
             {
                 EcRequiredForStep = g.EcRequiredForStep,
                 EffectiveThrottle = effective,
@@ -10664,7 +10664,7 @@ Periapsis.Sim.Diagnostics.FrameProfiler.Lap("hud.manoeuvre", ref lapH);
                 var g = stamped[k];
                 if (g.EffectiveThrottle is not null)
                     continue;
-                stamped[k] = new ActiveEngines.ThrusterGroup(g.Thruster, g.FeedTankIndices, g.EnginePartIndices)
+                stamped[k] = new ActiveEngines.ThrusterGroup(g.Thruster, g.FeedTankIndices, g.EnginePartIndices, g.EnginePushAxes)
                 {
                     EcRequiredForStep = g.EcRequiredForStep,
                     EffectiveThrottle = throttle,
@@ -10805,7 +10805,7 @@ Periapsis.Sim.Diagnostics.FrameProfiler.Lap("hud.manoeuvre", ref lapH);
                 for (var k = 0; k < i; k++)
                     stamped.Add(groups[k]);
             }
-            stamped.Add(new ActiveEngines.ThrusterGroup(g.Thruster, g.FeedTankIndices, g.EnginePartIndices)
+            stamped.Add(new ActiveEngines.ThrusterGroup(g.Thruster, g.FeedTankIndices, g.EnginePartIndices, g.EnginePushAxes)
             {
                 EcRequiredForStep = g.Thruster.ElectricChargePerKg * g.Thruster.PropellantMassFlowKgPerSec
                     * (g.FuelThrottle ?? g.EffectiveThrottle ?? throttle) * deltaTime,

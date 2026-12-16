@@ -94,3 +94,7 @@ An item that needs both games has two tags. Our own reading is given in the item
   realism set, full throttle, no steering. Write down for the Flea its burn time, apoapsis and how long it takes to come down; for the lander its
   dry and wet mass in the assembly building (the fuel mod converts its tanks) and whether its engine lights or reports unstable propellant (ullage).
   Our numbers will be in plan 2365's Outcome after its slices.
+- `[Original + mods: realism set]` Plan 2373: load `Diana Mk. 1` (the restaged copy, `C:\tmp\2371i\Diana-restaged.craft`) in the assembly building.
+  Expected: the fuel mod warns that the tank types `Tank-I-HP`/`Tank-III-HP`/`Tank-III` have no definition and resets them to `Tank-Sep-Steel`;
+  the `S2253` and both `Aerobee` engines show "Lack of pressure" (and need Nitrogen / Helium the craft does not carry), so the second stage never
+  lights in flight. Ours does exactly that; confirm the original agrees before anyone "fixes" it in Periapsis.

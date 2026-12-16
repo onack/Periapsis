@@ -36,8 +36,9 @@ public sealed class AscentCheck
     /// <summary>Plan 2371 D: the apoapsis when the pad body has no atmosphere (and the stock body's 80 km).</summary>
     public const double NoAtmosphereApoapsisMetres = 80_000.0;
     public const double KickAltitudeMetres = 600.0;
-    /// <summary>The pitch programme reaches the horizon at this altitude: pitch = 90 deg times (1 - sqrt(altitude / this)).</summary>
-    public const double HorizonAltitudeMetres = 45_000.0;
+    /// <summary>Plan 2373 D: the pitch programme's horizon on the stock body (atmosphere top 70 km), and the atmosphere top it scales from.</summary>
+    public const double StockHorizonAltitudeMetres = 45_000.0;
+    public const double StockAtmosphereTopMetres = 70_000.0;
     public const double SteerDeadbandDegrees = 0.7;
     public const double SteerLeadSeconds = 1.2;
     /// <summary>The circularisation burn starts this many seconds before the apoapsis (the player reads the time to apoapsis off the orbit display).</summary>
@@ -64,6 +65,8 @@ public sealed class AscentCheck
     private readonly Action<string> _log;
     private readonly double _atmosphereTopMetres;
     private readonly double _padMu, _padRadiusMetres;
+    /// <summary>Plan 2373 D: the largest |pitch error| of the Turn phase, and the altitude where it was (NaN until the turn runs).</summary>
+    private double _turnPitchErrorMax = double.NaN, _turnPitchErrorMaxAltitude = double.NaN;
     private readonly List<Dictionary<string, object?>> _samples = new();
     private readonly List<string> _events = new();
     private Phase _phase = Phase.Wait;
@@ -152,9 +155,13 @@ public sealed class AscentCheck
     /// <summary>The apoapsis the flight is cut at (plan 2371 D): the argument when given, else the pad body's atmosphere top plus the margin.</summary>
     public double TargetApoapsisMetres { get; }
 
+    /// <summary>The pitch programme's horizon (plan 2373 D): the nose reaches the horizon at this altitude. It scales with the pad body's atmosphere top.</summary>
+    public double HorizonAltitudeMetres { get; }
+
     /// <param name="apoapsisMetres">The <c>-ascent-apoapsis</c> argument, or null to follow the pad body.</param>
+    /// <param name="horizonMetres">The <c>-ascent-horizon</c> argument, or null to scale the horizon with the pad body.</param>
     public AscentCheck(DemoFreePlaySession session, Hud hud, FlightInput input, Action finish, Action<string> saveShot, string outDir, Action<string> log,
-        double? apoapsisMetres = null)
+        double? apoapsisMetres = null, double? horizonMetres = null)
     {
         _session = session;
         _hud = hud;
@@ -164,7 +171,7 @@ public sealed class AscentCheck
         _outDir = outDir;
         _log = log;
         // Plan 2371 D: the stock body's numbers are the fallback (a body the catalogue gives no radius or atmosphere to).
-        double top = 70_000.0;
+        double top = StockAtmosphereTopMetres;
         double mu = 3.5316e12, radius = 600_000.0;
         bool hasAtmosphere = false;
         foreach (var body in session.World.Bodies)
@@ -183,6 +190,9 @@ public sealed class AscentCheck
         _padMu = mu;
         _padRadiusMetres = radius;
         TargetApoapsisMetres = apoapsisMetres ?? (hasAtmosphere ? top + AtmosphereApoapsisMarginMetres : NoAtmosphereApoapsisMetres);
+        // Plan 2373 D: the horizon scales with the atmosphere top (0.65 of it; 45 km of the stock 70 km), so a body with a thicker air ascends on a
+        // programme that reaches its horizon in the air. A body with no atmosphere keeps the stock 45 km.
+        HorizonAltitudeMetres = horizonMetres ?? (hasAtmosphere ? StockHorizonAltitudeMetres * top / StockAtmosphereTopMetres : StockHorizonAltitudeMetres);
         _startUt = session.UniversalTime;
     }
 
@@ -255,7 +265,16 @@ public sealed class AscentCheck
             case Phase.Turn:
             {
                 // The nose follows the pitch programme (a function of altitude) toward the east, by the keys; the throttle is cut at the target apoapsis.
-                Steer(hud, PitchProgramme(altitude), ref keys);
+                var programme = PitchProgramme(altitude);
+                Steer(hud, programme, ref keys);
+                // Plan 2373 D: the error is the nose's elevation (the navball pitch the player reads) against the programme. Steer's own pitch error is the
+                // angle in the vessel's pitch plane, which reads 0 when the craft is rolled 90 degrees whatever the elevation, so it is not the report's.
+                var turnPitchError = hud.PitchDegrees - programme;
+                if (double.IsNaN(_turnPitchErrorMax) || Math.Abs(turnPitchError) > _turnPitchErrorMax)
+                {
+                    _turnPitchErrorMax = Math.Abs(turnPitchError);
+                    _turnPitchErrorMaxAltitude = altitude;
+                }
                 if (hud.ApoapsisAltitudeMetres is { } apoapsis && apoapsis >= TargetApoapsisMetres)
                 {
                     keys.ThrottleCut = true;
@@ -308,7 +327,9 @@ public sealed class AscentCheck
             var row = RowOf(hud, watch.Stage);
             // Judged at the end of the window, not on the first burning frame: an engine the mod refuses (the realism core RD-100, ground start only)
             // reads burning for one frame after the press and then goes out (run 2371i-out-4: row 1/0/1 the frame after, 1/0/0 and T/W 0 at 1.5 s).
-            if (row is not { } watched || watched.EngineCount == 0 || (t - watch.PressT >= IgnitionSeconds && watched.BurningEngineCount > 0))
+            // Plan 2373: a motor that carries its own propellant and has burnt it all within the window (a 1-unit spin motor burns for about a second) burnt out,
+            // it was not refused (run 2373d-out-2: the stage-3 spin motors lit, emptied their own tanks and were failed as "refused").
+            if (row is not { } watched || watched.EngineCount == 0 || (t - watch.PressT >= IgnitionSeconds && (watched.BurningEngineCount > 0 || OwnPropellantSpent(watch.Stage))))
             {
                 // Still burning after the window, or the stage with its engines left the stack.
                 var state = row is { } shown ? $"eng={shown.EngineCount}/{shown.ActivatedEngineCount}/{shown.BurningEngineCount}" : "gone";
@@ -317,6 +338,7 @@ public sealed class AscentCheck
             }
             else if (t - watch.PressT >= IgnitionSeconds)
             {
+                LogStageFeed(watch.Stage, t, "refused");
                 Fail($"engine refused ignition at stage {watch.Stage}: {watched.EngineCount} engine(s), {watched.ActivatedEngineCount} activated, none burning {IgnitionSeconds:F0} s after the press (stage fuel {watched.FuelFraction:F3})");
             }
         }
@@ -335,6 +357,8 @@ public sealed class AscentCheck
             _log($"[Periapsis.Godot] ascent stage press t={t:F1} was={pressedStage} thr={hud.Throttle:F2} tw={hud.ThrustToWeightRatio:F2} rows: {rows}");
             if (RowOf(hud, pressedStage) is { EngineCount: > 0 })
                 _ignitionWatch = (pressedStage, t);
+            LogStageFeed(pressedStage, t, "press");
+            LogStageFeed(pressedStage - 1, t, "press");
         }
 
         // Plan 2371 C: the spin motors' window, a stage that burns with the T/W under 0.2 (the main engines are far above it): the body-frame rates at its start
@@ -344,6 +368,13 @@ public sealed class AscentCheck
         {
             _spin ??= new SpinWindow(t, altitude, omega);
             _spin.Extend(t, altitude, omega);
+            // Plan 2373: whether the spin motors' step runs attitude dynamics at all (a frozen rate with no dynamics reads as "no torque").
+            if (t - _lastSpinLog >= 0.5)
+            {
+                _lastSpinLog = t;
+                _log(string.Create(CultureInfo.InvariantCulture,
+                    $"[Periapsis.Godot] ascent spin t={t:F2} omega=({omega.X:F5},{omega.Y:F5},{omega.Z:F5}) dynamics={_session.AttitudeDynamicsActive} live={_session.PrimaryPhysics is not null} thrusting={_session.IsThrusting} tw={hud.ThrustToWeightRatio:F3} rate={_session.PhysicsRateHz:F0}"));
+            }
         }
         else if (_spin is { } closedSpin)
         {
@@ -365,15 +396,78 @@ public sealed class AscentCheck
         {
             _lastLog = t;
             _phaseChanged = false;
-            var line = $"t={t:F1} ut={_session.UniversalTime - _startUt:F1} {_phase} alt={altitude:F0} vz={vertical:F0} v={speed:F0} pitch={hud.PitchDegrees:F1} hdg={hud.HeadingDegrees:F1} "
+            var line = $"t={t:F1} ut={_session.UniversalTime - _startUt:F1} {_phase} alt={altitude:F0} vz={vertical:F0} v={speed:F0} pitch={hud.PitchDegrees:F1} roll={hud.RollDegrees:F1} hdg={hud.HeadingDegrees:F1}"
                 + $"hold={hud.ActiveHoldMode} sas={hud.StabilityAssistEnabled} view={hud.EffectiveViewMode} dirHold={hud.DirectionalHoldAvailable} "
                 + $"ap={(hud.ApoapsisAltitudeMetres is { } x ? x.ToString("F0", CultureInfo.InvariantCulture) : "-")} pe={hud.PeriapsisAltitudeMetres:F0} thr={hud.Throttle:F2} tw={hud.ThrustToWeightRatio:F2} stage={_session.CurrentStage} warp={_input.Warp:F0}";
             _log("[Periapsis.Godot] ascent " + line);
+            if (t - _lastFeedLog >= FeedLogEverySeconds && _session.World.Vessels.Count > 0
+                && _session.World.Vessels[DemoFreePlaySession.PrimaryVesselIndex].AssemblyParts is { } feedParts)
+            {
+                _lastFeedLog = t;
+                foreach (var s in feedParts.Select(p => p.Stage ?? -1).Where(s => s >= 0).Distinct().OrderByDescending(s => s))
+                    LogStageFeed(s, t, "periodic");
+            }
             _samples.Add(new Dictionary<string, object?> { ["line"] = line });
         }
     }
 
     private bool _phaseChanged;
+    private double _lastFeedLog = double.NegativeInfinity;
+    private double _lastSpinLog = double.NegativeInfinity;
+    private const double FeedLogEverySeconds = 20.0;
+
+    /// <summary>
+    /// Plan 2373: true when every engine of <paramref name="stage"/> carries a tank of its own and every such tank is empty (a solid or spin motor that
+    /// burnt out). False for an engine fed from other parts (a liquid engine under its tank), whose silence after the window is a refusal.
+    /// </summary>
+    private bool OwnPropellantSpent(int stage)
+    {
+        if (_session.World.Vessels.Count <= DemoFreePlaySession.PrimaryVesselIndex
+            || _session.World.Vessels[DemoFreePlaySession.PrimaryVesselIndex].AssemblyParts is not { } parts
+            || _session.PrimaryInventory is not { } inventory)
+            return false;
+        // The stage's engines as the hosted engine modules report them (a stock engine has none: it falls back to "refused", as before).
+        var engines = parts.Where(p => p.Stage == stage).Select(p => p.PartInstanceId)
+            .Where(id => Enumerable.Range(0, 24).Any(m => Periapsis.Sim.World.ExternalModules.EngineStateOf(id, m) is not null)).ToList();
+        if (engines.Count == 0)
+            return false;
+        foreach (var id in engines)
+        {
+            var own = inventory.Tanks.Where(k => k.OwnerPartInstanceId == id && k.MaxAmount > 0 && k.Definition.DensityKgPerUnit > 0).ToList();
+            if (own.Count == 0 || own.Any(k => k.Amount > 1e-6 * k.MaxAmount))
+                return false;
+        }
+        return true;
+    }
+
+    /// <summary>
+    /// Plan 2373: one line per engine of <paramref name="stage"/> on the primary vessel: the engine module's state as the external module reports it
+    /// (ignited, flameout, ignitions left, status, propellants) and every tank of the vessel holding one of those propellants (owner, amount/max, flow).
+    /// Says whether a stage that refuses ignition has its propellant, and what the engine's own module wrote.
+    /// </summary>
+    private void LogStageFeed(int stage, double t, string why)
+    {
+        if (stage < 0 || _session.World.Vessels.Count <= DemoFreePlaySession.PrimaryVesselIndex)
+            return;
+        var vessel = _session.World.Vessels[DemoFreePlaySession.PrimaryVesselIndex];
+        if (vessel.AssemblyParts is not { } parts)
+            return;
+        var inventory = _session.PrimaryInventory;
+        foreach (var part in parts.Where(p => p.Stage == stage))
+        {
+            for (var m = 0; m < 24; m++)
+            {
+                if (Periapsis.Sim.World.ExternalModules.EngineStateOf(part.PartInstanceId, m) is not { } state)
+                    continue;
+                var names = new HashSet<string>(state.Propellants.Select(p => p.Name), StringComparer.Ordinal);
+                var tanks = inventory is null ? "-" : string.Join("; ", inventory.Tanks.Where(k => names.Contains(k.Definition.Name))
+                    .Select(k => string.Create(CultureInfo.InvariantCulture, $"{k.Definition.Name}@{k.OwnerPartInstanceId} {k.Amount:F2}/{k.MaxAmount:F2} st={k.Stage} {k.FlowMode}")));
+                var props = string.Join(",", state.Propellants.Select(p => string.Create(CultureInfo.InvariantCulture, $"{p.Name}:{p.Ratio:F3}")));
+                _log($"[Periapsis.Godot] ascent feed {why} t={t:F1} s{stage} {part.PartName}#{part.PartInstanceId} module {m}: ignited={state.Ignited} flameOut={state.FlameOut} "
+                    + $"ignitions={state.IgnitionsLeft?.ToString(CultureInfo.InvariantCulture) ?? "-"} status='{state.Status}' props={props} tanks: {(tanks.Length == 0 ? "none" : tanks)}");
+            }
+        }
+    }
 
     private void Enter(Phase phase, double t, string why)
     {
@@ -453,7 +547,7 @@ public sealed class AscentCheck
     }
 
     /// <summary>The pitch above the horizon the nose is steered to at an altitude: 90 deg at the ground, the horizon at <see cref="HorizonAltitudeMetres"/>.</summary>
-    private static double PitchProgramme(double altitudeMetres) =>
+    private double PitchProgramme(double altitudeMetres) =>
         90.0 * (1.0 - Math.Sqrt(Math.Clamp(altitudeMetres / HorizonAltitudeMetres, 0.0, 1.0)));
 
     /// <summary>Presses a stability-assist hold button on the HUD (its signal, so the real handler runs).</summary>
@@ -541,6 +635,10 @@ public sealed class AscentCheck
         return new Dictionary<string, object?>
         {
             ["atmosphereTopMetres"] = Math.Round(_atmosphereTopMetres, 1),
+            ["horizonAltitudeMetres"] = Math.Round(HorizonAltitudeMetres, 1),
+            // Plan 2373 D: a craft that cannot follow the programme reads as this, not as a short apoapsis.
+            ["turnPitchErrorMaxDegrees"] = double.IsNaN(_turnPitchErrorMax) ? null : Math.Round(_turnPitchErrorMax, 2),
+            ["turnPitchErrorMaxAtMetres"] = double.IsNaN(_turnPitchErrorMaxAltitude) ? null : Math.Round(_turnPitchErrorMaxAltitude, 1),
             ["targetApoapsisMetres"] = Math.Round(TargetApoapsisMetres, 1),
             ["deltaVDeliveredMetresPerSecond"] = Math.Round(_thrustDeltaV, 1),
             ["deltaVRemainingVacuumEnd"] = hud is { } h1 ? Math.Round(h1.CraftTotalDeltaV, 1) : null,
